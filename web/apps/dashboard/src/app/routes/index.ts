@@ -10,6 +10,7 @@ import { createCampaignsPublicRoutes, createCampaignsRoutes } from '@/modules/ca
 import { createContactsRoutes } from '@/modules/contacts';
 import { createConversationsRoutes } from '@/modules/conversations';
 import { createCsatRoutes } from '@/modules/csat';
+import { createDealsRoutes } from '@/modules/deals';
 import { createIdentityRoutes } from '@/modules/identity';
 import { createInboxesRoutes } from '@/modules/inboxes';
 import { createKnowledgeRoutes } from '@/modules/knowledge';
@@ -77,6 +78,7 @@ export const routeTree = rootRoute.addChildren([
         ...createApiKeysRoutes(tenancy.tenantLayout),
         ...createAuditRoutes(tenancy.tenantLayout),
         ...createCampaignsRoutes(tenancy.tenantLayout),
+        ...createDealsRoutes(tenancy.tenantLayout),
         ...sso.settings(tenancy.tenantLayout),
         ...createContactsRoutes(tenancy.tenantLayout),
         ...createNotificationsRoutes(tenancy.tenantLayout),

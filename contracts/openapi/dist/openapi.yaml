@@ -125,6 +125,10 @@ tags:
     description: |
       Campaigns (spec 0059): an approved WhatsApp template sent to a segment of contacts at a
       set pace, with consent, opt-out words and a report.
+  - name: deals
+    description: |
+      Sales pipeline (spec 0060): pipelines with their stages, the Kanban board and deals of a
+      contact that move through the stages.
   - name: sso
     description: |
       Single sign-on per company with OpenID Connect (spec 0022): providers (Google
@@ -11543,6 +11547,555 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/pipelines:
+    get:
+      operationId: listPipelines
+      summary: Pipelines of the company
+      description: With their stages (spec 0060). The first call creates the default pipeline. Permission deals.read.
+      tags:
+        - deals
+      parameters:
+        - name: archived
+          in: query
+          schema:
+            type: boolean
+          description: Include archived pipelines.
+      responses:
+        '200':
+          description: The pipelines.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PipelineList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    post:
+      operationId: createPipeline
+      summary: Create a pipeline
+      description: Without stages it takes the default ones. Permission deals.manage (admins). Requires X-CSRF-Token.
+      tags:
+        - deals
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PipelineCreate'
+      responses:
+        '201':
+          description: The pipeline.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pipeline'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/pipelines/{id}:
+    get:
+      operationId: getPipeline
+      summary: One pipeline
+      description: Permission deals.read.
+      tags:
+        - deals
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The pipeline.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pipeline'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    put:
+      operationId: updatePipeline
+      summary: Change a pipeline
+      description: Its name, currency, or archive it, at the version read (409 version_conflict). Permission deals.manage. Requires X-CSRF-Token.
+      tags:
+        - deals
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PipelineUpdate'
+      responses:
+        '200':
+          description: The pipeline.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pipeline'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/pipelines/{id}/stages:
+    put:
+      operationId: setPipelineStages
+      summary: Replace the stages
+      description: 'The whole list in order: an existing stage keeps its id, one left out is archived. A stage with deals cannot be archived or change kind (409 stage_not_empty). Permission deals.manage. Requires X-CSRF-Token.'
+      tags:
+        - deals
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StagesUpdate'
+      responses:
+        '200':
+          description: The pipeline.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pipeline'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/pipelines/{id}/board:
+    get:
+      operationId: getPipelineBoard
+      summary: The Kanban board
+      description: Every stage with its count, amount and weighted amount, and its first 50 cards. Won and lost columns count what closed this month. Permission deals.read.
+      tags:
+        - deals
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: mine
+          in: query
+          schema:
+            type: boolean
+          description: Only the deals the asker owns.
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 100
+          description: Text in the title or the name of the contact.
+      responses:
+        '200':
+          description: The board.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Board'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/stages/{stage}/deals:
+    get:
+      operationId: listStageDeals
+      summary: More cards of a column
+      description: In their order. Permission deals.read.
+      tags:
+        - deals
+      parameters:
+        - name: stage
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: mine
+          in: query
+          schema:
+            type: boolean
+          description: Only the deals the asker owns.
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 100
+          description: Text in the title or the name of the contact.
+        - name: cursor
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+      responses:
+        '200':
+          description: A page of deals.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DealPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/deals:
+    post:
+      operationId: createDeal
+      summary: Create a deal
+      description: In the first stage of its pipeline, or the one sent (spec 0060 §4). Permission deals.write. Requires X-CSRF-Token.
+      tags:
+        - deals
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DealCreate'
+      responses:
+        '201':
+          description: The deal.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Deal'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/deals/{id}:
+    get:
+      operationId: getDeal
+      summary: One deal
+      description: Permission deals.read.
+      tags:
+        - deals
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The deal.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Deal'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    put:
+      operationId: updateDeal
+      summary: Change a deal
+      description: At the version read (409 version_conflict). Permission deals.write. Requires X-CSRF-Token.
+      tags:
+        - deals
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DealUpdate'
+      responses:
+        '200':
+          description: The deal.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Deal'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      operationId: deleteDeal
+      summary: Delete a deal
+      description: With its history, at the version read. Permission deals.write. Requires X-CSRF-Token.
+      tags:
+        - deals
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: version
+          in: query
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/deals/{id}/move:
+    post:
+      operationId: moveDeal
+      summary: Move a deal
+      description: To a stage of its pipeline, between two cards. To a won stage it is won, to a lost one lost (lost_reason_required), back to an open one reopened. Permission deals.write. Requires X-CSRF-Token.
+      tags:
+        - deals
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DealMove'
+      responses:
+        '200':
+          description: The deal.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Deal'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/deals/{id}/events:
+    get:
+      operationId: listDealEvents
+      summary: History of a deal
+      description: Oldest first. Permission deals.read.
+      tags:
+        - deals
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The history.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DealEventList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/contacts/{id}/deals:
+    get:
+      operationId: listContactDeals
+      summary: Deals of a contact
+      description: Open first, with those of the contacts merged into it. Permission deals.read.
+      tags:
+        - deals
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The deals.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DealList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/conversations/{id}/deals:
+    get:
+      operationId: listConversationDeals
+      summary: Deals of a conversation
+      description: Open first. Permission deals.read.
+      tags:
+        - deals
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The deals.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DealList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/inboxes/{id}/csat:
     get:
       operationId: getInboxCsat
@@ -12934,6 +13487,7 @@ components:
         - knowledge.manage
         - campaigns.read
         - campaigns.manage
+        - deals.manage
     CustomRoleRef:
       type: object
       description: The custom role of a member (spec 0056); their role is then agent.
@@ -20334,6 +20888,445 @@ components:
         version:
           type: integer
           description: 0 before the first save.
+    StageKind:
+      type: string
+      enum:
+        - open
+        - won
+        - lost
+      description: open is a step of the sale; won and lost close it (spec 0060 §5).
+    Stage:
+      type: object
+      required:
+        - id
+        - name
+        - kind
+        - probability
+        - position
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        kind:
+          $ref: '#/components/schemas/StageKind'
+        probability:
+          type: integer
+          minimum: 0
+          maximum: 100
+        position:
+          type: integer
+    Pipeline:
+      type: object
+      required:
+        - id
+        - name
+        - currency
+        - is_default
+        - archived
+        - version
+        - stages
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        currency:
+          type: string
+          description: ISO 4217, the currency of every deal of the pipeline.
+        is_default:
+          type: boolean
+        archived:
+          type: boolean
+        version:
+          type: integer
+        stages:
+          type: array
+          items:
+            $ref: '#/components/schemas/Stage'
+    PipelineList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Pipeline'
+    StageNew:
+      type: object
+      required:
+        - name
+        - kind
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        kind:
+          $ref: '#/components/schemas/StageKind'
+        probability:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: Of an open stage. Won is 100 and lost 0 whatever is sent.
+    PipelineCreate:
+      type: object
+      required:
+        - name
+        - currency
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+        stages:
+          type: array
+          maxItems: 20
+          description: Without stages the pipeline takes the default ones.
+          items:
+            $ref: '#/components/schemas/StageNew'
+    PipelineUpdate:
+      type: object
+      required:
+        - name
+        - currency
+        - archived
+        - version
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+        archived:
+          type: boolean
+        version:
+          type: integer
+    StageInput:
+      type: object
+      required:
+        - name
+        - kind
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: An existing stage keeps its id; without one the stage is new.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        kind:
+          $ref: '#/components/schemas/StageKind'
+        probability:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: Of an open stage. Won is 100 and lost 0 whatever is sent.
+    StagesUpdate:
+      type: object
+      required:
+        - stages
+        - version
+      properties:
+        stages:
+          type: array
+          minItems: 2
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/StageInput'
+        version:
+          type: integer
+          description: The version of the pipeline read.
+    Deal:
+      type: object
+      required:
+        - id
+        - pipeline_id
+        - stage_id
+        - title
+        - contact_id
+        - contact_name
+        - conversation_id
+        - owner_id
+        - owner_name
+        - amount_cents
+        - expected_close_on
+        - notes
+        - status
+        - lost_reason
+        - closed_at
+        - version
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        pipeline_id:
+          type: string
+          format: uuid
+        stage_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        contact_id:
+          type: string
+          format: uuid
+        contact_name:
+          type: string
+        conversation_id:
+          type: string
+          format: uuid
+          nullable: true
+        owner_id:
+          type: string
+          format: uuid
+          nullable: true
+        owner_name:
+          type: string
+        amount_cents:
+          type: integer
+          format: int64
+        expected_close_on:
+          type: string
+          format: date
+          nullable: true
+        notes:
+          type: string
+        status:
+          $ref: '#/components/schemas/StageKind'
+        lost_reason:
+          type: string
+          nullable: true
+        closed_at:
+          type: string
+          format: date-time
+          nullable: true
+        version:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    BoardColumn:
+      type: object
+      required:
+        - stage
+        - count
+        - amount_cents
+        - weighted_cents
+        - deals
+        - more
+      properties:
+        stage:
+          $ref: '#/components/schemas/Stage'
+        count:
+          type: integer
+          format: int64
+        amount_cents:
+          type: integer
+          format: int64
+        weighted_cents:
+          type: integer
+          format: int64
+          description: The amount times the probability of the stage.
+        deals:
+          type: array
+          items:
+            $ref: '#/components/schemas/Deal'
+        more:
+          type: boolean
+          description: The column has more cards; read them with the stage's deals.
+    Board:
+      type: object
+      required:
+        - pipeline
+        - columns
+      properties:
+        pipeline:
+          $ref: '#/components/schemas/Pipeline'
+        columns:
+          type: array
+          items:
+            $ref: '#/components/schemas/BoardColumn'
+    DealPage:
+      type: object
+      required:
+        - items
+        - next_cursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Deal'
+        next_cursor:
+          type: string
+          nullable: true
+    DealCreate:
+      type: object
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        pipeline_id:
+          type: string
+          format: uuid
+          description: Without it, the default pipeline.
+        stage_id:
+          type: string
+          format: uuid
+          description: Without it, the first stage. A lost stage needs a move with its reason.
+        contact_id:
+          type: string
+          format: uuid
+          description: Required unless conversation_id is sent; then it must be the conversation's contact.
+        conversation_id:
+          type: string
+          format: uuid
+        owner_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: A member of the company. Left out or null, the creator.
+        amount_cents:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 10000000000000
+        expected_close_on:
+          type: string
+          format: date
+          nullable: true
+        notes:
+          type: string
+          maxLength: 5000
+    DealUpdate:
+      type: object
+      required:
+        - title
+        - amount_cents
+        - expected_close_on
+        - notes
+        - owner_id
+        - version
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        amount_cents:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 10000000000000
+        expected_close_on:
+          type: string
+          format: date
+          nullable: true
+        notes:
+          type: string
+          maxLength: 5000
+        owner_id:
+          type: string
+          format: uuid
+          nullable: true
+        version:
+          type: integer
+    DealMove:
+      type: object
+      required:
+        - stage_id
+        - version
+      properties:
+        stage_id:
+          type: string
+          format: uuid
+        before_id:
+          type: string
+          format: uuid
+          description: The card that ends up above it in the column.
+        after_id:
+          type: string
+          format: uuid
+          description: The card that ends up below it in the column.
+        lost_reason:
+          type: string
+          maxLength: 200
+          description: Required to move to a lost stage (lost_reason_required).
+        version:
+          type: integer
+    DealEvent:
+      type: object
+      required:
+        - id
+        - kind
+        - from_stage
+        - to_stage
+        - actor_id
+        - actor_name
+        - at
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+            - created
+            - moved
+            - won
+            - lost
+            - reopened
+        from_stage:
+          type: string
+          format: uuid
+          nullable: true
+        to_stage:
+          type: string
+          format: uuid
+          nullable: true
+        actor_id:
+          type: string
+          format: uuid
+          nullable: true
+        actor_name:
+          type: string
+        at:
+          type: string
+          format: date-time
+    DealEventList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DealEvent'
+    DealList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Deal'
     InboxCsat:
       type: object
       description: The satisfaction survey of an inbox (spec 0042). An inbox that never saved one reads off, at version 0. message empty uses the default text in the company language; tags only count with tag_rule any or none_of.

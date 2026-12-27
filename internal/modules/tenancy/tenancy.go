@@ -116,6 +116,13 @@ const PermCampaignsManage = domain.PermCampaignsManage
 // PermCampaignsRead lets a role see campaigns and their report (spec 0059).
 const PermCampaignsRead = domain.PermCampaignsRead
 
+// Permissions of the sales pipeline (spec 0060).
+const (
+	PermDealsRead   = domain.PermDealsRead
+	PermDealsWrite  = domain.PermDealsWrite
+	PermDealsManage = domain.PermDealsManage
+)
+
 // PermSLAManage lets a role manage SLA policies (spec 0034).
 const PermSLAManage = domain.PermSLAManage
 

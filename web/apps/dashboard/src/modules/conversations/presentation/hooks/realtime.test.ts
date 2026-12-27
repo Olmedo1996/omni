@@ -18,6 +18,10 @@ describe('staleKeys', () => {
     expect(staleKeys(f)).toEqual([]);
   });
 
+  it('a change of deals refetches the board and the sections (spec 0060)', () => {
+    expect(staleKeys(JSON.stringify({ v: 1, type: 'deals.changed' }))).toEqual([['deals']]);
+  });
+
   it('resync invalidates everything', () => {
     expect(staleKeys(JSON.stringify({ v: 1, type: 'resync' }))).toEqual([
       ['conversations'],
@@ -25,6 +29,7 @@ describe('staleKeys', () => {
       ['reminders'],
       ['attributes'],
       ['views'],
+      ['deals'],
     ]);
   });
 

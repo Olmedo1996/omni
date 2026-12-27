@@ -17,7 +17,8 @@
 // panel and their own page, editing and deleting messages (spec 0055) with the inbox, and
 // custom roles (spec 0056) with the roles and members pages, and the company's look (spec 0057)
 // with its settings page, and campaigns (spec 0059) with their pages, the contact page and the
-// inbox (a campaign as the sender of a message).
+// inbox (a campaign as the sender of a message), and the sales pipeline (spec 0060) with its
+// board, its settings, the contact page and the conversation panel.
 // 0041) with its own page. Satisfaction surveys (spec 0042) load with the inbox settings, the
 // reports, the conversation and the public survey page.
 // The page imports `loadLazyTexts` from this file's module and calls it at module level, so
@@ -36,6 +37,7 @@ import { bulk as enBulk } from './locales/en/bulk';
 import { campaigns as enCampaigns } from './locales/en/campaigns';
 import { contactMerge as enContactMerge } from './locales/en/contact-merge';
 import { csat as enCsat } from './locales/en/csat';
+import { deals as enDeals } from './locales/en/deals';
 import { email as enEmail } from './locales/en/email';
 import { inboxHealth as enInboxHealth } from './locales/en/inbox-health';
 import { inboxes as enInboxes } from './locales/en/inboxes';
@@ -65,6 +67,7 @@ import { bulk as esBulk } from './locales/es/bulk';
 import { campaigns as esCampaigns } from './locales/es/campaigns';
 import { contactMerge as esContactMerge } from './locales/es/contact-merge';
 import { csat as esCsat } from './locales/es/csat';
+import { deals as esDeals } from './locales/es/deals';
 import { email as esEmail } from './locales/es/email';
 import { inboxHealth as esInboxHealth } from './locales/es/inbox-health';
 import { inboxes as esInboxes } from './locales/es/inboxes';
@@ -116,6 +119,7 @@ export const lazyTexts = {
     roles: esRoles,
     appearance: esAppearance,
     campaigns: esCampaigns,
+    deals: esDeals,
   },
   en: {
     ssoSettings: enSsoSettings,
@@ -147,6 +151,7 @@ export const lazyTexts = {
     roles: enRoles,
     appearance: enAppearance,
     campaigns: enCampaigns,
+    deals: enDeals,
   },
 };
 

@@ -11,6 +11,8 @@ export type NavTo =
   | '/reports'
   | '/reports/me'
   | '/campaigns'
+  | '/pipeline'
+  | '/settings/pipelines'
   | '/settings/consent'
   | '/settings/general'
   | '/settings/appearance'
@@ -41,6 +43,8 @@ export type NavKey =
   | 'reports'
   | 'myMetrics'
   | 'campaigns'
+  | 'pipeline'
+  | 'pipelines'
   | 'consent'
   | 'settings'
   | 'general'
@@ -70,6 +74,7 @@ export type GroupKey =
   | 'team'
   | 'ai'
   | 'integrations'
+  | 'sales'
   | 'account';
 
 export interface NavEntry {
@@ -90,6 +95,7 @@ export type Section =
   | 'reports'
   | 'myMetrics'
   | 'campaigns'
+  | 'pipeline'
   | 'settings';
 
 /** What the menu needs to know about the person in the active company; null without one. */
@@ -99,6 +105,9 @@ export interface NavCompany {
   /** campaigns.read and campaigns.manage (spec 0059). */
   canReadCampaigns?: boolean;
   canManageCampaigns?: boolean;
+  /** deals.read and deals.manage (spec 0060). */
+  canReadDeals?: boolean;
+  canManageDeals?: boolean;
 }
 
 /** The section an address belongs to: it marks the rail and picks the column. */
@@ -108,6 +117,7 @@ export function sectionOf(pathname: string): Section {
   if (pathname.startsWith('/contacts')) return 'contacts';
   if (pathname.startsWith('/reminders')) return 'reminders';
   if (pathname.startsWith('/campaigns')) return 'campaigns';
+  if (pathname.startsWith('/pipeline')) return 'pipeline';
   if (pathname.startsWith('/reports/me')) return 'myMetrics';
   if (pathname.startsWith('/reports')) return 'reports';
   return 'inbox';
@@ -132,6 +142,8 @@ export function railEntries(company: NavCompany | null): (NavEntry & { section: 
     { to: '/reports/me', key: 'myMetrics', section: 'myMetrics' },
     // Campaigns (spec 0059) for who may read them.
     ...(company.canReadCampaigns ? [{ to: '/campaigns', key: 'campaigns', section: 'campaigns' } as const] : []),
+    // The sales pipeline (spec 0060) for who may read it.
+    ...(company.canReadDeals ? [{ to: '/pipeline', key: 'pipeline', section: 'pipeline' } as const] : []),
     { to: '/settings/general', key: 'settings', section: 'settings' },
   ];
 }
@@ -203,6 +215,11 @@ export function settingsGroups(company: NavCompany | null): NavGroup[] {
       entries: [...only({ to: '/settings/ai', key: 'ai' }), { to: '/settings/knowledge', key: 'knowledge' }],
     },
     { key: 'integrations', entries: only({ to: '/settings/integrations', key: 'integrations' }) },
+    // The pipelines and their stages (spec 0060), for who manages them.
+    {
+      key: 'sales',
+      entries: company.canManageDeals ? [{ to: '/settings/pipelines', key: 'pipelines' } as const] : [],
+    },
     account,
   ];
   return groups.filter((g) => g.entries.length > 0);

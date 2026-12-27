@@ -71,6 +71,7 @@ import type {
   Availability,
   BackupCodes,
   BlockContactRequest,
+  Board,
   BulkRequest,
   BulkResult,
   Campaign,
@@ -120,8 +121,16 @@ import type {
   CustomRole,
   CustomRoleList,
   CustomRoleRequest,
+  Deal,
+  DealCreate,
+  DealEventList,
+  DealList,
+  DealMove,
+  DealPage,
+  DealUpdate,
   DeleteCampaignParams,
   DeleteCustomRoleParams,
+  DeleteDealParams,
   EditMessageRequest,
   EmailOAuthProvider,
   EmailOAuthProviders,
@@ -133,6 +142,7 @@ import type {
   ForbiddenResponse,
   GetAIUsageParams,
   GetMyCsatParams,
+  GetPipelineBoardParams,
   GetReportsAgentsParams,
   GetReportsAssistantParams,
   GetReportsCsatParams,
@@ -181,8 +191,10 @@ import type {
   ListKnowledgeSourcesParams,
   ListMyRemindersParams,
   ListNotificationsParams,
+  ListPipelinesParams,
   ListRepliesParams,
   ListSLAPoliciesParams,
+  ListStageDealsParams,
   ListViewsParams,
   ListWebhookDeliveriesParams,
   ListWebhookReceiptsParams,
@@ -225,6 +237,10 @@ import type {
   PasskeyLoginOptionsRequest,
   PasskeyOptions,
   PasskeyRegistrationRequest,
+  Pipeline,
+  PipelineCreate,
+  PipelineList,
+  PipelineUpdate,
   PreconditionRequiredResponse,
   PreviewContactMergeParams,
   Problem,
@@ -286,6 +302,7 @@ import type {
   SlaReport,
   SnoozeRequest,
   SsoCallbackParams,
+  StagesUpdate,
   StartConversationRequest,
   StartEmailOAuthRequest,
   StartSSOLoginParams,
@@ -21209,6 +21226,1089 @@ export const saveMarketingSettings = async (marketingSettings: MarketingSettings
     method: 'PUT',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(marketingSettings)
+  }
+);}
+
+
+
+export type listPipelinesResponse200 = {
+  data: PipelineList
+  status: 200
+}
+
+export type listPipelinesResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listPipelinesResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listPipelinesResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listPipelinesResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listPipelinesResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type listPipelinesResponseSuccess = (listPipelinesResponse200) & {
+  headers: Headers;
+};
+export type listPipelinesResponseError = (listPipelinesResponse401 | listPipelinesResponse403 | listPipelinesResponse409 | listPipelinesResponse429 | listPipelinesResponse503) & {
+  headers: Headers;
+};
+
+export type listPipelinesResponse = (listPipelinesResponseSuccess | listPipelinesResponseError)
+
+export const getListPipelinesUrl = (params?: ListPipelinesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/pipelines?${stringifiedParams}` : `/api/v1/pipelines`
+}
+
+/**
+ * With their stages (spec 0060). The first call creates the default pipeline. Permission deals.read.
+ * @summary Pipelines of the company
+ */
+export const listPipelines = async (params?: ListPipelinesParams, options?: Parameters<typeof customFetch>[1]): Promise<listPipelinesResponse> => {
+
+  return customFetch<listPipelinesResponse>(getListPipelinesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createPipelineResponse201 = {
+  data: Pipeline
+  status: 201
+}
+
+export type createPipelineResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type createPipelineResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type createPipelineResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type createPipelineResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type createPipelineResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type createPipelineResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type createPipelineResponseSuccess = (createPipelineResponse201) & {
+  headers: Headers;
+};
+export type createPipelineResponseError = (createPipelineResponse401 | createPipelineResponse403 | createPipelineResponse409 | createPipelineResponse422 | createPipelineResponse429 | createPipelineResponse503) & {
+  headers: Headers;
+};
+
+export type createPipelineResponse = (createPipelineResponseSuccess | createPipelineResponseError)
+
+export const getCreatePipelineUrl = () => {
+
+
+
+
+  return `/api/v1/pipelines`
+}
+
+/**
+ * Without stages it takes the default ones. Permission deals.manage (admins). Requires X-CSRF-Token.
+ * @summary Create a pipeline
+ */
+export const createPipeline = async (pipelineCreate: PipelineCreate, options?: Parameters<typeof customFetch>[1]): Promise<createPipelineResponse> => {
+
+  return customFetch<createPipelineResponse>(getCreatePipelineUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(pipelineCreate)
+  }
+);}
+
+
+
+export type getPipelineResponse200 = {
+  data: Pipeline
+  status: 200
+}
+
+export type getPipelineResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getPipelineResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getPipelineResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type getPipelineResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getPipelineResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getPipelineResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getPipelineResponseSuccess = (getPipelineResponse200) & {
+  headers: Headers;
+};
+export type getPipelineResponseError = (getPipelineResponse401 | getPipelineResponse403 | getPipelineResponse404 | getPipelineResponse409 | getPipelineResponse429 | getPipelineResponse503) & {
+  headers: Headers;
+};
+
+export type getPipelineResponse = (getPipelineResponseSuccess | getPipelineResponseError)
+
+export const getGetPipelineUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/pipelines/${id}`
+}
+
+/**
+ * Permission deals.read.
+ * @summary One pipeline
+ */
+export const getPipeline = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<getPipelineResponse> => {
+
+  return customFetch<getPipelineResponse>(getGetPipelineUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type updatePipelineResponse200 = {
+  data: Pipeline
+  status: 200
+}
+
+export type updatePipelineResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type updatePipelineResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type updatePipelineResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type updatePipelineResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type updatePipelineResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type updatePipelineResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type updatePipelineResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type updatePipelineResponseSuccess = (updatePipelineResponse200) & {
+  headers: Headers;
+};
+export type updatePipelineResponseError = (updatePipelineResponse401 | updatePipelineResponse403 | updatePipelineResponse404 | updatePipelineResponse409 | updatePipelineResponse422 | updatePipelineResponse429 | updatePipelineResponse503) & {
+  headers: Headers;
+};
+
+export type updatePipelineResponse = (updatePipelineResponseSuccess | updatePipelineResponseError)
+
+export const getUpdatePipelineUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/pipelines/${id}`
+}
+
+/**
+ * Its name, currency, or archive it, at the version read (409 version_conflict). Permission deals.manage. Requires X-CSRF-Token.
+ * @summary Change a pipeline
+ */
+export const updatePipeline = async (id: string,
+    pipelineUpdate: PipelineUpdate, options?: Parameters<typeof customFetch>[1]): Promise<updatePipelineResponse> => {
+
+  return customFetch<updatePipelineResponse>(getUpdatePipelineUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(pipelineUpdate)
+  }
+);}
+
+
+
+export type setPipelineStagesResponse200 = {
+  data: Pipeline
+  status: 200
+}
+
+export type setPipelineStagesResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type setPipelineStagesResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type setPipelineStagesResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type setPipelineStagesResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type setPipelineStagesResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type setPipelineStagesResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type setPipelineStagesResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type setPipelineStagesResponseSuccess = (setPipelineStagesResponse200) & {
+  headers: Headers;
+};
+export type setPipelineStagesResponseError = (setPipelineStagesResponse401 | setPipelineStagesResponse403 | setPipelineStagesResponse404 | setPipelineStagesResponse409 | setPipelineStagesResponse422 | setPipelineStagesResponse429 | setPipelineStagesResponse503) & {
+  headers: Headers;
+};
+
+export type setPipelineStagesResponse = (setPipelineStagesResponseSuccess | setPipelineStagesResponseError)
+
+export const getSetPipelineStagesUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/pipelines/${id}/stages`
+}
+
+/**
+ * The whole list in order: an existing stage keeps its id, one left out is archived. A stage with deals cannot be archived or change kind (409 stage_not_empty). Permission deals.manage. Requires X-CSRF-Token.
+ * @summary Replace the stages
+ */
+export const setPipelineStages = async (id: string,
+    stagesUpdate: StagesUpdate, options?: Parameters<typeof customFetch>[1]): Promise<setPipelineStagesResponse> => {
+
+  return customFetch<setPipelineStagesResponse>(getSetPipelineStagesUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(stagesUpdate)
+  }
+);}
+
+
+
+export type getPipelineBoardResponse200 = {
+  data: Board
+  status: 200
+}
+
+export type getPipelineBoardResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getPipelineBoardResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getPipelineBoardResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type getPipelineBoardResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getPipelineBoardResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getPipelineBoardResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getPipelineBoardResponseSuccess = (getPipelineBoardResponse200) & {
+  headers: Headers;
+};
+export type getPipelineBoardResponseError = (getPipelineBoardResponse401 | getPipelineBoardResponse403 | getPipelineBoardResponse404 | getPipelineBoardResponse409 | getPipelineBoardResponse429 | getPipelineBoardResponse503) & {
+  headers: Headers;
+};
+
+export type getPipelineBoardResponse = (getPipelineBoardResponseSuccess | getPipelineBoardResponseError)
+
+export const getGetPipelineBoardUrl = (id: string,
+    params?: GetPipelineBoardParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/pipelines/${id}/board?${stringifiedParams}` : `/api/v1/pipelines/${id}/board`
+}
+
+/**
+ * Every stage with its count, amount and weighted amount, and its first 50 cards. Won and lost columns count what closed this month. Permission deals.read.
+ * @summary The Kanban board
+ */
+export const getPipelineBoard = async (id: string,
+    params?: GetPipelineBoardParams, options?: Parameters<typeof customFetch>[1]): Promise<getPipelineBoardResponse> => {
+
+  return customFetch<getPipelineBoardResponse>(getGetPipelineBoardUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listStageDealsResponse200 = {
+  data: DealPage
+  status: 200
+}
+
+export type listStageDealsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listStageDealsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listStageDealsResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type listStageDealsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listStageDealsResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type listStageDealsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listStageDealsResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type listStageDealsResponseSuccess = (listStageDealsResponse200) & {
+  headers: Headers;
+};
+export type listStageDealsResponseError = (listStageDealsResponse401 | listStageDealsResponse403 | listStageDealsResponse404 | listStageDealsResponse409 | listStageDealsResponse422 | listStageDealsResponse429 | listStageDealsResponse503) & {
+  headers: Headers;
+};
+
+export type listStageDealsResponse = (listStageDealsResponseSuccess | listStageDealsResponseError)
+
+export const getListStageDealsUrl = (stage: string,
+    params?: ListStageDealsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/stages/${stage}/deals?${stringifiedParams}` : `/api/v1/stages/${stage}/deals`
+}
+
+/**
+ * In their order. Permission deals.read.
+ * @summary More cards of a column
+ */
+export const listStageDeals = async (stage: string,
+    params?: ListStageDealsParams, options?: Parameters<typeof customFetch>[1]): Promise<listStageDealsResponse> => {
+
+  return customFetch<listStageDealsResponse>(getListStageDealsUrl(stage,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createDealResponse201 = {
+  data: Deal
+  status: 201
+}
+
+export type createDealResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type createDealResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type createDealResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type createDealResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type createDealResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type createDealResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type createDealResponseSuccess = (createDealResponse201) & {
+  headers: Headers;
+};
+export type createDealResponseError = (createDealResponse401 | createDealResponse403 | createDealResponse409 | createDealResponse422 | createDealResponse429 | createDealResponse503) & {
+  headers: Headers;
+};
+
+export type createDealResponse = (createDealResponseSuccess | createDealResponseError)
+
+export const getCreateDealUrl = () => {
+
+
+
+
+  return `/api/v1/deals`
+}
+
+/**
+ * In the first stage of its pipeline, or the one sent (spec 0060 §4). Permission deals.write. Requires X-CSRF-Token.
+ * @summary Create a deal
+ */
+export const createDeal = async (dealCreate: DealCreate, options?: Parameters<typeof customFetch>[1]): Promise<createDealResponse> => {
+
+  return customFetch<createDealResponse>(getCreateDealUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(dealCreate)
+  }
+);}
+
+
+
+export type getDealResponse200 = {
+  data: Deal
+  status: 200
+}
+
+export type getDealResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getDealResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getDealResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type getDealResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getDealResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getDealResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getDealResponseSuccess = (getDealResponse200) & {
+  headers: Headers;
+};
+export type getDealResponseError = (getDealResponse401 | getDealResponse403 | getDealResponse404 | getDealResponse409 | getDealResponse429 | getDealResponse503) & {
+  headers: Headers;
+};
+
+export type getDealResponse = (getDealResponseSuccess | getDealResponseError)
+
+export const getGetDealUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/deals/${id}`
+}
+
+/**
+ * Permission deals.read.
+ * @summary One deal
+ */
+export const getDeal = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<getDealResponse> => {
+
+  return customFetch<getDealResponse>(getGetDealUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type updateDealResponse200 = {
+  data: Deal
+  status: 200
+}
+
+export type updateDealResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type updateDealResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type updateDealResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type updateDealResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type updateDealResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type updateDealResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type updateDealResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type updateDealResponseSuccess = (updateDealResponse200) & {
+  headers: Headers;
+};
+export type updateDealResponseError = (updateDealResponse401 | updateDealResponse403 | updateDealResponse404 | updateDealResponse409 | updateDealResponse422 | updateDealResponse429 | updateDealResponse503) & {
+  headers: Headers;
+};
+
+export type updateDealResponse = (updateDealResponseSuccess | updateDealResponseError)
+
+export const getUpdateDealUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/deals/${id}`
+}
+
+/**
+ * At the version read (409 version_conflict). Permission deals.write. Requires X-CSRF-Token.
+ * @summary Change a deal
+ */
+export const updateDeal = async (id: string,
+    dealUpdate: DealUpdate, options?: Parameters<typeof customFetch>[1]): Promise<updateDealResponse> => {
+
+  return customFetch<updateDealResponse>(getUpdateDealUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(dealUpdate)
+  }
+);}
+
+
+
+export type deleteDealResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteDealResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type deleteDealResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type deleteDealResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type deleteDealResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type deleteDealResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type deleteDealResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type deleteDealResponseSuccess = (deleteDealResponse204) & {
+  headers: Headers;
+};
+export type deleteDealResponseError = (deleteDealResponse401 | deleteDealResponse403 | deleteDealResponse404 | deleteDealResponse409 | deleteDealResponse429 | deleteDealResponse503) & {
+  headers: Headers;
+};
+
+export type deleteDealResponse = (deleteDealResponseSuccess | deleteDealResponseError)
+
+export const getDeleteDealUrl = (id: string,
+    params: DeleteDealParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/deals/${id}?${stringifiedParams}` : `/api/v1/deals/${id}`
+}
+
+/**
+ * With its history, at the version read. Permission deals.write. Requires X-CSRF-Token.
+ * @summary Delete a deal
+ */
+export const deleteDeal = async (id: string,
+    params: DeleteDealParams, options?: Parameters<typeof customFetch>[1]): Promise<deleteDealResponse> => {
+
+  return customFetch<deleteDealResponse>(getDeleteDealUrl(id,params),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type moveDealResponse200 = {
+  data: Deal
+  status: 200
+}
+
+export type moveDealResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type moveDealResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type moveDealResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type moveDealResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type moveDealResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type moveDealResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type moveDealResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type moveDealResponseSuccess = (moveDealResponse200) & {
+  headers: Headers;
+};
+export type moveDealResponseError = (moveDealResponse401 | moveDealResponse403 | moveDealResponse404 | moveDealResponse409 | moveDealResponse422 | moveDealResponse429 | moveDealResponse503) & {
+  headers: Headers;
+};
+
+export type moveDealResponse = (moveDealResponseSuccess | moveDealResponseError)
+
+export const getMoveDealUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/deals/${id}/move`
+}
+
+/**
+ * To a stage of its pipeline, between two cards. To a won stage it is won, to a lost one lost (lost_reason_required), back to an open one reopened. Permission deals.write. Requires X-CSRF-Token.
+ * @summary Move a deal
+ */
+export const moveDeal = async (id: string,
+    dealMove: DealMove, options?: Parameters<typeof customFetch>[1]): Promise<moveDealResponse> => {
+
+  return customFetch<moveDealResponse>(getMoveDealUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(dealMove)
+  }
+);}
+
+
+
+export type listDealEventsResponse200 = {
+  data: DealEventList
+  status: 200
+}
+
+export type listDealEventsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listDealEventsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listDealEventsResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type listDealEventsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listDealEventsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listDealEventsResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type listDealEventsResponseSuccess = (listDealEventsResponse200) & {
+  headers: Headers;
+};
+export type listDealEventsResponseError = (listDealEventsResponse401 | listDealEventsResponse403 | listDealEventsResponse404 | listDealEventsResponse409 | listDealEventsResponse429 | listDealEventsResponse503) & {
+  headers: Headers;
+};
+
+export type listDealEventsResponse = (listDealEventsResponseSuccess | listDealEventsResponseError)
+
+export const getListDealEventsUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/deals/${id}/events`
+}
+
+/**
+ * Oldest first. Permission deals.read.
+ * @summary History of a deal
+ */
+export const listDealEvents = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<listDealEventsResponse> => {
+
+  return customFetch<listDealEventsResponse>(getListDealEventsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listContactDealsResponse200 = {
+  data: DealList
+  status: 200
+}
+
+export type listContactDealsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listContactDealsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listContactDealsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listContactDealsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listContactDealsResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type listContactDealsResponseSuccess = (listContactDealsResponse200) & {
+  headers: Headers;
+};
+export type listContactDealsResponseError = (listContactDealsResponse401 | listContactDealsResponse403 | listContactDealsResponse409 | listContactDealsResponse429 | listContactDealsResponse503) & {
+  headers: Headers;
+};
+
+export type listContactDealsResponse = (listContactDealsResponseSuccess | listContactDealsResponseError)
+
+export const getListContactDealsUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/contacts/${id}/deals`
+}
+
+/**
+ * Open first, with those of the contacts merged into it. Permission deals.read.
+ * @summary Deals of a contact
+ */
+export const listContactDeals = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<listContactDealsResponse> => {
+
+  return customFetch<listContactDealsResponse>(getListContactDealsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listConversationDealsResponse200 = {
+  data: DealList
+  status: 200
+}
+
+export type listConversationDealsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listConversationDealsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listConversationDealsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listConversationDealsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listConversationDealsResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type listConversationDealsResponseSuccess = (listConversationDealsResponse200) & {
+  headers: Headers;
+};
+export type listConversationDealsResponseError = (listConversationDealsResponse401 | listConversationDealsResponse403 | listConversationDealsResponse409 | listConversationDealsResponse429 | listConversationDealsResponse503) & {
+  headers: Headers;
+};
+
+export type listConversationDealsResponse = (listConversationDealsResponseSuccess | listConversationDealsResponseError)
+
+export const getListConversationDealsUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/deals`
+}
+
+/**
+ * Open first. Permission deals.read.
+ * @summary Deals of a conversation
+ */
+export const listConversationDeals = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<listConversationDealsResponse> => {
+
+  return customFetch<listConversationDealsResponse>(getListConversationDealsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 

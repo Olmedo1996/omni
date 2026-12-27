@@ -17,7 +17,8 @@ export type GrantablePermission =
   | 'reports.read'
   | 'knowledge.manage'
   | 'campaigns.read'
-  | 'campaigns.manage';
+  | 'campaigns.manage'
+  | 'deals.manage';
 
 export const GRANTABLE: readonly GrantablePermission[] = [
   'conversations.reassign',
@@ -30,6 +31,7 @@ export const GRANTABLE: readonly GrantablePermission[] = [
   'knowledge.manage',
   'campaigns.read',
   'campaigns.manage',
+  'deals.manage',
 ];
 
 export const isGrantable = (p: unknown): p is GrantablePermission => GRANTABLE.some((g) => g === p);

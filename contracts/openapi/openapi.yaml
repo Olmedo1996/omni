@@ -125,6 +125,10 @@ tags:
     description: |
       Campaigns (spec 0059): an approved WhatsApp template sent to a segment of contacts at a
       set pace, with consent, opt-out words and a report.
+  - name: deals
+    description: |
+      Sales pipeline (spec 0060): pipelines with their stages, the Kanban board and deals of a
+      contact that move through the stages.
   - name: sso
     description: |
       Single sign-on per company with OpenID Connect (spec 0022): providers (Google
@@ -597,6 +601,28 @@ paths:
     $ref: "./paths/campaigns.yaml#/campaignRecipients"
   /api/v1/tenant/marketing:
     $ref: "./paths/campaigns.yaml#/tenantMarketing"
+  /api/v1/pipelines:
+    $ref: "./paths/deals.yaml#/pipelines"
+  /api/v1/pipelines/{id}:
+    $ref: "./paths/deals.yaml#/pipeline"
+  /api/v1/pipelines/{id}/stages:
+    $ref: "./paths/deals.yaml#/pipelineStages"
+  /api/v1/pipelines/{id}/board:
+    $ref: "./paths/deals.yaml#/pipelineBoard"
+  /api/v1/stages/{stage}/deals:
+    $ref: "./paths/deals.yaml#/stageDeals"
+  /api/v1/deals:
+    $ref: "./paths/deals.yaml#/deals"
+  /api/v1/deals/{id}:
+    $ref: "./paths/deals.yaml#/deal"
+  /api/v1/deals/{id}/move:
+    $ref: "./paths/deals.yaml#/dealMove"
+  /api/v1/deals/{id}/events:
+    $ref: "./paths/deals.yaml#/dealEvents"
+  /api/v1/contacts/{id}/deals:
+    $ref: "./paths/deals.yaml#/contactDeals"
+  /api/v1/conversations/{id}/deals:
+    $ref: "./paths/deals.yaml#/conversationDeals"
   /api/v1/inboxes/{id}/csat:
     $ref: "./paths/csat.yaml#/inboxCsat"
   /api/v1/conversations/{id}/csat:

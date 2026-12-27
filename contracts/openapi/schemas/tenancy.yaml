@@ -204,7 +204,7 @@ ConversationScope:
 GrantablePermission:
   type: string
   description: What a custom role may add to the agent's permissions (spec 0056 §5).
-  enum: [conversations.reassign, sla.apply, contacts.block, contacts.delete, contacts.merge, replies.manage, reports.read, knowledge.manage, campaigns.read, campaigns.manage]
+  enum: [conversations.reassign, sla.apply, contacts.block, contacts.delete, contacts.merge, replies.manage, reports.read, knowledge.manage, campaigns.read, campaigns.manage, deals.manage]
 CustomRoleRef:
   type: object
   description: The custom role of a member (spec 0056); their role is then agent.

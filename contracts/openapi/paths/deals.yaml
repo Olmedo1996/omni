@@ -1,0 +1,484 @@
+pipelines:
+  get:
+    operationId: listPipelines
+    summary: Pipelines of the company
+    description: With their stages (spec 0060). The first call creates the default
+      pipeline. Permission deals.read.
+    tags:
+    - deals
+    parameters:
+    - name: archived
+      in: query
+      schema:
+        type: boolean
+      description: Include archived pipelines.
+    responses:
+      '200':
+        description: The pipelines.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/deals.yaml#/PipelineList
+      '401': &id001
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403': &id002
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409': &id003
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429': &id004
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503': &id005
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+  post:
+    operationId: createPipeline
+    summary: Create a pipeline
+    description: Without stages it takes the default ones. Permission deals.manage
+      (admins). Requires X-CSRF-Token.
+    tags:
+    - deals
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/deals.yaml#/PipelineCreate
+    responses:
+      '201':
+        description: The pipeline.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/deals.yaml#/Pipeline
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '401': *id001
+      '403': *id002
+      '409': *id003
+      '429': *id004
+      '503': *id005
+pipeline:
+  get:
+    operationId: getPipeline
+    summary: One pipeline
+    description: Permission deals.read.
+    tags:
+    - deals
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: The pipeline.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/deals.yaml#/Pipeline
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '401': *id001
+      '403': *id002
+      '409': *id003
+      '429': *id004
+      '503': *id005
+  put:
+    operationId: updatePipeline
+    summary: Change a pipeline
+    description: Its name, currency, or archive it, at the version read (409 version_conflict).
+      Permission deals.manage. Requires X-CSRF-Token.
+    tags:
+    - deals
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/deals.yaml#/PipelineUpdate
+    responses:
+      '200':
+        description: The pipeline.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/deals.yaml#/Pipeline
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '401': *id001
+      '403': *id002
+      '409': *id003
+      '429': *id004
+      '503': *id005
+pipelineStages:
+  put:
+    operationId: setPipelineStages
+    summary: Replace the stages
+    description: 'The whole list in order: an existing stage keeps its id, one left
+      out is archived. A stage with deals cannot be archived or change kind (409 stage_not_empty).
+      Permission deals.manage. Requires X-CSRF-Token.'
+    tags:
+    - deals
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/deals.yaml#/StagesUpdate
+    responses:
+      '200':
+        description: The pipeline.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/deals.yaml#/Pipeline
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '401': *id001
+      '403': *id002
+      '409': *id003
+      '429': *id004
+      '503': *id005
+pipelineBoard:
+  get:
+    operationId: getPipelineBoard
+    summary: The Kanban board
+    description: Every stage with its count, amount and weighted amount, and its first
+      50 cards. Won and lost columns count what closed this month. Permission deals.read.
+    tags:
+    - deals
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - &id006
+      name: mine
+      in: query
+      schema:
+        type: boolean
+      description: Only the deals the asker owns.
+    - &id007
+      name: q
+      in: query
+      schema:
+        type: string
+        maxLength: 100
+      description: Text in the title or the name of the contact.
+    responses:
+      '200':
+        description: The board.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/deals.yaml#/Board
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '401': *id001
+      '403': *id002
+      '409': *id003
+      '429': *id004
+      '503': *id005
+stageDeals:
+  get:
+    operationId: listStageDeals
+    summary: More cards of a column
+    description: In their order. Permission deals.read.
+    tags:
+    - deals
+    parameters:
+    - name: stage
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - *id006
+    - *id007
+    - name: cursor
+      in: query
+      schema:
+        type: string
+    - name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+    responses:
+      '200':
+        description: A page of deals.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/deals.yaml#/DealPage
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '401': *id001
+      '403': *id002
+      '409': *id003
+      '429': *id004
+      '503': *id005
+deals:
+  post:
+    operationId: createDeal
+    summary: Create a deal
+    description: In the first stage of its pipeline, or the one sent (spec 0060 §4).
+      Permission deals.write. Requires X-CSRF-Token.
+    tags:
+    - deals
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/deals.yaml#/DealCreate
+    responses:
+      '201':
+        description: The deal.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/deals.yaml#/Deal
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '401': *id001
+      '403': *id002
+      '409': *id003
+      '429': *id004
+      '503': *id005
+deal:
+  get:
+    operationId: getDeal
+    summary: One deal
+    description: Permission deals.read.
+    tags:
+    - deals
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: The deal.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/deals.yaml#/Deal
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '401': *id001
+      '403': *id002
+      '409': *id003
+      '429': *id004
+      '503': *id005
+  put:
+    operationId: updateDeal
+    summary: Change a deal
+    description: At the version read (409 version_conflict). Permission deals.write.
+      Requires X-CSRF-Token.
+    tags:
+    - deals
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/deals.yaml#/DealUpdate
+    responses:
+      '200':
+        description: The deal.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/deals.yaml#/Deal
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '401': *id001
+      '403': *id002
+      '409': *id003
+      '429': *id004
+      '503': *id005
+  delete:
+    operationId: deleteDeal
+    summary: Delete a deal
+    description: With its history, at the version read. Permission deals.write. Requires
+      X-CSRF-Token.
+    tags:
+    - deals
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: version
+      in: query
+      required: true
+      schema:
+        type: integer
+    responses:
+      '204':
+        description: Deleted.
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '401': *id001
+      '403': *id002
+      '409': *id003
+      '429': *id004
+      '503': *id005
+dealMove:
+  post:
+    operationId: moveDeal
+    summary: Move a deal
+    description: To a stage of its pipeline, between two cards. To a won stage it
+      is won, to a lost one lost (lost_reason_required), back to an open one reopened.
+      Permission deals.write. Requires X-CSRF-Token.
+    tags:
+    - deals
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/deals.yaml#/DealMove
+    responses:
+      '200':
+        description: The deal.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/deals.yaml#/Deal
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '401': *id001
+      '403': *id002
+      '409': *id003
+      '429': *id004
+      '503': *id005
+dealEvents:
+  get:
+    operationId: listDealEvents
+    summary: History of a deal
+    description: Oldest first. Permission deals.read.
+    tags:
+    - deals
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: The history.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/deals.yaml#/DealEventList
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '401': *id001
+      '403': *id002
+      '409': *id003
+      '429': *id004
+      '503': *id005
+contactDeals:
+  get:
+    operationId: listContactDeals
+    summary: Deals of a contact
+    description: Open first, with those of the contacts merged into it. Permission
+      deals.read.
+    tags:
+    - deals
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: The deals.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/deals.yaml#/DealList
+      '401': *id001
+      '403': *id002
+      '409': *id003
+      '429': *id004
+      '503': *id005
+conversationDeals:
+  get:
+    operationId: listConversationDeals
+    summary: Deals of a conversation
+    description: Open first. Permission deals.read.
+    tags:
+    - deals
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: The deals.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/deals.yaml#/DealList
+      '401': *id001
+      '403': *id002
+      '409': *id003
+      '429': *id004
+      '503': *id005

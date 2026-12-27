@@ -757,6 +757,7 @@ export const GrantablePermission = {
   knowledgemanage: 'knowledge.manage',
   campaignsread: 'campaigns.read',
   campaignsmanage: 'campaigns.manage',
+  dealsmanage: 'deals.manage',
 } as const;
 
 export interface CustomRole {
@@ -5883,6 +5884,257 @@ export interface MarketingSettings {
   version: number;
 }
 
+/**
+ * open is a step of the sale; won and lost close it (spec 0060 §5).
+ */
+export type StageKind = typeof StageKind[keyof typeof StageKind];
+
+
+export const StageKind = {
+  open: 'open',
+  won: 'won',
+  lost: 'lost',
+} as const;
+
+export interface Stage {
+  id: string;
+  name: string;
+  kind: StageKind;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  probability: number;
+  position: number;
+}
+
+export interface Pipeline {
+  id: string;
+  name: string;
+  /** ISO 4217, the currency of every deal of the pipeline. */
+  currency: string;
+  is_default: boolean;
+  archived: boolean;
+  version: number;
+  stages: Stage[];
+}
+
+export interface PipelineList {
+  items: Pipeline[];
+}
+
+export interface StageNew {
+  /**
+     * @minLength 1
+     * @maxLength 60
+     */
+  name: string;
+  kind: StageKind;
+  /**
+     * Of an open stage. Won is 100 and lost 0 whatever is sent.
+     * @minimum 0
+     * @maximum 100
+     */
+  probability?: number;
+}
+
+export interface PipelineCreate {
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  name: string;
+  /** @pattern ^[A-Z]{3}$ */
+  currency: string;
+  /**
+     * Without stages the pipeline takes the default ones.
+     * @maxItems 20
+     */
+  stages?: StageNew[];
+}
+
+export interface PipelineUpdate {
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  name: string;
+  /** @pattern ^[A-Z]{3}$ */
+  currency: string;
+  archived: boolean;
+  version: number;
+}
+
+export interface StageInput {
+  /** An existing stage keeps its id; without one the stage is new. */
+  id?: string;
+  /**
+     * @minLength 1
+     * @maxLength 60
+     */
+  name: string;
+  kind: StageKind;
+  /**
+     * Of an open stage. Won is 100 and lost 0 whatever is sent.
+     * @minimum 0
+     * @maximum 100
+     */
+  probability?: number;
+}
+
+export interface StagesUpdate {
+  /**
+     * @minItems 2
+     * @maxItems 20
+     */
+  stages: StageInput[];
+  /** The version of the pipeline read. */
+  version: number;
+}
+
+export interface Deal {
+  id: string;
+  pipeline_id: string;
+  stage_id: string;
+  title: string;
+  contact_id: string;
+  contact_name: string;
+  /** @nullable */
+  conversation_id: string | null;
+  /** @nullable */
+  owner_id: string | null;
+  owner_name: string;
+  amount_cents: number;
+  /** @nullable */
+  expected_close_on: string | null;
+  notes: string;
+  status: StageKind;
+  /** @nullable */
+  lost_reason: string | null;
+  /** @nullable */
+  closed_at: string | null;
+  version: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BoardColumn {
+  stage: Stage;
+  count: number;
+  amount_cents: number;
+  /** The amount times the probability of the stage. */
+  weighted_cents: number;
+  deals: Deal[];
+  /** The column has more cards; read them with the stage's deals. */
+  more: boolean;
+}
+
+export interface Board {
+  pipeline: Pipeline;
+  columns: BoardColumn[];
+}
+
+export interface DealPage {
+  items: Deal[];
+  /** @nullable */
+  next_cursor: string | null;
+}
+
+export interface DealCreate {
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  title: string;
+  /** Without it, the default pipeline. */
+  pipeline_id?: string;
+  /** Without it, the first stage. A lost stage needs a move with its reason. */
+  stage_id?: string;
+  /** Required unless conversation_id is sent; then it must be the conversation's contact. */
+  contact_id?: string;
+  conversation_id?: string;
+  /**
+     * A member of the company. Left out or null, the creator.
+     * @nullable
+     */
+  owner_id?: string | null;
+  /**
+     * @minimum 0
+     * @maximum 10000000000000
+     */
+  amount_cents?: number;
+  /** @nullable */
+  expected_close_on?: string | null;
+  /** @maxLength 5000 */
+  notes?: string;
+}
+
+export interface DealUpdate {
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  title: string;
+  /**
+     * @minimum 0
+     * @maximum 10000000000000
+     */
+  amount_cents: number;
+  /** @nullable */
+  expected_close_on: string | null;
+  /** @maxLength 5000 */
+  notes: string;
+  /** @nullable */
+  owner_id: string | null;
+  version: number;
+}
+
+export interface DealMove {
+  stage_id: string;
+  /** The card that ends up above it in the column. */
+  before_id?: string;
+  /** The card that ends up below it in the column. */
+  after_id?: string;
+  /**
+     * Required to move to a lost stage (lost_reason_required).
+     * @maxLength 200
+     */
+  lost_reason?: string;
+  version: number;
+}
+
+export type DealEventKind = typeof DealEventKind[keyof typeof DealEventKind];
+
+
+export const DealEventKind = {
+  created: 'created',
+  moved: 'moved',
+  won: 'won',
+  lost: 'lost',
+  reopened: 'reopened',
+} as const;
+
+export interface DealEvent {
+  id: string;
+  kind: DealEventKind;
+  /** @nullable */
+  from_stage: string | null;
+  /** @nullable */
+  to_stage: string | null;
+  /** @nullable */
+  actor_id: string | null;
+  actor_name: string;
+  at: string;
+}
+
+export interface DealEventList {
+  items: DealEvent[];
+}
+
+export interface DealList {
+  items: Deal[];
+}
+
 export type InboxCsatTagRule = typeof InboxCsatTagRule[keyof typeof InboxCsatTagRule];
 
 
@@ -6698,6 +6950,41 @@ export const ListCampaignRecipientsState = {
   read: 'read',
   replied: 'replied',
 } as const;
+
+export type ListPipelinesParams = {
+  /** Include archived pipelines. */
+  archived?: boolean;
+};
+
+export type GetPipelineBoardParams = {
+  /** Only the deals the asker owns. */
+  mine?: boolean;
+  /**
+   * Text in the title or the name of the contact.
+   * @maxLength 100
+   */
+  q?: string;
+};
+
+export type ListStageDealsParams = {
+  /** Only the deals the asker owns. */
+  mine?: boolean;
+  /**
+   * Text in the title or the name of the contact.
+   * @maxLength 100
+   */
+  q?: string;
+  cursor?: string;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+};
+
+export type DeleteDealParams = {
+  version: number;
+};
 
 export type GetReportsCsatParams = {
   from: string;

@@ -28,7 +28,9 @@ import {
   GaugeIcon,
   HouseIcon,
   InboxIcon,
+  KanbanIcon,
   KeyRoundIcon,
+  ListOrderedIcon,
   type LucideIcon,
   MailXIcon,
   MegaphoneIcon,
@@ -85,6 +87,8 @@ const ICONS: Record<NavKey, LucideIcon> = {
   reports: BarChart3Icon,
   myMetrics: GaugeIcon,
   campaigns: MegaphoneIcon,
+  pipeline: KanbanIcon,
+  pipelines: ListOrderedIcon,
   consent: MailXIcon,
   settings: Settings2Icon,
   general: Building2Icon,
@@ -212,6 +216,9 @@ function AppSidebar() {
         canReadReports: hasPermission(tenant, 'reports.read'),
         canReadCampaigns: hasPermission(tenant, 'campaigns.read'),
         canManageCampaigns: hasPermission(tenant, 'campaigns.manage'),
+        // Every built-in role reads deals; a custom role says it in its permissions.
+        canReadDeals: tenant.permissions ? hasPermission(tenant, 'deals.read') : true,
+        canManageDeals: hasPermission(tenant, 'deals.manage'),
       }
     : null;
   return (

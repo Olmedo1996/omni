@@ -58,6 +58,7 @@ export const roles = {
     'knowledge.manage': 'Escribir en la base de conocimiento',
     'campaigns.read': 'Ver las campañas y sus informes',
     'campaigns.manage': 'Crear, programar y cancelar campañas',
+    'deals.manage': 'Crear y cambiar embudos de ventas y sus etapas',
   },
   scopes: {
     all: 'Todas las de sus bandejas',
