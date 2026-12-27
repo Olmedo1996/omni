@@ -10,6 +10,7 @@ const contact = (over: Partial<Contact> = {}): Contact => ({
   phone: null,
   blocked: false,
   deleted: false,
+  marketingConsent: 'unknown',
   createdAt: new Date(0),
   blockedAt: null,
   blockedBy: null,

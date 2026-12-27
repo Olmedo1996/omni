@@ -7,6 +7,7 @@ import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AttributesSection } from '@/modules/attributes';
+import { ConsentSection } from '@/modules/campaigns';
 import { useCurrentUser } from '@/modules/identity';
 import { loadLazyTexts } from '@/shared/i18n/lazy-texts';
 import { useTranslateMessage } from '@/shared/i18n/message';
@@ -230,6 +231,15 @@ export function ContactPage() {
             onSaved={() => void queryClient.invalidateQueries({ queryKey: [...CONTACTS_KEY, 'detail', c.id] })}
           />
         </div>
+      ) : null}
+
+      {!c.erased ? (
+        <ConsentSection
+          contactId={c.id}
+          consent={c.marketingConsent}
+          canEdit={editable}
+          onChanged={() => void queryClient.invalidateQueries({ queryKey: [...CONTACTS_KEY, 'detail', c.id] })}
+        />
       ) : null}
 
       {!c.erased ? (

@@ -39,6 +39,8 @@ export interface Contact extends ContactSummary {
   mergedAt: Date | null;
   /** Its custom attribute values (spec 0038): key → number, boolean or string. */
   customAttributes: Record<string, unknown>;
+  /** Whether it agreed to receive campaigns (spec 0059). */
+  marketingConsent: 'unknown' | 'granted' | 'revoked';
 }
 
 export interface ContactPage {

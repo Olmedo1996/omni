@@ -138,3 +138,12 @@ Recomendaciones aprobadas por la propia sesión bajo la regla de Diego del 2026-
 
 ## 15. Preguntas abiertas
 Ninguna.
+
+### Notas de la implementación (parte 1)
+
+- La audiencia es siempre el filtro de contactos (JSON). `audience_view_id` queda en la base pero no en la API: la vista solo sirve para copiar su filtro en el asistente.
+- Sin realtime: la lista y el informe se leen de nuevo cada pocos segundos mientras la campaña está programada o enviando.
+- Un *tick* global cada minuto despierta las campañas cuya hora o siguiente lote llegó; programar «ahora» y seguir encolan el avance al momento. El último destinatario termina la campaña sin esperar al siguiente lote.
+- Un contacto con teléfono y sin identidad de WhatsApp recibe la plantilla en su número (se usa el teléfono sin el «+»).
+- El webhook `contact.consent_changed` queda para más adelante.
+- Variables desde atributos personalizados: el backend las acepta (`attr.<clave>`); el asistente ofrece por ahora nombre, primer nombre, correo, teléfono y texto fijo.

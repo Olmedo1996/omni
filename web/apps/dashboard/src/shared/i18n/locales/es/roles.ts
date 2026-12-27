@@ -56,6 +56,8 @@ export const roles = {
     'replies.manage': 'Crear y editar respuestas y macros compartidas',
     'reports.read': 'Ver los informes de toda la empresa',
     'knowledge.manage': 'Escribir en la base de conocimiento',
+    'campaigns.read': 'Ver las campañas y sus informes',
+    'campaigns.manage': 'Crear, programar y cancelar campañas',
   },
   scopes: {
     all: 'Todas las de sus bandejas',

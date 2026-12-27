@@ -9,6 +9,7 @@ import type { AssignmentsApiPort } from '@/modules/assignments/ports/assignments
 import type { AttributesApiPort } from '@/modules/attributes/ports/attributes-api-port';
 import type { AuditApiPort } from '@/modules/audit/ports/audit-api-port';
 import type { AutomationsApiPort } from '@/modules/automations/ports/automations-api-port';
+import type { CampaignsApiPort } from '@/modules/campaigns/ports/campaigns-api-port';
 import {
   type AddNote,
   type BlockContact,
@@ -215,6 +216,8 @@ export interface Container {
   apiKeys: ApiKeysApiPort;
   /** The company audit log (spec 0050): plain reads, admins only. */
   audit: AuditApiPort;
+  /** Campaigns, their report, opt-out words and the consent of contacts (spec 0059). */
+  campaigns: CampaignsApiPort;
   /** Outgoing webhooks of the company (spec 0043): plain calls. */
   outgoingWebhooks: OutgoingWebhooksApiPort;
   csat: CsatApiPort;
@@ -340,6 +343,7 @@ export interface ContainerPorts {
   appearanceApi: AppearanceApiPort;
   apiKeysApi: ApiKeysApiPort;
   auditApi: AuditApiPort;
+  campaignsApi: CampaignsApiPort;
   outgoingWebhooksApi: OutgoingWebhooksApiPort;
   csatApi: CsatApiPort;
   remindersApi: RemindersApiPort;
@@ -430,6 +434,11 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
       lazyPort(() =>
         import('@/modules/audit/adapters/http-audit-api-adapter').then((m) => new m.HttpAuditApiAdapter()),
       ),
+    campaignsApi:
+      overrides.campaignsApi ??
+      lazyPort(() =>
+        import('@/modules/campaigns/adapters/http-campaigns-api-adapter').then((m) => new m.HttpCampaignsApiAdapter()),
+      ),
     outgoingWebhooksApi:
       overrides.outgoingWebhooksApi ??
       lazyPort(() =>
@@ -518,6 +527,7 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
     appearance: ports.appearanceApi,
     apiKeys: ports.apiKeysApi,
     audit: ports.auditApi,
+    campaigns: ports.campaignsApi,
     outgoingWebhooks: ports.outgoingWebhooksApi,
     csat: ports.csatApi,
     reminders: ports.remindersApi,

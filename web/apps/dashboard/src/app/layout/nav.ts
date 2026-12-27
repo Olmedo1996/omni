@@ -10,6 +10,8 @@ export type NavTo =
   | '/search'
   | '/reports'
   | '/reports/me'
+  | '/campaigns'
+  | '/settings/consent'
   | '/settings/general'
   | '/settings/appearance'
   | '/settings/members'
@@ -38,6 +40,8 @@ export type NavKey =
   | 'reminders'
   | 'reports'
   | 'myMetrics'
+  | 'campaigns'
+  | 'consent'
   | 'settings'
   | 'general'
   | 'appearance'
@@ -78,12 +82,23 @@ export interface NavGroup {
   entries: NavEntry[];
 }
 
-export type Section = 'inbox' | 'search' | 'contacts' | 'reminders' | 'reports' | 'myMetrics' | 'settings';
+export type Section =
+  | 'inbox'
+  | 'search'
+  | 'contacts'
+  | 'reminders'
+  | 'reports'
+  | 'myMetrics'
+  | 'campaigns'
+  | 'settings';
 
 /** What the menu needs to know about the person in the active company; null without one. */
 export interface NavCompany {
   isAdmin: boolean;
   canReadReports: boolean;
+  /** campaigns.read and campaigns.manage (spec 0059). */
+  canReadCampaigns?: boolean;
+  canManageCampaigns?: boolean;
 }
 
 /** The section an address belongs to: it marks the rail and picks the column. */
@@ -92,6 +107,7 @@ export function sectionOf(pathname: string): Section {
   if (pathname.startsWith('/search')) return 'search';
   if (pathname.startsWith('/contacts')) return 'contacts';
   if (pathname.startsWith('/reminders')) return 'reminders';
+  if (pathname.startsWith('/campaigns')) return 'campaigns';
   if (pathname.startsWith('/reports/me')) return 'myMetrics';
   if (pathname.startsWith('/reports')) return 'reports';
   return 'inbox';
@@ -114,6 +130,8 @@ export function railEntries(company: NavCompany | null): (NavEntry & { section: 
     // The company's reports are for who may read them; everyone has their own (spec 0033 §3).
     ...(company.canReadReports ? [{ to: '/reports', key: 'reports', section: 'reports' } as const] : []),
     { to: '/reports/me', key: 'myMetrics', section: 'myMetrics' },
+    // Campaigns (spec 0059) for who may read them.
+    ...(company.canReadCampaigns ? [{ to: '/campaigns', key: 'campaigns', section: 'campaigns' } as const] : []),
     { to: '/settings/general', key: 'settings', section: 'settings' },
   ];
 }
@@ -146,7 +164,14 @@ export function settingsGroups(company: NavCompany | null): NavGroup[] {
         ...only({ to: '/settings/security/sign-in', key: 'signIn' }),
       ],
     },
-    { key: 'channels', entries: [{ to: '/settings/inboxes', key: 'inboxes' }] },
+    {
+      key: 'channels',
+      entries: [
+        { to: '/settings/inboxes', key: 'inboxes' },
+        // The opt-out words of campaigns (spec 0059), for who manages them.
+        ...(company.canManageCampaigns ? [{ to: '/settings/consent', key: 'consent' } as const] : []),
+      ],
+    },
     {
       key: 'conversations',
       entries: [

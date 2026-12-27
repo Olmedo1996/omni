@@ -30,6 +30,8 @@ export const common = {
     search: 'Buscar',
     reports: 'Informes',
     myMetrics: 'Mis métricas',
+    campaigns: 'Campañas',
+    consent: 'Bajas y altas',
     reminders: 'Recordatorios',
     signIn: 'Inicio de sesión',
     contacts: 'Contactos',
