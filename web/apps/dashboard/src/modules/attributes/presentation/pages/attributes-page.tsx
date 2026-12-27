@@ -16,6 +16,7 @@ import { PageContainer, PageHeader } from '@omni/ui/components/page-header';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@omni/ui/components/sheet';
 import { Skeleton } from '@omni/ui/components/skeleton';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@omni/ui/components/table';
+import { Tab, TabList } from '@omni/ui/components/tabs';
 import { PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -66,23 +67,20 @@ export function AttributesPage() {
   return (
     <PageContainer>
       <PageHeader title={t('attributes.title')} description={t('attributes.description')} />
-      <div role="tablist" aria-label={t('attributes.title')} className="flex gap-1 border-b">
+      <TabList label={t('attributes.title')}>
         {MODELS.map((m) => (
-          <button
+          <Tab
             key={m}
-            type="button"
-            role="tab"
-            aria-selected={model === m}
-            onClick={() => {
+            selected={model === m}
+            onSelect={() => {
               setModel(m);
               setNotice('');
             }}
-            className="-mb-px border-transparent border-b-2 px-3 py-2 text-sm aria-selected:border-primary aria-selected:font-medium"
           >
             {t(`attributes.models.${m}`)}
-          </button>
+          </Tab>
         ))}
-      </div>
+      </TabList>
       <div className="flex justify-end">
         <Button type="button" onClick={() => open('new')}>
           <PlusIcon aria-hidden="true" />

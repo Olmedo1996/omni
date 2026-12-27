@@ -1,5 +1,6 @@
 import { Button } from '@omni/ui/components/button';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@omni/ui/components/table';
+import { Tab, TabList } from '@omni/ui/components/tabs';
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -58,20 +59,13 @@ export function UsageTab() {
         >
           <ChevronRightIcon aria-hidden="true" />
         </Button>
-        <div role="tablist" aria-label={t('ai.usage.by')} className="ml-auto flex gap-1 border-b">
+        <TabList label={t('ai.usage.by')} className="ml-auto">
           {USAGE_GROUPS.map((g) => (
-            <button
-              key={g}
-              type="button"
-              role="tab"
-              aria-selected={group === g}
-              onClick={() => setGroup(g)}
-              className="-mb-px border-transparent border-b-2 px-3 py-1.5 text-sm aria-selected:border-primary aria-selected:font-medium"
-            >
+            <Tab key={g} selected={group === g} onSelect={() => setGroup(g)}>
               {t(`ai.usage.groups.${g}`)}
-            </button>
+            </Tab>
           ))}
-        </div>
+        </TabList>
       </div>
       {usage.isPending ? (
         <Loading />

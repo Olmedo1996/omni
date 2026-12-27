@@ -3,6 +3,7 @@ import { Input } from '@omni/ui/components/input';
 import { PageContainer } from '@omni/ui/components/page-header';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@omni/ui/components/select';
 import { Skeleton } from '@omni/ui/components/skeleton';
+import { Tab, TabList } from '@omni/ui/components/tabs';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { SearchIcon, XIcon } from 'lucide-react';
 import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
@@ -104,7 +105,7 @@ export function SearchPage() {
 
   return (
     <PageContainer>
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
+      <div className="flex w-full flex-col gap-4">
         <h1 className="font-semibold text-xl">{t('search.title')}</h1>
         <div className="relative">
           <SearchIcon aria-hidden className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -159,22 +160,13 @@ export function SearchPage() {
           )}
         </div>
 
-        <div role="tablist" aria-label={t('search.title')} className="flex gap-1 overflow-x-auto border-b">
+        <TabList label={t('search.title')}>
           {KINDS.map((k) => (
-            <button
-              key={k}
-              type="button"
-              role="tab"
-              aria-selected={tab === k}
-              onClick={() => setParams({ tab: k === 'all' ? undefined : k })}
-              className={`shrink-0 border-b-2 px-3 py-2 text-sm ${
-                tab === k ? 'border-primary font-medium' : 'border-transparent text-muted-foreground'
-              }`}
-            >
+            <Tab key={k} selected={tab === k} onSelect={() => setParams({ tab: k === 'all' ? undefined : k })}>
               {t(`search.tabs.${k}`)}
-            </button>
+            </Tab>
           ))}
-        </div>
+        </TabList>
 
         {(tab === 'messages' || tab === 'conversations') && (
           <FiltersRow

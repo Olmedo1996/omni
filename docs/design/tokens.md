@@ -58,7 +58,8 @@ Los tamaños se declaran en `rem` para respetar el zoom y el tamaño de letra de
 | Zona | Ancho |
 |---|---|
 | Menú lateral | riel de iconos de 48 px y columna de la sección de 240 px; plegado, solo el riel (spec 0057) |
-| Páginas de ajustes | hasta 1280 px, alineadas a la izquierda (spec 0057) |
+| Páginas | todo el ancho del área principal, como libredesk (spec 0057); los formularios largos de un paso tras otro, hasta 896 px |
+| Pestañas | estilo shadcn: fondo gris suave y la pestaña elegida en blanco con sombra (`TabList` y `Tab` de `@omni/ui`) |
 | Lista | 340 px (400 px desde 1536 px de ventana) |
 | Conversación | resto |
 | Panel de contacto | 320 px, plegable |

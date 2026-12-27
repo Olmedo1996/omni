@@ -1,6 +1,7 @@
 import { Button } from '@omni/ui/components/button';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@omni/ui/components/sheet';
 import { Skeleton } from '@omni/ui/components/skeleton';
+import { Tab as TabButton, TabList } from '@omni/ui/components/tabs';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { SettingsIcon } from 'lucide-react';
 import { useState } from 'react';
@@ -112,20 +113,13 @@ export function NotificationCenter({ open, onOpenChange }: { open: boolean; onOp
           <SheetDescription>{t('notifications.center.description')}</SheetDescription>
         </SheetHeader>
         <div className="flex items-center gap-1 border-b px-2 py-1.5">
-          <div role="tablist" aria-label={t('notifications.center.title')} className="flex gap-1">
+          <TabList label={t('notifications.center.title')}>
             {tabs.map(({ id, label }) => (
-              <Button
-                key={id}
-                role="tab"
-                aria-selected={tab === id}
-                variant={tab === id ? 'secondary' : 'ghost'}
-                size="sm"
-                onClick={() => setTab(id)}
-              >
+              <TabButton key={id} selected={tab === id} onSelect={() => setTab(id)}>
                 {label}
-              </Button>
+              </TabButton>
             ))}
-          </div>
+          </TabList>
           <Button
             variant="ghost"
             size="sm"

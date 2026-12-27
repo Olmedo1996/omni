@@ -9,6 +9,7 @@ import { PageContainer, PageHeader } from '@omni/ui/components/page-header';
 import { SelectField } from '@omni/ui/components/select-field';
 import { Skeleton } from '@omni/ui/components/skeleton';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@omni/ui/components/table';
+import { Tab, TabList } from '@omni/ui/components/tabs';
 import { TextField } from '@omni/ui/components/text-field';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
@@ -93,36 +94,29 @@ function CreateKeyForm({ onCreated, onCancel }: { onCreated: (secret: string) =>
 }
 
 const TABS = ['keys', 'webhooks'] as const;
-type Tab = (typeof TABS)[number];
+type TabKey = (typeof TABS)[number];
 
 /** /settings/integrations (spec 0043 §9): the company's API keys and webhooks, for admins. */
 export function IntegrationsPage() {
   const { t } = useTranslation();
   useDocumentTitle('apikeys.title');
   const search = useSearch({ strict: false }) as { tab?: string };
-  const tab: Tab = search.tab === 'webhooks' ? 'webhooks' : 'keys';
+  const tab: TabKey = search.tab === 'webhooks' ? 'webhooks' : 'keys';
   const navigate = useNavigate();
   return (
     <PageContainer>
       <PageHeader title={t('apikeys.title')} description={t('apikeys.description')} />
-      <div role="tablist" aria-label={t('apikeys.title')} className="flex gap-1 border-b">
+      <TabList label={t('apikeys.title')}>
         {TABS.map((k) => (
-          <button
+          <Tab
             key={k}
-            type="button"
-            role="tab"
-            aria-selected={tab === k}
-            className={
-              tab === k
-                ? '-mb-px border-primary border-b-2 px-3 py-2 font-medium text-sm'
-                : 'px-3 py-2 text-muted-foreground text-sm hover:text-foreground'
-            }
-            onClick={() => void navigate({ to: '/settings/integrations', search: { tab: k }, replace: true })}
+            selected={tab === k}
+            onSelect={() => void navigate({ to: '/settings/integrations', search: { tab: k }, replace: true })}
           >
             {t(`apikeys.tabs.${k}`)}
-          </button>
+          </Tab>
         ))}
-      </div>
+      </TabList>
       {tab === 'keys' ? <ApiKeysTab /> : <WebhooksTab />}
     </PageContainer>
   );

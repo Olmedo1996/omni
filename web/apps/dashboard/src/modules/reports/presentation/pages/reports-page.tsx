@@ -1,4 +1,5 @@
 import { Button } from '@omni/ui/components/button';
+import { Tab as TabButton, TabList } from '@omni/ui/components/tabs';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { DownloadIcon } from 'lucide-react';
 import { useMemo } from 'react';
@@ -94,7 +95,7 @@ export function ReportsPage() {
   const updatedAt = summary.data?.updatedAt ?? null;
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 p-4">
+    <div className="flex w-full flex-col gap-4 p-4 sm:p-6">
       <header className="flex flex-wrap items-end justify-between gap-2">
         <div className="flex flex-col gap-1">
           <h1 className="font-semibold text-xl">{t('reports.title')}</h1>
@@ -109,20 +110,13 @@ export function ReportsPage() {
         </Link>
       </header>
 
-      <div role="tablist" aria-label={t('reports.title')} className="flex gap-1 border-b">
+      <TabList label={t('reports.title')}>
         {TABS.map((k) => (
-          <button
-            key={k}
-            type="button"
-            role="tab"
-            aria-selected={tab === k}
-            onClick={() => set({ tab: k === 'summary' ? undefined : k })}
-            className="-mb-px border-transparent border-b-2 px-3 py-2 text-sm aria-selected:border-primary aria-selected:font-medium"
-          >
+          <TabButton key={k} selected={tab === k} onSelect={() => set({ tab: k === 'summary' ? undefined : k })}>
             {t(`reports.tabs.${k}`)}
-          </button>
+          </TabButton>
         ))}
-      </div>
+      </TabList>
 
       <div className="flex flex-wrap items-end gap-3">
         <FilterSelect

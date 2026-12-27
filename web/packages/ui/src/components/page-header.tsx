@@ -21,11 +21,10 @@ export function PageHeader({ title, description, actions }: PageHeaderProps) {
 }
 
 /**
- * The column of a settings page inside the shell. Spec 0057: it uses the width, up to 1280 px,
- * left aligned, where it was 672 px in the middle. A page that is one long form, like a wizard,
- * keeps a narrower column (`form`).
+ * The column of a page inside the shell. Spec 0057: it takes the whole width of the main area,
+ * as libredesk does. A page that is one long form, like a wizard, keeps a narrower column (`form`).
  */
 export function PageContainer({ children, size = 'wide' }: { children: React.ReactNode; size?: 'wide' | 'form' }) {
-  const width = size === 'form' ? 'max-w-3xl' : 'max-w-7xl';
-  return <div className={`flex w-full ${width} flex-col gap-4 p-4 md:p-6`}>{children}</div>;
+  const width = size === 'form' ? 'max-w-4xl' : '';
+  return <div className={`flex w-full ${width} flex-col gap-4 p-4 sm:p-6`}>{children}</div>;
 }
