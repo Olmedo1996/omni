@@ -115,6 +115,12 @@ func fromActions(in []AutomationAction) []domain.Action {
 			Type: domain.ActionType(a.Type), Body: deref(a.Body), Tags: deref(a.Tags), Priority: string(deref(a.Priority)),
 			TeamID: a.TeamId, UserID: a.UserId, Hours: deref(a.Hours), Until: string(deref(a.Until)), PolicyID: a.PolicyId,
 		}
+		if o := a.Options; o != nil {
+			out[i].Options = &domain.Options{ListButton: deref(o.ListButton), Items: make([]domain.Option, len(o.Items))}
+			for j, it := range o.Items {
+				out[i].Options.Items[j] = domain.Option{Title: it.Title, Description: deref(it.Description)}
+			}
+		}
 	}
 	return out
 }
@@ -176,6 +182,21 @@ func toActions(in []domain.Action) []AutomationAction {
 		if a.Until != "" {
 			u := AutomationActionUntil(a.Until)
 			o.Until = &u
+		}
+		if a.Options != nil {
+			opts := OptionsToSend{Items: make([]OptionToSend, len(a.Options.Items))}
+			if a.Options.ListButton != "" {
+				b := a.Options.ListButton
+				opts.ListButton = &b
+			}
+			for j, it := range a.Options.Items {
+				opts.Items[j] = OptionToSend{Title: it.Title}
+				if it.Description != "" {
+					d := it.Description
+					opts.Items[j].Description = &d
+				}
+			}
+			o.Options = &opts
 		}
 		out[i] = o
 	}

@@ -2,8 +2,8 @@
 -- ever read for its owner: the use cases pass the person of the request as @user_id.
 
 -- name: InsertReply :one
-INSERT INTO canned_replies (id, tenant_id, owner_user_id, shortcut, title, body, created_by, updated_by, created_at, updated_at)
-VALUES (@id, @tenant_id, sqlc.narg(owner_user_id)::uuid, @shortcut, @title, @body, @user_id, @user_id, @now, @now)
+INSERT INTO canned_replies (id, tenant_id, owner_user_id, shortcut, title, body, options, created_by, updated_by, created_at, updated_at)
+VALUES (@id, @tenant_id, sqlc.narg(owner_user_id)::uuid, @shortcut, @title, @body, sqlc.narg(options)::jsonb, @user_id, @user_id, @now, @now)
 RETURNING *;
 
 -- name: GetReply :one
@@ -28,7 +28,7 @@ LIMIT @lim;
 -- name: UpdateReply :one
 -- Only at the version the person read; no row means not found or another version.
 UPDATE canned_replies
-SET shortcut = @shortcut, title = @title, body = @body, version = version + 1, updated_by = @user_id, updated_at = @now
+SET shortcut = @shortcut, title = @title, body = @body, options = sqlc.narg(options)::jsonb, version = version + 1, updated_by = @user_id, updated_at = @now
 WHERE tenant_id = @tenant_id AND id = @id AND version = @version
 RETURNING *;
 

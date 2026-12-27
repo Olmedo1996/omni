@@ -21,6 +21,12 @@ CannedReply:
     body:
       type: string
       maxLength: 4096
+    options:
+      allOf:
+        - $ref: "./conversations.yaml#/OptionsToSend"
+      nullable: true
+      x-omitempty: true
+      description: Spec 0062. The reply is a message with options; the composer sends them with the text (at most 1024 characters).
     version:
       type: integer
       format: int32
@@ -53,9 +59,11 @@ CreateReplyRequest:
       type: string
       minLength: 1
       maxLength: 4096
+    options:
+      $ref: "./conversations.yaml#/OptionsToSend"
 UpdateReplyRequest:
   type: object
-  description: Replaces the shortcut, the title and the body at the version the person read.
+  description: Replaces the shortcut, the title, the body and the options (none when left out) at the version the person read.
   required: [version, shortcut, title, body]
   properties:
     version:
@@ -73,6 +81,8 @@ UpdateReplyRequest:
       type: string
       minLength: 1
       maxLength: 4096
+    options:
+      $ref: "./conversations.yaml#/OptionsToSend"
 MacroActionType:
   type: string
   enum: [send_message, add_note, add_tags, remove_tags, set_priority, set_team, assign, resolve]

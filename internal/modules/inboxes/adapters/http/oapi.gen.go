@@ -655,6 +655,9 @@ type ProviderCapabilities struct {
 	// MaxTextLength Most characters of a text message; 0 means only the general limit.
 	MaxTextLength int `json:"max_text_length"`
 
+	// Options Spec 0062. The contact sees the options of a message as buttons; without, they go as a numbered list in the text.
+	Options *bool `json:"options,omitempty"`
+
 	// ReplyWindowHours Hours after the contact's last message during which free text can be sent; 0 means no window.
 	ReplyWindowHours int `json:"reply_window_hours"`
 

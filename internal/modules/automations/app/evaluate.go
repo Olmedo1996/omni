@@ -170,6 +170,7 @@ func (s *Service) facts(ctx context.Context, cf ConversationFacts, r domain.Rule
 	f := domain.Facts{
 		InboxID: cf.InboxID, Status: cf.Status, Priority: cf.Priority, Tags: cf.Tags, AssigneeID: cf.AssigneeID,
 		TeamID: cf.TeamID, HasMessage: cf.HasMessage, MessageText: cf.MessageText, MessageHasFiles: cf.MessageHasFiles,
+		ChosenOption:    cf.ChosenOption,
 		FirstForContact: cf.FirstForContact,
 	}
 	var err error
@@ -217,6 +218,7 @@ func (s *Service) act(ctx context.Context, t Trigger, r domain.Rule, cf Conversa
 			}
 			st.Body = s.d.Texts.Render(a.Body, *vals)
 			st.ClientMessageID = clientID(r.ID, t.EventID, i)
+			st.Options = a.Options
 		case domain.ActionAddTags, domain.ActionRemoveTags:
 			st.Tags = a.Tags
 		case domain.ActionSetPriority:

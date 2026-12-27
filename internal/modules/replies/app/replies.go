@@ -41,7 +41,7 @@ func (s *Service) ListReplies(ctx context.Context, f ListFilter) ([]domain.Reply
 // CreateReply adds a canned reply: a personal one (replies.write_own) or a shared one
 // (replies.manage). The company row lock makes the limits exact; the unique indexes decide
 // the shortcut.
-func (s *Service) CreateReply(ctx context.Context, scope domain.Scope, shortcut, title, body string) (domain.Reply, error) {
+func (s *Service) CreateReply(ctx context.Context, scope domain.Scope, shortcut, title, body string, options *domain.Options) (domain.Reply, error) {
 	a, err := s.d.Auth.Authorize(ctx, PermWriteOwn)
 	if err != nil {
 		return domain.Reply{}, err
@@ -50,7 +50,7 @@ func (s *Service) CreateReply(ctx context.Context, scope domain.Scope, shortcut,
 	if err != nil {
 		return domain.Reply{}, err
 	}
-	f, err := domain.NewReplyFields(shortcut, title, body)
+	f, err := domain.NewReplyFields(shortcut, title, body, options)
 	if err != nil {
 		return domain.Reply{}, err
 	}
@@ -77,12 +77,12 @@ func (s *Service) CreateReply(ctx context.Context, scope domain.Scope, shortcut,
 }
 
 // UpdateReply changes a canned reply at the version the person read.
-func (s *Service) UpdateReply(ctx context.Context, id uuid.UUID, version int32, shortcut, title, body string) (domain.Reply, error) {
+func (s *Service) UpdateReply(ctx context.Context, id uuid.UUID, version int32, shortcut, title, body string, options *domain.Options) (domain.Reply, error) {
 	a, err := s.d.Auth.Authorize(ctx, PermWriteOwn)
 	if err != nil {
 		return domain.Reply{}, err
 	}
-	f, err := domain.NewReplyFields(shortcut, title, body)
+	f, err := domain.NewReplyFields(shortcut, title, body, options)
 	if err != nil {
 		return domain.Reply{}, err
 	}

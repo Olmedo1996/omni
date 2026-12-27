@@ -78,9 +78,16 @@ func (d metaDeliverer) Deliver(ctx context.Context, r conversations.DeliveryRequ
 		Metadata: conversations.EchoPrefix + r.MessageID.String(), HumanAgent: r.HumanAgent}
 	r, _ = converted(ctx, d.channel, r, richtext.Plain)
 	var id string
-	if len(r.Files) > 0 && d.files != nil {
+	switch {
+	case len(r.Files) > 0 && d.files != nil:
 		id, err = deliverFiles(ctx, d.files, r, metaFiles{sender: sender, to: r.ContactRef})
-	} else {
+	case r.Options != nil:
+		replies := make([]meta.QuickReply, len(r.Options.Items))
+		for i, o := range r.Options.Items {
+			replies[i] = meta.QuickReply{Payload: o.Payload, Title: o.Title}
+		}
+		id, err = sender.SendQuickReplies(ctx, r.ContactRef, r.Body, replies)
+	default:
 		id, err = sender.SendText(ctx, r.ContactRef, r.Body)
 	}
 	if err == nil {
@@ -95,6 +102,8 @@ func (d metaDeliverer) Deliver(ctx context.Context, r conversations.DeliveryRequ
 		return "", &conversations.PermanentError{Code: "invalid_text"}
 	case errors.Is(err, meta.ErrBadMedia):
 		return "", &conversations.PermanentError{Code: "invalid_media"}
+	case errors.Is(err, meta.ErrBadQuickReplies):
+		return "", &conversations.PermanentError{Code: "invalid_options"}
 	}
 	e, ok := meta.AsError(err)
 	if !ok {

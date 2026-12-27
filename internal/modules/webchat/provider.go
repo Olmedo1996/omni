@@ -48,7 +48,7 @@ func (Provider) Key() string { return Key }
 // (reactions live in omni: nothing to send).
 func (Provider) Capabilities() integrations.Capabilities {
 	return integrations.Capabilities{MaxTextLength: domain.MaxText, Typing: true, Reactions: true, ReactionsLocal: true, Quote: true,
-		Edit: true, Delete: true, ChangesLocal: true}
+		Edit: true, Delete: true, ChangesLocal: true, Options: true}
 }
 
 // Fields implements integrations.Provider. The identity secrets are generated, never typed;

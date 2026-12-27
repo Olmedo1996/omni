@@ -238,6 +238,9 @@ type CannedReply struct {
 	Body string             `json:"body"`
 	Id   openapi_types.UUID `json:"id"`
 
+	// Options Spec 0062. The reply is a message with options; the composer sends them with the text (at most 1024 characters).
+	Options *OptionsToSend `json:"options,omitempty"`
+
 	// Scope shared is seen by the whole company; personal only by its owner, nobody else (spec 0024 §3).
 	Scope     Scope     `json:"scope"`
 	Shortcut  string    `json:"shortcut"`
@@ -263,6 +266,9 @@ type CreateMacroRequest struct {
 // CreateReplyRequest defines model for CreateReplyRequest.
 type CreateReplyRequest struct {
 	Body string `json:"body"`
+
+	// Options Spec 0062. Makes a message with options: only with kind message and a body of 1 to 1024 characters, without attachment_ids, reply_to_message_id, template or email (422 options_not_allowed or options_with_files). Each channel shows them its way (WhatsApp buttons up to 3 without descriptions, a list otherwise; quick replies; a keyboard; the widget's buttons); a channel without buttons gets the text with the numbered options.
+	Options *OptionsToSend `json:"options,omitempty"`
 
 	// Scope shared is seen by the whole company; personal only by its owner, nobody else (spec 0024 §3).
 	Scope    Scope  `json:"scope"`
@@ -369,6 +375,22 @@ type MacroPreviewAction struct {
 // MacroProblemReason Why an action cannot be applied to this conversation (spec 0024 §4).
 type MacroProblemReason string
 
+// OptionToSend defines model for OptionToSend.
+type OptionToSend struct {
+	Description *string `json:"description,omitempty"`
+
+	// Title Unique in the message regardless of case and accents.
+	Title string `json:"title"`
+}
+
+// OptionsToSend Spec 0062. Makes a message with options: only with kind message and a body of 1 to 1024 characters, without attachment_ids, reply_to_message_id, template or email (422 options_not_allowed or options_with_files). Each channel shows them its way (WhatsApp buttons up to 3 without descriptions, a list otherwise; quick replies; a keyboard; the widget's buttons); a channel without buttons gets the text with the numbered options.
+type OptionsToSend struct {
+	Items []OptionToSend `json:"items"`
+
+	// ListButton The button that opens a WhatsApp list; "Ver opciones" when left out.
+	ListButton *string `json:"list_button,omitempty"`
+}
+
 // Problem RFC 9457 problem details. Every API error uses it. Clients translate by `code`, never
 // by `title` or `detail`. Generic codes: bad_request (400), validation_failed (422),
 // unauthorized (401), forbidden (403), not_found (404, also when the resource belongs
@@ -431,12 +453,15 @@ type UpdateMacroRequest struct {
 	Version int32         `json:"version"`
 }
 
-// UpdateReplyRequest Replaces the shortcut, the title and the body at the version the person read.
+// UpdateReplyRequest Replaces the shortcut, the title, the body and the options (none when left out) at the version the person read.
 type UpdateReplyRequest struct {
-	Body     string `json:"body"`
-	Shortcut string `json:"shortcut"`
-	Title    string `json:"title"`
-	Version  int32  `json:"version"`
+	Body string `json:"body"`
+
+	// Options Spec 0062. Makes a message with options: only with kind message and a body of 1 to 1024 characters, without attachment_ids, reply_to_message_id, template or email (422 options_not_allowed or options_with_files). Each channel shows them its way (WhatsApp buttons up to 3 without descriptions, a list otherwise; quick replies; a keyboard; the widget's buttons); a channel without buttons gets the text with the numbered options.
+	Options  *OptionsToSend `json:"options,omitempty"`
+	Shortcut string         `json:"shortcut"`
+	Title    string         `json:"title"`
+	Version  int32          `json:"version"`
 }
 
 // ActiveTenantChanged RFC 9457 problem details. Every API error uses it. Clients translate by `code`, never

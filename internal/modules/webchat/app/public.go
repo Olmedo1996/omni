@@ -230,6 +230,9 @@ type SendInput struct {
 	Files []uuid.UUID
 	// ReplyTo is the message of the conversation the visitor quotes (spec 0055).
 	ReplyTo *uuid.UUID
+	// Option is the option of a message with options the visitor tapped (spec 0062); Body
+	// is then its title.
+	Option *OptionPick
 }
 
 // Sent is the answer to a message. Ignored: the contact is blocked and the message was
@@ -279,7 +282,7 @@ func (s *Service) Send(ctx context.Context, c Caller, in SendInput) (Sent, error
 		m, conv, created, err := s.d.Conversations.Record(ctx, Incoming{
 			Inbox: sc.inbox.ID, Contact: contact.ID, Connection: sc.widget.ConnectionID, Visitor: sc.visitor.ID,
 			ProviderID: domain.ProviderMessageID(sc.visitor.ID, in.ClientMessageID), Body: body, Files: in.Files,
-			ReplyTo: in.ReplyTo,
+			ReplyTo: in.ReplyTo, Option: in.Option,
 		})
 		if err != nil {
 			return err

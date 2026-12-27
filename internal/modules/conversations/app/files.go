@@ -160,6 +160,9 @@ func (s *Service) withFiles(ctx context.Context, tenant uuid.UUID, list []domain
 	if err := s.withComments(ctx, list); err != nil {
 		return err
 	}
+	if err := s.withOptions(ctx, list); err != nil {
+		return err
+	}
 	if err := s.withReactions(ctx, list); err != nil {
 		return err
 	}

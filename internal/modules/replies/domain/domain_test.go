@@ -38,16 +38,16 @@ func TestCheckVariables(t *testing.T) {
 }
 
 func TestNewReplyFields(t *testing.T) {
-	f, err := domain.NewReplyFields("  Horario ", " Horario ", "Abrimos a las 9 {{contact.first_name}}\n\n")
+	f, err := domain.NewReplyFields("  Horario ", " Horario ", "Abrimos a las 9 {{contact.first_name}}\n\n", nil)
 	require.NoError(t, err)
 	require.Equal(t, domain.ReplyFields{Shortcut: "horario", Title: "Horario", Body: "Abrimos a las 9 {{contact.first_name}}"}, f)
 
-	_, err = domain.NewReplyFields("con espacio", "", strings.Repeat("a", domain.MaxBodyLen+1))
+	_, err = domain.NewReplyFields("con espacio", "", strings.Repeat("a", domain.MaxBodyLen+1), nil)
 	var ve *domain.ValidationError
 	require.ErrorAs(t, err, &ve)
 	require.Equal(t, []domain.FieldError{{Field: "shortcut", Code: "invalid"}, {Field: "title", Code: "required"}, {Field: "body", Code: "too_long"}}, ve.Fields)
 
-	_, err = domain.NewReplyFields("ok", "T", "{{contact.age}}")
+	_, err = domain.NewReplyFields("ok", "T", "{{contact.age}}", nil)
 	require.ErrorIs(t, err, domain.ErrUnknownVariable)
 }
 

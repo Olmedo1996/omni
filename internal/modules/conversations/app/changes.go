@@ -163,6 +163,11 @@ func (s *Service) EditMessage(ctx context.Context, conversation, message uuid.UU
 		if ch, caps, err = s.target(ctx, a, conversation, message); err != nil {
 			return err
 		}
+		one := []domain.Message{ch.m}
+		if err := s.withOptions(ctx, one); err != nil {
+			return err
+		}
+		ch.m = one[0]
 		if ch.action, err = domain.CanEdit(ch.m, a.UserID, caps.Change, s.d.Clock.Now()); err != nil {
 			return err
 		}

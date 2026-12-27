@@ -56,6 +56,12 @@ func (d whatsappDeliverer) Deliver(ctx context.Context, r conversations.Delivery
 		})
 	case len(r.Files) > 0 && d.files != nil:
 		id, err = deliverFiles(ctx, d.files, r, whatsappFiles{sender: sender, to: r.ContactRef})
+	case r.Options != nil:
+		choices := make([]whatsapp.Choice, len(r.Options.Items))
+		for i, o := range r.Options.Items {
+			choices[i] = whatsapp.Choice{ID: o.Payload, Title: o.Title, Description: o.Description}
+		}
+		id, err = sender.SendOptions(ctx, r.ContactRef, r.Body, choices, r.Options.List, r.Options.ListButton)
 	default:
 		id, err = sender.SendText(ctx, r.ContactRef, r.Body)
 	}
@@ -71,6 +77,8 @@ func (d whatsappDeliverer) failure(ctx context.Context, r conversations.Delivery
 		return &conversations.PermanentError{Code: "invalid_recipient"}
 	case errors.Is(err, whatsapp.ErrBadText):
 		return &conversations.PermanentError{Code: "invalid_text"}
+	case errors.Is(err, whatsapp.ErrBadChoices):
+		return &conversations.PermanentError{Code: "invalid_options"}
 	case errors.Is(err, whatsapp.ErrBadTemplate):
 		return &conversations.PermanentError{Code: "invalid_template"}
 	case errors.Is(err, whatsapp.ErrBadMedia):

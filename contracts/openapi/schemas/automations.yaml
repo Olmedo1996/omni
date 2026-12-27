@@ -14,12 +14,13 @@ AutomationCondition:
     One typed test (spec 0031 §5.2). field and op come from a closed list; values are the
     texts, ids or choices the operator needs (none for none, present and absent). message.text
     and message.has_files only exist for message_received. Text is compared ignoring case and
-    accents.
+    accents. message.chosen_option (spec 0062, message_received only) is the title of the option the
+    message chose: in one of the values, present or absent.
   required: [field, op]
   properties:
     field:
       type: string
-      enum: [message.text, message.has_files, inbox, channel, status, priority, tags, assignee, team, contact.name, contact.email, contact.phone, business_hours, first_conversation, sla_target, csat_rating]
+      enum: [message.text, message.has_files, message.chosen_option, inbox, channel, status, priority, tags, assignee, team, contact.name, contact.email, contact.phone, business_hours, first_conversation, sla_target, csat_rating]
     op:
       type: string
       enum: [contains_any, contains_none, starts_with, contains, is, in, not_in, has_any, has_none, none, present, absent]
@@ -68,7 +69,8 @@ AutomationAction:
     apply_sla (spec 0034). ai_classify takes nothing: the AI adds at most 3 of the company's
     tags and sets a priority, in a job after the rule (spec 0040). ai_assist takes nothing:
     the AI assistant answers the customer until it hands the conversation to people (spec
-    0048); it cannot go with resolve, snooze, assign or auto_assign.
+    0048); it cannot go with resolve, snooze, assign or auto_assign. options (spec 0062) make the
+    message of send_message a message with options; its body is then at most 1024 characters.
   required: [type]
   properties:
     type:
@@ -103,6 +105,8 @@ AutomationAction:
     policy_id:
       type: string
       format: uuid
+    options:
+      $ref: "./conversations.yaml#/OptionsToSend"
 AutomationRule:
   type: object
   required: [id, name, description, event, conditions, actions, position, stop_after_match, active, broken, version, updated_at]

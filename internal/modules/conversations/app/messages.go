@@ -72,6 +72,14 @@ type MessageRepository interface {
 	ClaimPrivateReply(ctx context.Context, comment, reply uuid.UUID) (bool, error)
 	// SetCommentHidden records whether the comment is hidden; false when it already was so.
 	SetCommentHidden(ctx context.Context, comment uuid.UUID, hidden bool) (bool, error)
+	// InsertOptions stores the options of an outgoing message (spec 0062); OptionsFor
+	// returns those of the messages that have some; SetOptionsChosen records the option
+	// the contact chose last; LastOutgoing is the last message sent to the contact in the
+	// conversation and when (domain.ErrNotFound: none).
+	InsertOptions(ctx context.Context, messageID uuid.UUID, o domain.Options) error
+	OptionsFor(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]domain.Options, error)
+	SetOptionsChosen(ctx context.Context, messageID uuid.UUID, key string, at time.Time) error
+	LastOutgoing(ctx context.Context, conversation uuid.UUID) (uuid.UUID, time.Time, error)
 	// InsertEmail stores the mail side of a message (spec 0035); a repeat changes nothing.
 	InsertEmail(ctx context.Context, messageID uuid.UUID, e domain.MessageEmail) error
 	// EmailsFor returns the mail side, without HTML, of the messages that have one.
@@ -113,6 +121,9 @@ type DeliveryRequest struct {
 	// Comment is set on an answer to a public comment (spec 0061); it goes to the comment,
 	// not to ContactRef, and the deliverer must be a CommentDeliverer.
 	Comment *CommentDelivery
+	// Options are the choices of a message with options (spec 0062) on a channel with
+	// buttons; on one without, Body already lists them.
+	Options *OptionsDelivery
 }
 
 // TemplateRef is a provider template with the values of its body variables.
@@ -151,6 +162,8 @@ type SendInput struct {
 	Email *EmailInput
 	// ReplyTo is the message of the conversation this one quotes (spec 0055), nil for none.
 	ReplyTo *uuid.UUID
+	// Options make a message with options (spec 0062): with text alone, no files or quote.
+	Options *domain.OptionsInput
 	// survey: the satisfaction survey of a resolution (spec 0042), the one message that goes
 	// to a resolved conversation. Only SendSurvey sets it.
 	survey bool
@@ -171,6 +184,9 @@ func (in SendInput) validate() error {
 	}
 	if !in.Format.OrText().Valid() || (in.Template != nil && in.Format.OrText() != domain.FormatText) {
 		return domain.ErrInvalidMessage
+	}
+	if in.Options != nil {
+		return in.validateOptions()
 	}
 	switch {
 	case in.Template != nil:
@@ -277,6 +293,16 @@ func (s *Service) Send(ctx context.Context, conversation uuid.UUID, in SendInput
 		m, err = s.d.Messages.Insert(ctx, msg)
 		if err != nil {
 			return err
+		}
+		if in.Options != nil {
+			o, err := domain.NewOptions(*in.Options)
+			if err != nil {
+				return err
+			}
+			if err := s.d.Messages.InsertOptions(ctx, m.ID, o); err != nil {
+				return err
+			}
+			m.Options = &o
 		}
 		if caps != nil && caps.Email {
 			e, err := s.emailOf(ctx, conversation, in.Email, in.ReplyTo)
@@ -498,6 +524,9 @@ type IncomingMessage struct {
 	// Comment is where a public comment was written (spec 0061), with ContentType
 	// domain.ContentComment; nil for any other message.
 	Comment *domain.Comment
+	// OptionPayload is the data of the option the contact picked (spec 0062), as omni gave
+	// it to the provider (domain.OptionPayload); empty for a message typed by the contact.
+	OptionPayload string
 }
 
 // RecordIncoming stores a message of the contact in its conversation (found, reopened or
@@ -564,6 +593,14 @@ func (s *Service) RecordIncoming(ctx context.Context, in IncomingMessage) (domai
 	if err != nil {
 		return domain.Message{}, false, err
 	}
+	chosen, optionsMsg, tapped, err := s.chosenOption(ctx, o.Conversation.ID, in, now)
+	if err != nil {
+		return domain.Message{}, false, err
+	}
+	if optionsMsg != nil {
+		// The answer quotes the message with the options (spec 0062 §5).
+		replyTo = optionsMsg
+	}
 	cid, pid := in.Contact, in.ProviderMessageID
 	conn := in.Connection
 	m, err := s.d.Messages.Insert(ctx, domain.Message{
@@ -571,6 +608,7 @@ func (s *Service) RecordIncoming(ctx context.Context, in IncomingMessage) (domai
 		Kind: domain.KindMessage, Body: in.Body, Format: domain.FormatText, SenderType: domain.ActorContact, SenderID: &cid,
 		ConnectionID: &conn, ProviderMessageID: &pid, Delivery: domain.DeliveryNone, ContentType: in.ContentType,
 		Location: in.Location, CreatedAt: now, UpdatedAt: now, ReplyToID: replyTo, ReplyToProviderID: replyRef,
+		ChosenOption: chosen,
 	})
 	if err != nil {
 		return domain.Message{}, false, err
@@ -589,6 +627,11 @@ func (s *Service) RecordIncoming(ctx context.Context, in IncomingMessage) (domai
 			return domain.Message{}, false, err
 		}
 		m.Comment = &c
+	}
+	if chosen != nil {
+		if err := s.recordChosen(ctx, *optionsMsg, *chosen, now, tapped); err != nil {
+			return domain.Message{}, false, err
+		}
 	}
 	if err := s.recordFiles(ctx, m, in); err != nil {
 		return domain.Message{}, false, err
@@ -755,6 +798,11 @@ func (s *Service) Deliver(ctx context.Context, tenantID, messageID uuid.UUID) er
 		}
 		if m.ContentType == domain.ContentTemplate && m.TemplateName != nil && m.TemplateLanguage != nil {
 			req.Template = &TemplateRef{Name: *m.TemplateName, Language: *m.TemplateLanguage, Variables: m.TemplateVariables}
+		}
+		if req.Template == nil {
+			if req.Options, req.Body, err = s.optionsDelivery(ctx, m, s.caps(provider)); err != nil {
+				return err
+			}
 		}
 		if s.d.Files != nil && req.Template == nil {
 			byMessage, err := s.d.Files.ForMessages(ctx, tenantID, []uuid.UUID{m.ID})

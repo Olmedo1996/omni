@@ -1052,6 +1052,14 @@ type ChannelFeatures struct {
 	Typing *bool `json:"typing,omitempty"`
 }
 
+// ChosenOption defines model for ChosenOption.
+type ChosenOption struct {
+	Key string `json:"key"`
+
+	// Title The title as it was sent.
+	Title string `json:"title"`
+}
+
 // CommentHiddenRequest defines model for CommentHiddenRequest.
 type CommentHiddenRequest struct {
 	Hidden bool `json:"hidden"`
@@ -1289,9 +1297,12 @@ type MarkReadRequest struct {
 // Message defines model for Message.
 type Message struct {
 	// Attachments The files of the message, in order (spec 0029).
-	Attachments     *[]MessageAttachment `json:"attachments,omitempty"`
-	Body            string               `json:"body"`
-	ClientMessageId *string              `json:"client_message_id"`
+	Attachments *[]MessageAttachment `json:"attachments,omitempty"`
+	Body        string               `json:"body"`
+
+	// ChosenOption Spec 0062. On a message of the contact, the option it chose (reply_to is the message with the options).
+	ChosenOption    *ChosenOption `json:"chosen_option,omitempty"`
+	ClientMessageId *string       `json:"client_message_id"`
 
 	// Comment Spec 0061. Where a public comment was written, and what can still be done with it.
 	Comment *MessageComment `json:"comment,omitempty"`
@@ -1335,6 +1346,9 @@ type Message struct {
 
 	// MentionIds The people a note mentions (spec 0030).
 	MentionIds *[]openapi_types.UUID `json:"mention_ids,omitempty"`
+
+	// Options Spec 0062. The choices of a message with options, and the one the contact chose last.
+	Options *MessageOptions `json:"options,omitempty"`
 
 	// Reactions Spec 0045. The reactions shown on the message, oldest first.
 	Reactions *[]MessageReaction `json:"reactions,omitempty"`
@@ -1464,6 +1478,25 @@ type MessageLocation struct {
 	Name      *string `json:"name,omitempty"`
 }
 
+// MessageOption defines model for MessageOption.
+type MessageOption struct {
+	Description *string `json:"description,omitempty"`
+
+	// Key Its position, "1" to "10".
+	Key   string `json:"key"`
+	Title string `json:"title"`
+}
+
+// MessageOptions defines model for MessageOptions.
+type MessageOptions struct {
+	ChosenAt *time.Time `json:"chosen_at,omitempty"`
+
+	// ChosenKey The option the contact chose last; absent while it chose none.
+	ChosenKey  *string         `json:"chosen_key,omitempty"`
+	Items      []MessageOption `json:"items"`
+	ListButton *string         `json:"list_button,omitempty"`
+}
+
 // MessageQuote The message a message quotes, as the quote shows it (spec 0055). available is false when omni does not have it (another chat, or one before the inbox existed); then only available comes.
 type MessageQuote struct {
 	Available   bool                   `json:"available"`
@@ -1531,6 +1564,22 @@ type MessageVersion struct {
 type MessageVersions struct {
 	// Items The earlier texts, oldest first.
 	Items []MessageVersion `json:"items"`
+}
+
+// OptionToSend defines model for OptionToSend.
+type OptionToSend struct {
+	Description *string `json:"description,omitempty"`
+
+	// Title Unique in the message regardless of case and accents.
+	Title string `json:"title"`
+}
+
+// OptionsToSend Spec 0062. Makes a message with options: only with kind message and a body of 1 to 1024 characters, without attachment_ids, reply_to_message_id, template or email (422 options_not_allowed or options_with_files). Each channel shows them its way (WhatsApp buttons up to 3 without descriptions, a list otherwise; quick replies; a keyboard; the widget's buttons); a channel without buttons gets the text with the numbered options.
+type OptionsToSend struct {
+	Items []OptionToSend `json:"items"`
+
+	// ListButton The button that opens a WhatsApp list; "Ver opciones" when left out.
+	ListButton *string `json:"list_button,omitempty"`
 }
 
 // Problem RFC 9457 problem details. Every API error uses it. Clients translate by `code`, never
@@ -1627,6 +1676,9 @@ type SendMessageRequest struct {
 
 	// MentionIds Only with kind note (spec 0030). People of the company who can see the conversation (members of its inbox or administrators); each one gets a notice. The author is ignored. Anyone else is a 422 invalid_mention.
 	MentionIds *[]openapi_types.UUID `json:"mention_ids,omitempty"`
+
+	// Options Spec 0062. Makes a message with options: only with kind message and a body of 1 to 1024 characters, without attachment_ids, reply_to_message_id, template or email (422 options_not_allowed or options_with_files). Each channel shows them its way (WhatsApp buttons up to 3 without descriptions, a list otherwise; quick replies; a keyboard; the widget's buttons); a channel without buttons gets the text with the numbered options.
+	Options *OptionsToSend `json:"options,omitempty"`
 
 	// ReplyToMessageId Spec 0055. The message of this conversation the new one answers. A message to the contact cannot quote an internal note; a message of another conversation, or a note quoted by a message, is a 422 reply_to_not_found.
 	ReplyToMessageId *openapi_types.UUID `json:"reply_to_message_id,omitempty"`

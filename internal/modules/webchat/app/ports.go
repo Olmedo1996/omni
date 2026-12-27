@@ -153,6 +153,15 @@ type Message struct {
 	// Edited and Deleted: the text changed since it was sent, or the message was taken back
 	// and has no text nor files (spec 0055).
 	Edited, Deleted bool
+	// Options are the choices of a message with options (spec 0062), nil otherwise;
+	// ChosenKey is the one the visitor chose last.
+	Options   []Option
+	ChosenKey *string
+}
+
+// Option is one choice of a message with options as the visitor sees it.
+type Option struct {
+	Key, Title, Description string
 }
 
 // Quote is a quoted message as the visitor sees it: whose it is and the start of its text.
@@ -188,6 +197,14 @@ type Incoming struct {
 	Files []uuid.UUID
 	// ReplyTo is the message of the conversation the visitor quoted (spec 0055), nil for none.
 	ReplyTo *uuid.UUID
+	// Option is the option the visitor picked (spec 0062), nil for a typed message.
+	Option *OptionPick
+}
+
+// OptionPick is an option of a message with options the visitor tapped.
+type OptionPick struct {
+	MessageID uuid.UUID
+	Key       string
 }
 
 // Conversations are what the widget needs of conversations, in the transaction of ctx.

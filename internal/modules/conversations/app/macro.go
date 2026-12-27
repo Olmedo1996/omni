@@ -41,6 +41,8 @@ type Step struct {
 	Team            uuid.UUID // set_team; uuid.Nil = out of its team
 	User            uuid.UUID // assign_user
 	Until           time.Time // snooze
+	// Options make the message of send_message a message with options (spec 0062).
+	Options *domain.OptionsInput
 }
 
 // StepResult is what one step did. Problem is set when it cannot be applied, with a reason
@@ -127,7 +129,11 @@ func (s *Service) step(ctx context.Context, a Actor, id uuid.UUID, st Step) (boo
 		if st.Kind == StepAddNote {
 			kind = domain.KindNote
 		}
-		_, created, err := s.Send(ctx, id, SendInput{Kind: kind, Body: st.Body, ClientMessageID: st.ClientMessageID})
+		in := SendInput{Kind: kind, Body: st.Body, ClientMessageID: st.ClientMessageID}
+		if kind == domain.KindMessage {
+			in.Options = st.Options
+		}
+		_, created, err := s.Send(ctx, id, in)
 		return created, err
 	case StepAddTags, StepRemoveTags:
 		tags, err := s.d.Repo.TagsFor(ctx, []uuid.UUID{id})

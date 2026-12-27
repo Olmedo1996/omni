@@ -4,6 +4,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -67,11 +68,30 @@ func escapeLike(q string) string {
 }
 
 func toReply(r sqlcgen.CannedReply) domain.Reply {
-	return domain.Reply{
+	out := domain.Reply{
 		ID: r.ID, TenantID: r.TenantID, OwnerID: r.OwnerUserID, Shortcut: r.Shortcut,
 		Title: r.Title, Body: r.Body, Version: r.Version, UpdatedBy: r.UpdatedBy,
 		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 	}
+	if len(r.Options) > 0 {
+		var o domain.Options
+		if json.Unmarshal(r.Options, &o) == nil && len(o.Items) > 0 {
+			out.Options = &o
+		}
+	}
+	return out
+}
+
+// optionsJSON is the column value of the options of a reply, nil for none.
+func optionsJSON(o *domain.Options) ([]byte, error) {
+	if o == nil {
+		return nil, nil
+	}
+	b, err := json.Marshal(o)
+	if err != nil {
+		return nil, fmt.Errorf("replies: encode options: %w", err)
+	}
+	return b, nil
 }
 
 func toMacro(m sqlcgen.Macro) (domain.Macro, error) {
@@ -87,10 +107,14 @@ func toMacro(m sqlcgen.Macro) (domain.Macro, error) {
 
 // InsertReply implements app.Repository.
 func (Repo) InsertReply(ctx context.Context, tenant, id uuid.UUID, owner *uuid.UUID, user uuid.UUID, f domain.ReplyFields, now time.Time) (domain.Reply, error) {
+	opts, err := optionsJSON(f.Options)
+	if err != nil {
+		return domain.Reply{}, err
+	}
 	r, err := run(ctx, "insert reply", func(ctx context.Context, q *sqlcgen.Queries) (sqlcgen.CannedReply, error) {
 		return q.InsertReply(ctx, sqlcgen.InsertReplyParams{
 			ID: id, TenantID: tenant, OwnerUserID: owner, Shortcut: f.Shortcut, Title: f.Title,
-			Body: f.Body, UserID: &user, Now: now,
+			Body: f.Body, Options: opts, UserID: &user, Now: now,
 		})
 	})
 	return toReply(r), err
@@ -124,9 +148,13 @@ func (Repo) ListReplies(ctx context.Context, tenant, user uuid.UUID, f app.ListF
 // UpdateReply implements app.Repository. No row means another version: the caller has
 // already read the row in this transaction.
 func (Repo) UpdateReply(ctx context.Context, tenant, id, user uuid.UUID, version int32, f domain.ReplyFields, now time.Time) (domain.Reply, error) {
+	opts, err := optionsJSON(f.Options)
+	if err != nil {
+		return domain.Reply{}, err
+	}
 	r, err := run(ctx, "update reply", func(ctx context.Context, q *sqlcgen.Queries) (sqlcgen.CannedReply, error) {
 		return q.UpdateReply(ctx, sqlcgen.UpdateReplyParams{
-			Shortcut: f.Shortcut, Title: f.Title, Body: f.Body, UserID: &user, Now: now,
+			Shortcut: f.Shortcut, Title: f.Title, Body: f.Body, Options: opts, UserID: &user, Now: now,
 			TenantID: tenant, ID: id, Version: version,
 		})
 	})
