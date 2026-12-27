@@ -132,4 +132,3 @@ func TestCommentActions(t *testing.T) {
 	_, err = fb.ReplyComment(ctx, comment, strings.Repeat("a", meta.MaxCommentText+1))
 	assert.ErrorIs(t, err, meta.ErrBadText)
 }
-

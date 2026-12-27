@@ -67,6 +67,8 @@ type Company struct {
 	MessageID uuid.UUID
 	// ReactedNoteID is a note of the open conversation with a reaction of the team (spec 0045).
 	ReactedNoteID uuid.UUID
+	// CommentID is a public comment of the contact in the open conversation (spec 0061).
+	CommentID uuid.UUID
 	// ConversationID is an open conversation of ContactID in InboxID; ResolvedConversationID
 	// a resolved one (spec 0011).
 	ConversationID, ResolvedConversationID uuid.UUID
@@ -144,7 +146,7 @@ type Company struct {
 
 // IDs are the ids that belong to the company only.
 func (c Company) IDs() []uuid.UUID {
-	return []uuid.UUID{c.ID, c.AdminID, c.SecondAdmin, c.AgentID, c.InvitationID, c.ConnectionID, c.InboxID, c.OffConnectionID, c.OffInboxID, c.OAuthInboxID, c.ContactID, c.NoteID, c.BlockedContactID, c.DeletedContactID, c.ReceiptID, c.FailedReceiptID, c.MessageID, c.ReactedNoteID, c.ConversationID, c.ResolvedConversationID, c.TeamID, c.CustomRoleID, c.SpareRoleID, c.ReplyID, c.MacroID, c.SSOProviderID, c.SSODraftProviderID, c.SSODomainID, c.SSOPendingDomainID, c.WebchatConnectionID, c.WebchatInboxID, c.VisitorID, c.AttachmentID, c.NotificationID, c.ReminderID, c.AutomationID, c.SLAPolicyID, c.ConversationSLAID, c.KnowledgeSourceID, c.KnowledgePageID, c.KnowledgePDFID, c.KnowledgeCategoryID, c.APIKeyID, c.WebhookID, c.WebhookDeliveryID, c.WebhookPendingID, c.AssistantConversationID, c.CampaignInboxID, c.CampaignID, c.CampaignRecipientID, c.CampaignDraftID, c.AIAudioModelID, c.AudioID, c.ReadingID, c.AIVisionModelID, c.PipelineID, c.StageID, c.WonStageID, c.LostStageID, c.DealID, c.SpareDealID}
+	return []uuid.UUID{c.ID, c.AdminID, c.SecondAdmin, c.AgentID, c.InvitationID, c.ConnectionID, c.InboxID, c.OffConnectionID, c.OffInboxID, c.OAuthInboxID, c.ContactID, c.NoteID, c.BlockedContactID, c.DeletedContactID, c.ReceiptID, c.FailedReceiptID, c.MessageID, c.ReactedNoteID, c.CommentID, c.ConversationID, c.ResolvedConversationID, c.TeamID, c.CustomRoleID, c.SpareRoleID, c.ReplyID, c.MacroID, c.SSOProviderID, c.SSODraftProviderID, c.SSODomainID, c.SSOPendingDomainID, c.WebchatConnectionID, c.WebchatInboxID, c.VisitorID, c.AttachmentID, c.NotificationID, c.ReminderID, c.AutomationID, c.SLAPolicyID, c.ConversationSLAID, c.KnowledgeSourceID, c.KnowledgePageID, c.KnowledgePDFID, c.KnowledgeCategoryID, c.APIKeyID, c.WebhookID, c.WebhookDeliveryID, c.WebhookPendingID, c.AssistantConversationID, c.CampaignInboxID, c.CampaignID, c.CampaignRecipientID, c.CampaignDraftID, c.AIAudioModelID, c.AudioID, c.ReadingID, c.AIVisionModelID, c.PipelineID, c.StageID, c.WonStageID, c.LostStageID, c.DealID, c.SpareDealID}
 }
 
 // World is the environment of the attacks: A attacks, B is attacked. B is seeded once and
