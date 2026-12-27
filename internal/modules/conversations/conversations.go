@@ -757,11 +757,11 @@ var ErrReplyWindowClosed = domain.ErrReplyWindowClosed
 // ToneReader reads the customer's tone (spec 0058).
 type ToneReader = app.ToneReader
 
-// ToneState and ToneInput are what the tone job reads and keeps.
-type (
-	ToneState = app.ToneState
-	ToneInput = app.ToneInput
-)
+// ToneState is what the tone job reads of a conversation.
+type ToneState = app.ToneState
+
+// ToneInput is one reading of the tone that the job keeps.
+type ToneInput = app.ToneInput
 
 // UseTone connects the tone reader. Bootstrap calls it once both modules exist.
 func (m *Module) UseTone(t ToneReader) { m.svc.UseTone(t) }
