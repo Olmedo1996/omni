@@ -72,6 +72,7 @@ func plainDeal(d sqlcgen.Deal) domain.Deal {
 		ClosedAt: d.ClosedAt, Version: d.Version, CreatedBy: d.CreatedBy, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt})
 }
 
+// CountPipelines implements app.Repository.
 func (Repo) CountPipelines(ctx context.Context) (int64, error) {
 	ctx, cancel, qs, t, err := prep(ctx)
 	defer cancel()
@@ -85,6 +86,7 @@ func (Repo) CountPipelines(ctx context.Context) (int64, error) {
 	return n, nil
 }
 
+// InsertPipeline implements app.Repository.
 func (Repo) InsertPipeline(ctx context.Context, p domain.Pipeline, now time.Time) (domain.Pipeline, error) {
 	ctx, cancel, qs, t, err := prep(ctx)
 	defer cancel()
@@ -99,6 +101,7 @@ func (Repo) InsertPipeline(ctx context.Context, p domain.Pipeline, now time.Time
 	return toPipeline(row), nil
 }
 
+// InsertDefaultPipeline implements app.Repository.
 func (Repo) InsertDefaultPipeline(ctx context.Context, p domain.Pipeline, now time.Time) (domain.Pipeline, bool, error) {
 	ctx, cancel, qs, t, err := prep(ctx)
 	defer cancel()
@@ -138,6 +141,7 @@ func withStages(ctx context.Context, qs *sqlcgen.Queries, t uuid.UUID, list []do
 	return list, nil
 }
 
+// Pipelines implements app.Repository.
 func (Repo) Pipelines(ctx context.Context, withArchived bool) ([]domain.Pipeline, error) {
 	ctx, cancel, qs, t, err := prep(ctx)
 	defer cancel()
@@ -155,6 +159,7 @@ func (Repo) Pipelines(ctx context.Context, withArchived bool) ([]domain.Pipeline
 	return withStages(ctx, qs, t, out)
 }
 
+// Pipeline implements app.Repository.
 func (Repo) Pipeline(ctx context.Context, id uuid.UUID, lock bool) (domain.Pipeline, error) {
 	ctx, cancel, qs, t, err := prep(ctx)
 	defer cancel()
@@ -177,6 +182,7 @@ func (Repo) Pipeline(ctx context.Context, id uuid.UUID, lock bool) (domain.Pipel
 	return out[0], nil
 }
 
+// UpdatePipeline implements app.Repository.
 func (r Repo) UpdatePipeline(ctx context.Context, p domain.Pipeline, archivedAt *time.Time, version int, now time.Time) (domain.Pipeline, error) {
 	c, cancel, qs, t, err := prep(ctx)
 	defer cancel()
@@ -194,6 +200,7 @@ func (r Repo) UpdatePipeline(ctx context.Context, p domain.Pipeline, archivedAt 
 	return r.Pipeline(ctx, p.ID, false)
 }
 
+// TouchPipeline implements app.Repository.
 func (Repo) TouchPipeline(ctx context.Context, id uuid.UUID, version int, now time.Time) (domain.Pipeline, error) {
 	ctx, cancel, qs, t, err := prep(ctx)
 	defer cancel()
@@ -210,6 +217,7 @@ func (Repo) TouchPipeline(ctx context.Context, id uuid.UUID, version int, now ti
 	return toPipeline(row), nil
 }
 
+// InsertStage implements app.Repository.
 func (Repo) InsertStage(ctx context.Context, s domain.Stage, now time.Time) error {
 	ctx, cancel, qs, t, err := prep(ctx)
 	defer cancel()
@@ -224,20 +232,25 @@ func (Repo) InsertStage(ctx context.Context, s domain.Stage, now time.Time) erro
 	return nil
 }
 
+// UpdateStage implements app.Repository.
 func (Repo) UpdateStage(ctx context.Context, s domain.Stage, now time.Time) (bool, error) {
 	ctx, cancel, qs, t, err := prep(ctx)
 	defer cancel()
 	if err != nil {
 		return false, err
 	}
-	n, err := qs.UpdateStage(ctx, sqlcgen.UpdateStageParams{Name: s.Name, Kind: string(s.Kind), Probability: int32(s.Probability),
-		Position: int32(s.Position), Now: now, TenantID: t, PipelineID: s.PipelineID, ID: s.ID}) //nolint:gosec // bounded by the rules
+	// Probability is 0 to 100 and position below 20: both fit (spec 0060 §5).
+	n, err := qs.UpdateStage(ctx, sqlcgen.UpdateStageParams{Name: s.Name, Kind: string(s.Kind),
+		Probability: int32(s.Probability), //nolint:gosec // 0 to 100
+		Position:    int32(s.Position),    //nolint:gosec // below MaxStages
+		Now:         now, TenantID: t, PipelineID: s.PipelineID, ID: s.ID})
 	if err != nil {
 		return false, wrap("update stage", err)
 	}
 	return n == 1, nil
 }
 
+// ArchiveStage implements app.Repository.
 func (Repo) ArchiveStage(ctx context.Context, id uuid.UUID, now time.Time) error {
 	ctx, cancel, qs, t, err := prep(ctx)
 	defer cancel()
@@ -250,6 +263,7 @@ func (Repo) ArchiveStage(ctx context.Context, id uuid.UUID, now time.Time) error
 	return nil
 }
 
+// DealsInStage implements app.Repository.
 func (Repo) DealsInStage(ctx context.Context, stage uuid.UUID) (int64, error) {
 	ctx, cancel, qs, t, err := prep(ctx)
 	defer cancel()
@@ -263,6 +277,7 @@ func (Repo) DealsInStage(ctx context.Context, stage uuid.UUID) (int64, error) {
 	return n, nil
 }
 
+// Stage implements app.Repository.
 func (Repo) Stage(ctx context.Context, id uuid.UUID, lock bool) (domain.Stage, error) {
 	ctx, cancel, qs, t, err := prep(ctx)
 	defer cancel()
@@ -284,6 +299,7 @@ func (Repo) Stage(ctx context.Context, id uuid.UUID, lock bool) (domain.Stage, e
 	return toStage(row), nil
 }
 
+// InsertDeal implements app.Repository.
 func (Repo) InsertDeal(ctx context.Context, d domain.Deal, now time.Time) error {
 	ctx, cancel, qs, t, err := prep(ctx)
 	defer cancel()
@@ -300,6 +316,7 @@ func (Repo) InsertDeal(ctx context.Context, d domain.Deal, now time.Time) error 
 	return nil
 }
 
+// Deal implements app.Repository.
 func (Repo) Deal(ctx context.Context, id uuid.UUID) (domain.Deal, error) {
 	ctx, cancel, qs, t, err := prep(ctx)
 	defer cancel()
@@ -313,6 +330,7 @@ func (Repo) Deal(ctx context.Context, id uuid.UUID) (domain.Deal, error) {
 	return toDeal(row), nil
 }
 
+// LockDeal implements app.Repository.
 func (Repo) LockDeal(ctx context.Context, id uuid.UUID) (domain.Deal, error) {
 	ctx, cancel, qs, t, err := prep(ctx)
 	defer cancel()
@@ -326,6 +344,7 @@ func (Repo) LockDeal(ctx context.Context, id uuid.UUID) (domain.Deal, error) {
 	return plainDeal(row), nil
 }
 
+// UpdateDeal implements app.Repository.
 func (Repo) UpdateDeal(ctx context.Context, id uuid.UUID, f domain.DealFields, version int, now time.Time) (bool, error) {
 	ctx, cancel, qs, t, err := prep(ctx)
 	defer cancel()
@@ -340,6 +359,7 @@ func (Repo) UpdateDeal(ctx context.Context, id uuid.UUID, f domain.DealFields, v
 	return n == 1, nil
 }
 
+// MoveDeal implements app.Repository.
 func (Repo) MoveDeal(ctx context.Context, id uuid.UUID, m app.Move, version int, now time.Time) (bool, error) {
 	ctx, cancel, qs, t, err := prep(ctx)
 	defer cancel()
@@ -354,6 +374,7 @@ func (Repo) MoveDeal(ctx context.Context, id uuid.UUID, m app.Move, version int,
 	return n == 1, nil
 }
 
+// DeleteDeal implements app.Repository.
 func (Repo) DeleteDeal(ctx context.Context, id uuid.UUID, version int) (bool, error) {
 	ctx, cancel, qs, t, err := prep(ctx)
 	defer cancel()
@@ -367,6 +388,7 @@ func (Repo) DeleteDeal(ctx context.Context, id uuid.UUID, version int) (bool, er
 	return n == 1, nil
 }
 
+// Position implements app.Repository.
 func (Repo) Position(ctx context.Context, stage, deal uuid.UUID) (float64, error) {
 	ctx, cancel, qs, t, err := prep(ctx)
 	defer cancel()
@@ -380,6 +402,7 @@ func (Repo) Position(ctx context.Context, stage, deal uuid.UUID) (float64, error
 	return p, nil
 }
 
+// LastPosition implements app.Repository.
 func (Repo) LastPosition(ctx context.Context, stage uuid.UUID) (float64, error) {
 	ctx, cancel, qs, t, err := prep(ctx)
 	defer cancel()
@@ -403,6 +426,7 @@ func optional(p float64, err error) (*float64, error) {
 	return &p, nil
 }
 
+// Next implements app.Repository.
 func (Repo) Next(ctx context.Context, stage uuid.UUID, p float64, moving uuid.UUID) (*float64, error) {
 	ctx, cancel, qs, t, err := prep(ctx)
 	defer cancel()
@@ -412,6 +436,7 @@ func (Repo) Next(ctx context.Context, stage uuid.UUID, p float64, moving uuid.UU
 	return optional(qs.NextPosition(ctx, sqlcgen.NextPositionParams{TenantID: t, StageID: stage, After: p, Moving: moving}))
 }
 
+// Previous implements app.Repository.
 func (Repo) Previous(ctx context.Context, stage uuid.UUID, p float64, moving uuid.UUID) (*float64, error) {
 	ctx, cancel, qs, t, err := prep(ctx)
 	defer cancel()
@@ -421,6 +446,7 @@ func (Repo) Previous(ctx context.Context, stage uuid.UUID, p float64, moving uui
 	return optional(qs.PreviousPosition(ctx, sqlcgen.PreviousPositionParams{TenantID: t, StageID: stage, Before: p, Moving: moving}))
 }
 
+// Renumber implements app.Repository.
 func (Repo) Renumber(ctx context.Context, stage uuid.UUID) error {
 	ctx, cancel, qs, t, err := prep(ctx)
 	defer cancel()
@@ -433,6 +459,7 @@ func (Repo) Renumber(ctx context.Context, stage uuid.UUID) error {
 	return nil
 }
 
+// Totals implements app.Repository.
 func (Repo) Totals(ctx context.Context, pipeline uuid.UUID, f app.Filter) ([]app.StageTotal, error) {
 	ctx, cancel, qs, t, err := prep(ctx)
 	defer cancel()
@@ -451,6 +478,7 @@ func (Repo) Totals(ctx context.Context, pipeline uuid.UUID, f app.Filter) ([]app
 	return out, nil
 }
 
+// StageDeals implements app.Repository.
 func (Repo) StageDeals(ctx context.Context, stage uuid.UUID, f app.Filter, after app.Cursor, limit int) ([]domain.Deal, error) {
 	ctx, cancel, qs, t, err := prep(ctx)
 	defer cancel()
@@ -470,6 +498,7 @@ func (Repo) StageDeals(ctx context.Context, stage uuid.UUID, f app.Filter, after
 	return out, nil
 }
 
+// ContactDeals implements app.Repository.
 func (Repo) ContactDeals(ctx context.Context, contact uuid.UUID) ([]domain.Deal, error) {
 	ctx, cancel, qs, t, err := prep(ctx)
 	defer cancel()
@@ -487,6 +516,7 @@ func (Repo) ContactDeals(ctx context.Context, contact uuid.UUID) ([]domain.Deal,
 	return out, nil
 }
 
+// ConversationDeals implements app.Repository.
 func (Repo) ConversationDeals(ctx context.Context, conversation uuid.UUID) ([]domain.Deal, error) {
 	ctx, cancel, qs, t, err := prep(ctx)
 	defer cancel()
@@ -504,6 +534,7 @@ func (Repo) ConversationDeals(ctx context.Context, conversation uuid.UUID) ([]do
 	return out, nil
 }
 
+// InsertEvent implements app.Repository.
 func (Repo) InsertEvent(ctx context.Context, e app.NewEvent) error {
 	ctx, cancel, qs, t, err := prep(ctx)
 	defer cancel()
@@ -518,6 +549,7 @@ func (Repo) InsertEvent(ctx context.Context, e app.NewEvent) error {
 	return nil
 }
 
+// Events implements app.Repository.
 func (Repo) Events(ctx context.Context, deal uuid.UUID) ([]app.Event, error) {
 	ctx, cancel, qs, t, err := prep(ctx)
 	defer cancel()
@@ -535,6 +567,7 @@ func (Repo) Events(ctx context.Context, deal uuid.UUID) ([]app.Event, error) {
 	return out, nil
 }
 
+// ContactExists implements app.Repository.
 func (Repo) ContactExists(ctx context.Context, id uuid.UUID) (bool, error) {
 	ctx, cancel, qs, t, err := prep(ctx)
 	defer cancel()
@@ -548,6 +581,7 @@ func (Repo) ContactExists(ctx context.Context, id uuid.UUID) (bool, error) {
 	return ok, nil
 }
 
+// ConversationContact implements app.Repository.
 func (Repo) ConversationContact(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
 	ctx, cancel, qs, t, err := prep(ctx)
 	defer cancel()
@@ -561,6 +595,7 @@ func (Repo) ConversationContact(ctx context.Context, id uuid.UUID) (uuid.UUID, e
 	return c, nil
 }
 
+// IsMember implements app.Repository.
 func (Repo) IsMember(ctx context.Context, user uuid.UUID) (bool, error) {
 	ctx, cancel, qs, t, err := prep(ctx)
 	defer cancel()

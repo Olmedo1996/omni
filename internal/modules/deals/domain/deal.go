@@ -16,6 +16,7 @@ import (
 // Kind is what a stage means: a step of the sale, or its end.
 type Kind string
 
+// The kinds of a stage: open steps of the sale, then exactly one won and one lost.
 const (
 	KindOpen Kind = "open"
 	KindWon  Kind = "won"
@@ -38,12 +39,15 @@ const (
 	DefaultCurrency = "USD"
 )
 
+// The failures the API tells apart.
 var (
-	ErrNotFound        = errors.New("deals: not found")
+	// ErrNotFound is a pipeline, stage or deal that is not in the company.
+	ErrNotFound = errors.New("deals: not found")
+	// ErrVersionConflict is an edit or move of a version that changed meanwhile.
 	ErrVersionConflict = errors.New("deals: version conflict")
-	// ErrStageNotEmpty: a stage with open deals cannot be archived.
+	// ErrStageNotEmpty is a stage with open deals that cannot be archived or change kind.
 	ErrStageNotEmpty = errors.New("deals: stage has open deals")
-	// ErrArchived: the pipeline is archived; its deals are read only.
+	// ErrArchived is a pipeline that is archived: its deals are read only.
 	ErrArchived = errors.New("deals: pipeline archived")
 )
 

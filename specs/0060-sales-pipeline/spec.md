@@ -112,7 +112,6 @@ Migración nueva, sin cambios en datos existentes. Sin flag: la sección aparece
 - P: ¿Oportunidad por contacto o por conversación? → R: por contacto, con la conversación opcional; un cliente puede tener varias ventas y una conversación puede no ser venta (2026-12-27, recomendación propia aprobada según la regla de Diego de 2026-12-24).
 - P: ¿Quién puede mover tarjetas? → R: todos los que atienden (agentes incluidos); solo los admins cambian embudos y etapas.
 - P: ¿Las cerradas siguen en el tablero? → R: no en las columnas abiertas; Ganada y Perdida se muestran plegadas con lo del mes.
-
 - P: ¿Quién queda de responsable si no se elige? → R: quien crea la oportunidad (`owner_id` ausente o nulo).
 - P: ¿Qué ve la ficha del contacto que quedó de una fusión? → R: también las oportunidades de los contactos fusionados con él.
 - P: ¿Y si el tablero estaba viejo y la vecina de la tarjeta ya no está en la columna? → R: 422 en `before_id`/`after_id` y el tablero se recarga.

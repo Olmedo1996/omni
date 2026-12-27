@@ -153,7 +153,7 @@ func (s *Service) CreateDeal(ctx context.Context, in DealInput) (domain.Deal, er
 	if err != nil {
 		return domain.Deal{}, err
 	}
-	f := in.DealFields.Normalize()
+	f := in.Normalize()
 	if err := f.Validate(); err != nil {
 		return domain.Deal{}, err
 	}
