@@ -102,6 +102,10 @@ export function themeVars(a: Look): { light: Vars; dark: Vars } {
     Object.assign(light, {
       '--primary': hex,
       '--primary-foreground': textOnPrimary(hex) === 'light' ? 'oklch(0.985 0 0)' : INK,
+      // Dark text on a light brand colour: hover lightens it, so the contrast never drops.
+      ...(textOnPrimary(hex) === 'light'
+        ? {}
+        : { '--primary-hover': 'color-mix(in oklab, var(--primary) 88%, white)' }),
       '--ring': ok(Math.min(l + 0.06, 0.8), Math.min(c, 0.18), h),
       '--accent': ok(0.95, Math.min(c, 0.03), h),
       '--accent-foreground': ok(0.45, Math.min(c, 0.16), h),
