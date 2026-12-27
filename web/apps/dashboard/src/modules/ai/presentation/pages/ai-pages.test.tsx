@@ -299,6 +299,45 @@ describe('AI settings (spec 0040 §9)', () => {
     expect(saved[0]).toMatchObject({ models: { vision: 'm-eye' }, auto_read_images: true });
   });
 
+  it('reads the tone with the classification model and raises the priority only when asked (spec 0058)', async () => {
+    const saved: Record<string, unknown>[] = [];
+    server.use(
+      ...base(),
+      http.get('*/api/v1/ai/providers', () => HttpResponse.json({ items: [PROVIDER] })),
+      http.get('*/api/v1/ai/models', () => HttpResponse.json({ items: [MODEL] })),
+      http.get('*/api/v1/ai/settings', () =>
+        HttpResponse.json({
+          enabled: true,
+          models: { classify: MODEL.id },
+          monthly_budget_usd: null,
+          daily_calls_per_user: 200,
+          version: 3,
+        }),
+      ),
+      http.put('*/api/v1/ai/settings', async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        saved.push(body);
+        return HttpResponse.json({ ...body, version: 4 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/settings/ai');
+    await user.click(await screen.findByRole('tab', { name: 'Funciones y límites' }));
+    // No model of its own: the classification one reads it, so the switch shows.
+    expect(await screen.findByRole('combobox', { name: 'Leer el tono del cliente' })).toHaveTextContent('Sin modelo');
+    expect(screen.queryByLabelText(/Subir la prioridad/)).not.toBeInTheDocument();
+    await user.click(screen.getByLabelText('Leer solo el tono de los clientes'));
+    await user.click(screen.getByLabelText('Subir la prioridad si el cliente está molesto o tiene urgencia'));
+    await user.click(screen.getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0]).toMatchObject({
+      models: { classify: MODEL.id, tone: null },
+      auto_tone: true,
+      tone_raises_priority: true,
+      version: 3,
+    });
+  });
+
   it('shows the cost of the month by provider and by feature', async () => {
     const asked: string[] = [];
     server.use(

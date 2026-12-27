@@ -95,6 +95,8 @@ WHERE conversations.tenant_id = @tenant_id
   AND (@has_cursor::boolean = false OR (last_activity_at, id) < (@cursor_at::timestamptz, @cursor_id::uuid))
   -- Spec 0048: only the conversations the AI assistant attends now.
   AND (@assistant_only::boolean = false OR assistant_since IS NOT NULL)
+  -- Spec 0058: only the conversations whose customer sounds negative or has an urgency.
+  AND (@upset_only::boolean = false OR tone = 'negative' OR tone_urgent)
   -- Spec 0056: the conversation scope of a custom role. '' or 'all' = every one of the inboxes;
   -- 'unassigned_and_own' = without an owner or owned by @scope_user; 'participating' = owned by
   -- @scope_user or where they wrote a message or a note.

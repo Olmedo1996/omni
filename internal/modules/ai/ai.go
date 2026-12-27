@@ -97,6 +97,7 @@ func (m *Module) AddWorkers(ws *jobs.Workers) {
 	aijobs.AddPurgeCopilotWorker(ws, m.svc, m.logger)
 	aijobs.AddAssistantWorker(ws, m.svc)
 	aijobs.AddReadWorker(ws, m.svc)
+	aijobs.AddToneWorker(ws, m.svc)
 }
 
 // UseFiles connects the transcription of audios (spec 0054): the attachments module tells it
@@ -157,6 +158,31 @@ func (m *Module) UseAssistant(conv *conversations.Module, j Inserter) {
 	}
 	m.svc.UseAssistant(attendedAdapter{conv}, aijobs.AssistantEnqueuer{Jobs: j, Clock: m.clock})
 	conv.UseAssistant(m.svc)
+}
+
+// UseTone connects the reading of the customer's tone (spec 0058) both ways: the
+// conversations module asks for a reading after each message of the contact, and the reading
+// is kept there. Without jobs nothing is read.
+func (m *Module) UseTone(conv *conversations.Module, j Inserter) {
+	if j == nil {
+		return
+	}
+	m.svc.UseTone(tonedAdapter{conv}, aijobs.ToneEnqueuer{Jobs: j, Clock: m.clock})
+	conv.UseTone(m.svc)
+}
+
+// tonedAdapter reads and keeps the tone through the conversations module.
+type tonedAdapter struct{ m *conversations.Module }
+
+var _ app.Toned = tonedAdapter{}
+
+func (a tonedAdapter) ToneState(ctx context.Context, id uuid.UUID) (app.ToneState, error) {
+	st, err := a.m.ToneState(ctx, id)
+	return app.ToneState{LastIncomingSeq: st.LastIncomingSeq, ToneSeq: st.ToneSeq}, err
+}
+
+func (a tonedAdapter) SetTone(ctx context.Context, id uuid.UUID, r domain.ToneReading, seq int64, raise bool) error {
+	return a.m.SetTone(ctx, id, conversations.ToneInput{Tone: string(r.Tone), Urgent: r.Urgent, Reason: r.Reason}, seq, raise)
 }
 
 // attendedAdapter answers and hands over through the conversations module, as the assistant.

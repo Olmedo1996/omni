@@ -1504,6 +1504,31 @@ export const ConversationLastMessageDirection = {
   outgoing: 'outgoing',
 } as const;
 
+export type ConversationToneValue = typeof ConversationToneValue[keyof typeof ConversationToneValue];
+
+
+export const ConversationToneValue = {
+  positive: 'positive',
+  neutral: 'neutral',
+  negative: 'negative',
+} as const;
+
+/**
+ * Spec 0058. The customer's tone read by the AI; null until read.
+ * @nullable
+ */
+export type ConversationTone = {
+  value: ConversationToneValue;
+  /** The customer has a real urgency. */
+  urgent: boolean;
+  /**
+     * Why, in one line; it is about the customer.
+     * @maxLength 280
+     */
+  reason: string;
+  at: string;
+} | null;
+
 export type ConversationPriority = typeof ConversationPriority[keyof typeof ConversationPriority];
 
 
@@ -1639,6 +1664,7 @@ export interface Conversation {
   snoozed_until?: string | null;
   /** Spec 0048. The AI assistant attends the conversation (it is pending, without an owner). */
   assistant?: boolean;
+  tone?: ConversationTone | null;
   /**
      * The owner (spec 0014); null while the conversation is in the queue.
      * @nullable
@@ -1822,6 +1848,7 @@ export const ConversationEventKind = {
   assistant_started: 'assistant_started',
   assistant_handoff: 'assistant_handoff',
   assistant_stopped: 'assistant_stopped',
+  tone_priority_raised: 'tone_priority_raised',
 } as const;
 
 export type ConversationEventActorType = typeof ConversationEventActorType[keyof typeof ConversationEventActorType];
@@ -1882,7 +1909,7 @@ export interface ConversationEvent {
   target_id?: string | null;
   /** Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5. Spec 0048: why the assistant handed over (no_answer, asked_human, reply_limit, ai_unavailable, window_closed, no_text) or who stopped it (agent_replied, stopped). */
   reason?: ConversationEventReason;
-  /** Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values). */
+  /** Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values). Spec 0058. For tone_priority_raised, the priority before and after. */
   fields?: string[];
   /**
      * Spec 0027. For auto_assigned, how many open or pending conversations the person had when receiving it.
@@ -2970,7 +2997,7 @@ export const AIProviderKind = {
 } as const;
 
 /**
- * What the AI is used for. test is the Test button of a model; copilot is the copilot of a conversation and the FAQ made from one (spec 0041); assistant is the assistant that answers customers and its test chat (spec 0048); transcription turns audios into text and vision reads images (spec 0054).
+ * What the AI is used for. test is the Test button of a model; copilot is the copilot of a conversation and the FAQ made from one (spec 0041); assistant is the assistant that answers customers and its test chat (spec 0048); transcription turns audios into text and vision reads images (spec 0054); tone reads the customer tone (spec 0058).
  */
 export type AIFeature = typeof AIFeature[keyof typeof AIFeature];
 
@@ -2986,6 +3013,7 @@ export const AIFeature = {
   assistant: 'assistant',
   transcription: 'transcription',
   vision: 'vision',
+  tone: 'tone',
 } as const;
 
 /**
@@ -3139,6 +3167,11 @@ export interface AIFeatureModels {
      * @nullable
      */
   vision?: string | null;
+  /**
+     * Spec 0058. Reads the customer tone; without it the model of classify, then of reply.
+     * @nullable
+     */
+  tone?: string | null;
 }
 
 export interface AISettings {
@@ -3160,6 +3193,10 @@ export interface AISettings {
   auto_transcribe?: boolean;
   /** Spec 0054: read by itself every image a customer sends. Needs a vision model. */
   auto_read_images?: boolean;
+  /** Spec 0058: read the tone of what the customer writes. */
+  auto_tone?: boolean;
+  /** Spec 0058: raise the priority when the customer sounds upset (high) or has an urgency (urgent). */
+  tone_raises_priority?: boolean;
   /** 0 while the company never saved them. */
   version: number;
 }
@@ -5822,6 +5859,8 @@ export type ListConversationsParams = {
   sla?: ListConversationsSla;
   /** Spec 0048. true = only the conversations the AI assistant attends now. */
   assistant?: boolean;
+  /** Spec 0058. upset = only the conversations whose customer sounds negative or has an urgency. */
+  tone?: ListConversationsTone;
   /**
    * Spec 0038. A filter as JSON, {"conditions":[{"field","op","values"}]}: conditions on different fields must all hold, the values of one condition are alternatives. A condition on a custom attribute that no longer exists is left out. At most 15 conditions of 50 values. 422 invalid_filter names the condition in fields (filter.conditions.N) with a reason.
    * @maxLength 16384
@@ -5867,6 +5906,13 @@ export type ListConversationsSla = typeof ListConversationsSla[keyof typeof List
 
 export const ListConversationsSla = {
   at_risk: 'at_risk',
+} as const;
+
+export type ListConversationsTone = typeof ListConversationsTone[keyof typeof ListConversationsTone];
+
+
+export const ListConversationsTone = {
+  upset: 'upset',
 } as const;
 
 export type ListRepliesParams = {

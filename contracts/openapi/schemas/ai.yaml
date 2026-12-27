@@ -5,8 +5,8 @@ AIProviderKind:
 
 AIFeature:
   type: string
-  description: 'What the AI is used for. test is the Test button of a model; copilot is the copilot of a conversation and the FAQ made from one (spec 0041); assistant is the assistant that answers customers and its test chat (spec 0048); transcription turns audios into text and vision reads images (spec 0054).'
-  enum: [rewrite, summary, reply, copilot, classify, embedding, test, assistant, transcription, vision]
+  description: 'What the AI is used for. test is the Test button of a model; copilot is the copilot of a conversation and the FAQ made from one (spec 0041); assistant is the assistant that answers customers and its test chat (spec 0048); transcription turns audios into text and vision reads images (spec 0054); tone reads the customer tone (spec 0058).'
+  enum: [rewrite, summary, reply, copilot, classify, embedding, test, assistant, transcription, vision, tone]
 
 AIModelPurpose:
   type: string
@@ -249,6 +249,11 @@ AIFeatureModels:
       format: uuid
       nullable: true
       description: 'A chat model with vision (spec 0054).'
+    tone:
+      type: string
+      format: uuid
+      nullable: true
+      description: 'Spec 0058. Reads the customer tone; without it the model of classify, then of reply.'
 
 AISettings:
   type: object
@@ -276,6 +281,12 @@ AISettings:
     auto_read_images:
       type: boolean
       description: 'Spec 0054: read by itself every image a customer sends. Needs a vision model.'
+    auto_tone:
+      type: boolean
+      description: 'Spec 0058: read the tone of what the customer writes.'
+    tone_raises_priority:
+      type: boolean
+      description: 'Spec 0058: raise the priority when the customer sounds upset (high) or has an urgency (urgent).'
     version:
       type: integer
       format: int32

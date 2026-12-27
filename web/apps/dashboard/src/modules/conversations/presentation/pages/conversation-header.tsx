@@ -27,10 +27,11 @@ import { ConversationSlaMenu } from '@/modules/sla';
 import { useTeamMembers, useTeams } from '@/modules/teams';
 import { useCan, useCompanyMembers } from '@/modules/tenancy';
 
-import { type Conversation, slaUrgency } from '../../domain/conversation';
+import { type Conversation, type ConversationTone, slaUrgency } from '../../domain/conversation';
 import { SlaChip } from '../components/sla-chip';
 import { SnoozeMenu } from '../components/snooze-menu';
 import { useAssign, useClaim, useSendMessage, useSetResolved, useSnooze, useStopAssistant } from '../hooks/mutations';
+import { cx } from '../view-models/classes';
 import { useDateText } from '../view-models/dates';
 import { errorMessage } from '../view-models/messages';
 import { useMinuteClock } from '../view-models/sla';
@@ -114,6 +115,7 @@ export function ConversationHeader({
             : t('conversations.snooze.untilReplyChip')}
         </p>
       ) : null}
+      {c.tone && !resolved ? <ToneLine tone={c.tone} /> : null}
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs text-muted-foreground">
           {t('conversations.actions.owner')}: {owner ?? t('conversations.actions.nobody')}
@@ -228,5 +230,24 @@ export function ConversationHeader({
       {stop.error ? <FormError message={t('ai.thread.stopError')} /> : null}
       {error ? <FormError message={errorMessage(t, error)} /> : null}
     </header>
+  );
+}
+
+/** The customer's tone as the AI last read it (spec 0058 §9), with its reason in one line. */
+function ToneLine({ tone }: { tone: ConversationTone }) {
+  const { t } = useTranslation();
+  const value = t(`ai.tone.values.${tone.value}`);
+  const shown = tone.urgent ? t('ai.tone.withUrgent', { tone: value }) : value;
+  return (
+    <p
+      className={cx(
+        'text-xs',
+        tone.urgent ? 'text-destructive' : tone.value === 'negative' ? 'text-warning' : 'text-muted-foreground',
+      )}
+      data-testid="tone-line"
+      title={t('ai.tone.hint')}
+    >
+      {tone.reason ? t('ai.tone.line', { tone: shown, reason: tone.reason }) : t('ai.tone.lineShort', { tone: shown })}
+    </p>
   );
 }

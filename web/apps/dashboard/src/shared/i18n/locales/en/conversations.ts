@@ -21,6 +21,7 @@ export const conversations = {
     resolved: 'Resolved',
     at_risk: 'SLA at risk',
     assistant: 'Handled by AI',
+    upset: 'Upset or urgent',
   },
   row: {
     number: 'Conversation #{{number}}',

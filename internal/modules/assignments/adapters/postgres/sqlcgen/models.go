@@ -112,6 +112,9 @@ type AiSetting struct {
 	AutoTranscribe       bool
 	VisionModelID        *uuid.UUID
 	AutoReadImages       bool
+	ToneModelID          *uuid.UUID
+	AutoTone             bool
+	ToneRaisesPriority   bool
 }
 
 type AiUsage struct {
@@ -465,6 +468,12 @@ type Conversation struct {
 	AssistantSince       *time.Time
 	AssistantReplies     int16
 	AssistantSeq         int64
+	Tone                 string
+	ToneUrgent           bool
+	ToneReason           pgtype.Text
+	ToneSeq              int64
+	ToneAt               *time.Time
+	ToneRaisedTo         pgtype.Text
 }
 
 type ConversationCounter struct {

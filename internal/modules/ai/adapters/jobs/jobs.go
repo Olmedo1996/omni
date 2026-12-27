@@ -224,3 +224,67 @@ func (w *readWorker) Work(ctx context.Context, job *river.Job[ReadArgs]) error {
 func AddReadWorker(ws *jobs.Workers, r Reader) {
 	jobs.AddWorker(ws, &readWorker{r: r})
 }
+
+// ToneDelay gathers the messages a contact sends in a row into one reading (spec 0058 §5.4).
+// Tests shorten it.
+var ToneDelay = 20 * time.Second
+
+// ToneArgs reads the tone of a conversation after the contact's message Seq (spec 0058).
+type ToneArgs struct {
+	Tenant       uuid.UUID `json:"tenant_id" river:"unique"`
+	Conversation uuid.UUID `json:"conversation_id" river:"unique"`
+	Seq          int64     `json:"seq" river:"unique"`
+}
+
+// Kind is the job kind.
+func (ToneArgs) Kind() string { return "ai.tone" }
+
+// TenantID is the company of the conversation.
+func (a ToneArgs) TenantID() uuid.UUID { return a.Tenant }
+
+// InsertOpts allows one job per message; a message delivered twice queues one.
+func (ToneArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{MaxAttempts: 3, UniqueOpts: river.UniqueOpts{ByArgs: true, ByState: []rivertype.JobState{
+		rivertype.JobStateAvailable, rivertype.JobStatePending, rivertype.JobStateRunning,
+		rivertype.JobStateScheduled, rivertype.JobStateRetryable, rivertype.JobStateCompleted,
+	}}}
+}
+
+// ToneEnqueuer queues the tone readings (app.ToneJobs).
+type ToneEnqueuer struct {
+	Jobs  Inserter
+	Clock interface{ Now() time.Time }
+}
+
+// EnqueueTone queues the reading a moment later, in the transaction of ctx.
+func (e ToneEnqueuer) EnqueueTone(ctx context.Context, tenant, conversation uuid.UUID, seq int64) error {
+	_, err := e.Jobs.InsertTx(ctx, ToneArgs{Tenant: tenant, Conversation: conversation, Seq: seq},
+		&river.InsertOpts{ScheduledAt: e.Clock.Now().Add(ToneDelay)})
+	return err
+}
+
+// ToneRunner is the tone use case (*app.Service).
+type ToneRunner interface {
+	ReadTone(ctx context.Context, tenant, conversation uuid.UUID, seq int64) error
+}
+
+type toneWorker struct {
+	river.WorkerDefaults[ToneArgs]
+	r ToneRunner
+}
+
+// Timeout leaves room for the provider's own timeout.
+func (*toneWorker) Timeout(*river.Job[ToneArgs]) time.Duration { return time.Minute }
+
+func (w *toneWorker) Work(ctx context.Context, job *river.Job[ToneArgs]) error {
+	err := w.r.ReadTone(ctx, job.Args.Tenant, job.Args.Conversation, job.Args.Seq)
+	if errors.Is(err, domain.ErrJobTenantMismatch) {
+		return river.JobCancel(err)
+	}
+	return err
+}
+
+// AddToneWorker registers the tone worker.
+func AddToneWorker(ws *jobs.Workers, r ToneRunner) {
+	jobs.AddWorker(ws, &toneWorker{r: r})
+}

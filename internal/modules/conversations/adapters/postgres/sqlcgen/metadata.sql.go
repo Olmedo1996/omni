@@ -184,11 +184,80 @@ func (q *Queries) PurgeConversationAttribute(ctx context.Context, arg PurgeConve
 	return result.RowsAffected(), nil
 }
 
+const raiseTonePriority = `-- name: RaiseTonePriority :one
+UPDATE conversations
+SET priority = $1, tone_raised_to = $1, version = version + 1, updated_at = $2
+WHERE tenant_id = $3 AND id = $4 AND priority = $5 AND version = $6
+RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes, assistant_since, assistant_replies, assistant_seq, tone, tone_urgent, tone_reason, tone_seq, tone_at, tone_raised_to
+`
+
+type RaiseTonePriorityParams struct {
+	Priority        string
+	Now             time.Time
+	TenantID        uuid.UUID
+	ID              uuid.UUID
+	FromPriority    string
+	ExpectedVersion int32
+}
+
+// Spec 0058: the AI raises the priority it asked for, only from the priority and version it
+// read: a person who changed it in the meantime wins.
+func (q *Queries) RaiseTonePriority(ctx context.Context, arg RaiseTonePriorityParams) (Conversation, error) {
+	row := q.db.QueryRow(ctx, raiseTonePriority,
+		arg.Priority,
+		arg.Now,
+		arg.TenantID,
+		arg.ID,
+		arg.FromPriority,
+		arg.ExpectedVersion,
+	)
+	var i Conversation
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.Number,
+		&i.InboxID,
+		&i.ContactID,
+		&i.Status,
+		&i.LastSeq,
+		&i.LastIncomingSeq,
+		&i.Version,
+		&i.LastActivityAt,
+		&i.ResolvedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.AssigneeID,
+		&i.AssignedAt,
+		&i.Priority,
+		&i.LastMessagePreview,
+		&i.LastMessageDirection,
+		&i.FirstReplyAt,
+		&i.TeamID,
+		&i.WaitingSince,
+		&i.WaitingReason,
+		&i.SnoozedUntil,
+		&i.CycleStartedAt,
+		&i.CycleRepliedAt,
+		&i.AwaitingReplySince,
+		&i.CustomAttributes,
+		&i.AssistantSince,
+		&i.AssistantReplies,
+		&i.AssistantSeq,
+		&i.Tone,
+		&i.ToneUrgent,
+		&i.ToneReason,
+		&i.ToneSeq,
+		&i.ToneAt,
+		&i.ToneRaisedTo,
+	)
+	return i, err
+}
+
 const setConversationAttributes = `-- name: SetConversationAttributes :one
 UPDATE conversations
 SET custom_attributes = (custom_attributes || $1::jsonb) - $2::text[], updated_at = $3
 WHERE tenant_id = $4 AND id = $5
-RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes, assistant_since, assistant_replies, assistant_seq
+RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes, assistant_since, assistant_replies, assistant_seq, tone, tone_urgent, tone_reason, tone_seq, tone_at, tone_raised_to
 `
 
 type SetConversationAttributesParams struct {
@@ -240,6 +309,12 @@ func (q *Queries) SetConversationAttributes(ctx context.Context, arg SetConversa
 		&i.AssistantSince,
 		&i.AssistantReplies,
 		&i.AssistantSeq,
+		&i.Tone,
+		&i.ToneUrgent,
+		&i.ToneReason,
+		&i.ToneSeq,
+		&i.ToneAt,
+		&i.ToneRaisedTo,
 	)
 	return i, err
 }
@@ -279,7 +354,7 @@ const setPriority = `-- name: SetPriority :one
 UPDATE conversations
 SET priority = $1, version = version + 1, updated_at = $2
 WHERE tenant_id = $3 AND id = $4 AND ($5::int = 0 OR version = $5::int)
-RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes, assistant_since, assistant_replies, assistant_seq
+RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes, assistant_since, assistant_replies, assistant_seq, tone, tone_urgent, tone_reason, tone_seq, tone_at, tone_raised_to
 `
 
 type SetPriorityParams struct {
@@ -332,6 +407,83 @@ func (q *Queries) SetPriority(ctx context.Context, arg SetPriorityParams) (Conve
 		&i.AssistantSince,
 		&i.AssistantReplies,
 		&i.AssistantSeq,
+		&i.Tone,
+		&i.ToneUrgent,
+		&i.ToneReason,
+		&i.ToneSeq,
+		&i.ToneAt,
+		&i.ToneRaisedTo,
+	)
+	return i, err
+}
+
+const setTone = `-- name: SetTone :one
+UPDATE conversations
+SET tone = $1, tone_urgent = $2, tone_reason = $3::text, tone_seq = $4, tone_at = $5
+WHERE tenant_id = $6 AND id = $7 AND tone_seq < $4
+RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes, assistant_since, assistant_replies, assistant_seq, tone, tone_urgent, tone_reason, tone_seq, tone_at, tone_raised_to
+`
+
+type SetToneParams struct {
+	Tone     string
+	Urgent   bool
+	Reason   *string
+	Seq      int64
+	Now      *time.Time
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+// Spec 0058: keeps the tone read up to the contact's message seq, only when it is newer than
+// the one kept, so two readings that cross never go back. Returns no row otherwise.
+func (q *Queries) SetTone(ctx context.Context, arg SetToneParams) (Conversation, error) {
+	row := q.db.QueryRow(ctx, setTone,
+		arg.Tone,
+		arg.Urgent,
+		arg.Reason,
+		arg.Seq,
+		arg.Now,
+		arg.TenantID,
+		arg.ID,
+	)
+	var i Conversation
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.Number,
+		&i.InboxID,
+		&i.ContactID,
+		&i.Status,
+		&i.LastSeq,
+		&i.LastIncomingSeq,
+		&i.Version,
+		&i.LastActivityAt,
+		&i.ResolvedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.AssigneeID,
+		&i.AssignedAt,
+		&i.Priority,
+		&i.LastMessagePreview,
+		&i.LastMessageDirection,
+		&i.FirstReplyAt,
+		&i.TeamID,
+		&i.WaitingSince,
+		&i.WaitingReason,
+		&i.SnoozedUntil,
+		&i.CycleStartedAt,
+		&i.CycleRepliedAt,
+		&i.AwaitingReplySince,
+		&i.CustomAttributes,
+		&i.AssistantSince,
+		&i.AssistantReplies,
+		&i.AssistantSeq,
+		&i.Tone,
+		&i.ToneUrgent,
+		&i.ToneReason,
+		&i.ToneSeq,
+		&i.ToneAt,
+		&i.ToneRaisedTo,
 	)
 	return i, err
 }

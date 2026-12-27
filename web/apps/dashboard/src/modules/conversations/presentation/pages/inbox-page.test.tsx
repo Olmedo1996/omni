@@ -437,6 +437,70 @@ describe('/ (inbox)', () => {
     expect(rows.length).toBeLessThan(80);
   });
 
+  it('marks the upset and urgent customers, filters them and says why (spec 0058)', async () => {
+    const urls: URL[] = [];
+    const upset = {
+      value: 'negative',
+      urgent: true,
+      reason: 'El cliente está molesto',
+      at: '2026-12-10T10:01:00Z',
+    };
+    server.use(
+      ...base(),
+      http.get('*/api/v1/conversations', ({ request }) => {
+        urls.push(new URL(request.url));
+        return HttpResponse.json({
+          items: [
+            conv({ tone: upset, priority: 'urgent' }),
+            conv({
+              id: 'k2',
+              number: 8,
+              tone: { value: 'positive', urgent: false, reason: 'El cliente agradece', at: '2026-12-10T10:01:00Z' },
+            }),
+          ],
+        });
+      }),
+      http.get('*/api/v1/conversations/k1', () =>
+        HttpResponse.json(conv({ tone: upset, priority: 'urgent', assignee_id: ME.id })),
+      ),
+      http.get('*/api/v1/conversations/k1/messages', () => HttpResponse.json({ items: [message()], has_more: false })),
+      http.get('*/api/v1/conversations/k1/events', () =>
+        HttpResponse.json({
+          items: [
+            {
+              id: 'e1',
+              kind: 'tone_priority_raised',
+              actor_type: 'system',
+              actor_id: null,
+              fields: ['none', 'urgent'],
+              created_at: '2026-12-10T10:01:00Z',
+            },
+          ],
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp('/');
+    const row = await screen.findByRole('link', { name: /^Conversación n\.º 7\b/ });
+    expect(await within(row).findByText('Urgente: El cliente está molesto')).toBeInTheDocument();
+    // A happy customer shows nothing.
+    const calm = screen.getByRole('link', { name: /^Conversación n\.º 8\b/ });
+    expect(within(calm).queryByTestId('tone-chip')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Molestos o urgentes' }));
+    await waitFor(() => expect(urls.at(-1)?.searchParams.get('tone')).toBe('upset'));
+    expect(urls.at(-1)?.searchParams.get('status')).toBe('open');
+
+    await user.click(await screen.findByRole('link', { name: /^Conversación n\.º 7\b/ }));
+    expect(await screen.findByTestId('tone-line')).toHaveTextContent(
+      'Tono del cliente: Molesto y con urgencia. El cliente está molesto',
+    );
+    const log = await screen.findByRole('log', { name: 'Mensajes' });
+    expect(
+      await within(log).findByText(/La IA subió la prioridad de Sin prioridad a Urgente por el tono del cliente/),
+    ).toBeInTheDocument();
+  });
+
   it('shows the preview, priority, tags and age in each row', async () => {
     server.use(
       ...base(),

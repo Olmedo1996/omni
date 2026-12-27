@@ -74,3 +74,19 @@ WHERE t.tenant_id = @tenant_id AND t.id IN (
     -- No SKIP LOCKED: a row another transaction holds would be left with the value for good.
     FOR UPDATE
 );
+
+-- name: SetTone :one
+-- Spec 0058: keeps the tone read up to the contact's message seq, only when it is newer than
+-- the one kept, so two readings that cross never go back. Returns no row otherwise.
+UPDATE conversations
+SET tone = @tone, tone_urgent = @urgent, tone_reason = sqlc.narg(reason)::text, tone_seq = @seq, tone_at = @now
+WHERE tenant_id = @tenant_id AND id = @id AND tone_seq < @seq
+RETURNING *;
+
+-- name: RaiseTonePriority :one
+-- Spec 0058: the AI raises the priority it asked for, only from the priority and version it
+-- read: a person who changed it in the meantime wins.
+UPDATE conversations
+SET priority = @priority, tone_raised_to = @priority, version = version + 1, updated_at = @now
+WHERE tenant_id = @tenant_id AND id = @id AND priority = @from_priority AND version = @expected_version
+RETURNING *;

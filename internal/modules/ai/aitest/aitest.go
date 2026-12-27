@@ -8,7 +8,10 @@
 //   - anything else answers "Suggested reply";
 //   - an audio sent to /v1/audio/transcriptions answers "Transcripción: " and its size in
 //     bytes, with one second per 2000 bytes (at least one), in Spanish (spec 0054);
-//   - a chat request with images answers "Imagen de prueba" and their size in bytes.
+//   - a chat request with images answers "Imagen de prueba" and their size in bytes;
+//   - the tone prompt (spec 0058) answers negative when the customer's text has "molest",
+//     "enoj", "terrible" or "angry", urgent too when it has "urgente" or "urgent", and
+//     positive when it has "gracias" or "thanks"; neutral otherwise.
 //
 // The key it accepts is Key; the model "missing" does not exist. Fail and Delay make the
 // next calls fail or wait.
@@ -215,6 +218,8 @@ func answer(system, user, last string) string {
 		}
 		b, _ := json.Marshal(map[string]any{"tags": append(tags, "not-a-tag"), "priority": "high"})
 		return "```json\n" + string(b) + "\n```"
+	case strings.Contains(system, "You read the tone of a customer"):
+		return toneAnswer(user)
 	case strings.Contains(system, "the AI assistant of a company's customer support"):
 		return assistantAnswer(system, user)
 	case user == "Reply with the word OK.":
@@ -474,4 +479,29 @@ func (f *Fake) setDelay(w http.ResponseWriter, r *http.Request) {
 
 func (f *Fake) getCalls(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"calls": f.Calls()})
+}
+
+// toneAnswer is the tone of the customer's lines (spec 0058), by the words they use.
+func toneAnswer(user string) string {
+	// Like a person reading the thread, the newest line decides.
+	lines := strings.Split(strings.TrimSpace(user), "\n")
+	low := strings.ToLower(lines[len(lines)-1])
+	has := func(words ...string) bool {
+		for _, w := range words {
+			if strings.Contains(low, w) {
+				return true
+			}
+		}
+		return false
+	}
+	tone, reason := "neutral", "Pregunta sin apuro"
+	switch {
+	case has("molest", "enoj", "terrible", "angry"):
+		tone, reason = "negative", "El cliente está molesto"
+	case has("gracias", "thanks"):
+		tone, reason = "positive", "El cliente agradece"
+	}
+	urgent := has("urgente", "urgent")
+	b, _ := json.Marshal(map[string]any{"tone": tone, "urgent": urgent, "reason": reason})
+	return string(b)
 }

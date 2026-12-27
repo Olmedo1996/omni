@@ -165,6 +165,8 @@ type ListFilter struct {
 	SLAAtRisk bool
 	// Assistant limits to the conversations the AI assistant attends now (spec 0048).
 	Assistant bool
+	// Upset limits to the conversations whose customer sounds negative or urgent (spec 0058).
+	Upset bool
 	// OnlyIDs, when not nil, limits to these conversations (set by List from SLAAtRisk).
 	OnlyIDs []uuid.UUID
 	Cursor  string
@@ -227,6 +229,10 @@ type Repository interface {
 	SetTeam(ctx context.Context, id, team uuid.UUID, now time.Time) (domain.Conversation, error)
 	// Spec 0018. SetPriority checks the version like SetStatus (0 skips it).
 	SetPriority(ctx context.Context, id uuid.UUID, p domain.Priority, expectedVersion int32, now time.Time) (domain.Conversation, error)
+	// Spec 0058. SetTone keeps the tone read up to seq; false when a newer one is kept.
+	SetTone(ctx context.Context, id uuid.UUID, tone string, urgent bool, reason string, seq int64, now time.Time) (domain.Conversation, bool, error)
+	// RaiseTonePriority raises the priority from `from` at version; false when it changed.
+	RaiseTonePriority(ctx context.Context, id uuid.UUID, from, to domain.Priority, version int32, now time.Time) (domain.Conversation, bool, error)
 	// SetLastMessage records the preview of the message just stored, under the row lock.
 	SetLastMessage(ctx context.Context, id uuid.UUID, preview, direction string, isReply bool, now time.Time) error
 	TagsFor(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID][]string, error)
@@ -347,6 +353,8 @@ type Deps struct {
 	// Assistant is the AI assistant (spec 0048), set late with UseAssistant; nil until then
 	// (then the ai_assist step is skipped).
 	Assistant Assistant
+	// Tone reads the customer's tone (spec 0058, module ai); nil reads nothing.
+	Tone ToneReader
 	// SLA is the SLA module (spec 0034), set late with UseSLA; nil until then (then no
 	// conversation shows an SLA).
 	SLA    SLAReader

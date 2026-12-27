@@ -99,6 +99,7 @@ const (
 	AIFeatureRewrite       AIFeature = "rewrite"
 	AIFeatureSummary       AIFeature = "summary"
 	AIFeatureTest          AIFeature = "test"
+	AIFeatureTone          AIFeature = "tone"
 	AIFeatureTranscription AIFeature = "transcription"
 	AIFeatureVision        AIFeature = "vision"
 )
@@ -121,6 +122,8 @@ func (e AIFeature) Valid() bool {
 	case AIFeatureSummary:
 		return true
 	case AIFeatureTest:
+		return true
+	case AIFeatureTone:
 		return true
 	case AIFeatureTranscription:
 		return true
@@ -501,7 +504,7 @@ type AIFAQProposal struct {
 	Question string `json:"question"`
 }
 
-// AIFeature What the AI is used for. test is the Test button of a model; copilot is the copilot of a conversation and the FAQ made from one (spec 0041); assistant is the assistant that answers customers and its test chat (spec 0048); transcription turns audios into text and vision reads images (spec 0054).
+// AIFeature What the AI is used for. test is the Test button of a model; copilot is the copilot of a conversation and the FAQ made from one (spec 0041); assistant is the assistant that answers customers and its test chat (spec 0048); transcription turns audios into text and vision reads images (spec 0054); tone reads the customer tone (spec 0058).
 type AIFeature string
 
 // AIFeatureModels The model each feature uses; a feature left out or null has none.
@@ -514,6 +517,9 @@ type AIFeatureModels struct {
 	Reply     *openapi_types.UUID `json:"reply"`
 	Rewrite   *openapi_types.UUID `json:"rewrite"`
 	Summary   *openapi_types.UUID `json:"summary"`
+
+	// Tone Spec 0058. Reads the customer tone; without it the model of classify, then of reply.
+	Tone *openapi_types.UUID `json:"tone"`
 
 	// Transcription An audio model (spec 0054).
 	Transcription *openapi_types.UUID `json:"transcription"`
@@ -668,6 +674,9 @@ type AISettings struct {
 	// AutoReadImages Spec 0054: read by itself every image a customer sends. Needs a vision model.
 	AutoReadImages *bool `json:"auto_read_images,omitempty"`
 
+	// AutoTone Spec 0058: read the tone of what the customer writes.
+	AutoTone *bool `json:"auto_tone,omitempty"`
+
 	// AutoTranscribe Spec 0054: transcribe by itself every audio a customer sends. Needs a transcription model.
 	AutoTranscribe *bool `json:"auto_transcribe,omitempty"`
 
@@ -682,6 +691,9 @@ type AISettings struct {
 
 	// MonthlyBudgetUsd At 100 % of it the AI pauses until next month; null has no budget.
 	MonthlyBudgetUsd *float64 `json:"monthly_budget_usd"`
+
+	// ToneRaisesPriority Spec 0058: raise the priority when the customer sounds upset (high) or has an urgency (urgent).
+	ToneRaisesPriority *bool `json:"tone_raises_priority,omitempty"`
 
 	// Version 0 while the company never saved them.
 	Version int32 `json:"version"`

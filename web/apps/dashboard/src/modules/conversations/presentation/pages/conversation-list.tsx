@@ -20,10 +20,12 @@ import {
   slaDeadline,
   slaUrgency,
   type TeamScope,
+  toneMark,
 } from '../../domain/conversation';
 import { ChannelIcon } from '../components/channel-icon';
 import { PriorityMark } from '../components/priority-mark';
 import { SlaChip } from '../components/sla-chip';
+import { ToneChip } from '../components/tone-chip';
 import { VirtualList } from '../components/virtual-list';
 import { useConversationList, useCounts } from '../hooks/queries';
 import { useVisitorTyping } from '../hooks/typing';
@@ -32,7 +34,15 @@ import { cx as cn } from '../view-models/classes';
 import { useMinuteClock } from '../view-models/sla';
 import { RowMenu } from './row-menu';
 
-export const FILTERS: ConversationFilter[] = ['mine', 'unassigned', 'open', 'resolved', 'at_risk', 'assistant'];
+export const FILTERS: ConversationFilter[] = [
+  'mine',
+  'unassigned',
+  'open',
+  'resolved',
+  'at_risk',
+  'assistant',
+  'upset',
+];
 
 export function FilterBar({
   value,
@@ -59,7 +69,7 @@ export function FilterBar({
           onClick={() => onChange(f)}
         >
           {t(`conversations.filters.${f}`)}
-          {counts && f !== 'at_risk' && f !== 'assistant' ? (
+          {counts && f !== 'at_risk' && f !== 'assistant' && f !== 'upset' ? (
             <span className="ml-1 text-xs tabular-nums text-muted-foreground">{counts[f]}</span>
           ) : null}
         </Button>
@@ -141,6 +151,7 @@ function Row({
   const name = contact ? contactDisplayName(contact) : '';
   const answered = c.lastMessageDirection === 'outgoing';
   const urgency = c.status === 'resolved' ? null : slaUrgency(c.sla, now);
+  const tone = toneMark(c);
   const typing = useVisitorTyping(c.id, false);
   const [menu, setMenu] = useState(false);
   const boxShown = selecting || selected;
@@ -253,6 +264,7 @@ function Row({
             </span>
           ) : null}
           {urgency ? <SlaChip urgency={urgency} now={now} /> : null}
+          {tone ? <ToneChip mark={tone} reason={c.tone?.reason ?? ''} /> : null}
           {c.assistant ? (
             <Badge variant="outline" title={t('ai.thread.chipLabel')} data-testid="assistant-chip">
               <span aria-hidden="true">{t('ai.thread.chip')}</span>

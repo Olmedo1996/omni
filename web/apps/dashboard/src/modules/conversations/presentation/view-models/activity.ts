@@ -45,6 +45,12 @@ function handoffReason(r: Activity['reason']): (typeof HANDOFF_REASONS)[number] 
   return HANDOFF_REASONS.find((h) => h === r) ?? 'no_answer';
 }
 
+const PRIORITY_NAMES = ['none', 'low', 'medium', 'high', 'urgent'] as const;
+
+function tonePriority(p: string | undefined): (typeof PRIORITY_NAMES)[number] {
+  return PRIORITY_NAMES.find((x) => x === p) ?? 'none';
+}
+
 /**
  * One line of the thread for something that happened to the conversation (spec 0039 §9). It
  * names people and teams and the attributes that changed, never values or message content.
@@ -86,6 +92,12 @@ export function activityText(t: TFunction, a: Activity, names: ActivityNames): s
       return a.reason === 'agent_replied'
         ? t('ai.thread.stoppedReplied', { actor: who })
         : t('ai.thread.stopped', { actor: who, context });
+    // Spec 0058: the fields hold the priority before and after.
+    case 'tone_priority_raised':
+      return t('ai.tone.raised', {
+        from: t(`ai.tone.priorities.${tonePriority(a.fields[0])}`),
+        to: t(`ai.tone.priorities.${tonePriority(a.fields[1])}`),
+      });
     case 'attributes_changed':
       return t('conversations.activity.attributes_changed', {
         actor: who,

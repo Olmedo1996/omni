@@ -47,6 +47,10 @@ function FeaturesForm({ initial, version }: { initial: Settings; version: number
   const [daily, setDaily] = useState(String(initial.dailyCallsPerUser));
   const [autoTranscribe, setAutoTranscribe] = useState(initial.autoTranscribe);
   const [autoReadImages, setAutoReadImages] = useState(initial.autoReadImages);
+  const [autoTone, setAutoTone] = useState(initial.autoTone);
+  const [toneRaises, setToneRaises] = useState(initial.toneRaisesPriority);
+  // Without a model of its own the tone uses the classification one, then that of replies.
+  const toneModel = picked.tone ?? picked.classify ?? picked.reply;
   const [notice, setNotice] = useState('');
   const budgetValue = parseBudget(budget);
   const dailyValue = /^\d{1,6}$/.test(daily.trim()) && Number(daily) <= 100_000 ? Number(daily) : null;
@@ -63,6 +67,8 @@ function FeaturesForm({ initial, version }: { initial: Settings; version: number
         dailyCallsPerUser: dailyValue,
         autoTranscribe,
         autoReadImages,
+        autoTone,
+        toneRaisesPriority: toneRaises,
         version,
       },
       { onSuccess: () => setNotice(t('ai.saved')) },
@@ -102,6 +108,28 @@ function FeaturesForm({ initial, version }: { initial: Settings; version: number
                       onCheckedChange={setAutoTranscribe}
                     />
                     <p className="text-xs text-muted-foreground">{t('ai.features.autoTranscribeHint')}</p>
+                  </div>
+                ) : null}
+                {f === 'tone' && toneModel ? (
+                  <div className="mt-1 flex flex-col gap-1">
+                    <CheckboxField
+                      id="ai-auto-tone"
+                      label={t('ai.features.autoTone')}
+                      checked={autoTone}
+                      onCheckedChange={setAutoTone}
+                    />
+                    <p className="text-xs text-muted-foreground">{t('ai.features.autoToneHint')}</p>
+                    {autoTone ? (
+                      <>
+                        <CheckboxField
+                          id="ai-tone-priority"
+                          label={t('ai.features.toneRaisesPriority')}
+                          checked={toneRaises}
+                          onCheckedChange={setToneRaises}
+                        />
+                        <p className="text-xs text-muted-foreground">{t('ai.features.toneRaisesPriorityHint')}</p>
+                      </>
+                    ) : null}
                   </div>
                 ) : null}
                 {f === 'vision' && picked.vision ? (

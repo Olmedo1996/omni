@@ -52,7 +52,7 @@ func (q *Queries) ActiveInboxConflicts(ctx context.Context, arg ActiveInboxConfl
 
 const latestForPair = `-- name: LatestForPair :one
 
-SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes, assistant_since, assistant_replies, assistant_seq FROM conversations
+SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes, assistant_since, assistant_replies, assistant_seq, tone, tone_urgent, tone_reason, tone_seq, tone_at, tone_raised_to FROM conversations
 WHERE tenant_id = $1 AND inbox_id = $2 AND contact_id = $3
 ORDER BY created_at DESC, id DESC
 LIMIT 1
@@ -100,6 +100,12 @@ func (q *Queries) LatestForPair(ctx context.Context, arg LatestForPairParams) (C
 		&i.AssistantSince,
 		&i.AssistantReplies,
 		&i.AssistantSeq,
+		&i.Tone,
+		&i.ToneUrgent,
+		&i.ToneReason,
+		&i.ToneSeq,
+		&i.ToneAt,
+		&i.ToneRaisedTo,
 	)
 	return i, err
 }
@@ -237,7 +243,7 @@ func (q *Queries) MarkOutgoingRead(ctx context.Context, arg MarkOutgoingReadPara
 const moveContactConversations = `-- name: MoveContactConversations :many
 UPDATE conversations SET contact_id = $1, updated_at = $2
 WHERE tenant_id = $3 AND contact_id = $4
-RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes, assistant_since, assistant_replies, assistant_seq
+RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes, assistant_since, assistant_replies, assistant_seq, tone, tone_urgent, tone_reason, tone_seq, tone_at, tone_raised_to
 `
 
 type MoveContactConversationsParams struct {
@@ -292,6 +298,12 @@ func (q *Queries) MoveContactConversations(ctx context.Context, arg MoveContactC
 			&i.AssistantSince,
 			&i.AssistantReplies,
 			&i.AssistantSeq,
+			&i.Tone,
+			&i.ToneUrgent,
+			&i.ToneReason,
+			&i.ToneSeq,
+			&i.ToneAt,
+			&i.ToneRaisedTo,
 		); err != nil {
 			return nil, err
 		}
@@ -306,7 +318,7 @@ func (q *Queries) MoveContactConversations(ctx context.Context, arg MoveContactC
 const moveContactConversationsByIDs = `-- name: MoveContactConversationsByIDs :many
 UPDATE conversations SET contact_id = $1, updated_at = $2
 WHERE tenant_id = $3 AND contact_id = $4 AND id = ANY($5::uuid[])
-RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes, assistant_since, assistant_replies, assistant_seq
+RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes, assistant_since, assistant_replies, assistant_seq, tone, tone_urgent, tone_reason, tone_seq, tone_at, tone_raised_to
 `
 
 type MoveContactConversationsByIDsParams struct {
@@ -363,6 +375,12 @@ func (q *Queries) MoveContactConversationsByIDs(ctx context.Context, arg MoveCon
 			&i.AssistantSince,
 			&i.AssistantReplies,
 			&i.AssistantSeq,
+			&i.Tone,
+			&i.ToneUrgent,
+			&i.ToneReason,
+			&i.ToneSeq,
+			&i.ToneAt,
+			&i.ToneRaisedTo,
 		); err != nil {
 			return nil, err
 		}
@@ -378,7 +396,7 @@ const moveContactConversationsStartedSince = `-- name: MoveContactConversationsS
 UPDATE conversations SET contact_id = $1, updated_at = $2
 WHERE tenant_id = $3 AND contact_id = $4 AND inbox_id = ANY($5::uuid[])
   AND created_at >= $6::timestamptz
-RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes, assistant_since, assistant_replies, assistant_seq
+RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes, assistant_since, assistant_replies, assistant_seq, tone, tone_urgent, tone_reason, tone_seq, tone_at, tone_raised_to
 `
 
 type MoveContactConversationsStartedSinceParams struct {
@@ -437,6 +455,12 @@ func (q *Queries) MoveContactConversationsStartedSince(ctx context.Context, arg 
 			&i.AssistantSince,
 			&i.AssistantReplies,
 			&i.AssistantSeq,
+			&i.Tone,
+			&i.ToneUrgent,
+			&i.ToneReason,
+			&i.ToneSeq,
+			&i.ToneAt,
+			&i.ToneRaisedTo,
 		); err != nil {
 			return nil, err
 		}

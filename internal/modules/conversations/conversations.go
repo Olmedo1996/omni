@@ -754,6 +754,28 @@ var ErrNotAttended = domain.ErrNotAttended
 // ErrReplyWindowClosed says the channel takes no free text now (spec 0020).
 var ErrReplyWindowClosed = domain.ErrReplyWindowClosed
 
+// ToneReader reads the customer's tone (spec 0058).
+type ToneReader = app.ToneReader
+
+// ToneState and ToneInput are what the tone job reads and keeps.
+type (
+	ToneState = app.ToneState
+	ToneInput = app.ToneInput
+)
+
+// UseTone connects the tone reader. Bootstrap calls it once both modules exist.
+func (m *Module) UseTone(t ToneReader) { m.svc.UseTone(t) }
+
+// ToneState reads a conversation for the tone job, in the transaction of ctx.
+func (m *Module) ToneState(ctx context.Context, id uuid.UUID) (ToneState, error) {
+	return m.svc.ToneState(ctx, id)
+}
+
+// SetTone keeps a reading of the tone, in the transaction of ctx (spec 0058).
+func (m *Module) SetTone(ctx context.Context, id uuid.UUID, in ToneInput, seq int64, raise bool) error {
+	return m.svc.SetTone(ctx, id, in, seq, raise)
+}
+
 // UseAssistant connects the AI assistant. Bootstrap calls it once both modules exist.
 func (m *Module) UseAssistant(a Assistant) { m.svc.UseAssistant(a) }
 

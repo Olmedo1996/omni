@@ -117,6 +117,25 @@ Spec 0054, segunda parte. Sigue al paso 8.
 
 Con una cuenta real, un modelo con visión es por ejemplo `gpt-4o-mini` en OpenAI o `claude-3-5-sonnet` en Anthropic. DeepSeek no lee imágenes. La imagen se cobra por tokens, como el resto del texto.
 
+## Paso 10 · Tono del cliente y prioridad automática
+
+Spec 0058. Sigue al paso 9, con el WhatsApp falso y la IA falsa.
+
+1. **Funciones y límites**: en **Leer el tono del cliente** puedes dejar **Sin modelo**: usa el de **Clasificar** y, si tampoco hay, el de **Sugerir respuestas**. Con alguno elegido aparecen las casillas **Leer solo el tono de los clientes** y, debajo, **Subir la prioridad si el cliente está molesto o tiene urgencia**. Márcalas y **Guardar**.
+2. El cliente manda tres mensajes seguidos:
+   ```bash
+   for t in "Estoy muy molesto" "Nadie me responde" "Es terrible"; do
+     curl -X POST localhost:9099/_fake/inbound -d "{\"from\":\"5491155550002\",\"name\":\"Ana\",\"text\":\"$t\"}"
+   done
+   ```
+3. Unos 20 segundos después: la fila muestra **Molesto**, la prioridad pasa a **Alta** y en **Uso** aparece una sola llamada de la función **Tono**. En la conversación, bajo el nombre, se lee «Tono del cliente: Molesto. El cliente está molesto» y en el historial «La IA subió la prioridad de Sin prioridad a Alta por el tono del cliente».
+4. Baja la prioridad a **Media** a mano y manda «Sigo molesto»: se vuelve a leer, pero la prioridad queda en Media, la tuya.
+5. Manda «Es urgente»: la marca pasa a **Urgente** y la prioridad sube a **Urgente**.
+6. Manda «Muchas gracias»: la marca desaparece y la prioridad no baja.
+7. El filtro **Molestos o urgentes** de la lista muestra solo las abiertas con el cliente molesto o con urgencia.
+
+La IA falsa decide por palabras de la última línea («molesto», «terrible», «urgente», «gracias»). Con un modelo real, el motivo sale en el idioma en que escribe el cliente. Solo se envían al proveedor los últimos 10 mensajes del cliente (hasta 4000 caracteres), nunca los del equipo ni las notas.
+
 ## Qué falta (llega después)
 
 - Base de conocimiento con búsqueda por significado y el copiloto que responde con ella (spec 0041): por eso ya se puede elegir un modelo de **Embeddings**.

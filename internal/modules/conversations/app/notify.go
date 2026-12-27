@@ -107,6 +107,12 @@ func (r notifyingMessages) Insert(ctx context.Context, m domain.Message) (domain
 		}); err != nil {
 			return out, err
 		}
+		// Spec 0058: the AI reads the tone of what the contact writes.
+		if t := r.s.d.Tone; t != nil {
+			if err := t.QueueTone(ctx, out.ConversationID, out.Seq); err != nil {
+				return out, err
+			}
+		}
 		// Spec 0048: the assistant answers what the contact writes while it attends.
 		if a := r.s.d.Assistant; a != nil {
 			c, err := r.s.d.Repo.Get(ctx, out.ConversationID)

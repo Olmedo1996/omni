@@ -3859,6 +3859,14 @@ paths:
           description: Spec 0048. true = only the conversations the AI assistant attends now.
           schema:
             type: boolean
+        - name: tone
+          in: query
+          required: false
+          description: Spec 0058. upset = only the conversations whose customer sounds negative or has an urgency.
+          schema:
+            type: string
+            enum:
+              - upset
         - name: filter
           in: query
           required: false
@@ -13490,6 +13498,8 @@ components:
         assistant:
           type: boolean
           description: Spec 0048. The AI assistant attends the conversation (it is pending, without an owner).
+        tone:
+          $ref: '#/components/schemas/ConversationTone'
         assignee_id:
           type: string
           format: uuid
@@ -13804,6 +13814,7 @@ components:
             - assistant_started
             - assistant_handoff
             - assistant_stopped
+            - tone_priority_raised
         actor_type:
           type: string
           enum:
@@ -13852,7 +13863,7 @@ components:
         fields:
           type: array
           x-omitempty: true
-          description: Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values).
+          description: Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values). Spec 0058. For tone_priority_raised, the priority before and after.
           items:
             type: string
         active_count:
@@ -15151,7 +15162,7 @@ components:
         - openai_compatible
     AIFeature:
       type: string
-      description: What the AI is used for. test is the Test button of a model; copilot is the copilot of a conversation and the FAQ made from one (spec 0041); assistant is the assistant that answers customers and its test chat (spec 0048); transcription turns audios into text and vision reads images (spec 0054).
+      description: What the AI is used for. test is the Test button of a model; copilot is the copilot of a conversation and the FAQ made from one (spec 0041); assistant is the assistant that answers customers and its test chat (spec 0048); transcription turns audios into text and vision reads images (spec 0054); tone reads the customer tone (spec 0058).
       enum:
         - rewrite
         - summary
@@ -15163,6 +15174,7 @@ components:
         - assistant
         - transcription
         - vision
+        - tone
     AIModelPurpose:
       type: string
       description: audio is a transcription model, priced per minute (spec 0054).
@@ -15426,6 +15438,11 @@ components:
           format: uuid
           nullable: true
           description: A chat model with vision (spec 0054).
+        tone:
+          type: string
+          format: uuid
+          nullable: true
+          description: Spec 0058. Reads the customer tone; without it the model of classify, then of reply.
     AISettings:
       type: object
       required:
@@ -15456,6 +15473,12 @@ components:
         auto_read_images:
           type: boolean
           description: 'Spec 0054: read by itself every image a customer sends. Needs a vision model.'
+        auto_tone:
+          type: boolean
+          description: 'Spec 0058: read the tone of what the customer writes.'
+        tone_raises_priority:
+          type: boolean
+          description: 'Spec 0058: raise the priority when the customer sounds upset (high) or has an urgency (urgent).'
         version:
           type: integer
           format: int32
@@ -17995,6 +18018,32 @@ components:
           description: Fields of the restored contact left empty because another contact took the value.
           items:
             type: string
+    ConversationTone:
+      type: object
+      nullable: true
+      description: Spec 0058. The customer's tone read by the AI; null until read.
+      required:
+        - value
+        - urgent
+        - reason
+        - at
+      properties:
+        value:
+          type: string
+          enum:
+            - positive
+            - neutral
+            - negative
+        urgent:
+          type: boolean
+          description: The customer has a real urgency.
+        reason:
+          type: string
+          maxLength: 280
+          description: Why, in one line; it is about the customer.
+        at:
+          type: string
+          format: date-time
     ReplyWindow:
       type: object
       description: 'Whether free text can be sent now (spec 0020). none: the channel has no window. open: until closes_at. closed: only a template can be sent. Only in GET /conversations/{id}.'

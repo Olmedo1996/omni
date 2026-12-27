@@ -183,6 +183,9 @@ func toConversation(v app.View) Conversation {
 	if v.Subject != "" {
 		out.Subject = &v.Subject
 	}
+	if v.ToneAt != nil && v.Tone != "" && v.Tone != "none" {
+		out.Tone = &ConversationTone{Value: ConversationToneValue(v.Tone), Urgent: v.ToneUrgent, Reason: v.ToneReason, At: *v.ToneAt}
+	}
 	if out.Tags == nil {
 		out.Tags = []string{}
 	}
@@ -295,6 +298,7 @@ func (s *Server) ListConversations(ctx context.Context, req ListConversationsReq
 		f.SLAAtRisk = true
 	}
 	f.Assistant = p.Assistant != nil && *p.Assistant
+	f.Upset = p.Tone != nil && *p.Tone == Upset
 	if p.Filter != nil {
 		filter, err := listfilter.Parse(*p.Filter)
 		if err != nil {

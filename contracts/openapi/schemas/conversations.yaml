@@ -30,6 +30,8 @@ Conversation:
     assistant:
       type: boolean
       description: Spec 0048. The AI assistant attends the conversation (it is pending, without an owner).
+    tone:
+      $ref: "#/ConversationTone"
     assignee_id:
       type: string
       format: uuid
@@ -295,7 +297,7 @@ ConversationEvent:
       format: uuid
     kind:
       type: string
-      enum: [created, reopened, resolved, claimed, assigned, transferred, unassigned, team_changed, macro_applied, auto_assigned, returned_to_queue, snoozed, automation_applied, attributes_changed, csat_sent, csat_not_sent, csat_received, assistant_started, assistant_handoff, assistant_stopped]
+      enum: [created, reopened, resolved, claimed, assigned, transferred, unassigned, team_changed, macro_applied, auto_assigned, returned_to_queue, snoozed, automation_applied, attributes_changed, csat_sent, csat_not_sent, csat_received, assistant_started, assistant_handoff, assistant_stopped, tone_priority_raised]
     actor_type:
       type: string
       enum: [contact, user, system, automation, assistant, channel]
@@ -327,7 +329,7 @@ ConversationEvent:
     fields:
       type: array
       x-omitempty: true
-      description: Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values).
+      description: Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values). Spec 0058. For tone_priority_raised, the priority before and after.
       items:
         type: string
     active_count:
@@ -909,3 +911,22 @@ ResolveRequest:
     attributes:
       type: object
       additionalProperties: true
+ConversationTone:
+  type: object
+  nullable: true
+  description: Spec 0058. The customer's tone read by the AI; null until read.
+  required: [value, urgent, reason, at]
+  properties:
+    value:
+      type: string
+      enum: [positive, neutral, negative]
+    urgent:
+      type: boolean
+      description: The customer has a real urgency.
+    reason:
+      type: string
+      maxLength: 280
+      description: Why, in one line; it is about the customer.
+    at:
+      type: string
+      format: date-time

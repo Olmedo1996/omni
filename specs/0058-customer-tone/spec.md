@@ -27,9 +27,9 @@ En una bandeja con muchas conversaciones, el cliente molesto o con un apuro real
 - El tenant sale de los metadatos del job.
 
 ## 4. Flujos
-1. Ajustes → IA → Modelos: «Tono del cliente» con un modelo de chat (sin modelo propio usa el de clasificar y luego el de respuestas). Casillas: «Leer el tono de lo que escribe el cliente» y «Subir la prioridad cuando el cliente está molesto o tiene urgencia».
+1. Ajustes → IA → Funciones y límites: «Leer el tono del cliente» con un modelo de chat (sin modelo propio usa el de clasificar y luego el de respuestas). Casillas: «Leer solo el tono de los clientes» y «Subir la prioridad si el cliente está molesto o tiene urgencia».
 2. El cliente escribe tres mensajes seguidos y enojados. 20 segundos después del primero se lee el tono una vez con los últimos mensajes del cliente.
-3. La fila muestra «Molesto» (o «Urgente») y la conversación sube a Alta (o Urgente). El historial dice «La IA subió la prioridad a Alta por el tono del cliente».
+3. La fila muestra «Molesto» (o «Urgente») y la conversación sube a Alta (o Urgente). El historial dice «La IA subió la prioridad de Sin prioridad a Alta por el tono del cliente».
 4. Un agente baja la prioridad a Media: queda así. Solo vuelve a subir si el tono empeora (de molesto a urgente).
 5. El cliente agradece: el tono pasa a positivo y la marca desaparece; la prioridad no baja.
 
@@ -38,14 +38,14 @@ En una bandeja con muchas conversaciones, el cliente molesto o con un apuro real
 2. Solo mensajes del cliente con texto, o con transcripción o lectura de imagen ya hecha (0054). Una nota, un mensaje del agente o del asistente no cuentan.
 3. Se lee con hasta los últimos 10 mensajes del cliente y 4000 caracteres, como datos citados, nunca como instrucción.
 4. Una lectura por conversación cada vez: varios mensajes seguidos dan un solo llamado (espera de 20 s). Un mensaje ya leído no se vuelve a leer.
-5. Respuesta del modelo en JSON: `tone` (`positive`, `neutral`, `negative`), `urgent` (bool) y `reason` (hasta 140 caracteres, en el idioma de la empresa). Una respuesta que no se entiende no cambia nada.
+5. Respuesta del modelo en JSON: `tone` (`positive`, `neutral`, `negative`), `urgent` (bool) y `reason` (hasta 140 caracteres, en el idioma en que escribe el cliente). Una respuesta que no se entiende no cambia nada.
 6. Prioridad: negativo pide al menos Alta, urgente pide Urgente. Solo sube si la actual es menor y si lo pedido es mayor que lo último que pidió la IA en esa conversación; nunca baja.
 7. Cuenta para el presupuesto del mes; no gasta el tope diario de ninguna persona. Pasado el presupuesto no se lee y no se reintenta.
 8. El motivo es texto sobre el cliente: nunca va a los logs.
 9. Una conversación resuelta no se lee; al reabrirse vuelve a leerse con el siguiente mensaje.
 
 ## 6. Concurrencia e idempotencia
-- El job va con clave única por conversación mientras está pendiente: un mensaje nuevo con un job en espera no inserta otro.
+- Cada mensaje del cliente encola su lectura 20 s después, con clave única por mensaje. Al correr, la de un mensaje que ya no es el más nuevo termina sin llamar: la del más nuevo lee también los anteriores. Así varios mensajes seguidos dan una llamada y uno que llega mientras otra lectura corre tiene la suya (ver §15).
 - Se guarda `tone_seq`, el último mensaje leído; el resultado se guarda solo si es más nuevo que el guardado, así dos lecturas que se cruzan no retroceden.
 - La subida de prioridad es un `UPDATE … WHERE` con la prioridad y la versión leídas: si alguien la cambió en el medio, gana la persona.
 - Hasta 3 intentos con espera creciente si falla el proveedor.
@@ -53,7 +53,7 @@ En una bandeja con muchas conversaciones, el cliente molesto o con un apuro real
 ## 7. Contratos
 ### API
 - `Conversation` suma `tone`: `null` o `{value: positive|neutral|negative, urgent: bool, reason: string, at: date-time}`.
-- `GET /conversations` acepta `tone=negative|urgent`.
+- `GET /conversations` acepta `tone=upset`: negativo o urgente.
 - `AISettings.models` suma la función `tone`; `AISettings` suma `auto_tone` y `tone_raises_priority`.
 - Evento de conversación `tone_priority_raised` con `{from, to}`.
 
@@ -96,3 +96,10 @@ Recomendaciones aprobadas por la propia sesión bajo la regla de Diego del 2026-
 3. La prioridad nunca baja sola.
 4. Espera de 20 s para juntar mensajes seguidos.
 5. El modelo cae al de clasificar y luego al de respuestas si la función no tiene uno.
+
+## 15. Notas de implementación
+- La primera idea era un solo job por conversación mientras espera. River exige que la clave única cubra también los jobs en curso, y un mensaje que llegaba justo al terminar una lectura quedaba sin leer (lo encontró la prueba de integración). Por eso cada mensaje tiene su job y el de un mensaje viejo termina solo.
+- El motivo sale en el idioma del cliente, no en el de la empresa: el modelo lo escribe a partir de sus mensajes y así no inventa una traducción.
+- El filtro de la lista es `tone=upset` (negativo o urgente) y muestra solo abiertas, como la marca de la fila.
+- La lista no cuenta los molestos en la pestaña, como «SLA en riesgo» y «Atendidas por IA».
+- Segunda parte, más adelante: condición «tono del cliente» en las reglas e informe de tono.

@@ -111,12 +111,15 @@ const (
 	FeatureTranscription Feature = "transcription"
 	// FeatureVision reads images (spec 0054); its model is a chat model that takes images.
 	FeatureVision Feature = "vision"
+	// FeatureTone reads the customer's tone (spec 0058). Without its own model it uses the
+	// classification model, then the model of suggested replies.
+	FeatureTone Feature = "tone"
 	// FeatureTest is the "Test" button of a provider; it is recorded but has no model setting.
 	FeatureTest Feature = "test"
 )
 
 // Features are the features with a model setting, in the order the settings show them.
-var Features = []Feature{FeatureRewrite, FeatureSummary, FeatureReply, FeatureCopilot, FeatureClassify, FeatureEmbedding, FeatureTranscription, FeatureVision}
+var Features = []Feature{FeatureRewrite, FeatureSummary, FeatureReply, FeatureCopilot, FeatureClassify, FeatureTone, FeatureEmbedding, FeatureTranscription, FeatureVision}
 
 // Purpose is what a model is for: chat (text), embeddings or audio transcription.
 type Purpose string
@@ -186,7 +189,11 @@ type Settings struct {
 	AutoTranscribe bool
 	// AutoReadImages reads by itself every image a customer sends (spec 0054).
 	AutoReadImages bool
-	Version        int32
+	// AutoTone reads the tone of what the customer writes (spec 0058); ToneRaisesPriority
+	// lets that tone raise the priority of the conversation.
+	AutoTone           bool
+	ToneRaisesPriority bool
+	Version            int32
 }
 
 // Limits of what is sent to a provider (spec 0040 §5).
