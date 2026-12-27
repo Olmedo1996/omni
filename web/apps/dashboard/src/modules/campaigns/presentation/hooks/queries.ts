@@ -2,7 +2,15 @@ import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClie
 
 import { useContainer } from '@/shared/di/container-context';
 
-import type { Campaign, CampaignAction, ConsentMode, Draft, Keywords, RecipientState } from '../../domain/campaign';
+import type {
+  Campaign,
+  CampaignAction,
+  Channel,
+  ConsentMode,
+  Draft,
+  Keywords,
+  RecipientState,
+} from '../../domain/campaign';
 import { isLive } from '../../domain/campaign';
 
 export const CAMPAIGNS_KEY = ['campaigns'] as const;
@@ -61,11 +69,11 @@ export function useTemplates(inboxId: string) {
   });
 }
 
-export function usePreview(filter: string, mode: ConsentMode, enabled: boolean) {
+export function usePreview(filter: string, mode: ConsentMode, channel: Channel, enabled: boolean) {
   const c = useContainer();
   return useQuery({
-    queryKey: [...CAMPAIGNS_KEY, 'preview', filter, mode],
-    queryFn: () => c.campaigns.preview(filter, mode),
+    queryKey: [...CAMPAIGNS_KEY, 'preview', filter, mode, channel],
+    queryFn: () => c.campaigns.preview(filter, mode, channel),
     enabled,
     placeholderData: keepPreviousData,
     retry: false,
@@ -134,5 +142,23 @@ export function useSetConsent(contactId: string, onDone?: () => void) {
       void qc.invalidateQueries({ queryKey: [...CAMPAIGNS_KEY, 'consent', contactId] });
       onDone?.();
     },
+  });
+}
+
+export function useUnsubscribeState(token: string) {
+  const c = useContainer();
+  return useQuery({
+    queryKey: [...CAMPAIGNS_KEY, 'unsubscribe', token],
+    queryFn: () => c.campaigns.unsubscribeState(token),
+    retry: false,
+  });
+}
+
+export function useUnsubscribe(token: string) {
+  const c = useContainer();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => c.campaigns.unsubscribe(token),
+    onSuccess: (s) => qc.setQueryData([...CAMPAIGNS_KEY, 'unsubscribe', token], s),
   });
 }

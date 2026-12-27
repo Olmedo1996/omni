@@ -22,6 +22,8 @@ const ME = {
 const ACME = '0193a6a4-0000-7000-8000-00000000ac00';
 const INBOX = '0193a6a4-0000-7000-8000-0000000b0001';
 const CAMPAIGN = '0193a6a4-0000-7000-8000-0000000ca001';
+const MAILBOX = '0193a6a4-0000-7000-8000-0000000b0002';
+const TOKEN = 'A'.repeat(64);
 
 const inbox = {
   id: INBOX,
@@ -45,6 +47,13 @@ const inbox = {
     disconnected_at: null,
     webhook_url: 'https://app.example.com/webhooks/whatsapp/T',
   },
+};
+
+const mailbox = {
+  ...inbox,
+  id: MAILBOX,
+  name: 'Correo Ventas',
+  connection: { ...inbox.connection, provider: 'email', external_id: 'ventas@empresa.test', webhook_url: null },
 };
 
 const campaign = (over: Record<string, unknown> = {}) => ({
@@ -271,5 +280,103 @@ describe('Campaigns (spec 0059 §9)', () => {
       opt_out_reply: 'Listo, no te escribimos más.',
       version: 0,
     });
+  });
+
+  it('writes an email campaign with contact fields in its text', async () => {
+    let sent: Record<string, unknown> | undefined;
+    let previewed: Record<string, unknown> | undefined;
+    server.use(
+      // Before the base handlers: the first that matches answers.
+      http.get('*/api/v1/inboxes', () => HttpResponse.json({ items: [inbox, mailbox] })),
+      ...base(),
+      http.get('*/api/v1/campaigns', () => HttpResponse.json({ items: [] })),
+      http.post('*/api/v1/campaigns/audience-preview', async ({ request }) => {
+        previewed = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({
+          total: 4,
+          blocked: 0,
+          no_phone: 0,
+          no_email: 1,
+          granted: 3,
+          unknown: 0,
+          revoked: 0,
+          receivers: 3,
+        });
+      }),
+      http.post('*/api/v1/campaigns', async ({ request }) => {
+        sent = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json(
+          campaign({
+            channel: 'email',
+            inbox_id: MAILBOX,
+            template_name: '',
+            template_language: '',
+            variables: {},
+            email_subject: 'Novedades',
+            email_body: 'Hola',
+          }),
+          { status: 201 },
+        );
+      }),
+      http.get(`*/api/v1/campaigns/${CAMPAIGN}/report`, () =>
+        HttpResponse.json(report(campaign({ channel: 'email', email_subject: 'Novedades', email_body: 'Hola' }))),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp('/campaigns/new');
+    await user.type(await screen.findByLabelText('Nombre de la campaña'), 'Novedades');
+    await user.click(screen.getByRole('radio', { name: /Correo/ }));
+    // The only email inbox is chosen.
+    expect(await screen.findByRole('combobox', { name: 'Bandeja de correo' })).toHaveTextContent('Correo Ventas');
+    await user.type(screen.getByLabelText('Asunto'), 'Novedades');
+    const body = screen.getByLabelText('Texto del correo');
+    await user.type(body, 'Hola ');
+    await user.click(screen.getByRole('button', { name: 'Nombre (primera palabra)' }));
+    expect(body).toHaveValue('Hola {{first_name}}');
+    expect(screen.getByText('Hola [Nombre (primera palabra)]')).toBeInTheDocument();
+    expect(await screen.findByText('1 sin correo')).toBeInTheDocument();
+    expect(previewed).toMatchObject({ channel: 'email' });
+
+    await user.click(screen.getByRole('button', { name: 'Guardar borrador' }));
+    expect(await screen.findByText('Correo: Novedades')).toBeInTheDocument();
+    expect(sent).toMatchObject({
+      channel: 'email',
+      inbox_id: MAILBOX,
+      template_name: '',
+      variables: {},
+      email_subject: 'Novedades',
+      email_body: 'Hola {{first_name}}',
+    });
+  });
+
+  it('opens the unsubscribe link without a change and unsubscribes on the button', async () => {
+    let posts = 0;
+    server.use(
+      http.get('*/api/v1/me', () => HttpResponse.json({ code: 'unauthenticated', status: 401 }, { status: 401 })),
+      http.get(`*/api/public/v1/unsubscribe/${TOKEN}`, () => HttpResponse.json({ unsubscribed: posts > 0 })),
+      http.post(`*/api/public/v1/unsubscribe/${TOKEN}`, () => {
+        posts++;
+        return HttpResponse.json({ unsubscribed: true });
+      }),
+      http.get('*/api/public/v1/unsubscribe/nope', () => HttpResponse.json({ code: 'not_found' }, { status: 404 })),
+    );
+    const user = userEvent.setup();
+    renderApp(`/unsubscribe/${TOKEN}`);
+    expect(
+      await screen.findByRole('heading', { name: '¿Quieres dejar de recibir estos correos?' }),
+    ).toBeInTheDocument();
+    expect(posts).toBe(0);
+    await user.click(screen.getByRole('button', { name: 'Darme de baja' }));
+    expect(await screen.findByText('Listo, ya no te enviaremos estos correos.')).toBeInTheDocument();
+    expect(posts).toBe(1);
+  });
+
+  it('says when an unsubscribe link is not valid', async () => {
+    server.use(
+      http.get('*/api/v1/me', () => HttpResponse.json({ code: 'unauthenticated', status: 401 }, { status: 401 })),
+      http.get('*/api/public/v1/unsubscribe/nope', () => HttpResponse.json({ code: 'not_found' }, { status: 404 })),
+    );
+    renderApp('/unsubscribe/nope');
+    expect(await screen.findByText('Este enlace no es válido. Revisa que esté completo.')).toBeInTheDocument();
   });
 });

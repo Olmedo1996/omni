@@ -37,6 +37,7 @@ const REASONS = new Set<string>([
   'no_consent',
   'revoked',
   'no_phone',
+  'no_email',
   'blocked',
   'contact_gone',
   'missing_variable',

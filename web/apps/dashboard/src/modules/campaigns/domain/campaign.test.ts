@@ -4,9 +4,12 @@ import {
   actionsOf,
   draftOf,
   fillPreview,
+  insertField,
+  mailPreview,
   minutesFor,
   parseWords,
   percent,
+  unknownFields,
   variablesComplete,
   variablesOf,
 } from './campaign';
@@ -45,6 +48,9 @@ describe('campaigns (spec 0059)', () => {
       id: 'c',
       name: 'n',
       inboxId: 'i',
+      channel: 'whatsapp',
+      emailSubject: '',
+      emailBody: '',
       templateName: 't',
       templateLanguage: 'es',
       variables: {},
@@ -60,5 +66,16 @@ describe('campaigns (spec 0059)', () => {
       createdAt: new Date(),
     });
     expect(d.audienceFilter).toBe('');
+  });
+
+  it('checks the contact fields a mail names and shows them by name', () => {
+    expect(unknownFields('Hola {{first_name}}, {{ attr.plan }} y {{secreto}} {{secreto}} {{1}}')).toEqual(['secreto']);
+    expect(unknownFields('Sin campos {nada}')).toEqual([]);
+    expect(mailPreview('Hola {{ first_name }}, {{otro}}', (f) => f.toUpperCase())).toBe('Hola [FIRST_NAME], {{otro}}');
+  });
+
+  it('puts a field where the cursor is, or at the end', () => {
+    expect(insertField('Hola !', 'first_name', 5)).toEqual({ text: 'Hola {{first_name}}!', cursor: 19 });
+    expect(insertField('Hola', 'name')).toEqual({ text: 'Hola{{name}}', cursor: 12 });
   });
 });

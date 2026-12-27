@@ -1,6 +1,8 @@
-// Campaigns (spec 0059): an approved WhatsApp template sent to a segment of contacts at a set pace.
+// Campaigns (spec 0059): an approved WhatsApp template, or a mail, sent to a segment of contacts
+// at a set pace.
 // The backend decides; this module only shows what it says and what the person may do.
 
+export type Channel = 'whatsapp' | 'email';
 export type CampaignStatus = 'draft' | 'scheduled' | 'running' | 'paused' | 'completed' | 'cancelled';
 export type ConsentMode = 'granted' | 'not_revoked';
 export type Consent = 'unknown' | 'granted' | 'revoked';
@@ -33,6 +35,8 @@ export type Variable = { text: string } | { field: string };
 export const CONTACT_FIELDS = ['first_name', 'name', 'email', 'phone'] as const;
 
 export const NAME_MAX = 120;
+export const SUBJECT_MAX = 255;
+export const BODY_MAX = 20000;
 export const RATE_MIN = 1;
 export const RATE_MAX = 600;
 export const RATE_DEFAULT = 60;
@@ -41,9 +45,12 @@ export interface Campaign {
   id: string;
   name: string;
   inboxId: string;
+  channel: Channel;
   templateName: string;
   templateLanguage: string;
   variables: Record<string, Variable>;
+  emailSubject: string;
+  emailBody: string;
   audienceFilter: string;
   consentMode: ConsentMode;
   ratePerMinute: number;
@@ -64,9 +71,12 @@ export interface CampaignPage {
 export interface Draft {
   name: string;
   inboxId: string;
+  channel: Channel;
   templateName: string;
   templateLanguage: string;
   variables: Record<string, Variable>;
+  emailSubject: string;
+  emailBody: string;
   audienceFilter: string;
   consentMode: ConsentMode;
   ratePerMinute: number;
@@ -76,6 +86,7 @@ export interface Preview {
   total: number;
   blocked: number;
   noPhone: number;
+  noEmail: number;
   granted: number;
   unknown: number;
   revoked: number;
@@ -191,9 +202,12 @@ export function emptyDraft(): Draft {
   return {
     name: '',
     inboxId: '',
+    channel: 'whatsapp',
     templateName: '',
     templateLanguage: '',
     variables: {},
+    emailSubject: '',
+    emailBody: '',
     audienceFilter: '',
     consentMode: 'granted',
     ratePerMinute: RATE_DEFAULT,
@@ -204,9 +218,12 @@ export function draftOf(c: Campaign): Draft {
   return {
     name: c.name,
     inboxId: c.inboxId,
+    channel: c.channel,
     templateName: c.templateName,
     templateLanguage: c.templateLanguage,
     variables: c.variables,
+    emailSubject: c.emailSubject,
+    emailBody: c.emailBody,
     audienceFilter: c.audienceFilter === '{"conditions":[]}' ? '' : c.audienceFilter,
     consentMode: c.consentMode,
     ratePerMinute: c.ratePerMinute,
@@ -225,4 +242,35 @@ export function parseWords(text: string): string[] {
     .split(/[,\n]/)
     .map((w) => w.trim())
     .filter(Boolean);
+}
+
+/** The inbox provider a campaign's channel sends through. */
+export const providerOf = (ch: Channel) => (ch === 'email' ? 'email' : 'whatsapp');
+
+const PLACEHOLDER = /\{\{\s*([a-z][a-z0-9_.]*)\s*\}\}/g;
+const ATTR_KEY = /^attr\.[a-z0-9_]{1,64}$/;
+
+/** The contact field a mail's text can take: a field of the list or attr.<key>. */
+export const isField = (f: string) => (CONTACT_FIELDS as readonly string[]).includes(f) || ATTR_KEY.test(f);
+
+/** The fields a mail's text names that are not ones a contact has, in order of first use. */
+export function unknownFields(text: string): string[] {
+  const out: string[] = [];
+  for (const m of text.matchAll(PLACEHOLDER)) {
+    const f = m[1] ?? '';
+    if (!isField(f) && !out.includes(f)) out.push(f);
+  }
+  return out;
+}
+
+/** The mail's text with each field shown by its name, for the preview. */
+export function mailPreview(text: string, fieldLabel: (field: string) => string): string {
+  return text.replace(PLACEHOLDER, (whole, f: string) => (isField(f) ? `[${fieldLabel(f)}]` : whole));
+}
+
+/** The text with a field put where the cursor is (at the end without one). */
+export function insertField(text: string, field: string, at?: number): { text: string; cursor: number } {
+  const token = `{{${field}}}`;
+  const pos = at === undefined || at < 0 || at > text.length ? text.length : at;
+  return { text: text.slice(0, pos) + token + text.slice(pos), cursor: pos + token.length };
 }

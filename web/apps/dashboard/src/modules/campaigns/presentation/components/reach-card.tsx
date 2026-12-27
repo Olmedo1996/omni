@@ -20,6 +20,7 @@ export function ReachCard({ preview, loading, rate }: { preview?: Preview; loadi
             {preview.revoked > 0 ? <li>{t('campaigns.editor.counts.revoked', { count: preview.revoked })}</li> : null}
             {preview.unknown > 0 ? <li>{t('campaigns.editor.counts.unknown', { count: preview.unknown })}</li> : null}
             {preview.noPhone > 0 ? <li>{t('campaigns.editor.counts.noPhone', { count: preview.noPhone })}</li> : null}
+            {preview.noEmail > 0 ? <li>{t('campaigns.editor.counts.noEmail', { count: preview.noEmail })}</li> : null}
             {preview.blocked > 0 ? <li>{t('campaigns.editor.counts.blocked', { count: preview.blocked })}</li> : null}
           </ul>
           {preview.receivers > 0 ? (

@@ -116,8 +116,14 @@ export function CampaignPage() {
 
       <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted-foreground">
         <div>
-          <dt className="sr-only">{t('campaigns.editor.template')}</dt>
-          <dd>{t('campaigns.detail.template', { name: c.templateName, language: c.templateLanguage })}</dd>
+          <dt className="sr-only">
+            {t(c.channel === 'email' ? 'campaigns.editor.subject' : 'campaigns.editor.template')}
+          </dt>
+          <dd>
+            {c.channel === 'email'
+              ? t('campaigns.detail.email', { subject: c.emailSubject })
+              : t('campaigns.detail.template', { name: c.templateName, language: c.templateLanguage })}
+          </dd>
         </div>
         <div>
           <dt className="sr-only">{t('campaigns.detail.audience')}</dt>

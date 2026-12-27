@@ -6,7 +6,7 @@ import { createApiKeysRoutes } from '@/modules/apikeys';
 import { createAttributesRoutes } from '@/modules/attributes';
 import { createAuditRoutes } from '@/modules/audit';
 import { createAutomationsRoutes } from '@/modules/automations';
-import { createCampaignsRoutes } from '@/modules/campaigns';
+import { createCampaignsPublicRoutes, createCampaignsRoutes } from '@/modules/campaigns';
 import { createContactsRoutes } from '@/modules/contacts';
 import { createConversationsRoutes } from '@/modules/conversations';
 import { createCsatRoutes } from '@/modules/csat';
@@ -47,9 +47,16 @@ const shell = createRoute({
 const tenancy = createTenancyRoutes({ publicLayout, centred, shell });
 const sso = createSsoRoutes({ publicLayout });
 const csat = createCsatRoutes({ publicLayout });
+const campaignsPublic = createCampaignsPublicRoutes({ publicLayout });
 
 export const routeTree = rootRoute.addChildren([
-  publicLayout.addChildren([...identity.public, ...tenancy.public, ...sso.public, ...csat.public]),
+  publicLayout.addChildren([
+    ...identity.public,
+    ...tenancy.public,
+    ...sso.public,
+    ...csat.public,
+    ...campaignsPublic.public,
+  ]),
   identity.authenticated.addChildren([
     centred.addChildren([...tenancy.centred]),
     shell.addChildren([
