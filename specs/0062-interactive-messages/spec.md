@@ -114,3 +114,10 @@ Migración nueva. Sin bandera: el botón aparece en todos los canales. Las bande
 Ninguna.
 
 ## 16. Correcciones durante la implementación
+- La tabla de mensajes no exige `reply_to_id` junto a la opción elegida: la referencia es `ON DELETE SET NULL`, y una cita borrada dejaría la fila inválida. La respuesta igual cita el mensaje al entrar.
+- La métrica `omni.messages.options` cuenta solo por resultado (`sent`, `chosen_button`, `chosen_typed`), sin el canal, para no sumar etiquetas.
+- La respuesta escrita cuenta solo si el último mensaje enviado (no nota) de la conversación es el de opciones y tiene 7 días o menos; un número fuera de rango o un texto que no coincide entra como texto común.
+- El chat web ignoraba la cita del visitante (`reply_to_message_id`); se corrigió junto con la opción elegida.
+- El botón de la lista de WhatsApp es «Ver opciones» cuando no se escribe otro.
+- Instagram no recibe el texto numerado además de las respuestas rápidas (§14).
+- El simulador de WhatsApp (`make whatsapp-fake`) guarda las opciones enviadas y acepta `tap` y `option` en `/_fake/inbound`; el de Telegram suma `/_fake/tap`. La guía es `docs/guides/options/README.md`.
