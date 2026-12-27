@@ -8,6 +8,7 @@ import { Input } from '@omni/ui/components/input';
 import { PageContainer, PageHeader } from '@omni/ui/components/page-header';
 import { Skeleton } from '@omni/ui/components/skeleton';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@omni/ui/components/table';
+import { Tab, TabList } from '@omni/ui/components/tabs';
 import { Link } from '@tanstack/react-router';
 import {
   EyeIcon,
@@ -137,22 +138,13 @@ export function KnowledgePage() {
         </p>
       ) : null}
       {manage ? null : <p className="text-sm text-muted-foreground">{t('knowledge.readOnly')}</p>}
-      <div role="tablist" aria-label={t('knowledge.title')} className="flex flex-wrap gap-1 border-b">
+      <TabList label={t('knowledge.title')}>
         {KINDS.map((k) => (
-          <button
-            key={k}
-            type="button"
-            role="tab"
-            id={`kb-tab-${k}`}
-            aria-selected={tab === k}
-            aria-controls="kb-tab-panel"
-            onClick={() => setTab(k)}
-            className="-mb-px border-transparent border-b-2 px-3 py-2 text-sm aria-selected:border-primary aria-selected:font-medium"
-          >
+          <Tab key={k} id={`kb-tab-${k}`} selected={tab === k} aria-controls="kb-tab-panel" onSelect={() => setTab(k)}>
             {t(`knowledge.tabs.${k}`)}
-          </button>
+          </Tab>
         ))}
-      </div>
+      </TabList>
       <div role="tabpanel" id="kb-tab-panel" aria-labelledby={`kb-tab-${tab}`} className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-3">
           <Input

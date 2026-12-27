@@ -1,4 +1,5 @@
 import { PageContainer, PageHeader } from '@omni/ui/components/page-header';
+import { Tab, TabList } from '@omni/ui/components/tabs';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -15,32 +16,23 @@ import { UsageTab } from './usage-tab';
 loadLazyTexts();
 
 const TABS = ['providers', 'models', 'features', 'assistant', 'prompts', 'usage'] as const;
-type Tab = (typeof TABS)[number];
+type TabKey = (typeof TABS)[number];
 
 /** /settings/ai (spec 0040 §9): the company's AI, for admins. */
 export function AiSettingsPage() {
   const { t } = useTranslation();
   useDocumentTitle('ai.title');
-  const [tab, setTab] = useState<Tab>('providers');
+  const [tab, setTab] = useState<TabKey>('providers');
   return (
     <PageContainer>
       <PageHeader title={t('ai.title')} description={t('ai.description')} />
-      <div role="tablist" aria-label={t('ai.title')} className="flex flex-wrap gap-1 border-b">
+      <TabList label={t('ai.title')}>
         {TABS.map((k) => (
-          <button
-            key={k}
-            type="button"
-            role="tab"
-            id={`ai-tab-${k}`}
-            aria-selected={tab === k}
-            aria-controls="ai-tab-panel"
-            onClick={() => setTab(k)}
-            className="-mb-px border-transparent border-b-2 px-3 py-2 text-sm aria-selected:border-primary aria-selected:font-medium"
-          >
+          <Tab key={k} id={`ai-tab-${k}`} selected={tab === k} aria-controls="ai-tab-panel" onSelect={() => setTab(k)}>
             {t(`ai.tabs.${k}`)}
-          </button>
+          </Tab>
         ))}
-      </div>
+      </TabList>
       <div role="tabpanel" id="ai-tab-panel" aria-labelledby={`ai-tab-${tab}`}>
         {tab === 'providers' ? <ProvidersTab /> : null}
         {tab === 'models' ? <ModelsTab /> : null}

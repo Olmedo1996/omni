@@ -62,7 +62,7 @@ export function InboxCsatSettings({ inboxId, readOnly = false }: { inboxId: stri
       <h2 id="csat-settings-title" className="text-base font-semibold">
         {t('csat.settings.title')}
       </h2>
-      <p className="max-w-xl text-muted-foreground text-sm">{t('csat.settings.description')}</p>
+      <p className="text-muted-foreground text-sm">{t('csat.settings.description')}</p>
       <CsatSettingsForm
         key={current.data.version}
         initial={current.data}

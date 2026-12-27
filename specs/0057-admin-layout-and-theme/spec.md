@@ -138,3 +138,7 @@ Recomendaciones revisadas y aprobadas según la regla de trabajo de Diego («Con
 - `images_version` cambia con cada imagen y va en la dirección (`?v=`), así se guardan en caché un año sin quedar viejas. Cambiar una imagen no toca la versión de los colores, así el formulario no pierde lo que se estaba editando.
 - Rutas: `GET`, `POST` y `DELETE /api/v1/tenant/appearance/images/{kind}` (`POST` en vez de `PUT`, como el logo del centro de ayuda). La apariencia suma `logo_light_url`, `logo_dark_url` y `favicon_url`.
 - El logo va arriba de la columna del menú, el del tema en uso o el único que haya; el favicon de la empresa reemplaza el de Omni mientras está abierto su panel.
+
+## 19. Ajustes después de probarlo (Diego, 2026-12-27)
+- El contenido seguía viéndose estrecho: ahora cada página usa todo el ancho del área principal, como libredesk (que no pone tope y deja una columna de ayuda opcional a la derecha). Se quitaron los topes de 1280 px en `PageContainer`, de 768 px dentro de `SectionCard` y los de búsqueda, informes, Mis métricas, encuestas, respuestas automáticas y contactos. `size="form"` queda en 896 px para el alta de bandeja.
+- Las pestañas no se parecían a las de shadcn: un solo componente `TabList` y `Tab` en `@omni/ui`, con el aspecto de shadcn y las teclas de WAI-ARIA (flechas, Inicio y Fin), usado en las 10 pantallas con pestañas.

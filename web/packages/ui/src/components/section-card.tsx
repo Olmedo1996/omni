@@ -3,8 +3,7 @@ import * as React from 'react';
 
 /**
  * A block of a settings page, named by its heading. On wide screens (spec 0057 §5) the heading and
- * its help sit in a column at the left and the fields beside it, so a wide page keeps fields of a
- * width that reads well.
+ * its help sit in a column at the left and the fields take the rest of the width.
  */
 export function SectionCard({
   title,
@@ -26,7 +25,7 @@ export function SectionCard({
           </h2>
           {description ? <p className="text-muted-foreground">{description}</p> : null}
         </CardHeader>
-        <CardContent className="flex max-w-3xl flex-col gap-4">{children}</CardContent>
+        <CardContent className="flex min-w-0 flex-col gap-4">{children}</CardContent>
       </Card>
     </section>
   );

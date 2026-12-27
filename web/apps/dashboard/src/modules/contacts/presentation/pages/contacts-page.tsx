@@ -112,10 +112,7 @@ export function ContactsPage() {
       {canWrite ? (
         <div>
           {creating ? (
-            <section
-              aria-label={t('contacts.create.title')}
-              className="flex max-w-xl flex-col gap-3 rounded-lg border p-4"
-            >
+            <section aria-label={t('contacts.create.title')} className="flex flex-col gap-3 rounded-lg border p-4">
               <h2 className="font-medium">{t('contacts.create.title')}</h2>
               <p className="text-muted-foreground text-sm">{t('contacts.create.hint')}</p>
               <ContactForm

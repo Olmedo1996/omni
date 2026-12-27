@@ -35,7 +35,7 @@ export function MyMetricsPage() {
     void navigate({ to: '/reports/me', search: (s: MeParams) => ({ ...s, ...patch }), replace: true });
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 p-4">
+    <div className="flex w-full flex-col gap-4 p-4">
       <header className="flex flex-wrap items-end justify-between gap-2">
         <div className="flex flex-col gap-1">
           <h1 className="font-semibold text-xl">{t('reports.me.title')}</h1>

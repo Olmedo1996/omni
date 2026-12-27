@@ -42,7 +42,7 @@ export function AutoRepliesForm({
   };
 
   return (
-    <form onSubmit={submit} className="flex max-w-2xl flex-col gap-4" noValidate>
+    <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
       <p className="text-sm text-muted-foreground">{t('automations.replies.description')}</p>
       <TextField
         id="auto-tz"

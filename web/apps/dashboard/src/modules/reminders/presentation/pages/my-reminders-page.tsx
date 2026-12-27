@@ -3,6 +3,7 @@ import { Button } from '@omni/ui/components/button';
 import { FormError } from '@omni/ui/components/form-alert';
 import { PageContainer, PageHeader } from '@omni/ui/components/page-header';
 import { Skeleton } from '@omni/ui/components/skeleton';
+import { Tab, TabList } from '@omni/ui/components/tabs';
 import { Link } from '@tanstack/react-router';
 import { AlarmClockIcon } from 'lucide-react';
 import { useState } from 'react';
@@ -38,20 +39,13 @@ export function MyRemindersPage() {
   return (
     <PageContainer>
       <PageHeader title={t('reminders.page.title')} description={t('reminders.page.description')} />
-      <div role="tablist" aria-label={t('reminders.page.title')} className="flex gap-1">
+      <TabList label={t('reminders.page.title')}>
         {LIST_STATUSES.map((s) => (
-          <Button
-            key={s}
-            role="tab"
-            size="sm"
-            aria-selected={tab === s}
-            variant={tab === s ? 'secondary' : 'ghost'}
-            onClick={() => setTab(s)}
-          >
+          <Tab key={s} selected={tab === s} onSelect={() => setTab(s)}>
             {t(`reminders.page.tabs.${s}`)}
-          </Button>
+          </Tab>
         ))}
-      </div>
+      </TabList>
       <div role="tabpanel" className="flex flex-col gap-2">
         {page.isPending ? <Skeleton className="h-16" /> : null}
         {page.isError ? (

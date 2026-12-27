@@ -84,7 +84,7 @@ export function CsatSettingsForm({
   const previewText = message.trim() || texts.messageDefault;
 
   return (
-    <form className="flex max-w-xl flex-col gap-4" onSubmit={submit} noValidate>
+    <form className="flex flex-col gap-4" onSubmit={submit} noValidate>
       <CheckboxField
         id="csat-enabled"
         label={texts.enabled}
