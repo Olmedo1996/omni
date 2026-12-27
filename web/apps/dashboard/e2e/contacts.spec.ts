@@ -35,14 +35,14 @@ test('an admin manages a contact from creation to restoring it; an agent cannot 
 
   // Create.
   await page.getByRole('button', { name: 'Nuevo contacto' }).click();
-  await page.getByLabel('Nombre').fill(name);
-  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Nombre', { exact: true }).fill(name);
+  await page.getByLabel('Email', { exact: true }).fill(email);
   await page.getByRole('button', { name: 'Crear contacto' }).click();
   await expect(page.getByRole('heading', { name: name })).toBeVisible();
   expect(await seriousViolations(page), 'the detail').toEqual([]);
 
   // Edit.
-  await page.getByLabel('Nombre').fill(renamed);
+  await page.getByLabel('Nombre', { exact: true }).fill(renamed);
   await page.getByRole('button', { name: 'Guardar' }).click();
   await expect(page.getByText('Guardado.')).toBeVisible();
   await expect(page.getByRole('heading', { name: renamed })).toBeVisible();

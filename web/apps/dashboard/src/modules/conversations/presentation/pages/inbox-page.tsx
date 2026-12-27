@@ -50,7 +50,7 @@ import { NotFoundError } from '../../domain/errors';
 import { FORMATTING_PROVIDERS } from '../../domain/format';
 import { reactionMode } from '../../domain/reactions';
 import { neighbor, shortcutFor } from '../../domain/shortcuts';
-import { Composer } from '../components/composer';
+import { type ComposeRequest, Composer } from '../components/composer';
 import { ShortcutsHelp } from '../components/shortcuts-help';
 import { senderName, Thread } from '../components/thread';
 import { useComposerOffer } from '../hooks/composer-offer';
@@ -71,6 +71,7 @@ import { AdvancedFilter } from './advanced-filter';
 import { BulkBar, type BulkCommand } from './bulk-bar';
 import { ContactPanel } from './contact-panel';
 import { ConversationHeader } from './conversation-header';
+import { useConversationKeys } from './conversation-keys';
 import { ConversationList, FilterBar } from './conversation-list';
 import { InboxCommands } from './inbox-commands';
 import { MessageVersions } from './message-versions';
@@ -93,6 +94,7 @@ function ReplyingComposer({
   lastSeenSeq,
   hint,
   openReplies,
+  compose,
   send,
   emailDefaults,
   replyTo,
@@ -103,6 +105,7 @@ function ReplyingComposer({
   emailDefaults: EmailDefaults | null;
   hint: string | null;
   openReplies: number;
+  compose: ComposeRequest | undefined;
   send: (m: OutgoingMessage) => Promise<unknown>;
   replyTo: { draft: ReplyDraft; name: string } | null;
   onCancelReply: () => void;
@@ -135,6 +138,7 @@ function ReplyingComposer({
       aiMenu={(p) => <ComposerAiMenu conversationId={c.id} {...p} />}
       unresolved={unresolved}
       openReplies={openReplies}
+      compose={compose}
       send={(m) => {
         typing.stop();
         return send(m);
@@ -156,12 +160,14 @@ function OpenConversation({
   id,
   search,
   openReplies,
+  compose,
   onResolved,
 }: {
   id: string;
   /** The address of the list, kept when going back to it. */
   search: InboxSearch;
   openReplies: number;
+  compose: ComposeRequest | undefined;
   onResolved: () => void;
 }) {
   const { t } = useTranslation();
@@ -309,6 +315,7 @@ function OpenConversation({
         emailDefaults={c.channel?.email ? emailDefaults(thread.messages) : null}
         hint={hint}
         openReplies={openReplies}
+        compose={compose}
         send={(m) => send.mutateAsync(m)}
         replyTo={
           quoting && quoting.conversation === id
@@ -376,6 +383,8 @@ export function InboxPage() {
   const [help, setHelp] = useState(false);
   // The palette's "Insert reply…" bumps this; the composer opens its `/` menu.
   const [openReplies, setOpenReplies] = useState(0);
+  // Alt + R and Alt + N ask the composer for a tab (spec 0057).
+  const [compose, setCompose] = useState<ComposeRequest | undefined>(undefined);
   // Same query as the list, so it costs nothing: j/k move through what the list shows.
   const loaded = useConversationList(filter, scope, search.filter).data?.pages.flatMap((p) => p.items);
   const conversations = useMemo(() => loaded ?? [], [loaded]);
@@ -406,6 +415,10 @@ export function InboxPage() {
   const resolvedOpen = useCallback(() => {
     if (id) openNext(id);
   }, [id, openNext]);
+  const act = useConversationKeys(id, resolvedOpen);
+  // The effect below keeps one listener; it reads the newest steps from here.
+  const actRef = useRef(act);
+  actRef.current = act;
   const bulkChanged = useCallback(
     (type: BulkActionType, changed: string[]) => {
       if (id && changed.includes(id) && leavesList(type, filter)) openNext(id, new Set(changed));
@@ -425,11 +438,40 @@ export function InboxPage() {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target instanceof HTMLElement ? e.target : null;
       const typing = !!el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
-      const action = shortcutFor({ key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey, typing });
-      if (!action) return;
+      const action = shortcutFor({
+        key: e.key,
+        code: e.code,
+        ctrlKey: e.ctrlKey,
+        metaKey: e.metaKey,
+        altKey: e.altKey,
+        shiftKey: e.shiftKey,
+        typing,
+      });
+      if (!action || e.isComposing) return;
+      const once = action === 'next' || action === 'previous' || !e.repeat;
+      if (!once) return;
+      // A dialog or a menu keeps its keys; the Alt keys wait until it is closed.
+      const covered = Boolean(document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]'));
+      if (action === 'reply' || action === 'note') {
+        if (!id || covered) return;
+        e.preventDefault();
+        setCompose((c) => ({ kind: action === 'note' ? 'note' : 'message', seq: (c?.seq ?? 0) + 1 }));
+        return;
+      }
+      if (action === 'resolve' || action === 'reopen' || action === 'assignMe') {
+        if (covered) return;
+        if (actRef.current(action)) e.preventDefault();
+        return;
+      }
+      if (action === 'markOpen') {
+        if (!id || covered) return;
+        e.preventDefault();
+        onToggle(id, false);
+        return;
+      }
       if (action === 'clear') {
         // Esc belongs to an open dialog or menu first; with nothing marked it does nothing here.
-        if (document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]')) return;
+        if (covered) return;
         setSelection((s) => (s.ids.length === 0 ? s : EMPTY_SELECTION));
         return;
       }
@@ -493,6 +535,7 @@ export function InboxPage() {
               id={id}
               search={listSearch}
               openReplies={openReplies}
+              compose={compose}
               onResolved={resolvedOpen}
             />
           ) : (

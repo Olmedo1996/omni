@@ -34,6 +34,26 @@ describe('shortcutFor', () => {
   it('ignores other combinations', () => {
     expect(shortcutFor(key('j', { ctrlKey: true }))).toBeNull();
     expect(shortcutFor(key('j', { altKey: true }))).toBeNull();
+    expect(shortcutFor(key('r', { altKey: true, ctrlKey: true, code: 'KeyR' }))).toBeNull();
+    expect(shortcutFor(key('r', { altKey: true, shiftKey: true, code: 'KeyR' }))).toBeNull();
+    expect(shortcutFor(key('q', { altKey: true, code: 'KeyQ' }))).toBeNull();
+  });
+
+  it('reads Alt keys by the physical key, also while typing (spec 0057)', () => {
+    // On macOS Option + R gives "®": the code still says R.
+    expect(shortcutFor(key('®', { altKey: true, code: 'KeyR', typing: true }))).toBe('reply');
+    expect(shortcutFor(key('n', { altKey: true, code: 'KeyN' }))).toBe('note');
+    expect(shortcutFor(key('e', { altKey: true, code: 'KeyE' }))).toBe('resolve');
+    expect(shortcutFor(key('o', { altKey: true, code: 'KeyO' }))).toBe('reopen');
+    expect(shortcutFor(key('a', { altKey: true, code: 'KeyA' }))).toBe('assignMe');
+    expect(shortcutFor(key('x', { altKey: true, code: 'KeyX' }))).toBe('markOpen');
+    expect(shortcutFor(key('j', { altKey: true, code: 'KeyJ', typing: true }))).toBe('next');
+    expect(shortcutFor(key('k', { altKey: true, code: 'KeyK' }))).toBe('previous');
+  });
+
+  it('shows the help with Ctrl/Cmd + /, even while typing', () => {
+    expect(shortcutFor(key('/', { ctrlKey: true, typing: true }))).toBe('help');
+    expect(shortcutFor(key('/', { metaKey: true, shiftKey: true }))).toBe('help');
   });
 });
 

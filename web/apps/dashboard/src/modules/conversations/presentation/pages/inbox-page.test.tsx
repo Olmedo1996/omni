@@ -383,6 +383,47 @@ describe('/ (inbox)', () => {
     await user.keyboard('?');
     expect(await screen.findByRole('dialog', { name: 'Atajos de teclado' })).toBeInTheDocument();
   });
+  it('acts with Alt keys while typing, as libredesk does (spec 0057)', async () => {
+    let resolved = false;
+    let assigned: unknown = null;
+    let current = conv();
+    server.use(
+      ...base(),
+      http.get('*/api/v1/conversations', () => HttpResponse.json({ items: [current] })),
+      http.get('*/api/v1/conversations/k1', () => HttpResponse.json(current)),
+      http.get('*/api/v1/conversations/k1/messages', () => HttpResponse.json({ items: [], has_more: false })),
+      http.put('*/api/v1/conversations/k1/assignee', async ({ request }) => {
+        assigned = await request.json();
+        current = conv({ assignee_id: ME.id, version: 4 });
+        return HttpResponse.json(current);
+      }),
+      http.post('*/api/v1/conversations/k1/resolve', () => {
+        resolved = true;
+        return HttpResponse.json(conv({ status: 'resolved', assignee_id: ME.id, version: 5 }));
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/c/k1');
+    await screen.findByRole('link', { name: /^Conversación n\.º 7\b/ });
+
+    // Alt + A: assigned to me, so the editor opens.
+    await user.keyboard('{Alt>}a{/Alt}');
+    await waitFor(() => expect(JSON.stringify(assigned)).toContain(ME.id));
+    const box = await screen.findByRole('textbox', { name: 'Escribe tu respuesta' });
+    await user.click(box);
+
+    // Alt + N and Alt + R: the tab changes while typing.
+    await user.keyboard('{Alt>}n{/Alt}');
+    expect(await screen.findByRole('button', { name: 'Nota', pressed: true })).toBeInTheDocument();
+    await user.keyboard('{Alt>}r{/Alt}');
+    expect(await screen.findByRole('button', { name: 'Responder', pressed: true })).toBeInTheDocument();
+
+    await user.keyboard('{Alt>}e{/Alt}');
+    await waitFor(() => expect(resolved).toBe(true));
+
+    await user.keyboard('{Control>}/{/Control}');
+    expect(await screen.findByRole('dialog', { name: 'Atajos de teclado' })).toBeInTheDocument();
+  });
   it('renders only the rows that fit on screen when the list is long', async () => {
     const many = Array.from({ length: 300 }, (_, i) => conv({ id: `k${i}`, number: i + 1 }));
     server.use(

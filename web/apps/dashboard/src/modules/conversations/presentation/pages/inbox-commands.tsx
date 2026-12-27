@@ -87,7 +87,7 @@ export function InboxCommands({
       run: () => void navigate({ to: '/search' }),
     },
     ...availability,
-    { id: 'help', label: t('conversations.palette.help'), hint: '?', run: onHelp },
+    { id: 'help', label: t('conversations.palette.help'), hint: 'Ctrl + /', run: onHelp },
   ];
   if (conv) {
     // "Apply macro: …" and "Insert reply…" (spec 0024 §9), after the conversation's own actions.
@@ -112,12 +112,14 @@ export function InboxCommands({
       commands.unshift({
         id: 'assign-me',
         label: t('conversations.actions.assignToMe'),
+        hint: 'Alt + A',
         run: () => assign.mutate({ userId: me, version: conv.version }),
       });
     }
     commands.unshift({
       id: 'resolve',
       label: resolved ? t('conversations.actions.reopen') : t('conversations.actions.resolve'),
+      hint: resolved ? 'Alt + O' : 'Alt + E',
       run: () =>
         resolve.mutate(
           { resolved: !resolved, version: conv.version },
