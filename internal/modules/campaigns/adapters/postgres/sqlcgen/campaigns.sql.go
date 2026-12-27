@@ -273,7 +273,7 @@ func (q *Queries) FinishRecipient(ctx context.Context, arg FinishRecipientParams
 }
 
 const getCampaign = `-- name: GetCampaign :one
-SELECT id, tenant_id, name, inbox_id, template_name, template_lang, variables, audience_filter, audience_view_id, consent_mode, rate_per_minute, status, scheduled_at, started_at, finished_at, next_batch_at, pause_reason, failures_in_row, created_by, version, created_at, updated_at FROM campaigns WHERE tenant_id = $1 AND id = $2
+SELECT id, tenant_id, name, inbox_id, template_name, template_lang, variables, audience_filter, audience_view_id, consent_mode, rate_per_minute, status, scheduled_at, started_at, finished_at, next_batch_at, pause_reason, failures_in_row, created_by, version, created_at, updated_at, channel, email_subject, email_body FROM campaigns WHERE tenant_id = $1 AND id = $2
 `
 
 type GetCampaignParams struct {
@@ -307,6 +307,9 @@ func (q *Queries) GetCampaign(ctx context.Context, arg GetCampaignParams) (Campa
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Channel,
+		&i.EmailSubject,
+		&i.EmailBody,
 	)
 	return i, err
 }
@@ -356,11 +359,11 @@ func (q *Queries) InboxProvider(ctx context.Context, arg InboxProviderParams) (I
 
 const insertCampaign = `-- name: InsertCampaign :one
 
-INSERT INTO campaigns (id, tenant_id, name, inbox_id, template_name, template_lang, variables, audience_filter,
-    audience_view_id, consent_mode, rate_per_minute, created_by, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
-    $9, $10, $11, $12, $13::timestamptz, $13::timestamptz)
-RETURNING id, tenant_id, name, inbox_id, template_name, template_lang, variables, audience_filter, audience_view_id, consent_mode, rate_per_minute, status, scheduled_at, started_at, finished_at, next_batch_at, pause_reason, failures_in_row, created_by, version, created_at, updated_at
+INSERT INTO campaigns (id, tenant_id, name, inbox_id, channel, template_name, template_lang, email_subject, email_body,
+    variables, audience_filter, audience_view_id, consent_mode, rate_per_minute, created_by, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9,
+    $10, $11, $12, $13, $14, $15, $16::timestamptz, $16::timestamptz)
+RETURNING id, tenant_id, name, inbox_id, template_name, template_lang, variables, audience_filter, audience_view_id, consent_mode, rate_per_minute, status, scheduled_at, started_at, finished_at, next_batch_at, pause_reason, failures_in_row, created_by, version, created_at, updated_at, channel, email_subject, email_body
 `
 
 type InsertCampaignParams struct {
@@ -368,8 +371,11 @@ type InsertCampaignParams struct {
 	TenantID       uuid.UUID
 	Name           string
 	InboxID        uuid.UUID
+	Channel        string
 	TemplateName   string
 	TemplateLang   string
+	EmailSubject   string
+	EmailBody      string
 	Variables      []byte
 	AudienceFilter []byte
 	AudienceViewID *uuid.UUID
@@ -387,8 +393,11 @@ func (q *Queries) InsertCampaign(ctx context.Context, arg InsertCampaignParams) 
 		arg.TenantID,
 		arg.Name,
 		arg.InboxID,
+		arg.Channel,
 		arg.TemplateName,
 		arg.TemplateLang,
+		arg.EmailSubject,
+		arg.EmailBody,
 		arg.Variables,
 		arg.AudienceFilter,
 		arg.AudienceViewID,
@@ -421,6 +430,9 @@ func (q *Queries) InsertCampaign(ctx context.Context, arg InsertCampaignParams) 
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Channel,
+		&i.EmailSubject,
+		&i.EmailBody,
 	)
 	return i, err
 }
@@ -459,7 +471,7 @@ func (q *Queries) InsertRecipient(ctx context.Context, arg InsertRecipientParams
 }
 
 const listCampaigns = `-- name: ListCampaigns :many
-SELECT id, tenant_id, name, inbox_id, template_name, template_lang, variables, audience_filter, audience_view_id, consent_mode, rate_per_minute, status, scheduled_at, started_at, finished_at, next_batch_at, pause_reason, failures_in_row, created_by, version, created_at, updated_at FROM campaigns
+SELECT id, tenant_id, name, inbox_id, template_name, template_lang, variables, audience_filter, audience_view_id, consent_mode, rate_per_minute, status, scheduled_at, started_at, finished_at, next_batch_at, pause_reason, failures_in_row, created_by, version, created_at, updated_at, channel, email_subject, email_body FROM campaigns
 WHERE tenant_id = $1
   AND (NOT $2::bool OR (created_at, id) < ($3::timestamptz, $4::uuid))
 ORDER BY created_at DESC, id DESC
@@ -513,6 +525,9 @@ func (q *Queries) ListCampaigns(ctx context.Context, arg ListCampaignsParams) ([
 			&i.Version,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Channel,
+			&i.EmailSubject,
+			&i.EmailBody,
 		); err != nil {
 			return nil, err
 		}
@@ -609,7 +624,7 @@ func (q *Queries) ListRecipients(ctx context.Context, arg ListRecipientsParams) 
 }
 
 const lockCampaign = `-- name: LockCampaign :one
-SELECT id, tenant_id, name, inbox_id, template_name, template_lang, variables, audience_filter, audience_view_id, consent_mode, rate_per_minute, status, scheduled_at, started_at, finished_at, next_batch_at, pause_reason, failures_in_row, created_by, version, created_at, updated_at FROM campaigns WHERE tenant_id = $1 AND id = $2 FOR UPDATE
+SELECT id, tenant_id, name, inbox_id, template_name, template_lang, variables, audience_filter, audience_view_id, consent_mode, rate_per_minute, status, scheduled_at, started_at, finished_at, next_batch_at, pause_reason, failures_in_row, created_by, version, created_at, updated_at, channel, email_subject, email_body FROM campaigns WHERE tenant_id = $1 AND id = $2 FOR UPDATE
 `
 
 type LockCampaignParams struct {
@@ -643,12 +658,15 @@ func (q *Queries) LockCampaign(ctx context.Context, arg LockCampaignParams) (Cam
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Channel,
+		&i.EmailSubject,
+		&i.EmailBody,
 	)
 	return i, err
 }
 
 const lockRecipient = `-- name: LockRecipient :one
-SELECT id, tenant_id, campaign_id, contact_id, status, reason, conversation_id, message_id, sent_at, created_at, updated_at FROM campaign_recipients WHERE tenant_id = $1 AND id = $2 FOR UPDATE
+SELECT id, tenant_id, campaign_id, contact_id, status, reason, conversation_id, message_id, sent_at, created_at, updated_at, unsubscribe_token FROM campaign_recipients WHERE tenant_id = $1 AND id = $2 FOR UPDATE
 `
 
 type LockRecipientParams struct {
@@ -671,6 +689,39 @@ func (q *Queries) LockRecipient(ctx context.Context, arg LockRecipientParams) (C
 		&i.SentAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.UnsubscribeToken,
+	)
+	return i, err
+}
+
+const recipientByUnsubscribe = `-- name: RecipientByUnsubscribe :one
+SELECT r.id, r.campaign_id, r.contact_id, c.name AS campaign_name
+FROM campaign_recipients r
+JOIN campaigns c ON c.tenant_id = r.tenant_id AND c.id = r.campaign_id
+WHERE r.tenant_id = $1 AND r.unsubscribe_token = $2
+`
+
+type RecipientByUnsubscribeParams struct {
+	TenantID uuid.UUID
+	Token    *string
+}
+
+type RecipientByUnsubscribeRow struct {
+	ID           uuid.UUID
+	CampaignID   uuid.UUID
+	ContactID    uuid.UUID
+	CampaignName string
+}
+
+// The recipient of an unsubscribe link, in the company of the token.
+func (q *Queries) RecipientByUnsubscribe(ctx context.Context, arg RecipientByUnsubscribeParams) (RecipientByUnsubscribeRow, error) {
+	row := q.db.QueryRow(ctx, recipientByUnsubscribe, arg.TenantID, arg.Token)
+	var i RecipientByUnsubscribeRow
+	err := row.Scan(
+		&i.ID,
+		&i.CampaignID,
+		&i.ContactID,
+		&i.CampaignName,
 	)
 	return i, err
 }
@@ -741,7 +792,7 @@ SET status = $1, scheduled_at = $2::timestamptz, pause_reason = $3::text,
     failures_in_row = CASE WHEN $1 = 'running' THEN 0 ELSE failures_in_row END,
     version = version + 1, updated_at = $6::timestamptz
 WHERE tenant_id = $7 AND id = $8 AND version = $9
-RETURNING id, tenant_id, name, inbox_id, template_name, template_lang, variables, audience_filter, audience_view_id, consent_mode, rate_per_minute, status, scheduled_at, started_at, finished_at, next_batch_at, pause_reason, failures_in_row, created_by, version, created_at, updated_at
+RETURNING id, tenant_id, name, inbox_id, template_name, template_lang, variables, audience_filter, audience_view_id, consent_mode, rate_per_minute, status, scheduled_at, started_at, finished_at, next_batch_at, pause_reason, failures_in_row, created_by, version, created_at, updated_at, channel, email_subject, email_body
 `
 
 type SetCampaignStatusParams struct {
@@ -793,6 +844,9 @@ func (q *Queries) SetCampaignStatus(ctx context.Context, arg SetCampaignStatusPa
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Channel,
+		&i.EmailSubject,
+		&i.EmailBody,
 	)
 	return i, err
 }
@@ -886,7 +940,7 @@ UPDATE campaigns
 SET status = 'running', started_at = $1::timestamptz, next_batch_at = $1::timestamptz,
     version = version + 1, updated_at = $1::timestamptz
 WHERE tenant_id = $2 AND id = $3 AND status = 'scheduled' AND scheduled_at <= $1::timestamptz
-RETURNING id, tenant_id, name, inbox_id, template_name, template_lang, variables, audience_filter, audience_view_id, consent_mode, rate_per_minute, status, scheduled_at, started_at, finished_at, next_batch_at, pause_reason, failures_in_row, created_by, version, created_at, updated_at
+RETURNING id, tenant_id, name, inbox_id, template_name, template_lang, variables, audience_filter, audience_view_id, consent_mode, rate_per_minute, status, scheduled_at, started_at, finished_at, next_batch_at, pause_reason, failures_in_row, created_by, version, created_at, updated_at, channel, email_subject, email_body
 `
 
 type StartCampaignParams struct {
@@ -922,6 +976,9 @@ func (q *Queries) StartCampaign(ctx context.Context, arg StartCampaignParams) (C
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Channel,
+		&i.EmailSubject,
+		&i.EmailBody,
 	)
 	return i, err
 }
@@ -975,21 +1032,51 @@ func (q *Queries) TakePending(ctx context.Context, arg TakePendingParams) ([]Tak
 	return items, nil
 }
 
+const unsubscribeToken = `-- name: UnsubscribeToken :one
+UPDATE campaign_recipients SET unsubscribe_token = coalesce(unsubscribe_token, $1), updated_at = $2::timestamptz
+WHERE tenant_id = $3 AND id = $4
+RETURNING unsubscribe_token::text
+`
+
+type UnsubscribeTokenParams struct {
+	Token    *string
+	Now      time.Time
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+// The unsubscribe token of an email recipient: the one given now, or the one of an earlier try,
+// so a retried send writes the same link.
+func (q *Queries) UnsubscribeToken(ctx context.Context, arg UnsubscribeTokenParams) (string, error) {
+	row := q.db.QueryRow(ctx, unsubscribeToken,
+		arg.Token,
+		arg.Now,
+		arg.TenantID,
+		arg.ID,
+	)
+	var unsubscribe_token string
+	err := row.Scan(&unsubscribe_token)
+	return unsubscribe_token, err
+}
+
 const updateDraft = `-- name: UpdateDraft :one
 UPDATE campaigns
-SET name = $1, inbox_id = $2, template_name = $3, template_lang = $4,
-    variables = $5, audience_filter = $6, audience_view_id = $7,
-    consent_mode = $8, rate_per_minute = $9,
-    version = version + 1, updated_at = $10::timestamptz
-WHERE tenant_id = $11 AND id = $12 AND status = 'draft' AND version = $13
-RETURNING id, tenant_id, name, inbox_id, template_name, template_lang, variables, audience_filter, audience_view_id, consent_mode, rate_per_minute, status, scheduled_at, started_at, finished_at, next_batch_at, pause_reason, failures_in_row, created_by, version, created_at, updated_at
+SET name = $1, inbox_id = $2, channel = $3, template_name = $4, template_lang = $5,
+    email_subject = $6, email_body = $7, variables = $8, audience_filter = $9, audience_view_id = $10,
+    consent_mode = $11, rate_per_minute = $12,
+    version = version + 1, updated_at = $13::timestamptz
+WHERE tenant_id = $14 AND id = $15 AND status = 'draft' AND version = $16
+RETURNING id, tenant_id, name, inbox_id, template_name, template_lang, variables, audience_filter, audience_view_id, consent_mode, rate_per_minute, status, scheduled_at, started_at, finished_at, next_batch_at, pause_reason, failures_in_row, created_by, version, created_at, updated_at, channel, email_subject, email_body
 `
 
 type UpdateDraftParams struct {
 	Name            string
 	InboxID         uuid.UUID
+	Channel         string
 	TemplateName    string
 	TemplateLang    string
+	EmailSubject    string
+	EmailBody       string
 	Variables       []byte
 	AudienceFilter  []byte
 	AudienceViewID  *uuid.UUID
@@ -1006,8 +1093,11 @@ func (q *Queries) UpdateDraft(ctx context.Context, arg UpdateDraftParams) (Campa
 	row := q.db.QueryRow(ctx, updateDraft,
 		arg.Name,
 		arg.InboxID,
+		arg.Channel,
 		arg.TemplateName,
 		arg.TemplateLang,
+		arg.EmailSubject,
+		arg.EmailBody,
 		arg.Variables,
 		arg.AudienceFilter,
 		arg.AudienceViewID,
@@ -1042,6 +1132,9 @@ func (q *Queries) UpdateDraft(ctx context.Context, arg UpdateDraftParams) (Campa
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Channel,
+		&i.EmailSubject,
+		&i.EmailBody,
 	)
 	return i, err
 }

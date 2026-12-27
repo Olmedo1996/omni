@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"errors"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -81,7 +80,7 @@ func (s *Service) Advance(ctx context.Context, tenant, id uuid.UUID) error {
 			return nil
 		}
 		provider, archived, err := s.d.Repo.InboxProvider(ctx, c.InboxID)
-		if errors.Is(err, domain.ErrNotFound) || (err == nil && (archived || provider != TemplateProvider)) {
+		if errors.Is(err, domain.ErrNotFound) || (err == nil && (archived || provider != providerOf(c.Channel))) {
 			_, err = s.d.Repo.AutoPause(ctx, id, domain.PauseInboxGone, now)
 			return err
 		}
@@ -129,7 +128,7 @@ func (s *Service) freeze(ctx context.Context, c domain.Campaign, now time.Time) 
 		}
 		for _, ct := range page {
 			r := NewRecipient{ID: s.d.IDs.New(), CampaignID: c.ID, ContactID: ct.ID, Status: domain.RecipientPending}
-			if why := domain.LeftOut(c.ConsentMode, ct.Consent, ct.Blocked, hasText(ct.Phone)); why != "" {
+			if why := domain.LeftOut(c.Channel, c.ConsentMode, ct.Consent, ct.Blocked, c.Reachable(ct.Email, ct.Phone)); why != "" {
 				r.Status, r.Reason = domain.RecipientSkipped, why
 			}
 			if _, err := s.d.Repo.InsertRecipient(ctx, r, now); err != nil {
@@ -143,7 +142,13 @@ func (s *Service) freeze(ctx context.Context, c domain.Campaign, now time.Time) 
 	}
 }
 
-func hasText(s *string) bool { return s != nil && strings.TrimSpace(*s) != "" }
+// providerOf is the provider of the inboxes that send a campaign of the channel.
+func providerOf(ch domain.Channel) string {
+	if ch == domain.ChannelEmail {
+		return EmailProvider
+	}
+	return TemplateProvider
+}
 
 // Send is the send job of one recipient. The contact is checked again right before the
 // send (it may have unsubscribed since the start); the message goes with no transaction open,
@@ -158,6 +163,7 @@ func (s *Service) Send(ctx context.Context, tenant, campaign, recipient uuid.UUI
 		c    domain.Campaign
 		r    Recipient
 		vars map[string]string
+		mail CampaignEmail
 		skip bool
 	)
 	err := s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
@@ -193,11 +199,20 @@ func (s *Service) Send(ctx context.Context, tenant, campaign, recipient uuid.UUI
 		}
 		why := domain.ReasonGone
 		if ok {
-			why = domain.LeftOut(c.ConsentMode, ct.Consent, ct.Blocked, hasText(ct.Phone))
+			why = domain.LeftOut(c.Channel, c.ConsentMode, ct.Consent, ct.Blocked, c.Reachable(ct.Email, ct.Phone))
 		}
-		if why == "" {
+		rc := domain.Recipient{Name: ct.Name, Email: ct.Email, Phone: ct.Phone, Attributes: ct.Attributes}
+		if why == "" && c.Channel == domain.ChannelEmail {
 			var missing string
-			vars, missing = domain.Fill(c.Variables, domain.Recipient{Name: ct.Name, Email: ct.Email, Phone: ct.Phone, Attributes: ct.Attributes})
+			if mail, missing, err = s.mailFor(ctx, c, r, rc, tenant, now); err != nil {
+				return err
+			}
+			if missing != "" {
+				why = domain.ReasonMissingVariable
+			}
+		} else if why == "" {
+			var missing string
+			vars, missing = domain.Fill(c.Variables, rc)
 			if missing != "" {
 				why = domain.ReasonMissingVariable
 			}
@@ -211,8 +226,16 @@ func (s *Service) Send(ctx context.Context, tenant, campaign, recipient uuid.UUI
 	if err != nil || skip {
 		return err
 	}
-	sent, problem, err := s.d.Conversations.SendTemplate(ctx, c.InboxID, r.ContactID, c.TemplateName, c.TemplateLang, vars,
-		domain.ClientID(campaign, r.ContactID), c.Name)
+	var (
+		sent    Sent
+		problem string
+	)
+	if c.Channel == domain.ChannelEmail {
+		sent, problem, err = s.d.Conversations.SendEmail(ctx, mail)
+	} else {
+		sent, problem, err = s.d.Conversations.SendTemplate(ctx, c.InboxID, r.ContactID, c.TemplateName, c.TemplateLang, vars,
+			domain.ClientID(campaign, r.ContactID), c.Name)
+	}
 	if err != nil {
 		return err
 	}

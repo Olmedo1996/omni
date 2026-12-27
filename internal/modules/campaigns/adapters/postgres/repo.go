@@ -70,8 +70,8 @@ func toCampaign(r sqlcgen.Campaign) (domain.Campaign, error) {
 		}
 	}
 	return domain.Campaign{
-		ID: r.ID, TenantID: r.TenantID, Name: r.Name, InboxID: r.InboxID, TemplateName: r.TemplateName,
-		TemplateLang: r.TemplateLang, Variables: vars, AudienceFilter: string(r.AudienceFilter),
+		ID: r.ID, TenantID: r.TenantID, Name: r.Name, InboxID: r.InboxID, Channel: domain.Channel(r.Channel),
+		TemplateName: r.TemplateName, TemplateLang: r.TemplateLang, EmailSubject: r.EmailSubject, EmailBody: r.EmailBody, Variables: vars, AudienceFilter: string(r.AudienceFilter),
 		AudienceViewID: r.AudienceViewID, ConsentMode: domain.ConsentMode(r.ConsentMode), RatePerMinute: int(r.RatePerMinute),
 		Status: domain.Status(r.Status), ScheduledAt: r.ScheduledAt, StartedAt: r.StartedAt, FinishedAt: r.FinishedAt,
 		NextBatchAt: r.NextBatchAt, PauseReason: r.PauseReason, FailuresInRow: int(r.FailuresInRow), CreatedBy: r.CreatedBy,
@@ -98,8 +98,8 @@ func (Repo) Insert(ctx context.Context, c domain.Campaign) (domain.Campaign, err
 		return domain.Campaign{}, err
 	}
 	r, err := qs.InsertCampaign(ctx, sqlcgen.InsertCampaignParams{
-		ID: c.ID, TenantID: t, Name: c.Name, InboxID: c.InboxID, TemplateName: c.TemplateName, TemplateLang: c.TemplateLang,
-		Variables: vars, AudienceFilter: []byte(c.AudienceFilter), AudienceViewID: c.AudienceViewID,
+		ID: c.ID, TenantID: t, Name: c.Name, InboxID: c.InboxID, Channel: string(c.Channel), TemplateName: c.TemplateName,
+		TemplateLang: c.TemplateLang, EmailSubject: c.EmailSubject, EmailBody: c.EmailBody, Variables: vars, AudienceFilter: []byte(c.AudienceFilter), AudienceViewID: c.AudienceViewID,
 		ConsentMode: string(c.ConsentMode), RatePerMinute: int32(c.RatePerMinute), CreatedBy: c.CreatedBy, Now: c.CreatedAt, //nolint:gosec // rate is validated to 1..600
 	})
 	if err != nil {
@@ -174,7 +174,8 @@ func (Repo) UpdateDraft(ctx context.Context, id uuid.UUID, d domain.Draft, versi
 		return domain.Campaign{}, err
 	}
 	r, err := qs.UpdateDraft(ctx, sqlcgen.UpdateDraftParams{
-		Name: d.Name, InboxID: d.InboxID, TemplateName: d.TemplateName, TemplateLang: d.TemplateLang, Variables: vars,
+		Name: d.Name, InboxID: d.InboxID, Channel: string(d.Channel), TemplateName: d.TemplateName, TemplateLang: d.TemplateLang,
+		EmailSubject: d.EmailSubject, EmailBody: d.EmailBody, Variables: vars,
 		AudienceFilter: []byte(d.AudienceFilter), AudienceViewID: d.AudienceViewID, ConsentMode: string(d.ConsentMode),
 		RatePerMinute: int32(d.RatePerMinute), Now: now, TenantID: t, ID: id, ExpectedVersion: int32(version), //nolint:gosec // rate is validated to 1..600, version is small
 	})
@@ -551,4 +552,38 @@ func (Repo) Due(ctx context.Context, now time.Time, limit int) ([]app.Due, error
 		out = append(out, app.Due{TenantID: r.TenantID, ID: r.ID})
 	}
 	return out, nil
+}
+
+// UnsubscribeToken implements app.Repository.
+func (Repo) UnsubscribeToken(ctx context.Context, recipient uuid.UUID, token string, now time.Time) (string, error) {
+	ctx, cancel, qs, t, err := prep(ctx)
+	defer cancel()
+	if err != nil {
+		return "", err
+	}
+	got, err := qs.UnsubscribeToken(ctx, sqlcgen.UnsubscribeTokenParams{Token: &token, Now: now, TenantID: t, ID: recipient})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", domain.ErrNotFound
+	}
+	if err != nil {
+		return "", wrap("unsubscribe token", err)
+	}
+	return got, nil
+}
+
+// ByUnsubscribe implements app.Repository.
+func (Repo) ByUnsubscribe(ctx context.Context, token string) (app.Unsubscribed, error) {
+	ctx, cancel, qs, t, err := prep(ctx)
+	defer cancel()
+	if err != nil {
+		return app.Unsubscribed{}, err
+	}
+	r, err := qs.RecipientByUnsubscribe(ctx, sqlcgen.RecipientByUnsubscribeParams{TenantID: t, Token: &token})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return app.Unsubscribed{}, domain.ErrNotFound
+	}
+	if err != nil {
+		return app.Unsubscribed{}, wrap("by unsubscribe", err)
+	}
+	return app.Unsubscribed{RecipientID: r.ID, CampaignID: r.CampaignID, ContactID: r.ContactID, CampaignName: r.CampaignName}, nil
 }

@@ -30,6 +30,8 @@ type EmailInput struct {
 	Cc, Bcc       []string
 	Subject       *string
 	QuotePrevious *bool
+	// ListUnsubscribe and UnsubscribePage are set by a campaign (spec 0059 PR 2), never by the API.
+	ListUnsubscribe, UnsubscribePage string
 }
 
 // EmailDelivery is what the email channel needs to send a reply.
@@ -43,6 +45,8 @@ type EmailDelivery struct {
 	AgentID *uuid.UUID
 	// Sender is the From name and language of the reply; empty without EmailSenders.
 	Sender EmailSender
+	// ListUnsubscribe and UnsubscribePage are the unsubscribe addresses of a campaign mail.
+	ListUnsubscribe, UnsubscribePage string
 }
 
 // EmailSender is the From name of an email reply and the language of its quote line.
@@ -123,6 +127,7 @@ func (s *Service) emailOf(ctx context.Context, conversation uuid.UUID, in *Email
 			e.Cc = in.Cc
 		}
 		e.Bcc = in.Bcc
+		e.ListUnsubscribe, e.UnsubscribePage = in.ListUnsubscribe, in.UnsubscribePage
 		if in.QuotePrevious != nil {
 			e.QuotePrevious = *in.QuotePrevious
 		}
@@ -144,7 +149,8 @@ func (s *Service) deliveryEmail(ctx context.Context, inbox uuid.UUID, m domain.M
 	if !ok {
 		return nil, nil
 	}
-	d := &EmailDelivery{Subject: e.Subject, Cc: e.Cc, Bcc: e.Bcc, QuotePrevious: e.QuotePrevious}
+	d := &EmailDelivery{Subject: e.Subject, Cc: e.Cc, Bcc: e.Bcc, QuotePrevious: e.QuotePrevious,
+		ListUnsubscribe: e.ListUnsubscribe, UnsubscribePage: e.UnsubscribePage}
 	if m.SenderType == domain.ActorUser {
 		d.AgentID = m.SenderID
 	}

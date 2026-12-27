@@ -179,7 +179,8 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		PublicURL: cfg.Auth.PublicOrigin()})
 	conv.UseAutomator(csm.Automator(aut.Automator()))
 	// Campaigns (spec 0059): opt-out and opt-in words heard in the messages stored here.
-	cmp := campaigns.New(campaigns.Deps{Pool: pool, Logger: logger, Contacts: con, Conversations: conv, Jobs: campaignJobs(infra.Jobs)})
+	cmp := campaigns.New(campaigns.Deps{Pool: pool, Logger: logger, Contacts: con, Conversations: conv, Jobs: campaignJobs(infra.Jobs),
+		PublicURL: cfg.Auth.PublicOrigin()})
 	conv.UseConsent(cmp.Consent())
 	// Outgoing webhooks (spec 0043): conversations, contacts and ratings publish their events
 	// in the transaction of each change.
@@ -261,7 +262,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		// Webhooks of providers: no session, no CSRF, no per-IP limit (a provider or the
 		// simulator sends many from one address); the token, the signature, the limit per
 		// connection and a generous limit per IP (it caps token probing) protect them.
-		Public: []func(chi.Router){webhooks, widgetRoutes(cfg, wc, rt, att, limiter), csm.Public(limiter, cfg.TrustedProxies),
+		Public: []func(chi.Router){webhooks, widgetRoutes(cfg, wc, rt, att, limiter), csm.Public(limiter, cfg.TrustedProxies), cmp.Public(limiter, cfg.TrustedProxies),
 			kb.Public(knowledge.PublicOptions{
 				Limiter: limiter, TrustedProxies: cfg.TrustedProxies, PublicURL: cfg.Auth.PublicOrigin(), WidgetOrigin: cfg.Widget.Origin(),
 			})},
@@ -380,7 +381,7 @@ func widgetRoutes(cfg config.Config, wc *webchat.Module, rt *realtime.Module, at
 // rateLimits are the policies of every module, for one keyed limiter.
 func rateLimits() map[string]ratelimit.Limit {
 	all := identity.RateLimits()
-	for _, m := range []map[string]ratelimit.Limit{tenancy.RateLimits(), inboxes.RateLimits(), contacts.RateLimits(), attributes.RateLimits(), views.RateLimits(), channels.RateLimits(), sso.RateLimits(), webchat.RateLimits(), attachments.RateLimits(), search.RateLimits(), analytics.RateLimits(), apikeys.RateLimits(), audit.RateLimits(), csat.RateLimits(), knowledge.RateLimits()} {
+	for _, m := range []map[string]ratelimit.Limit{tenancy.RateLimits(), inboxes.RateLimits(), contacts.RateLimits(), attributes.RateLimits(), views.RateLimits(), channels.RateLimits(), sso.RateLimits(), webchat.RateLimits(), attachments.RateLimits(), search.RateLimits(), analytics.RateLimits(), apikeys.RateLimits(), audit.RateLimits(), csat.RateLimits(), knowledge.RateLimits(), campaigns.RateLimits()} {
 		for k, v := range m {
 			all[k] = v
 		}
@@ -535,7 +536,8 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	csw.AddWorkers(ws)
 	// Campaigns (spec 0059): the tick, the advance of each campaign, its sends and the replies
 	// to opt-out words; words heard in the messages stored here change consent too.
-	cmw := campaigns.New(campaigns.Deps{Pool: pool, Logger: logger, Contacts: con, Conversations: conv, Jobs: campaignJobs(inserter)})
+	cmw := campaigns.New(campaigns.Deps{Pool: pool, Logger: logger, Contacts: con, Conversations: conv, Jobs: campaignJobs(inserter),
+		PublicURL: cfg.Auth.PublicOrigin()})
 	conv.UseConsent(cmw.Consent())
 	cmw.AddWorkers(ws)
 	// Outgoing webhooks (spec 0043): changes processed here publish events too, and the jobs

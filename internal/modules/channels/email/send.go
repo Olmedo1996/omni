@@ -35,6 +35,11 @@ type Outgoing struct {
 	Locale string
 	Date   time.Time
 	Files  []File
+	// ListUnsubscribe is the one-click unsubscribe address of a campaign mail (RFC 8058):
+	// it goes in List-Unsubscribe with List-Unsubscribe-Post. UnsubscribePage is the page the
+	// line at the mail's foot links to. Both empty for any other mail.
+	ListUnsubscribe string
+	UnsubscribePage string
 }
 
 // Quote is the previous mail quoted under a reply (spec 0035 §15 P7).
@@ -113,8 +118,19 @@ func (o Outgoing) quoteIntro() string {
 	return fmt.Sprintf("El %s, %s escribió:", q.Date.Format("02/01/2006 15:04"), who)
 }
 
+// unsubscribeLine is the foot of a campaign mail, in the mail's language.
+func (o Outgoing) unsubscribeLine() string {
+	if o.Locale == "en" {
+		return "Don't want emails like this one? Unsubscribe:"
+	}
+	return "¿No quieres recibir más correos como este? Date de baja:"
+}
+
 func (o Outgoing) plain() string {
 	b := strings.TrimSpace(o.Text)
+	if o.UnsubscribePage != "" {
+		b += "\n\n--\n" + o.unsubscribeLine() + " " + o.UnsubscribePage
+	}
 	if o.Quote == nil || strings.TrimSpace(o.Quote.Text) == "" {
 		return b
 	}
@@ -150,6 +166,15 @@ func (o Outgoing) html() string {
 		sb.WriteString(textToHTML(strings.TrimSpace(o.Text)))
 	}
 	sb.WriteString(`</div>`)
+	if o.UnsubscribePage != "" {
+		sb.WriteString(`<br><div style="color:#666;font-size:12px">`)
+		sb.WriteString(html.EscapeString(o.unsubscribeLine()))
+		sb.WriteString(` <a href="`)
+		sb.WriteString(html.EscapeString(o.UnsubscribePage))
+		sb.WriteString(`">`)
+		sb.WriteString(html.EscapeString(o.UnsubscribePage))
+		sb.WriteString(`</a></div>`)
+	}
 	if o.Quote != nil && strings.TrimSpace(o.Quote.Text) != "" {
 		sb.WriteString(`<br><div>`)
 		sb.WriteString(html.EscapeString(o.quoteIntro()))
@@ -197,6 +222,10 @@ func (o Outgoing) Build() (*gomail.Msg, error) {
 			refs[i] = angle(r)
 		}
 		m.SetGenHeader(gomail.HeaderReferences, strings.Join(refs, " "))
+	}
+	if o.ListUnsubscribe != "" {
+		m.SetGenHeader(gomail.HeaderListUnsubscribe, angle(o.ListUnsubscribe))
+		m.SetGenHeader(gomail.HeaderListUnsubscribePost, "List-Unsubscribe=One-Click")
 	}
 	m.SetBodyString(gomail.TypeTextPlain, o.plain())
 	m.AddAlternativeString(gomail.TypeTextHTML, o.html())

@@ -5,6 +5,8 @@ package app
 
 import (
 	"context"
+	"crypto/rand"
+	"io"
 	"log/slog"
 	"time"
 
@@ -118,6 +120,17 @@ type Repository interface {
 	InboxProvider(ctx context.Context, inbox uuid.UUID) (provider string, archived bool, err error)
 	// Due lists, in a global transaction, the campaigns whose start or next batch came.
 	Due(ctx context.Context, now time.Time, limit int) ([]Due, error)
+
+	// UnsubscribeToken stores token on the recipient unless it has one, and returns the one kept.
+	UnsubscribeToken(ctx context.Context, recipient uuid.UUID, token string, now time.Time) (string, error)
+	// ByUnsubscribe is domain.ErrNotFound for a token of no recipient of the company of ctx.
+	ByUnsubscribe(ctx context.Context, token string) (Unsubscribed, error)
+}
+
+// Unsubscribed is the recipient an unsubscribe link belongs to.
+type Unsubscribed struct {
+	RecipientID, CampaignID, ContactID uuid.UUID
+	CampaignName                       string
 }
 
 // AudienceContact is a contact as a campaign sends to it.
@@ -131,11 +144,12 @@ type AudienceContact struct {
 
 // AudienceCounts are how the contacts of a filter stand for a campaign.
 type AudienceCounts struct {
-	Total, Blocked, NoPhone   int
-	Granted, Unknown, Revoked int
-	// PhoneGranted and PhoneNotRevoked are those who would receive it in each consent mode
-	// (blocked left out).
+	Total, Blocked, NoPhone, NoEmail int
+	Granted, Unknown, Revoked        int
+	// PhoneGranted and PhoneNotRevoked are those who would receive it by WhatsApp in each
+	// consent mode (blocked left out); EmailGranted and EmailNotRevoked, by email.
 	PhoneGranted, PhoneNotRevoked int
+	EmailGranted, EmailNotRevoked int
 }
 
 // Contacts is the contacts module, in the transaction of ctx.
@@ -158,6 +172,18 @@ type Conversations interface {
 	SendTemplate(ctx context.Context, inbox, contact uuid.UUID, name, lang string, vars map[string]string, clientID, campaign string) (Sent, string, error)
 	// Reply answers an opt-out or opt-in word in the conversation.
 	Reply(ctx context.Context, conversation uuid.UUID, text, clientID string) (sent bool, problem string, err error)
+	// SendEmail sends a mail of an email campaign (spec 0059 PR 2) through the contact's
+	// conversation in the inbox, with its one-click unsubscribe address.
+	SendEmail(ctx context.Context, m CampaignEmail) (Sent, string, error)
+}
+
+// CampaignEmail is one mail of an email campaign: its subject and Markdown body are filled.
+type CampaignEmail struct {
+	Inbox, Contact         uuid.UUID
+	Subject, Body          string
+	ListUnsubscribe        string // the one-click address (RFC 8058)
+	UnsubscribePage        string // the page the link at the mail's foot opens
+	ClientID, CampaignName string
 }
 
 // Enqueuer queues the jobs in the transaction of ctx (InsertTx).
@@ -178,6 +204,10 @@ type Deps struct {
 	Clock         clock.Clock
 	IDs           interface{ New() uuid.UUID }
 	Logger        *slog.Logger
+	// PublicURL is the address people reach omni at, for the unsubscribe links of a mail.
+	PublicURL string
+	// Random makes the unsubscribe tokens; crypto/rand when nil.
+	Random io.Reader
 }
 
 // Service runs the use cases.
@@ -190,6 +220,9 @@ func NewService(d Deps) *Service {
 	}
 	if d.Logger == nil {
 		d.Logger = slog.Default()
+	}
+	if d.Random == nil {
+		d.Random = rand.Reader
 	}
 	return &Service{d: d}
 }

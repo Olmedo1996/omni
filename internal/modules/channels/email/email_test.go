@@ -296,3 +296,29 @@ func TestSend_ReplyWithThreadHeadersAndCc(t *testing.T) {
 	require.ErrorAs(t, err, &se)
 	assert.False(t, se.Permanent)
 }
+
+func TestSend_CampaignUnsubscribe(t *testing.T) {
+	s := startFake(t)
+	ctx := context.Background()
+	lan := email.Network{AllowPrivate: true, Timeout: 5 * time.Second}
+	m := email.FromAccount(fakeAccount(t, s, nil).Config, map[string]string{"imap_password": "clave"})
+	o := email.Outgoing{
+		MessageID: email.MessageIDFor("msg2", m.Address), FromName: "Empresa", FromAddress: m.Address,
+		To: "beto@x.test", Subject: "Novedades", Text: "Hola Beto.",
+		ListUnsubscribe: "https://omni.test/api/public/v1/unsubscribe/tok", UnsubscribePage: "https://omni.test/unsubscribe/tok",
+	}
+	require.NoError(t, lan.Send(ctx, m.SMTP, o))
+	sent := s.Sent()
+	require.Len(t, sent, 1)
+	raw := string(sent[0].Raw)
+	assert.Contains(t, raw, "List-Unsubscribe: <https://omni.test/api/public/v1/unsubscribe/tok>")
+	assert.Contains(t, raw, "List-Unsubscribe-Post: List-Unsubscribe=One-Click")
+	p, err := email.Parse(sent[0].Raw)
+	require.NoError(t, err)
+	assert.Contains(t, p.Text, "Date de baja: https://omni.test/unsubscribe/tok")
+	assert.Contains(t, p.HTML, `href="https://omni.test/unsubscribe/tok"`)
+
+	o.MessageID, o.ListUnsubscribe, o.UnsubscribePage = email.MessageIDFor("msg3", m.Address), "", ""
+	require.NoError(t, lan.Send(ctx, m.SMTP, o))
+	assert.NotContains(t, string(s.Sent()[1].Raw), "List-Unsubscribe")
+}

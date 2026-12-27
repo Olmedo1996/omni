@@ -48,12 +48,12 @@ func TestFill(t *testing.T) {
 }
 
 func TestLeftOut(t *testing.T) {
-	assert.Equal(t, domain.ReasonBlocked, domain.LeftOut(domain.ConsentNotRevoked, "granted", true, true))
-	assert.Equal(t, domain.ReasonRevoked, domain.LeftOut(domain.ConsentNotRevoked, "revoked", false, true), "an unsubscribed contact never receives one")
-	assert.Equal(t, domain.ReasonNoConsent, domain.LeftOut(domain.ConsentGranted, "unknown", false, true))
-	assert.Equal(t, "", domain.LeftOut(domain.ConsentNotRevoked, "unknown", false, true))
-	assert.Equal(t, domain.ReasonNoPhone, domain.LeftOut(domain.ConsentGranted, "granted", false, false))
-	assert.Equal(t, "", domain.LeftOut(domain.ConsentGranted, "granted", false, true))
+	assert.Equal(t, domain.ReasonBlocked, domain.LeftOut(domain.ChannelWhatsApp, domain.ConsentNotRevoked, "granted", true, true))
+	assert.Equal(t, domain.ReasonRevoked, domain.LeftOut(domain.ChannelWhatsApp, domain.ConsentNotRevoked, "revoked", false, true), "an unsubscribed contact never receives one")
+	assert.Equal(t, domain.ReasonNoConsent, domain.LeftOut(domain.ChannelWhatsApp, domain.ConsentGranted, "unknown", false, true))
+	assert.Equal(t, "", domain.LeftOut(domain.ChannelWhatsApp, domain.ConsentNotRevoked, "unknown", false, true))
+	assert.Equal(t, domain.ReasonNoPhone, domain.LeftOut(domain.ChannelWhatsApp, domain.ConsentGranted, "granted", false, false))
+	assert.Equal(t, "", domain.LeftOut(domain.ChannelWhatsApp, domain.ConsentGranted, "granted", false, true))
 }
 
 func TestKeywords(t *testing.T) {

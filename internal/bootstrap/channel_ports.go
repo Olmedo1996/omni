@@ -193,7 +193,8 @@ func (c conversationContacts) ReplyTarget(ctx context.Context, contact, connecti
 	switch {
 	case errors.Is(err, contacts.ErrNotFound):
 		// Spec 0059: a contact imported with a phone who never wrote on WhatsApp is reached
-		// at that phone; the reply window is closed, so only a template goes.
+		// at that phone; the reply window is closed, so only a template goes. One imported
+		// with an email address who never wrote to the mailbox is reached at that address.
 		if to, ok := c.phoneTarget(ctx, contact, connection); ok {
 			return to, nil, nil
 		}
@@ -205,17 +206,26 @@ func (c conversationContacts) ReplyTarget(ctx context.Context, contact, connecti
 }
 
 // phoneTarget is the WhatsApp id of a contact's phone (its digits, no "+") when the
-// connection is a WhatsApp one.
+// connection is a WhatsApp one, or the contact's email address when it is a mailbox.
 func (c conversationContacts) phoneTarget(ctx context.Context, contact, connection uuid.UUID) (string, bool) {
 	if c.integrations == nil {
 		return "", false
 	}
 	conn, err := c.integrations.Get(ctx, connection)
-	if err != nil || conn.Provider != "whatsapp" {
+	if err != nil || (conn.Provider != "whatsapp" && conn.Provider != "email") {
 		return "", false
 	}
 	ct, err := c.contacts.Get(ctx, contact)
-	if err != nil || ct.Phone == nil {
+	if err != nil {
+		return "", false
+	}
+	if conn.Provider == "email" {
+		if ct.Email == nil || strings.TrimSpace(*ct.Email) == "" {
+			return "", false
+		}
+		return strings.ToLower(strings.TrimSpace(*ct.Email)), true
+	}
+	if ct.Phone == nil {
 		return "", false
 	}
 	digits := strings.TrimPrefix(*ct.Phone, "+")

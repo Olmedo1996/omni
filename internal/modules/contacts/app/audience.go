@@ -31,6 +31,7 @@ type AudienceCounts struct {
 	Granted, Unknown, Revoked int
 	// Sendable by phone or email for each consent mode: granted only, or every one not revoked.
 	PhoneGranted, PhoneNotRevoked int
+	EmailGranted, EmailNotRevoked int
 }
 
 // AudienceAfter is where the next page of an audience starts.

@@ -5629,6 +5629,17 @@ export interface WebhookDeliveryList {
 }
 
 /**
+ * whatsapp sends an approved template (the default); email a subject and a Markdown body (spec 0059 PR 2).
+ */
+export type CampaignChannel = typeof CampaignChannel[keyof typeof CampaignChannel];
+
+
+export const CampaignChannel = {
+  whatsapp: 'whatsapp',
+  email: 'email',
+} as const;
+
+/**
  * The value of one variable of the template, a fixed text or a field of the contact (name, first_name, email, phone or attr.<key>). One of the two.
  */
 export interface CampaignVariable {
@@ -5667,8 +5678,11 @@ export interface Campaign {
   id: string;
   name: string;
   inbox_id: string;
+  channel: CampaignChannel;
   template_name: string;
   template_language: string;
+  email_subject: string;
+  email_body: string;
   variables: CampaignVariables;
   audience_filter: string;
   consent_mode: ConsentMode;
@@ -5711,10 +5725,27 @@ export interface CampaignDraft {
      */
   name: string;
   inbox_id: string;
-  /** @maxLength 512 */
-  template_name: string;
-  /** @maxLength 10 */
-  template_language: string;
+  channel?: CampaignChannel;
+  /**
+     * WhatsApp only.
+     * @maxLength 512
+     */
+  template_name?: string;
+  /**
+     * WhatsApp only.
+     * @maxLength 10
+     */
+  template_language?: string;
+  /**
+     * Email only. The contact's data goes in as {{name}}, {{first_name}}, {{email}}, {{phone}} or {{attr.<key>}}.
+     * @maxLength 255
+     */
+  email_subject?: string;
+  /**
+     * Email only, Markdown, with the contact's data as in email_subject. omni adds the unsubscribe link at its foot.
+     * @maxLength 20000
+     */
+  email_body?: string;
   variables?: CampaignDraftVariables;
   /**
      * The filter of contacts as JSON text, like the filter parameter of GET /contacts. Empty is every contact.
@@ -5730,18 +5761,20 @@ export interface CampaignDraft {
 }
 
 export interface AudiencePreviewRequest {
+  channel?: CampaignChannel;
   /** @maxLength 8000 */
   audience_filter?: string;
   consent_mode?: ConsentMode;
 }
 
 /**
- * How the contacts of the filter stand (spec 0059 §5.2). receivers is how many would receive it in the consent mode asked.
+ * How the contacts of the filter stand (spec 0059 §5.2). receivers is how many would receive it by the channel in the consent mode asked.
  */
 export interface AudiencePreview {
   total: number;
   blocked: number;
   no_phone: number;
+  no_email: number;
   granted: number;
   unknown: number;
   revoked: number;

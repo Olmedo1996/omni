@@ -26,6 +26,15 @@ type CampaignSend struct {
 	Name string
 }
 
+// CampaignEmail is one mail of an email campaign (spec 0059 PR 2): its subject and Markdown
+// body are filled, and its unsubscribe addresses go in the mail's headers and foot.
+type CampaignEmail struct {
+	Inbox, Contact                   uuid.UUID
+	Subject, Body                    string
+	ListUnsubscribe, UnsubscribePage string
+	ClientID, Name                   string
+}
+
 // CampaignSent is where the message went.
 type CampaignSent struct {
 	ConversationID, MessageID uuid.UUID
@@ -36,21 +45,32 @@ type CampaignSent struct {
 // no transaction open. problem names why it could not go (a blocked contact, a template the
 // provider does not have, variables that do not match); err is for what may work on a retry.
 func (s *Service) SendCampaign(ctx context.Context, in CampaignSend) (CampaignSent, string, error) {
+	ctx, out, problem, err := s.campaignConversation(ctx, in.Inbox, in.Contact, in.Name)
+	if problem != "" || err != nil {
+		return out, problem, err
+	}
+	t := in.Template
+	return s.sendCampaign(ctx, out, SendInput{Kind: domain.KindMessage, Template: &t, ClientMessageID: in.ClientID})
+}
+
+// campaignConversation opens (or reuses) the contact's conversation in the inbox, in its own
+// transaction, and returns ctx as the campaign's automation, the sender of its messages.
+func (s *Service) campaignConversation(ctx context.Context, inbox, contact uuid.UUID, name string) (context.Context, CampaignSent, string, error) {
 	tenant, ok := ptenancy.TenantID(ctx)
 	if !ok {
-		return CampaignSent{}, "", ptenancy.ErrNoTenant
+		return ctx, CampaignSent{}, "", ptenancy.ErrNoTenant
 	}
-	ctx = WithAutomation(ctx, Automation{TenantID: tenant, RuleName: CampaignSenderPrefix + in.Name})
+	ctx = WithAutomation(ctx, Automation{TenantID: tenant, RuleName: CampaignSenderPrefix + name})
 	var out CampaignSent
 	err := s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
-		ok, err := s.d.Contacts.Writable(ctx, in.Contact)
+		ok, err := s.d.Contacts.Writable(ctx, contact)
 		if err != nil {
 			return err
 		}
 		if !ok {
 			return domain.ErrContactBlocked
 		}
-		o, err := s.FindOrCreate(ctx, in.Inbox, in.Contact, domain.ActorAutomation, nil)
+		o, err := s.FindOrCreate(ctx, inbox, contact, domain.ActorAutomation, nil)
 		if err != nil {
 			return err
 		}
@@ -58,13 +78,26 @@ func (s *Service) SendCampaign(ctx context.Context, in CampaignSend) (CampaignSe
 		return nil
 	})
 	if p := campaignProblem(err); p != "" {
-		return CampaignSent{}, p, nil
+		return ctx, CampaignSent{}, p, nil
 	}
-	if err != nil {
-		return CampaignSent{}, "", err
+	return ctx, out, "", err
+}
+
+// SendCampaignEmail opens (or reuses) the contact's conversation in the email inbox and
+// sends the mail, with its subject and unsubscribe addresses. problem and err as SendCampaign.
+func (s *Service) SendCampaignEmail(ctx context.Context, in CampaignEmail) (CampaignSent, string, error) {
+	ctx, out, problem, err := s.campaignConversation(ctx, in.Inbox, in.Contact, in.Name)
+	if problem != "" || err != nil {
+		return out, problem, err
 	}
-	t := in.Template
-	m, _, err := s.Send(ctx, out.ConversationID, SendInput{Kind: domain.KindMessage, Template: &t, ClientMessageID: in.ClientID})
+	subject := in.Subject
+	return s.sendCampaign(ctx, out, SendInput{Kind: domain.KindMessage, Body: in.Body, ClientMessageID: in.ClientID,
+		Email: &EmailInput{Subject: &subject, ListUnsubscribe: in.ListUnsubscribe, UnsubscribePage: in.UnsubscribePage}})
+}
+
+// sendCampaign sends the message of a campaign in the conversation of out.
+func (s *Service) sendCampaign(ctx context.Context, out CampaignSent, in SendInput) (CampaignSent, string, error) {
+	m, _, err := s.Send(ctx, out.ConversationID, in)
 	if p := campaignProblem(err); p != "" {
 		return out, p, nil
 	}

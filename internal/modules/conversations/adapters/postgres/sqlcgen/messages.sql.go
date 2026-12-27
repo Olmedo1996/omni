@@ -444,10 +444,11 @@ func (q *Queries) InsertMessage(ctx context.Context, arg InsertMessageParams) (M
 
 const insertMessageEmail = `-- name: InsertMessageEmail :exec
 INSERT INTO message_emails (message_id, tenant_id, subject, from_address, from_name, to_addresses, cc_addresses, bcc_addresses,
-    header_message_id, in_reply_to, reference_ids, sent_at, auto_reply, bounce, quote_previous, html, has_remote_images)
+    header_message_id, in_reply_to, reference_ids, sent_at, auto_reply, bounce, quote_previous, html, has_remote_images,
+    list_unsubscribe, unsubscribe_page)
 VALUES ($1, $2, $3, $4, $5, $6::text[], $7::text[], $8::text[],
     $9, $10, $11::text[], $12, $13, $14, $15,
-    $16, $17)
+    $16, $17, $18, $19)
 ON CONFLICT (message_id) DO NOTHING
 `
 
@@ -469,6 +470,8 @@ type InsertMessageEmailParams struct {
 	QuotePrevious   bool
 	Html            *string
 	HasRemoteImages bool
+	ListUnsubscribe *string
+	UnsubscribePage *string
 }
 
 // The mail side of a message of an email inbox (spec 0035).
@@ -491,6 +494,8 @@ func (q *Queries) InsertMessageEmail(ctx context.Context, arg InsertMessageEmail
 		arg.QuotePrevious,
 		arg.Html,
 		arg.HasRemoteImages,
+		arg.ListUnsubscribe,
+		arg.UnsubscribePage,
 	)
 	return err
 }
@@ -1081,7 +1086,8 @@ func (q *Queries) MessageEmailHTML(ctx context.Context, arg MessageEmailHTMLPara
 
 const messageEmails = `-- name: MessageEmails :many
 SELECT message_id, subject, from_address, from_name, to_addresses, cc_addresses, bcc_addresses, header_message_id, in_reply_to,
-    reference_ids, sent_at, auto_reply, bounce, quote_previous, (html IS NOT NULL)::boolean AS has_html, has_remote_images
+    reference_ids, sent_at, auto_reply, bounce, quote_previous, (html IS NOT NULL)::boolean AS has_html, has_remote_images,
+    list_unsubscribe, unsubscribe_page
 FROM message_emails
 WHERE tenant_id = $1 AND message_id = ANY($2::uuid[])
 `
@@ -1108,6 +1114,8 @@ type MessageEmailsRow struct {
 	QuotePrevious   bool
 	HasHtml         bool
 	HasRemoteImages bool
+	ListUnsubscribe *string
+	UnsubscribePage *string
 }
 
 // Without the HTML: a list never carries it.
@@ -1137,6 +1145,8 @@ func (q *Queries) MessageEmails(ctx context.Context, arg MessageEmailsParams) ([
 			&i.QuotePrevious,
 			&i.HasHtml,
 			&i.HasRemoteImages,
+			&i.ListUnsubscribe,
+			&i.UnsubscribePage,
 		); err != nil {
 			return nil, err
 		}

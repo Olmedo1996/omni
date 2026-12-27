@@ -141,16 +141,18 @@ SELECT
 -- name: InsertMessageEmail :exec
 -- The mail side of a message of an email inbox (spec 0035).
 INSERT INTO message_emails (message_id, tenant_id, subject, from_address, from_name, to_addresses, cc_addresses, bcc_addresses,
-    header_message_id, in_reply_to, reference_ids, sent_at, auto_reply, bounce, quote_previous, html, has_remote_images)
+    header_message_id, in_reply_to, reference_ids, sent_at, auto_reply, bounce, quote_previous, html, has_remote_images,
+    list_unsubscribe, unsubscribe_page)
 VALUES (@message_id, @tenant_id, @subject, @from_address, @from_name, @to_addresses::text[], @cc_addresses::text[], @bcc_addresses::text[],
     sqlc.narg(header_message_id), sqlc.narg(in_reply_to), @reference_ids::text[], sqlc.narg(sent_at), @auto_reply, @bounce, @quote_previous,
-    sqlc.narg(html), @has_remote_images)
+    sqlc.narg(html), @has_remote_images, sqlc.narg(list_unsubscribe), sqlc.narg(unsubscribe_page))
 ON CONFLICT (message_id) DO NOTHING;
 
 -- name: MessageEmails :many
 -- Without the HTML: a list never carries it.
 SELECT message_id, subject, from_address, from_name, to_addresses, cc_addresses, bcc_addresses, header_message_id, in_reply_to,
-    reference_ids, sent_at, auto_reply, bounce, quote_previous, (html IS NOT NULL)::boolean AS has_html, has_remote_images
+    reference_ids, sent_at, auto_reply, bounce, quote_previous, (html IS NOT NULL)::boolean AS has_html, has_remote_images,
+    list_unsubscribe, unsubscribe_page
 FROM message_emails
 WHERE tenant_id = @tenant_id AND message_id = ANY(@ids::uuid[]);
 

@@ -19,6 +19,8 @@ const (
 	MaxScheduleAhead = 90 * 24 * time.Hour
 	// TemplateProvider is the only provider whose inboxes send templates (spec 0059 PR 1).
 	TemplateProvider = "whatsapp"
+	// EmailProvider is the provider of the inboxes that send email campaigns (spec 0059 PR 2).
+	EmailProvider = "email"
 )
 
 // checkDraft normalizes and checks a draft, its filter and its inbox, in the transaction of ctx.
@@ -40,7 +42,9 @@ func (s *Service) checkDraft(ctx context.Context, d domain.Draft) (domain.Draft,
 			return d, err
 		case archived:
 			verr.Fields = append(verr.Fields, domain.FieldError{Field: "inbox_id", Code: "archived"})
-		case provider != TemplateProvider:
+		case d.Channel == domain.ChannelEmail && provider != EmailProvider:
+			verr.Fields = append(verr.Fields, domain.FieldError{Field: "inbox_id", Code: "not_email"})
+		case d.Channel != domain.ChannelEmail && provider != TemplateProvider:
 			verr.Fields = append(verr.Fields, domain.FieldError{Field: "inbox_id", Code: "no_templates"})
 		}
 	}
@@ -64,8 +68,8 @@ func (s *Service) Create(ctx context.Context, d domain.Draft) (domain.Campaign, 
 		}
 		by := a.UserID
 		out, err = s.d.Repo.Insert(ctx, domain.Campaign{
-			ID: s.d.IDs.New(), TenantID: a.TenantID, Name: d.Name, InboxID: d.InboxID, TemplateName: d.TemplateName,
-			TemplateLang: d.TemplateLang, Variables: d.Variables, AudienceFilter: d.AudienceFilter,
+			ID: s.d.IDs.New(), TenantID: a.TenantID, Name: d.Name, InboxID: d.InboxID, Channel: d.Channel,
+			TemplateName: d.TemplateName, TemplateLang: d.TemplateLang, EmailSubject: d.EmailSubject, EmailBody: d.EmailBody, Variables: d.Variables, AudienceFilter: d.AudienceFilter,
 			AudienceViewID: d.AudienceViewID, ConsentMode: d.ConsentMode, RatePerMinute: d.RatePerMinute,
 			Status: domain.StatusDraft, CreatedBy: &by, CreatedAt: s.now(),
 		})
@@ -189,7 +193,7 @@ func (s *Service) Schedule(ctx context.Context, id uuid.UUID, at *time.Time, ver
 		if err != nil {
 			return err
 		}
-		if receivers(n, c.ConsentMode) == 0 {
+		if receivers(n, c.Channel, c.ConsentMode) == 0 {
 			return &domain.ValidationError{Fields: []domain.FieldError{{Field: "audience_filter", Code: "audience_empty"}}}
 		}
 		c.Status, c.ScheduledAt = domain.StatusScheduled, &when
@@ -289,14 +293,19 @@ func (s *Service) locked(ctx context.Context, id uuid.UUID, version int) (domain
 }
 
 func draftOf(c domain.Campaign) domain.Draft {
-	return domain.Draft{Name: c.Name, InboxID: c.InboxID, TemplateName: c.TemplateName, TemplateLang: c.TemplateLang,
-		Variables: c.Variables, AudienceFilter: c.AudienceFilter, AudienceViewID: c.AudienceViewID,
+	return domain.Draft{Name: c.Name, InboxID: c.InboxID, Channel: c.Channel, TemplateName: c.TemplateName,
+		TemplateLang: c.TemplateLang, EmailSubject: c.EmailSubject, EmailBody: c.EmailBody, Variables: c.Variables, AudienceFilter: c.AudienceFilter, AudienceViewID: c.AudienceViewID,
 		ConsentMode: c.ConsentMode, RatePerMinute: c.RatePerMinute}
 }
 
-// receivers is how many of the audience would receive it in the consent mode.
-func receivers(n AudienceCounts, mode domain.ConsentMode) int {
-	if mode == domain.ConsentNotRevoked {
+// receivers is how many of the audience would receive it by the channel in the consent mode.
+func receivers(n AudienceCounts, ch domain.Channel, mode domain.ConsentMode) int {
+	switch {
+	case ch == domain.ChannelEmail && mode == domain.ConsentNotRevoked:
+		return n.EmailNotRevoked
+	case ch == domain.ChannelEmail:
+		return n.EmailGranted
+	case mode == domain.ConsentNotRevoked:
 		return n.PhoneNotRevoked
 	}
 	return n.PhoneGranted
@@ -310,7 +319,7 @@ type Preview struct {
 }
 
 // AudiencePreview counts the contacts of a filter for a campaign.
-func (s *Service) AudiencePreview(ctx context.Context, filter string, mode domain.ConsentMode) (Preview, error) {
+func (s *Service) AudiencePreview(ctx context.Context, filter string, ch domain.Channel, mode domain.ConsentMode) (Preview, error) {
 	if _, err := s.d.Auth.Manage(ctx); err != nil {
 		return Preview{}, err
 	}
@@ -319,6 +328,9 @@ func (s *Service) AudiencePreview(ctx context.Context, filter string, mode domai
 	}
 	if mode == "" {
 		mode = domain.ConsentGranted
+	}
+	if ch == "" {
+		ch = domain.ChannelWhatsApp
 	}
 	if mode != domain.ConsentGranted && mode != domain.ConsentNotRevoked {
 		return Preview{}, &domain.ValidationError{Fields: []domain.FieldError{{Field: "consent_mode", Code: "invalid"}}}
@@ -330,7 +342,7 @@ func (s *Service) AudiencePreview(ctx context.Context, filter string, mode domai
 	var out Preview
 	err = s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
 		n, err := s.d.Contacts.CountAudience(ctx, f)
-		out = Preview{Counts: n, Receivers: receivers(n, mode)}
+		out = Preview{Counts: n, Receivers: receivers(n, ch, mode)}
 		return err
 	})
 	return out, err
