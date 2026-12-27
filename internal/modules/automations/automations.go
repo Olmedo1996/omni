@@ -6,6 +6,7 @@ package automations
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
 	"time"
 
@@ -19,6 +20,7 @@ import (
 	ajobs "github.com/Olmedo1996/omni/internal/modules/automations/adapters/jobs"
 	"github.com/Olmedo1996/omni/internal/modules/automations/adapters/postgres"
 	"github.com/Olmedo1996/omni/internal/modules/automations/app"
+	"github.com/Olmedo1996/omni/internal/modules/automations/domain"
 	"github.com/Olmedo1996/omni/internal/modules/contacts"
 	"github.com/Olmedo1996/omni/internal/modules/conversations"
 	"github.com/Olmedo1996/omni/internal/modules/identity"
@@ -75,10 +77,23 @@ type Module struct {
 	svc    *app.Service
 	logger *slog.Logger
 	sla    *slaHolder
+	flows  *flowsHolder
 }
 
 // slaHolder carries the SLA module once it exists.
 type slaHolder struct{ s SLA }
+
+// FlowDirectory says whether a flow can start (spec 0063): it exists in the company of ctx,
+// is published and not archived. It runs in the transaction of ctx.
+type FlowDirectory interface {
+	PublishedFlow(ctx context.Context, id uuid.UUID) (bool, error)
+}
+
+// flowsHolder carries the flows module once it exists.
+type flowsHolder struct{ f FlowDirectory }
+
+// UseFlows connects the flows module, which the start_flow action names (spec 0063).
+func (m *Module) UseFlows(f FlowDirectory) { m.flows.f = f }
 
 // New wires the module.
 func New(d Deps) *Module {
@@ -89,10 +104,11 @@ func New(d Deps) *Module {
 		d.Logger = slog.Default()
 	}
 	holder := &slaHolder{}
-	return &Module{logger: d.Logger, sla: holder, svc: app.NewService(app.Deps{
+	fh := &flowsHolder{}
+	return &Module{logger: d.Logger, sla: holder, flows: fh, svc: app.NewService(app.Deps{
 		Auth: authAdapter{}, Tx: tx.NewRunner(d.Pool, d.Logger), Repo: postgres.Repo{},
 		Tenants:       tenantsAdapter{d.Tenancy},
-		References:    referencesAdapter{inboxes: d.Inboxes, teams: d.Teams, tenancy: d.Tenancy, sla: holder},
+		References:    referencesAdapter{inboxes: d.Inboxes, teams: d.Teams, tenancy: d.Tenancy, sla: holder, flows: fh},
 		Directory:     directoryAdapter{contacts: d.Contacts, inboxes: d.Inboxes, integrations: d.Integrations, identity: d.Identity},
 		Conversations: conversationsAdapter{d.Conversations},
 		Texts:         textsAdapter{},
@@ -145,4 +161,29 @@ func (m *Module) AddWorkers(ws *jobs.Workers) { ajobs.AddWorkers(ws, m.svc) }
 // waits of rules (spec 0052).
 func PeriodicJobs() []*river.PeriodicJob {
 	return []*river.PeriodicJob{ajobs.PurgePeriodicJob(), ajobs.WaitsPeriodicJob()}
+}
+
+// ValidFlowConditions reports whether raw is a group of conditions a Condition block of a
+// flow may use (spec 0063): the ones of rules that do not read the message of an event.
+func ValidFlowConditions(raw json.RawMessage) bool {
+	var g domain.Group
+	if err := json.Unmarshal(raw, &g); err != nil {
+		return false
+	}
+	_, err := domain.NormalizeFlowGroup(g)
+	return err == nil
+}
+
+// FlowMatches evaluates the group of a Condition block of a flow on the conversation, in
+// the transaction of ctx (a job of its company).
+func (m *Module) FlowMatches(ctx context.Context, conversation uuid.UUID, raw json.RawMessage) (bool, error) {
+	var g domain.Group
+	if err := json.Unmarshal(raw, &g); err != nil {
+		return false, err
+	}
+	g, err := domain.NormalizeFlowGroup(g)
+	if err != nil {
+		return false, err
+	}
+	return m.svc.FlowMatches(ctx, conversation, g)
 }

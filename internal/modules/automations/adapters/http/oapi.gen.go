@@ -181,6 +181,7 @@ const (
 	SetPriority AutomationActionType = "set_priority"
 	SetTeam     AutomationActionType = "set_team"
 	Snooze      AutomationActionType = "snooze"
+	StartFlow   AutomationActionType = "start_flow"
 	Unassign    AutomationActionType = "unassign"
 )
 
@@ -212,6 +213,8 @@ func (e AutomationActionType) Valid() bool {
 	case SetTeam:
 		return true
 	case Snooze:
+		return true
+	case StartFlow:
 		return true
 	case Unassign:
 		return true
@@ -439,10 +442,11 @@ func (e BusinessDayMode) Valid() bool {
 // AppearanceImageKind defines model for AppearanceImageKind.
 type AppearanceImageKind string
 
-// AutomationAction One step of a rule (spec 0031 §5.3). Only the fields of its type count: body for send_message and add_note (with the variables of canned replies); tags for add_tags and remove_tags; priority for set_priority; team_id for set_team (null = out of its team); user_id for assign; hours (1 to 720) or until next_opening for snooze; policy_id for apply_sla (spec 0034). ai_classify takes nothing: the AI adds at most 3 of the company's tags and sets a priority, in a job after the rule (spec 0040). ai_assist takes nothing: the AI assistant answers the customer until it hands the conversation to people (spec 0048); it cannot go with resolve, snooze, assign or auto_assign. options (spec 0062) make the message of send_message a message with options; its body is then at most 1024 characters.
+// AutomationAction One step of a rule (spec 0031 §5.3). Only the fields of its type count: body for send_message and add_note (with the variables of canned replies); tags for add_tags and remove_tags; priority for set_priority; team_id for set_team (null = out of its team); user_id for assign; hours (1 to 720) or until next_opening for snooze; policy_id for apply_sla (spec 0034). ai_classify takes nothing: the AI adds at most 3 of the company's tags and sets a priority, in a job after the rule (spec 0040). ai_assist takes nothing: the AI assistant answers the customer until it hands the conversation to people (spec 0048); it cannot go with resolve, snooze, assign or auto_assign. options (spec 0062) make the message of send_message a message with options; its body is then at most 1024 characters. start_flow (spec 0063) takes flow_id: a published flow attends the conversation; like ai_assist, it cannot go with resolve, snooze, assign or auto_assign, nor with ai_assist.
 type AutomationAction struct {
-	Body  *string `json:"body,omitempty"`
-	Hours *int    `json:"hours,omitempty"`
+	Body   *string             `json:"body,omitempty"`
+	FlowId *openapi_types.UUID `json:"flow_id,omitempty"`
+	Hours  *int                `json:"hours,omitempty"`
 
 	// Options Spec 0062. Makes a message with options: only with kind message and a body of 1 to 1024 characters, without attachment_ids, reply_to_message_id, template or email (422 options_not_allowed or options_with_files). Each channel shows them its way (WhatsApp buttons up to 3 without descriptions, a list otherwise; quick replies; a keyboard; the widget's buttons); a channel without buttons gets the text with the numbered options.
 	Options  *OptionsToSend            `json:"options,omitempty"`

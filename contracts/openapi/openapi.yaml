@@ -65,6 +65,10 @@ tags:
     description: |
       Automation rules (spec 0031): when an event happens to a conversation and its conditions
       hold, a rule acts on it. Also the business hours and automatic replies of each inbox.
+  - name: flows
+    description: |
+      Flows (spec 0063): a canvas of blocks a rule starts in a conversation, which asks the
+      customer, waits for answers and hands over to people, the AI assistant or nobody.
   - name: search
     description: |
       Search of conversations, messages and contacts (spec 0032), bounded to the company and
@@ -333,6 +337,8 @@ paths:
     $ref: "./paths/conversations.yaml#/claimConversation"
   /api/v1/conversations/{id}/assistant/stop:
     $ref: "./paths/conversations.yaml#/stopConversationAssistant"
+  /api/v1/conversations/{id}/flow/stop:
+    $ref: "./paths/conversations.yaml#/stopConversationFlow"
   /api/v1/conversations/{id}/assignee:
     $ref: "./paths/conversations.yaml#/assignConversation"
   /api/v1/conversations/{id}/team:
@@ -555,6 +561,18 @@ paths:
     $ref: "./paths/sla.yaml#/conversationSla"
   /api/v1/automations:
     $ref: "./paths/automations.yaml#/automations"
+  /api/v1/flows:
+    $ref: "./paths/flows.yaml#/flows"
+  /api/v1/flows/test:
+    $ref: "./paths/flows.yaml#/flowTest"
+  /api/v1/flows/{id}:
+    $ref: "./paths/flows.yaml#/flow"
+  /api/v1/flows/{id}/publish:
+    $ref: "./paths/flows.yaml#/flowPublish"
+  /api/v1/flows/{id}/archive:
+    $ref: "./paths/flows.yaml#/flowArchive"
+  /api/v1/flows/{id}/restore:
+    $ref: "./paths/flows.yaml#/flowRestore"
   /api/v1/automations/order:
     $ref: "./paths/automations.yaml#/automationOrder"
   /api/v1/automations/test:

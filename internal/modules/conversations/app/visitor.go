@@ -116,6 +116,13 @@ func (s *Service) ContactResolve(ctx context.Context, inbox, contact, conversati
 	if !domain.CanResolve(c.Status) {
 		return domain.Conversation{}, false, domain.ErrInvalidTransition
 	}
+	if c.FlowRunID != nil {
+		cid := contact
+		stamp := func(e domain.Event) domain.Event { e.ActorType, e.ActorID = domain.ActorContact, &cid; return e }
+		if c, err = s.endFlowStamped(ctx, stamp, c, domain.FlowClosed, true); err != nil {
+			return domain.Conversation{}, false, err
+		}
+	}
 	now := s.d.Clock.Now()
 	owner := c.AssigneeID
 	c, err = s.d.Repo.SetStatus(ctx, c.ID, domain.StatusResolved, 0, false, now)

@@ -274,6 +274,8 @@ const (
 	ConversationEventKindCsatNotSent        ConversationEventKind = "csat_not_sent"
 	ConversationEventKindCsatReceived       ConversationEventKind = "csat_received"
 	ConversationEventKindCsatSent           ConversationEventKind = "csat_sent"
+	ConversationEventKindFlowEnded          ConversationEventKind = "flow_ended"
+	ConversationEventKindFlowStarted        ConversationEventKind = "flow_started"
 	ConversationEventKindMacroApplied       ConversationEventKind = "macro_applied"
 	ConversationEventKindReopened           ConversationEventKind = "reopened"
 	ConversationEventKindResolved           ConversationEventKind = "resolved"
@@ -312,6 +314,10 @@ func (e ConversationEventKind) Valid() bool {
 		return true
 	case ConversationEventKindCsatSent:
 		return true
+	case ConversationEventKindFlowEnded:
+		return true
+	case ConversationEventKindFlowStarted:
+		return true
 	case ConversationEventKindMacroApplied:
 		return true
 	case ConversationEventKindReopened:
@@ -337,58 +343,79 @@ func (e ConversationEventKind) Valid() bool {
 
 // Defines values for ConversationEventReason.
 const (
-	AccessLost       ConversationEventReason = "access_lost"
-	AgentReplied     ConversationEventReason = "agent_replied"
-	AiUnavailable    ConversationEventReason = "ai_unavailable"
-	AskedHuman       ConversationEventReason = "asked_human"
-	N1               ConversationEventReason = "1"
-	N2               ConversationEventReason = "2"
-	N3               ConversationEventReason = "3"
-	N4               ConversationEventReason = "4"
-	N5               ConversationEventReason = "5"
-	NoAnswer         ConversationEventReason = "no_answer"
-	NoText           ConversationEventReason = "no_text"
-	OwnerUnavailable ConversationEventReason = "owner_unavailable"
-	ReplyLimit       ConversationEventReason = "reply_limit"
-	Stopped          ConversationEventReason = "stopped"
-	Undeliverable    ConversationEventReason = "undeliverable"
-	WindowClosed     ConversationEventReason = "window_closed"
+	ConversationEventReasonAccessLost       ConversationEventReason = "access_lost"
+	ConversationEventReasonAgentReplied     ConversationEventReason = "agent_replied"
+	ConversationEventReasonAiUnavailable    ConversationEventReason = "ai_unavailable"
+	ConversationEventReasonAskedHuman       ConversationEventReason = "asked_human"
+	ConversationEventReasonAssigned         ConversationEventReason = "assigned"
+	ConversationEventReasonAssistant        ConversationEventReason = "assistant"
+	ConversationEventReasonClosed           ConversationEventReason = "closed"
+	ConversationEventReasonCompleted        ConversationEventReason = "completed"
+	ConversationEventReasonFailed           ConversationEventReason = "failed"
+	ConversationEventReasonHandoff          ConversationEventReason = "handoff"
+	ConversationEventReasonLoop             ConversationEventReason = "loop"
+	ConversationEventReasonN1               ConversationEventReason = "1"
+	ConversationEventReasonN2               ConversationEventReason = "2"
+	ConversationEventReasonN3               ConversationEventReason = "3"
+	ConversationEventReasonN4               ConversationEventReason = "4"
+	ConversationEventReasonN5               ConversationEventReason = "5"
+	ConversationEventReasonNoAnswer         ConversationEventReason = "no_answer"
+	ConversationEventReasonNoText           ConversationEventReason = "no_text"
+	ConversationEventReasonOwnerUnavailable ConversationEventReason = "owner_unavailable"
+	ConversationEventReasonReplyLimit       ConversationEventReason = "reply_limit"
+	ConversationEventReasonStopped          ConversationEventReason = "stopped"
+	ConversationEventReasonUndeliverable    ConversationEventReason = "undeliverable"
+	ConversationEventReasonWindowClosed     ConversationEventReason = "window_closed"
 )
 
 // Valid indicates whether the value is a known member of the ConversationEventReason enum.
 func (e ConversationEventReason) Valid() bool {
 	switch e {
-	case AccessLost:
+	case ConversationEventReasonAccessLost:
 		return true
-	case AgentReplied:
+	case ConversationEventReasonAgentReplied:
 		return true
-	case AiUnavailable:
+	case ConversationEventReasonAiUnavailable:
 		return true
-	case AskedHuman:
+	case ConversationEventReasonAskedHuman:
 		return true
-	case N1:
+	case ConversationEventReasonAssigned:
 		return true
-	case N2:
+	case ConversationEventReasonAssistant:
 		return true
-	case N3:
+	case ConversationEventReasonClosed:
 		return true
-	case N4:
+	case ConversationEventReasonCompleted:
 		return true
-	case N5:
+	case ConversationEventReasonFailed:
 		return true
-	case NoAnswer:
+	case ConversationEventReasonHandoff:
 		return true
-	case NoText:
+	case ConversationEventReasonLoop:
 		return true
-	case OwnerUnavailable:
+	case ConversationEventReasonN1:
 		return true
-	case ReplyLimit:
+	case ConversationEventReasonN2:
 		return true
-	case Stopped:
+	case ConversationEventReasonN3:
 		return true
-	case Undeliverable:
+	case ConversationEventReasonN4:
 		return true
-	case WindowClosed:
+	case ConversationEventReasonN5:
+		return true
+	case ConversationEventReasonNoAnswer:
+		return true
+	case ConversationEventReasonNoText:
+		return true
+	case ConversationEventReasonOwnerUnavailable:
+		return true
+	case ConversationEventReasonReplyLimit:
+		return true
+	case ConversationEventReasonStopped:
+		return true
+	case ConversationEventReasonUndeliverable:
+		return true
+	case ConversationEventReasonWindowClosed:
 		return true
 	default:
 		return false
@@ -1097,7 +1124,10 @@ type Conversation struct {
 	CustomAttributes AttributeValues `json:"custom_attributes"`
 
 	// FirstReplyAt When a person first answered the contact; absent until then.
-	FirstReplyAt   *time.Time         `json:"first_reply_at,omitempty"`
+	FirstReplyAt *time.Time `json:"first_reply_at,omitempty"`
+
+	// Flow Spec 0063. The flow that attends the conversation (it is pending, without an owner); null when none does.
+	Flow           *ConversationFlow  `json:"flow,omitempty"`
 	Id             openapi_types.UUID `json:"id"`
 	InboxId        openapi_types.UUID `json:"inbox_id"`
 	LastActivityAt time.Time          `json:"last_activity_at"`
@@ -1184,15 +1214,15 @@ type ConversationEvent struct {
 	ActorType  ConversationEventActorType `json:"actor_type"`
 	CreatedAt  time.Time                  `json:"created_at"`
 
-	// Fields Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values). Spec 0058. For tone_priority_raised, the priority before and after.
+	// Fields Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values). Spec 0058. For tone_priority_raised, the priority before and after. Spec 0063. For flow_started, the name of the flow.
 	Fields *[]string             `json:"fields,omitempty"`
 	Id     openapi_types.UUID    `json:"id"`
 	Kind   ConversationEventKind `json:"kind"`
 
-	// Reason Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5. Spec 0048: why the assistant handed over (no_answer, asked_human, reply_limit, ai_unavailable, window_closed, no_text) or who stopped it (agent_replied, stopped).
+	// Reason Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5. Spec 0048: why the assistant handed over (no_answer, asked_human, reply_limit, ai_unavailable, window_closed, no_text) or who stopped it (agent_replied, stopped). Spec 0063: why a flow_ended happened (completed, handoff, assistant, no_answer, failed, loop, agent_replied, assigned, closed, stopped).
 	Reason *ConversationEventReason `json:"reason,omitempty"`
 
-	// TargetId Who it was assigned or transferred to; for team_changed, the new team (null = taken out of its team); for macro_applied, the macro; for auto_assigned, who received it; for returned_to_queue, the previous owner; for automation_applied, the rule.
+	// TargetId Who it was assigned or transferred to; for team_changed, the new team (null = taken out of its team); for macro_applied, the macro; for auto_assigned, who received it; for returned_to_queue, the previous owner; for automation_applied, the rule; for flow_started, the flow.
 	TargetId *openapi_types.UUID `json:"target_id"`
 }
 
@@ -1202,12 +1232,19 @@ type ConversationEventActorType string
 // ConversationEventKind defines model for ConversationEvent.Kind.
 type ConversationEventKind string
 
-// ConversationEventReason Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5. Spec 0048: why the assistant handed over (no_answer, asked_human, reply_limit, ai_unavailable, window_closed, no_text) or who stopped it (agent_replied, stopped).
+// ConversationEventReason Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5. Spec 0048: why the assistant handed over (no_answer, asked_human, reply_limit, ai_unavailable, window_closed, no_text) or who stopped it (agent_replied, stopped). Spec 0063: why a flow_ended happened (completed, handoff, assistant, no_answer, failed, loop, agent_replied, assigned, closed, stopped).
 type ConversationEventReason string
 
 // ConversationEventList defines model for ConversationEventList.
 type ConversationEventList struct {
 	Items []ConversationEvent `json:"items"`
+}
+
+// ConversationFlow Spec 0063. The flow that attends the conversation (it is pending, without an owner); null when none does.
+type ConversationFlow struct {
+	Name  string             `json:"name"`
+	RunId openapi_types.UUID `json:"run_id"`
+	Since time.Time          `json:"since"`
 }
 
 // ConversationList defines model for ConversationList.
@@ -2039,6 +2076,9 @@ type ServerInterface interface {
 	// ListConversationEvents Timeline of a conversation
 	// (GET /api/v1/conversations/{id}/events)
 	ListConversationEvents(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// StopConversationFlow Stop the flow that attends a conversation ("Detener")
+	// (POST /api/v1/conversations/{id}/flow/stop)
+	StopConversationFlow(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// ListConversationMessages Messages of a conversation
 	// (GET /api/v1/conversations/{id}/messages)
 	ListConversationMessages(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ListConversationMessagesParams)
@@ -2161,6 +2201,12 @@ func (_ Unimplemented) ClaimConversation(w http.ResponseWriter, r *http.Request,
 // ListConversationEvents Timeline of a conversation
 // (GET /api/v1/conversations/{id}/events)
 func (_ Unimplemented) ListConversationEvents(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// StopConversationFlow Stop the flow that attends a conversation ("Detener")
+// (POST /api/v1/conversations/{id}/flow/stop)
+func (_ Unimplemented) StopConversationFlow(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2684,6 +2730,32 @@ func (siw *ServerInterfaceWrapper) ListConversationEvents(w http.ResponseWriter,
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListConversationEvents(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StopConversationFlow operation middleware
+func (siw *ServerInterfaceWrapper) StopConversationFlow(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StopConversationFlow(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3516,6 +3588,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/conversations/{id}/assistant/stop", wrapper.StopConversationAssistant)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/conversations/{id}/flow/stop", wrapper.StopConversationFlow)
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/api/v1/conversations/{id}/assignee", wrapper.AssignConversation)
@@ -5127,6 +5202,149 @@ type ListConversationEvents503ApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ListConversationEvents503ApplicationProblemPlusJSONResponse) VisitListConversationEventsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StopConversationFlowRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type StopConversationFlowResponseObject interface {
+	VisitStopConversationFlowResponse(w http.ResponseWriter) error
+}
+
+type StopConversationFlow200ResponseHeaders struct {
+	ETag *string
+}
+
+type StopConversationFlow200JSONResponse struct {
+	Body    Conversation
+	Headers StopConversationFlow200ResponseHeaders
+}
+
+func (response StopConversationFlow200JSONResponse) VisitStopConversationFlowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StopConversationFlow401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response StopConversationFlow401ApplicationProblemPlusJSONResponse) VisitStopConversationFlowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StopConversationFlow403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response StopConversationFlow403ApplicationProblemPlusJSONResponse) VisitStopConversationFlowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StopConversationFlow404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response StopConversationFlow404ApplicationProblemPlusJSONResponse) VisitStopConversationFlowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StopConversationFlow409ApplicationProblemPlusJSONResponse struct {
+	ActiveTenantChangedApplicationProblemPlusJSONResponse
+}
+
+func (response StopConversationFlow409ApplicationProblemPlusJSONResponse) VisitStopConversationFlowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ActiveTenantChangedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StopConversationFlow429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response StopConversationFlow429ApplicationProblemPlusJSONResponse) VisitStopConversationFlowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StopConversationFlow503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response StopConversationFlow503ApplicationProblemPlusJSONResponse) VisitStopConversationFlowResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
@@ -7845,6 +8063,9 @@ type StrictServerInterface interface {
 	// ListConversationEvents Timeline of a conversation
 	// (GET /api/v1/conversations/{id}/events)
 	ListConversationEvents(ctx context.Context, request ListConversationEventsRequestObject) (ListConversationEventsResponseObject, error)
+	// StopConversationFlow Stop the flow that attends a conversation ("Detener")
+	// (POST /api/v1/conversations/{id}/flow/stop)
+	StopConversationFlow(ctx context.Context, request StopConversationFlowRequestObject) (StopConversationFlowResponseObject, error)
 	// ListConversationMessages Messages of a conversation
 	// (GET /api/v1/conversations/{id}/messages)
 	ListConversationMessages(ctx context.Context, request ListConversationMessagesRequestObject) (ListConversationMessagesResponseObject, error)
@@ -8243,6 +8464,32 @@ func (sh *strictHandler) ListConversationEvents(w http.ResponseWriter, r *http.R
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListConversationEventsResponseObject); ok {
 		if err := validResponse.VisitListConversationEventsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StopConversationFlow operation middleware
+func (sh *strictHandler) StopConversationFlow(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request StopConversationFlowRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StopConversationFlow(ctx, request.(StopConversationFlowRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StopConversationFlow")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StopConversationFlowResponseObject); ok {
+		if err := validResponse.VisitStopConversationFlowResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

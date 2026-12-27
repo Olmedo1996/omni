@@ -36,6 +36,7 @@ type UseCases interface {
 	SetTyping(ctx context.Context, id uuid.UUID, on bool) error
 	Claim(ctx context.Context, id uuid.UUID) (app.View, error)
 	StopAssistant(ctx context.Context, id uuid.UUID) (app.View, error)
+	StopFlow(ctx context.Context, id uuid.UUID) (app.View, error)
 	Assign(ctx context.Context, id, assignee uuid.UUID, version int32) (app.View, error)
 	Send(ctx context.Context, conversation uuid.UUID, in app.SendInput) (domain.Message, bool, error)
 	EmailHTML(ctx context.Context, conversation, message uuid.UUID) (string, bool, error)
@@ -112,6 +113,7 @@ func ToHTTP(err error) error {
 		{domain.ErrInvalidMessage, http.StatusUnprocessableEntity, "invalid_message", "The message is empty, too long or has no valid client_message_id."},
 		{domain.ErrAlreadyClaimed, http.StatusConflict, "already_claimed", "Someone took this conversation first."},
 		{domain.ErrNotAttended, http.StatusConflict, "not_attended", "The AI assistant does not attend this conversation."},
+		{domain.ErrFlowNotAttended, http.StatusConflict, "flow_not_attended", "No flow attends this conversation."},
 		{domain.ErrNotAssignable, http.StatusUnprocessableEntity, "not_assignable", "Only members of the inbox can own its conversations."},
 		{domain.ErrForbidden, http.StatusForbidden, httpx.CodeForbidden, "Only the owner, a supervisor or an administrator can do this."},
 		{domain.ErrNotAssignee, http.StatusForbidden, "not_assignee", "This inbox only lets the assignee answer. Take the conversation first."},
@@ -192,6 +194,9 @@ func toConversation(v app.View) Conversation {
 		FirstReplyAt: v.FirstReplyAt, TeamId: v.TeamID, SnoozedUntil: v.SnoozedUntil,
 		CustomAttributes: v.CustomAttributes, UnreadCount: v.UnreadCount, AwaitingReplySince: v.AwaitingReplySince,
 		Assistant: func() *bool { b := v.AssistantSince != nil; return &b }(),
+	}
+	if v.FlowRunID != nil && v.FlowSince != nil {
+		out.Flow = &ConversationFlow{RunId: *v.FlowRunID, Name: v.FlowName, Since: *v.FlowSince}
 	}
 	if out.CustomAttributes == nil {
 		out.CustomAttributes = AttributeValues{}
@@ -857,6 +862,15 @@ func (s *Server) StopConversationAssistant(ctx context.Context, req StopConversa
 		return nil, ToHTTP(err)
 	}
 	return StopConversationAssistant200JSONResponse{Body: toConversation(v), Headers: StopConversationAssistant200ResponseHeaders{ETag: etag(v.Version)}}, nil
+}
+
+// StopConversationFlow implements POST /api/v1/conversations/{id}/flow/stop (spec 0063).
+func (s *Server) StopConversationFlow(ctx context.Context, req StopConversationFlowRequestObject) (StopConversationFlowResponseObject, error) {
+	v, err := s.uc.StopFlow(ctx, req.Id)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return StopConversationFlow200JSONResponse{Body: toConversation(v), Headers: StopConversationFlow200ResponseHeaders{ETag: etag(v.Version)}}, nil
 }
 
 // AssignConversation implements PUT /api/v1/conversations/{id}/assignee.

@@ -261,6 +261,8 @@ func (s *Service) act(ctx context.Context, t Trigger, r domain.Rule, cf Conversa
 				continue
 			}
 			st.Until = until
+		case domain.ActionStartFlow:
+			st.Flow = *a.FlowID
 		}
 		steps = append(steps, st)
 		index = append(index, i)

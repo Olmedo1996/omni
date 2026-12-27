@@ -65,6 +65,11 @@ type Conversation struct {
 	AssistantSince   *time.Time
 	AssistantReplies int
 	AssistantSeq     int64
+	// Spec 0063: the run of the flow that attends it (nil = none), the flow's name and since
+	// when. Never with the assistant at the same time.
+	FlowRunID *uuid.UUID
+	FlowName  string
+	FlowSince *time.Time
 	// Spec 0058: the customer's tone read by the AI ("none" until read), whether there is an
 	// urgency, why in one line, the contact's last message read and when; ToneRaisedTo is the
 	// highest priority the AI asked for ("" = none).
@@ -225,7 +230,33 @@ const (
 	// Fields are the priority before and after.
 	EventTonePriorityRaised = "tone_priority_raised"
 	EventAssistantStopped   = "assistant_stopped"
+	// Spec 0063: a flow started to attend it (TargetID is the flow) or stopped (Reason says why).
+	EventFlowStarted = "flow_started"
+	EventFlowEnded   = "flow_ended"
 )
+
+// Why a flow stopped attending a conversation (spec 0063).
+const (
+	FlowCompleted    = "completed"
+	FlowHandoff      = "handoff"
+	FlowAssistant    = "assistant"
+	FlowNoAnswer     = "no_answer"
+	FlowFailed       = "failed"
+	FlowLoop         = "loop"
+	FlowAgentReplied = "agent_replied"
+	FlowAssigned     = "assigned"
+	FlowClosed       = "closed"
+	FlowStopped      = "stopped"
+)
+
+// ValidFlowEnd reports whether r is a reason the flow itself ends for.
+func ValidFlowEnd(r string) bool {
+	switch r {
+	case FlowCompleted, FlowNoAnswer, FlowFailed, FlowLoop:
+		return true
+	}
+	return false
+}
 
 // Why the assistant handed over or stopped (spec 0048).
 const (
@@ -305,6 +336,8 @@ var (
 	ErrOwned = errors.New("conversations: the conversation has an owner")
 	// ErrNotAttended: the AI assistant does not attend the conversation (spec 0048).
 	ErrNotAttended = errors.New("conversations: the assistant does not attend the conversation")
+	// ErrFlowNotAttended: that run of a flow does not attend the conversation (spec 0063).
+	ErrFlowNotAttended = errors.New("conversations: the flow does not attend the conversation")
 	// ErrNotAssignee: the inbox only lets the assignee answer the contact (assignee_only).
 	ErrNotAssignee = errors.New("conversations: only the assignee may answer")
 	// ErrNewMessages: the contact wrote after what the agent had seen; they must read first.

@@ -109,6 +109,12 @@ func (s *Service) requireMember(ctx context.Context, c domain.Conversation, user
 
 // setOwner changes the owner, leaves its trace in the timeline and announces it.
 func (s *Service) setOwner(ctx context.Context, a Actor, c domain.Conversation, assignee uuid.UUID, kind string, target *uuid.UUID) (View, error) {
+	if assignee != uuid.Nil {
+		var err error
+		if c, err = s.leaveFlow(ctx, a, c, domain.FlowAssigned); err != nil {
+			return View{}, err
+		}
+	}
 	now := s.d.Clock.Now()
 	prev := c.AssigneeID
 	c, err := s.d.Repo.SetAssignee(ctx, c.ID, assignee, now)

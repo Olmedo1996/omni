@@ -65,6 +65,10 @@ tags:
     description: |
       Automation rules (spec 0031): when an event happens to a conversation and its conditions
       hold, a rule acts on it. Also the business hours and automatic replies of each inbox.
+  - name: flows
+    description: |
+      Flows (spec 0063): a canvas of blocks a rule starts in a conversation, which asks the
+      customer, waits for answers and hands over to people, the AI assistant or nobody.
   - name: search
     description: |
       Search of conversations, messages and contacts (spec 0032), bounded to the company and
@@ -4541,6 +4545,44 @@ paths:
       operationId: stopConversationAssistant
       summary: Stop the AI assistant in a conversation ("Detener")
       description: 'Spec 0048. Permission conversations.write. Requires X-CSRF-Token. Ends the attention of the AI assistant without answering: the conversation opens in the queue, where automatic assignment hands it out. 409 not_attended when the assistant does not attend it.'
+      tags:
+        - conversations
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The conversation, open without an owner.
+          headers:
+            ETag:
+              description: The version of the conversation, like "3". Send it back in If-Match.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/conversations/{id}/flow/stop:
+    post:
+      operationId: stopConversationFlow
+      summary: Stop the flow that attends a conversation ("Detener")
+      description: 'Spec 0063. Permission conversations.write. Requires X-CSRF-Token. Ends the flow that attends the conversation without answering: the conversation opens in the queue, where automatic assignment hands it out. 409 flow_not_attended when no flow attends it.'
       tags:
         - conversations
       parameters:
@@ -10453,6 +10495,335 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/flows:
+    get:
+      operationId: listFlows
+      summary: Flows
+      description: Spec 0063. The flows of the company, archived ones too with archived=true. Permission automations.manage.
+      tags:
+        - flows
+      parameters:
+        - name: archived
+          in: query
+          required: false
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: The flows.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlowList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    post:
+      operationId: createFlow
+      summary: Create a flow
+      description: Spec 0063. A draft with the Start block (or the graph sent). Permission automations.manage. Requires X-CSRF-Token.
+      tags:
+        - flows
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateFlowRequest'
+      responses:
+        '201':
+          description: The flow.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Flow'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          description: Invalid name or graph (validation_failed).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/flows/test:
+    post:
+      operationId: testFlow
+      summary: Test one step of a flow ("Probar")
+      description: 'Spec 0063. Runs the graph sent (the draft) one step without a conversation or a channel: nothing is sent or stored. Permission automations.manage. Requires X-CSRF-Token.'
+      tags:
+        - flows
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FlowTestRequest'
+      responses:
+        '200':
+          description: What the step did.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlowTestResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          description: Invalid graph (validation_failed) or flow_not_publishable when it has no Start block.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/flows/{id}:
+    get:
+      operationId: getFlow
+      summary: A flow
+      description: Spec 0063. With the problems that keep its draft from being published. Permission automations.manage.
+      tags:
+        - flows
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The flow.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Flow'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    patch:
+      operationId: updateFlow
+      summary: Save the draft of a flow
+      description: Spec 0063. At the version the builder read (409 version_conflict otherwise). Archived flows are not edited (409 flow_archived). Permission automations.manage. Requires X-CSRF-Token.
+      tags:
+        - flows
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateFlowRequest'
+      responses:
+        '200':
+          description: The flow.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Flow'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'Codes: version_conflict, flow_archived. Also active_tenant_changed.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: Invalid name or graph (validation_failed).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      operationId: deleteFlow
+      summary: Delete a flow
+      description: 'Spec 0063. Only one that never ran in a conversation (409 flow_has_runs: archive it). Permission automations.manage. Requires X-CSRF-Token.'
+      tags:
+        - flows
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'Codes: flow_has_runs. Also active_tenant_changed.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/flows/{id}/publish:
+    post:
+      operationId: publishFlow
+      summary: Publish a flow
+      description: Spec 0063. The draft becomes the next version, which new runs follow; runs under way keep theirs. 422 flow_not_publishable with one error per problem (field nodes.<id> or nodes.<id>.<exit>, or graph). Permission automations.manage. Requires X-CSRF-Token.
+      tags:
+        - flows
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublishFlowRequest'
+      responses:
+        '200':
+          description: The flow and the number of the version.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublishFlowResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'Codes: version_conflict, flow_archived. Also active_tenant_changed.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: flow_not_publishable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/flows/{id}/archive:
+    post:
+      operationId: archiveFlow
+      summary: Archive a flow
+      description: Spec 0063. It leaves the lists and the choices of rules; conversations under way finish with it. Permission automations.manage. Requires X-CSRF-Token.
+      tags:
+        - flows
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The flow.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Flow'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/flows/{id}/restore:
+    post:
+      operationId: restoreFlow
+      summary: Restore an archived flow
+      description: Spec 0063. Permission automations.manage. Requires X-CSRF-Token.
+      tags:
+        - flows
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The flow.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Flow'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/automations/order:
     put:
       operationId: reorderAutomations
@@ -14697,6 +15068,8 @@ components:
         assistant:
           type: boolean
           description: Spec 0048. The AI assistant attends the conversation (it is pending, without an owner).
+        flow:
+          $ref: '#/components/schemas/ConversationFlow'
         tone:
           $ref: '#/components/schemas/ConversationTone'
         assignee_id:
@@ -15014,6 +15387,8 @@ components:
             - assistant_handoff
             - assistant_stopped
             - tone_priority_raised
+            - flow_started
+            - flow_ended
         actor_type:
           type: string
           enum:
@@ -15037,7 +15412,7 @@ components:
           type: string
           format: uuid
           nullable: true
-          description: Who it was assigned or transferred to; for team_changed, the new team (null = taken out of its team); for macro_applied, the macro; for auto_assigned, who received it; for returned_to_queue, the previous owner; for automation_applied, the rule.
+          description: Who it was assigned or transferred to; for team_changed, the new team (null = taken out of its team); for macro_applied, the macro; for auto_assigned, who received it; for returned_to_queue, the previous owner; for automation_applied, the rule; for flow_started, the flow.
         reason:
           type: string
           enum:
@@ -15057,12 +15432,19 @@ components:
             - no_text
             - agent_replied
             - stopped
+            - completed
+            - handoff
+            - assistant
+            - failed
+            - loop
+            - closed
+            - assigned
           x-omitempty: true
-          description: 'Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5. Spec 0048: why the assistant handed over (no_answer, asked_human, reply_limit, ai_unavailable, window_closed, no_text) or who stopped it (agent_replied, stopped).'
+          description: 'Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5. Spec 0048: why the assistant handed over (no_answer, asked_human, reply_limit, ai_unavailable, window_closed, no_text) or who stopped it (agent_replied, stopped). Spec 0063: why a flow_ended happened (completed, handoff, assistant, no_answer, failed, loop, agent_replied, assigned, closed, stopped).'
         fields:
           type: array
           x-omitempty: true
-          description: Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values). Spec 0058. For tone_priority_raised, the priority before and after.
+          description: Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values). Spec 0058. For tone_priority_raised, the priority before and after. Spec 0063. For flow_started, the name of the flow.
           items:
             type: string
         active_count:
@@ -18099,9 +18481,10 @@ components:
         - apply_sla
         - ai_classify
         - ai_assist
+        - start_flow
     AutomationAction:
       type: object
-      description: 'One step of a rule (spec 0031 §5.3). Only the fields of its type count: body for send_message and add_note (with the variables of canned replies); tags for add_tags and remove_tags; priority for set_priority; team_id for set_team (null = out of its team); user_id for assign; hours (1 to 720) or until next_opening for snooze; policy_id for apply_sla (spec 0034). ai_classify takes nothing: the AI adds at most 3 of the company''s tags and sets a priority, in a job after the rule (spec 0040). ai_assist takes nothing: the AI assistant answers the customer until it hands the conversation to people (spec 0048); it cannot go with resolve, snooze, assign or auto_assign. options (spec 0062) make the message of send_message a message with options; its body is then at most 1024 characters.'
+      description: 'One step of a rule (spec 0031 §5.3). Only the fields of its type count: body for send_message and add_note (with the variables of canned replies); tags for add_tags and remove_tags; priority for set_priority; team_id for set_team (null = out of its team); user_id for assign; hours (1 to 720) or until next_opening for snooze; policy_id for apply_sla (spec 0034). ai_classify takes nothing: the AI adds at most 3 of the company''s tags and sets a priority, in a job after the rule (spec 0040). ai_assist takes nothing: the AI assistant answers the customer until it hands the conversation to people (spec 0048); it cannot go with resolve, snooze, assign or auto_assign. options (spec 0062) make the message of send_message a message with options; its body is then at most 1024 characters. start_flow (spec 0063) takes flow_id: a published flow attends the conversation; like ai_assist, it cannot go with resolve, snooze, assign or auto_assign, nor with ai_assist.'
       required:
         - type
       properties:
@@ -18141,6 +18524,9 @@ components:
           enum:
             - next_opening
         policy_id:
+          type: string
+          format: uuid
+        flow_id:
           type: string
           format: uuid
         options:
@@ -19326,6 +19712,24 @@ components:
           description: Fields of the restored contact left empty because another contact took the value.
           items:
             type: string
+    ConversationFlow:
+      type: object
+      nullable: true
+      x-omitempty: true
+      description: Spec 0063. The flow that attends the conversation (it is pending, without an owner); null when none does.
+      required:
+        - run_id
+        - name
+        - since
+      properties:
+        run_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        since:
+          type: string
+          format: date-time
     ConversationTone:
       type: object
       nullable: true
@@ -20451,6 +20855,474 @@ components:
       properties:
         kind:
           $ref: '#/components/schemas/AIReadingKind'
+    FlowStatus:
+      type: string
+      enum:
+        - draft
+        - published
+        - archived
+    FlowSummary:
+      type: object
+      required:
+        - id
+        - name
+        - description
+        - status
+        - published_version
+        - active_runs
+        - version
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        status:
+          $ref: '#/components/schemas/FlowStatus'
+        published_version:
+          type: integer
+          description: The number of the version that runs; 0 when never published.
+        active_runs:
+          type: integer
+          format: int64
+          description: Conversations the flow attends now.
+        version:
+          type: integer
+          description: The version of the draft, for If-Match.
+        updated_at:
+          type: string
+          format: date-time
+    FlowList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/FlowSummary'
+    FlowNodeType:
+      type: string
+      description: The kind of a block (spec 0063 §2).
+      enum:
+        - start
+        - message
+        - question
+        - ask
+        - condition
+        - action
+        - wait
+        - handoff
+        - assistant
+        - end
+    FlowOption:
+      type: object
+      description: One choice of a question block. id is its exit and never changes when the option moves.
+      required:
+        - id
+        - title
+      properties:
+        id:
+          type: string
+          maxLength: 64
+        title:
+          type: string
+          maxLength: 20
+        description:
+          type: string
+          maxLength: 72
+    FlowAction:
+      type: object
+      description: One step of an action block. tags for add_tags and remove_tags, priority for set_priority, team_id for set_team (null = out of its team), user_id for assign.
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          enum:
+            - add_tags
+            - remove_tags
+            - set_priority
+            - set_team
+            - assign
+        tags:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+            maxLength: 32
+        priority:
+          type: string
+          enum:
+            - none
+            - low
+            - medium
+            - high
+            - urgent
+        team_id:
+          type: string
+          format: uuid
+          nullable: true
+        user_id:
+          type: string
+          format: uuid
+          nullable: true
+    FlowNodeData:
+      type: object
+      description: What a block is set to; only the fields of its kind count. text for message, question, ask and handoff (optional there), with the variables of canned replies and {{answers.key}}; options and list_button for question; timeout_minutes (5 to 10080, 0 = 24 h) for question and ask; key names the answer (ask, and optionally question); validate, save_to, attribute and retry for ask; conditions for condition (the conditions of rules that do not read a message); actions for action; minutes (1 to 10080) for wait; team_id for handoff; resolve for end.
+      properties:
+        text:
+          type: string
+          maxLength: 1024
+        options:
+          type: array
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/FlowOption'
+        list_button:
+          type: string
+          maxLength: 20
+        timeout_minutes:
+          type: integer
+          minimum: 0
+          maximum: 10080
+        key:
+          type: string
+          maxLength: 40
+        validate:
+          type: string
+          enum:
+            - text
+            - email
+            - phone
+            - number
+        save_to:
+          type: string
+          enum:
+            - ''
+            - contact.name
+            - contact.email
+            - contact.phone
+            - attribute
+        attribute:
+          type: string
+          maxLength: 40
+        retry:
+          type: string
+          maxLength: 1024
+        conditions:
+          $ref: '#/components/schemas/AutomationConditions'
+        actions:
+          type: array
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/FlowAction'
+        minutes:
+          type: integer
+          minimum: 0
+          maximum: 10080
+        team_id:
+          type: string
+          format: uuid
+          nullable: true
+        resolve:
+          type: boolean
+    FlowNode:
+      type: object
+      required:
+        - id
+        - type
+        - position
+        - data
+      properties:
+        id:
+          type: string
+          maxLength: 64
+        type:
+          $ref: '#/components/schemas/FlowNodeType'
+        position:
+          type: object
+          required:
+            - x
+            - 'y'
+          properties:
+            x:
+              type: number
+            'y':
+              type: number
+        data:
+          $ref: '#/components/schemas/FlowNodeData'
+    FlowEdge:
+      type: object
+      description: An arrow from an exit of a block (source_handle) to another block.
+      required:
+        - id
+        - source
+        - source_handle
+        - target
+      properties:
+        id:
+          type: string
+          maxLength: 64
+        source:
+          type: string
+          maxLength: 64
+        source_handle:
+          type: string
+          maxLength: 64
+        target:
+          type: string
+          maxLength: 64
+    FlowGraph:
+      type: object
+      description: What the builder draws, at most 100 blocks and 200 arrows.
+      required:
+        - nodes
+        - edges
+      properties:
+        nodes:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/FlowNode'
+        edges:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/FlowEdge'
+    CreateFlowRequest:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        description:
+          type: string
+          maxLength: 500
+        graph:
+          $ref: '#/components/schemas/FlowGraph'
+    FlowProblem:
+      type: object
+      description: 'Something that keeps the draft from being published, on a block (node_id) or one of its exits (handle), or on the whole flow. Codes: no_start, many_starts, duplicate_id, unknown_type, text_required, text_too_long, options_count, option_id, option_title, option_description, option_duplicate, list_button, timeout_range, key_required, key_invalid, validate_invalid, save_to_invalid, save_to_mismatch, attribute_required, conditions_invalid, actions_count, action_invalid, minutes_range, unknown_block, to_start, unknown_exit, exit_twice, exit_missing. As a warning: unreachable.'
+      required:
+        - code
+      properties:
+        node_id:
+          type: string
+        handle:
+          type: string
+        code:
+          type: string
+    Flow:
+      type: object
+      required:
+        - id
+        - name
+        - description
+        - status
+        - published_version
+        - version
+        - graph
+        - problems
+        - warnings
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        status:
+          $ref: '#/components/schemas/FlowStatus'
+        published_version:
+          type: integer
+        version:
+          type: integer
+        graph:
+          $ref: '#/components/schemas/FlowGraph'
+        problems:
+          type: array
+          items:
+            $ref: '#/components/schemas/FlowProblem'
+        warnings:
+          type: array
+          items:
+            $ref: '#/components/schemas/FlowProblem'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    FlowTestRun:
+      type: object
+      description: Where a test run stands; send back what the previous step returned (empty to start).
+      properties:
+        node_id:
+          type: string
+        waiting:
+          type: boolean
+        wait_until:
+          type: string
+          format: date-time
+          nullable: true
+        retries:
+          type: integer
+        steps:
+          type: integer
+        answers:
+          type: object
+          additionalProperties:
+            type: string
+        state:
+          type: string
+          enum:
+            - active
+            - completed
+            - handed_off
+            - stopped
+            - failed
+        reason:
+          type: string
+    FlowTestRequest:
+      type: object
+      description: 'One step of Probar on a graph (the draft as it stands): start, the contact''s answer (text, or the position of an option from 1), its time coming (timeout), or resume after a condition the person answered with condition.'
+      required:
+        - graph
+        - input
+      properties:
+        graph:
+          $ref: '#/components/schemas/FlowGraph'
+        run:
+          $ref: '#/components/schemas/FlowTestRun'
+        input:
+          type: object
+          required:
+            - kind
+          properties:
+            kind:
+              type: string
+              enum:
+                - start
+                - answer
+                - timeout
+                - resume
+            text:
+              type: string
+              maxLength: 1024
+            option:
+              type: integer
+              minimum: 1
+              maximum: 10
+        condition:
+          type: boolean
+    FlowTestMessage:
+      type: object
+      required:
+        - text
+      properties:
+        text:
+          type: string
+        options:
+          type: array
+          items:
+            $ref: '#/components/schemas/FlowOption'
+        list_button:
+          type: string
+    FlowTestEffect:
+      type: object
+      required:
+        - kind
+      properties:
+        kind:
+          type: string
+          enum:
+            - actions
+            - saved
+            - handoff
+            - assistant
+            - end
+        detail:
+          type: string
+        team_id:
+          type: string
+          format: uuid
+          nullable: true
+        actions:
+          type: array
+          items:
+            $ref: '#/components/schemas/FlowAction'
+    FlowTestResponse:
+      type: object
+      required:
+        - run
+        - visited
+        - messages
+        - effects
+        - ask_condition
+      properties:
+        run:
+          $ref: '#/components/schemas/FlowTestRun'
+        visited:
+          type: array
+          items:
+            type: string
+        messages:
+          type: array
+          items:
+            $ref: '#/components/schemas/FlowTestMessage'
+        effects:
+          type: array
+          items:
+            $ref: '#/components/schemas/FlowTestEffect'
+        ask_condition:
+          type: boolean
+          description: The run paused at the condition block run.node_id; resume with condition true or false.
+    UpdateFlowRequest:
+      type: object
+      description: The fields sent change; the others stay.
+      required:
+        - version
+      properties:
+        version:
+          type: integer
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        description:
+          type: string
+          maxLength: 500
+        graph:
+          $ref: '#/components/schemas/FlowGraph'
+    PublishFlowRequest:
+      type: object
+      required:
+        - version
+      properties:
+        version:
+          type: integer
+          description: The version of the draft the person saw.
+    PublishFlowResponse:
+      type: object
+      required:
+        - flow
+        - number
+      properties:
+        flow:
+          $ref: '#/components/schemas/Flow'
+        number:
+          type: integer
+          description: The number of the version just published.
     APIKey:
       type: object
       description: A company API key (spec 0043). The secret is shown only once, when it is created.

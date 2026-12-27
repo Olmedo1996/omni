@@ -221,6 +221,8 @@ const (
 	StepSnooze     = app.StepSnooze
 	StepAutoAssign = app.StepAutoAssign
 	StepAIAssist   = app.StepAIAssist
+	// Spec 0063.
+	StepStartFlow = app.StepStartFlow
 )
 
 // Delivery states a provider reports.
@@ -871,3 +873,63 @@ func ValidateOptionsBody(body string) error { return domain.ValidateOptionsBody(
 
 // OptionPayload is the data a provider sends back when the contact picks an option.
 func OptionPayload(message uuid.UUID, key string) string { return domain.OptionPayload(message, key) }
+
+// Spec 0063: the flows that attend conversations.
+
+// Flows is the flows module, connected with UseFlows.
+type Flows = app.Flows
+
+// FlowState is what a run of a flow reads of its conversation.
+type FlowState = app.FlowState
+
+// FlowMessage is a message of the contact a flow reads.
+type FlowMessage = app.FlowMessage
+
+// FlowHandoffInput is what a Pass to a person block does.
+type FlowHandoffInput = app.FlowHandoffInput
+
+// The reasons a flow ends itself for.
+const (
+	FlowCompleted = domain.FlowCompleted
+	FlowNoAnswer  = domain.FlowNoAnswer
+	FlowFailed    = domain.FlowFailed
+	FlowLoop      = domain.FlowLoop
+)
+
+// ErrFlowNotAttended says the run of the flow does not attend the conversation (any more).
+var ErrFlowNotAttended = domain.ErrFlowNotAttended
+
+// UseFlows connects the flows module. Bootstrap calls it once both modules exist.
+func (m *Module) UseFlows(f Flows) { m.svc.UseFlows(f) }
+
+// FlowState reads the conversation for a run, in the transaction of ctx: whether the run
+// still attends it and the contact's messages after afterSeq.
+func (m *Module) FlowState(ctx context.Context, id, run uuid.UUID, afterSeq int64) (FlowState, error) {
+	return m.svc.FlowState(ctx, id, run, afterSeq)
+}
+
+// FlowSteps applies the steps of a block as the flow acting in ctx (WithAutomation).
+func (m *Module) FlowSteps(ctx context.Context, id, run uuid.UUID, steps []MacroStep) ([]MacroStepResult, error) {
+	return m.svc.FlowSteps(ctx, id, run, steps)
+}
+
+// FlowSave stores an answer in a custom attribute of the conversation.
+func (m *Module) FlowSave(ctx context.Context, id, run uuid.UUID, key string, value []byte) error {
+	return m.svc.FlowSave(ctx, id, run, key, value)
+}
+
+// FlowEnd ends the run in its conversation for reason; resolve resolves a completed one.
+func (m *Module) FlowEnd(ctx context.Context, id, run uuid.UUID, reason string, resolve bool) error {
+	return m.svc.FlowEnd(ctx, id, run, reason, resolve)
+}
+
+// FlowHandoff hands the conversation of the run to the people of the company.
+func (m *Module) FlowHandoff(ctx context.Context, id, run uuid.UUID, h FlowHandoffInput) error {
+	return m.svc.FlowHandoff(ctx, id, run, h)
+}
+
+// FlowToAssistant hands the conversation of the run to the AI assistant; ok is false when
+// it went to the people because no assistant was ready.
+func (m *Module) FlowToAssistant(ctx context.Context, id, run uuid.UUID) (bool, error) {
+	return m.svc.FlowToAssistant(ctx, id, run)
+}

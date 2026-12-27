@@ -89,6 +89,7 @@ type Step struct {
 	Team            uuid.UUID // uuid.Nil = out of its team
 	User            uuid.UUID
 	Until           time.Time
+	Flow            uuid.UUID // start_flow (spec 0063)
 	// Options make the message of send_message a message with options (spec 0062).
 	Options *domain.Options
 }

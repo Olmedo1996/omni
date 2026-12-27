@@ -59,6 +59,9 @@ func (s *Service) startAssistant(ctx context.Context, a Actor, c domain.Conversa
 	if c.AssistantSince != nil {
 		return false, nil
 	}
+	if c.FlowRunID != nil {
+		return false, &FlowUnavailableError{Reason: FlowAlreadyActive}
+	}
 	if s.d.Assistant == nil {
 		return false, &AssistantUnavailableError{Reason: "ai_not_configured"}
 	}
