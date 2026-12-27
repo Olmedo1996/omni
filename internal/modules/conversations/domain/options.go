@@ -30,9 +30,9 @@ const (
 )
 
 var (
-	// ErrOptionsWithFiles: options go with text alone, no files or quote (spec 0062 §5).
+	// ErrOptionsWithFiles means options go with text alone, no files or quote (spec 0062 §5).
 	ErrOptionsWithFiles = errors.New("conversations: options go with text alone")
-	// ErrOptionsNotAllowed: a note, a template or an email reply cannot carry options.
+	// ErrOptionsNotAllowed means a note, a template or an email reply cannot carry options.
 	ErrOptionsNotAllowed = errors.New("conversations: this message cannot carry options")
 )
 

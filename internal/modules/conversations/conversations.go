@@ -111,14 +111,16 @@ type (
 	IdentityLinker = app.IdentityLinker
 	// Comment is the post side of a public comment.
 	Comment = domain.Comment
-	// OptionsDelivery and OptionDelivery are the options of a message as a channel with
-	// buttons sends them (spec 0062).
+	// OptionsDelivery is the options of a message as a channel with buttons sends them (spec 0062).
 	OptionsDelivery = app.OptionsDelivery
-	OptionDelivery  = app.OptionDelivery
-	// OptionsInput and OptionInput are options as written; Options the validated ones.
+	// OptionDelivery is one option of an OptionsDelivery.
+	OptionDelivery = app.OptionDelivery
+	// OptionsInput is options as written.
 	OptionsInput = domain.OptionsInput
-	OptionInput  = domain.OptionInput
-	Options      = domain.Options
+	// OptionInput is one option as written.
+	OptionInput = domain.OptionInput
+	// Options is the validated options of a message.
+	Options = domain.Options
 	// OptionsValidationError lists what is wrong with options.
 	OptionsValidationError = domain.OptionsValidationError
 	// TemplateRef is a provider template to send with its variables.

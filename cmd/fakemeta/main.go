@@ -10,6 +10,7 @@
 //	curl -X POST localhost:9099/_fake/inbound -d '{"from":"5491155550000","latitude":-34.6037,"longitude":-58.3816,"place":"Obelisco","address":"Av. 9 de Julio"}'
 //	curl -X POST localhost:9099/_fake/inbound -d '{"from":"5491155550000","react_to":"<wamid>","emoji":"👍"}'   # "" removes it
 //	curl -X POST localhost:9099/_fake/inbound -d '{"from":"5491155550000","text":"esa","reply_to":"<wamid>"}'  # answers a message
+//	curl -X POST localhost:9099/_fake/inbound -d '{"from":"5491155550000","tap":"<wamid>","option":2}'   # taps option 2 of a message with options
 //	curl localhost:9099/_fake/sent
 //	curl -X POST localhost:9099/_fake/token -d '{"ok":false}'   # the token "expires"
 //	curl -X POST localhost:9099/_fake/health -d '{"quality":"RED"}'          # quality drops
@@ -188,6 +189,9 @@ func (f *fake) inbound(w http.ResponseWriter, r *http.Request) {
 		Emoji   string `json:"emoji"`
 		// ReplyTo is the wamid the contact answers (spec 0055).
 		ReplyTo string `json:"reply_to"`
+		// Tap and Option tap an option (1 to 10) of a message with options omni sent (spec 0062).
+		Tap    string `json:"tap"`
+		Option int    `json:"option"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&b); err != nil || b.From == "" {
 		http.Error(w, `send {"from": "5491155550000", "name": "Beto", "text": "Hola"}`, http.StatusBadRequest)
@@ -218,6 +222,14 @@ func (f *fake) inbound(w http.ResponseWriter, r *http.Request) {
 	if b.ReactTo != "" {
 		in.Type, in.ReactTo, in.Text = "reaction", b.ReactTo, b.Emoji
 	}
+	if b.Tap != "" {
+		choice, list, ok := f.choice(b.Tap, b.Option)
+		if !ok {
+			http.Error(w, `tap is the wamid of a message with options in /_fake/sent, option its number (1 to 10)`, http.StatusBadRequest)
+			return
+		}
+		in.Type, in.Choice, in.Text, in.FromList, in.ReplyTo = "interactive", choice.ID, choice.Title, list, b.Tap
+	}
 	body := whatsapptest.Webhook(f.number, []whatsapptest.Inbound{in}, nil)
 	status, err := f.post(r.Context(), body)
 	if err != nil {
@@ -225,6 +237,16 @@ func (f *fake) inbound(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, map[string]any{"wamid": wamid, "omni_status": status})
+}
+
+// choice finds option n of a message with options omni sent, and whether it went as a list.
+func (f *fake) choice(wamid string, n int) (whatsapptest.Choice, bool, bool) {
+	for _, s := range f.meta.Sent() {
+		if s.ID == wamid && n >= 1 && n <= len(s.Choices) {
+			return s.Choices[n-1], s.Interactive == "list", true
+		}
+	}
+	return whatsapptest.Choice{}, false, false
 }
 
 func (f *fake) sent(w http.ResponseWriter, _ *http.Request) {

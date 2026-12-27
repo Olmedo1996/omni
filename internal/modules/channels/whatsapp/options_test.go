@@ -4,11 +4,14 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/Olmedo1996/omni/internal/modules/channels/whatsapp"
+	"github.com/Olmedo1996/omni/internal/modules/channels/whatsapp/whatsapptest"
 )
 
 // Spec 0062: up to 3 options go as reply buttons, more as a list, and the contact's pick
@@ -53,4 +56,29 @@ func TestOptions_ButtonsListAndReply(t *testing.T) {
 	require.Equal(t, "o:a:2", evs[0].OptionRef)
 	require.Equal(t, "wamid.NEW", evs[0].ReplyTo)
 	require.Equal(t, "o:a:1", evs[1].OptionRef)
+}
+
+// The fake keeps the options it was sent and plays the contact's tap, for local trials.
+func TestOptions_FakeRecordsAndTaps(t *testing.T) {
+	fake := whatsapptest.New([]string{token}, whatsapptest.Number{PhoneNumberID: phoneID, BusinessAccountID: wabaID})
+	srv := httptest.NewServer(fake)
+	t.Cleanup(srv.Close)
+	s := whatsapp.Sender{Graph: whatsapp.NewClient(srv.URL, fakeVers), PhoneNumberID: phoneID, AccessToken: token}
+	_, err := s.SendOptions(context.Background(), "5491100000001", "Elige", []whatsapp.Choice{{ID: "o:a:1", Title: "Uno", Description: "El primero"}}, true, "Ver")
+	require.NoError(t, err)
+	sent := fake.Sent()
+	require.Len(t, sent, 1)
+	require.Equal(t, "list", sent[0].Interactive)
+	require.Equal(t, "Ver", sent[0].ListButton)
+	require.Equal(t, []whatsapptest.Choice{{ID: "o:a:1", Title: "Uno", Description: "El primero"}}, sent[0].Choices)
+
+	body := whatsapptest.Webhook(whatsapptest.Number{PhoneNumberID: phoneID}, []whatsapptest.Inbound{{
+		WAMID: "wamid.T", From: "5491100000001", Type: "interactive", Choice: "o:a:1", Text: "Uno", FromList: true,
+		ReplyTo: sent[0].ID, At: time.Now(),
+	}}, nil)
+	evs, err := whatsapp.Parse(body)
+	require.NoError(t, err)
+	require.Len(t, evs, 1)
+	require.Equal(t, "o:a:1", evs[0].OptionRef)
+	require.Equal(t, "Uno", evs[0].Text)
 }

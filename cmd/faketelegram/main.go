@@ -9,6 +9,7 @@
 //	curl localhost:9098/_fake/sent   # with each message's edited text and whether it was deleted
 //	curl -X POST localhost:9098/_fake/edit -d '{"from":5550001,"message_id":3,"text":"Hola, perdón"}'   # the user edits
 //	curl -X POST localhost:9098/_fake/refuse -d '{"refuse":true}'   # edits and deletions fail (too old)
+//	curl -X POST localhost:9098/_fake/tap -d '{"from":5550001,"message_id":7,"option":2}'   # taps option 2 of a message with options
 //	curl -X POST localhost:9098/_fake/token -d '{"ok":false}'   # the token is revoked
 //	curl -X POST localhost:9098/_fake/webhook -d '{"moved":true}'   # someone moved the webhook
 //	curl -X POST localhost:9098/_fake/webhook -d '{"errors":true}'  # deliveries are failing
@@ -59,6 +60,7 @@ func main() {
 	mux.HandleFunc("GET /_fake/sent", f.sent)
 	mux.HandleFunc("POST /_fake/webhook", f.webhook)
 	mux.HandleFunc("POST /_fake/edit", f.edit)
+	mux.HandleFunc("POST /_fake/tap", f.tap)
 	mux.HandleFunc("POST /_fake/refuse", f.refuse)
 	mux.Handle("/", f.tg)
 
@@ -183,6 +185,40 @@ func (f *fake) edit(w http.ResponseWriter, r *http.Request) {
 	}
 	now := time.Now()
 	update := f.tg.EditedUpdate(telegramtest.From{ID: b.From, FirstName: "Contacto"}, b.MessageID, b.Text, now.Add(-time.Minute), now)
+	status, err := f.tg.Deliver(r.Context(), f.client, botID, update)
+	if err != nil {
+		http.Error(w, "omni has not registered a webhook yet: create the Telegram inbox first ("+err.Error()+")",
+			http.StatusConflict)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{"omni_status": status})
+}
+
+// tap delivers a callback_query, as if the user tapped option n of a message with options
+// omni sent (spec 0062).
+func (f *fake) tap(w http.ResponseWriter, r *http.Request) {
+	var b struct {
+		From      int64 `json:"from"`
+		MessageID int64 `json:"message_id"`
+		Option    int   `json:"option"`
+	}
+	usage := `send {"from": 5550001, "message_id": 7, "option": 2} (message_id of a message with options in /_fake/sent)`
+	if err := json.NewDecoder(r.Body).Decode(&b); err != nil || b.From <= 0 || b.MessageID <= 0 || b.Option < 1 {
+		http.Error(w, usage, http.StatusBadRequest)
+		return
+	}
+	var offered *telegramtest.Sent
+	for _, s := range f.tg.Sent() {
+		if s.MessageID == b.MessageID && len(s.Keyboard) >= b.Option {
+			offered = &s
+		}
+	}
+	if offered == nil {
+		http.Error(w, usage, http.StatusBadRequest)
+		return
+	}
+	update := f.tg.Tap(telegramtest.From{ID: b.From, FirstName: "Contacto"}, *offered, offered.Keyboard[b.Option-1].Data)
 	status, err := f.tg.Deliver(r.Context(), f.client, botID, update)
 	if err != nil {
 		http.Error(w, "omni has not registered a webhook yet: create the Telegram inbox first ("+err.Error()+")",

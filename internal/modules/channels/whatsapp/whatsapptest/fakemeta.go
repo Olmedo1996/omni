@@ -59,6 +59,18 @@ type Sent struct {
 	Emoji   string
 	// ReplyTo is the wamid of the context: the message it answers (spec 0055).
 	ReplyTo string
+	// Interactive is "button" or "list" for a message with options (spec 0062); Text is its
+	// body, Choices its options and ListButton the button that opens a list.
+	Interactive string
+	Choices     []Choice
+	ListButton  string
+}
+
+// Choice is one option of an interactive message (spec 0062).
+type Choice struct {
+	ID          string
+	Title       string
+	Description string
 }
 
 // Media is a file the fake holds: one a test put there for a contact to send, or one omni
@@ -418,6 +430,28 @@ type sendBody struct {
 	Context struct {
 		MessageID string `json:"message_id"`
 	} `json:"context"`
+	Interactive *struct {
+		Type string `json:"type"`
+		Body struct {
+			Text string `json:"text"`
+		} `json:"body"`
+		Action struct {
+			Button  string `json:"button"`
+			Buttons []struct {
+				Reply struct {
+					ID    string `json:"id"`
+					Title string `json:"title"`
+				} `json:"reply"`
+			} `json:"buttons"`
+			Sections []struct {
+				Rows []struct {
+					ID          string `json:"id"`
+					Title       string `json:"title"`
+					Description string `json:"description"`
+				} `json:"rows"`
+			} `json:"sections"`
+		} `json:"action"`
+	} `json:"interactive"`
 	Template struct {
 		Name     string `json:"name"`
 		Language struct {
@@ -461,6 +495,17 @@ func (m *Meta) send(w http.ResponseWriter, r *http.Request, phone, token string)
 		ReplyTo: b.Context.MessageID}
 	if b.Recipient != "" {
 		s.To, s.ByBSUID = b.Recipient, true
+	}
+	if in := b.Interactive; in != nil {
+		s.Interactive, s.Text, s.ListButton = in.Type, in.Body.Text, in.Action.Button
+		for _, bt := range in.Action.Buttons {
+			s.Choices = append(s.Choices, Choice{ID: bt.Reply.ID, Title: bt.Reply.Title})
+		}
+		for _, sec := range in.Action.Sections {
+			for _, r := range sec.Rows {
+				s.Choices = append(s.Choices, Choice{ID: r.ID, Title: r.Title, Description: r.Description})
+			}
+		}
 	}
 	for _, md := range []*mediaBody{b.Image, b.Audio, b.Video, b.Document} {
 		if md != nil {
@@ -523,6 +568,10 @@ type Inbound struct {
 	ReactTo string
 	// ReplyTo is the wamid the message answers (its context, spec 0055).
 	ReplyTo string
+	// Choice is the id of the option tapped (Type "interactive", spec 0062), Text its title;
+	// FromList sends it as a list_reply, otherwise as a button_reply.
+	Choice   string
+	FromList bool
 }
 
 // Status is a delivery state of a message omni sent.
@@ -586,6 +635,9 @@ func Webhook(n Number, msgs []Inbound, statuses []Status) []byte {
 			msg["location"] = loc
 		case "unsupported":
 			msg["errors"] = []map[string]any{{"code": 131051, "title": "Message type unknown"}}
+		case "interactive":
+			kind := map[bool]string{true: "list_reply", false: "button_reply"}[in.FromList]
+			msg["interactive"] = map[string]any{"type": kind, kind: map[string]any{"id": in.Choice, "title": in.Text}}
 		case "reaction":
 			re := map[string]any{"message_id": in.ReactTo}
 			if in.Text != "" {
