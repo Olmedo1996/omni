@@ -10,7 +10,7 @@ CampaignVariable:
       maxLength: 70
 CampaignDraft:
   type: object
-  description: What a person writes of a campaign (spec 0059 §5.1). The audience is a filter of contacts (spec 0038); audience_view_id only says which saved view it came from.
+  description: What a person writes of a campaign (spec 0059 §5.1). The audience is a filter of contacts (spec 0038), copied from a saved view or built by hand.
   required: [name, inbox_id, template_name, template_language]
   properties:
     name:
@@ -34,10 +34,6 @@ CampaignDraft:
       type: string
       description: The filter of contacts as JSON text, like the filter parameter of GET /contacts. Empty is every contact.
       maxLength: 8000
-    audience_view_id:
-      type: string
-      format: uuid
-      nullable: true
     consent_mode:
       $ref: '#/ConsentMode'
     rate_per_minute:
@@ -81,10 +77,6 @@ Campaign:
         $ref: '#/CampaignVariable'
     audience_filter:
       type: string
-    audience_view_id:
-      type: string
-      format: uuid
-      nullable: true
     consent_mode:
       $ref: '#/ConsentMode'
     rate_per_minute:

@@ -193,8 +193,7 @@ type AudiencePreviewRequest struct {
 
 // Campaign defines model for Campaign.
 type Campaign struct {
-	AudienceFilter string              `json:"audience_filter"`
-	AudienceViewId *openapi_types.UUID `json:"audience_view_id"`
+	AudienceFilter string `json:"audience_filter"`
 
 	// ConsentMode granted sends only to those who accepted; not_revoked to every one who did not unsubscribe.
 	ConsentMode   ConsentMode         `json:"consent_mode"`
@@ -219,11 +218,10 @@ type Campaign struct {
 	Version          int                         `json:"version"`
 }
 
-// CampaignDraft What a person writes of a campaign (spec 0059 §5.1). The audience is a filter of contacts (spec 0038); audience_view_id only says which saved view it came from.
+// CampaignDraft What a person writes of a campaign (spec 0059 §5.1). The audience is a filter of contacts (spec 0038), copied from a saved view or built by hand.
 type CampaignDraft struct {
 	// AudienceFilter The filter of contacts as JSON text, like the filter parameter of GET /contacts. Empty is every contact.
-	AudienceFilter *string             `json:"audience_filter,omitempty"`
-	AudienceViewId *openapi_types.UUID `json:"audience_view_id"`
+	AudienceFilter *string `json:"audience_filter,omitempty"`
 
 	// ConsentMode granted sends only to those who accepted; not_revoked to every one who did not unsubscribe.
 	ConsentMode      *ConsentMode                 `json:"consent_mode,omitempty"`
@@ -298,8 +296,7 @@ type CampaignStatusChangeAction string
 // CampaignUpdate defines model for CampaignUpdate.
 type CampaignUpdate struct {
 	// AudienceFilter The filter of contacts as JSON text, like the filter parameter of GET /contacts. Empty is every contact.
-	AudienceFilter *string             `json:"audience_filter,omitempty"`
-	AudienceViewId *openapi_types.UUID `json:"audience_view_id"`
+	AudienceFilter *string `json:"audience_filter,omitempty"`
 
 	// ConsentMode granted sends only to those who accepted; not_revoked to every one who did not unsubscribe.
 	ConsentMode      *ConsentMode                 `json:"consent_mode,omitempty"`

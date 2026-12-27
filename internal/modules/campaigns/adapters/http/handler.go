@@ -70,15 +70,14 @@ func campaignOut(c domain.Campaign) Campaign {
 		vars[k] = out
 	}
 	return Campaign{Id: c.ID, Name: c.Name, InboxId: c.InboxID, TemplateName: c.TemplateName, TemplateLanguage: c.TemplateLang,
-		Variables: vars, AudienceFilter: c.AudienceFilter, AudienceViewId: c.AudienceViewID, ConsentMode: ConsentMode(c.ConsentMode),
+		Variables: vars, AudienceFilter: c.AudienceFilter, ConsentMode: ConsentMode(c.ConsentMode),
 		RatePerMinute: c.RatePerMinute, Status: CampaignStatus(c.Status), ScheduledAt: c.ScheduledAt, StartedAt: c.StartedAt,
 		FinishedAt: c.FinishedAt, PauseReason: c.PauseReason, FailuresInRow: c.FailuresInRow, CreatedBy: c.CreatedBy,
 		Version: c.Version, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt}
 }
 
 func draftIn(b CampaignDraft) domain.Draft {
-	d := domain.Draft{Name: b.Name, InboxID: b.InboxId, TemplateName: b.TemplateName, TemplateLang: b.TemplateLanguage,
-		AudienceViewID: b.AudienceViewId}
+	d := domain.Draft{Name: b.Name, InboxID: b.InboxId, TemplateName: b.TemplateName, TemplateLang: b.TemplateLanguage}
 	if b.AudienceFilter != nil {
 		d.AudienceFilter = *b.AudienceFilter
 	}
@@ -181,7 +180,7 @@ func (s *Server) GetCampaign(ctx context.Context, r GetCampaignRequestObject) (G
 func (s *Server) UpdateCampaign(ctx context.Context, r UpdateCampaignRequestObject) (UpdateCampaignResponseObject, error) {
 	b := r.Body
 	d := draftIn(CampaignDraft{Name: b.Name, InboxId: b.InboxId, TemplateName: b.TemplateName, TemplateLanguage: b.TemplateLanguage,
-		Variables: b.Variables, AudienceFilter: b.AudienceFilter, AudienceViewId: b.AudienceViewId, ConsentMode: b.ConsentMode,
+		Variables: b.Variables, AudienceFilter: b.AudienceFilter, ConsentMode: b.ConsentMode,
 		RatePerMinute: b.RatePerMinute})
 	c, err := s.uc.Update(ctx, r.Id, d, b.Version)
 	if err != nil {

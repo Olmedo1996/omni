@@ -181,7 +181,7 @@ func (s *Service) Send(ctx context.Context, tenant, campaign, recipient uuid.UUI
 		case domain.StatusRunning:
 		case domain.StatusCancelled, domain.StatusCompleted:
 			skip = true
-			return s.finish(ctx, Finish{ID: r.ID, Status: domain.RecipientSkipped, Reason: domain.ReasonCancelled}, now)
+			return s.finish(ctx, campaign, Finish{ID: r.ID, Status: domain.RecipientSkipped, Reason: domain.ReasonCancelled}, now)
 		default:
 			// Paused: the recipient waits for the resume.
 			skip = true
@@ -204,7 +204,7 @@ func (s *Service) Send(ctx context.Context, tenant, campaign, recipient uuid.UUI
 		}
 		if why != "" {
 			skip = true
-			return s.finish(ctx, Finish{ID: r.ID, Status: domain.RecipientSkipped, Reason: why}, now)
+			return s.finish(ctx, campaign, Finish{ID: r.ID, Status: domain.RecipientSkipped, Reason: why}, now)
 		}
 		return nil
 	})
@@ -230,7 +230,7 @@ func (s *Service) Send(ctx context.Context, tenant, campaign, recipient uuid.UUI
 			if sent.ConversationID != uuid.Nil {
 				f.ConversationID = &sent.ConversationID
 			}
-			if err := s.finish(ctx, f, done); err != nil {
+			if err := s.finish(ctx, campaign, f, done); err != nil {
 				return err
 			}
 			n, err := s.d.Repo.AddFailure(ctx, campaign, done)
@@ -242,7 +242,7 @@ func (s *Service) Send(ctx context.Context, tenant, campaign, recipient uuid.UUI
 			}
 			return err
 		}
-		if err := s.finish(ctx, Finish{ID: r.ID, Status: domain.RecipientSent, ConversationID: &sent.ConversationID,
+		if err := s.finish(ctx, campaign, Finish{ID: r.ID, Status: domain.RecipientSent, ConversationID: &sent.ConversationID,
 			MessageID: &sent.MessageID, SentAt: &done}, done); err != nil {
 			return err
 		}
@@ -250,10 +250,17 @@ func (s *Service) Send(ctx context.Context, tenant, campaign, recipient uuid.UUI
 	})
 }
 
-func (s *Service) finish(ctx context.Context, f Finish, now time.Time) error {
+// finish records how a recipient ended; the last one completes the campaign at once, so
+// the report need not wait for the next advance.
+func (s *Service) finish(ctx context.Context, campaign uuid.UUID, f Finish, now time.Time) error {
 	if err := s.d.Repo.FinishRecipient(ctx, f, now); err != nil {
 		return err
 	}
 	recipients.Add(ctx, 1, statusAttr(f.Status))
-	return nil
+	pending, sending, err := s.d.Repo.CountOpen(ctx, campaign)
+	if err != nil || pending > 0 || sending > 0 {
+		return err
+	}
+	_, err = s.d.Repo.Complete(ctx, campaign, now)
+	return err
 }

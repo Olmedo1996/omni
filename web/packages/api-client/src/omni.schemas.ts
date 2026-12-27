@@ -5671,8 +5671,6 @@ export interface Campaign {
   template_language: string;
   variables: CampaignVariables;
   audience_filter: string;
-  /** @nullable */
-  audience_view_id?: string | null;
   consent_mode: ConsentMode;
   rate_per_minute: number;
   status: CampaignStatus;
@@ -5704,7 +5702,7 @@ export interface CampaignList {
 export type CampaignDraftVariables = {[key: string]: CampaignVariable};
 
 /**
- * What a person writes of a campaign (spec 0059 §5.1). The audience is a filter of contacts (spec 0038); audience_view_id only says which saved view it came from.
+ * What a person writes of a campaign (spec 0059 §5.1). The audience is a filter of contacts (spec 0038), copied from a saved view or built by hand.
  */
 export interface CampaignDraft {
   /**
@@ -5723,8 +5721,6 @@ export interface CampaignDraft {
      * @maxLength 8000
      */
   audience_filter?: string;
-  /** @nullable */
-  audience_view_id?: string | null;
   consent_mode?: ConsentMode;
   /**
      * @minimum 1

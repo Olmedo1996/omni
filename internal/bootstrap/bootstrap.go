@@ -140,7 +140,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 	}
 	dl := deliverers(cfg, integ, att)
 	conv := conversations.New(conversations.Deps{
-		Pool: pool, Logger: logger, Inboxes: conversationInboxes{inboxes: inb, integrations: integ, identity: ident}, Contacts: conversationContacts{contacts: con},
+		Pool: pool, Logger: logger, Inboxes: conversationInboxes{inboxes: inb, integrations: integ, identity: ident}, Contacts: conversationContacts{contacts: con, integrations: integ},
 		Teams: tms, Jobs: conversationJobs(infra.Jobs), Deliverer: dl, Reactor: dl, Changer: dl, Publisher: conversationPublisher{},
 		Channels: conversationChannels{integrations: integ},
 	})
@@ -458,7 +458,7 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	}
 	dl := deliverers(cfg, integ, att)
 	conv := conversations.New(conversations.Deps{
-		Pool: pool, Logger: logger, Inboxes: conversationInboxes{inboxes: inb, integrations: integ, identity: ident}, Contacts: conversationContacts{contacts: con},
+		Pool: pool, Logger: logger, Inboxes: conversationInboxes{inboxes: inb, integrations: integ, identity: ident}, Contacts: conversationContacts{contacts: con, integrations: integ},
 		// Channels: the receipts processed here need each provider's download limit (spec 0029).
 		// Jobs: automation rules (spec 0031) send messages from here, queued for delivery.
 		Teams: tms, Jobs: conversationJobs(inserter), Deliverer: dl, Reactor: dl, Changer: dl, Publisher: conversationPublisher{}, Channels: conversationChannels{integrations: integ},
