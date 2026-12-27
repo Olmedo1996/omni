@@ -121,6 +121,10 @@ tags:
       applying one to a conversation by hand or by a rule, and the SLA report.
   - name: csat
     description: Satisfaction surveys (spec 0042).
+  - name: campaigns
+    description: |
+      Campaigns (spec 0059): an approved WhatsApp template sent to a segment of contacts at a
+      set pace, with consent, opt-out words and a report.
   - name: sso
     description: |
       Single sign-on per company with OpenID Connect (spec 0022): providers (Google
@@ -11147,6 +11151,398 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+  /api/v1/campaigns:
+    get:
+      operationId: listCampaigns
+      summary: Campaigns of the company
+      description: Newest first (spec 0059). Permission campaigns.read (admins and supervisors).
+      tags:
+        - campaigns
+      parameters:
+        - name: cursor
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+      responses:
+        '200':
+          description: A page of campaigns.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CampaignList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    post:
+      operationId: createCampaign
+      summary: Write a campaign
+      description: A draft (spec 0059 §5.1). The inbox must be a WhatsApp one (inbox_id no_templates otherwise). Permission campaigns.manage (admins). Requires X-CSRF-Token.
+      tags:
+        - campaigns
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CampaignDraft'
+      responses:
+        '201':
+          description: The draft.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Campaign'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/campaigns/audience-preview:
+    post:
+      operationId: previewCampaignAudience
+      summary: Count the audience of a filter
+      description: Nothing is saved (spec 0059 §5.2). Permission campaigns.manage. Requires X-CSRF-Token.
+      tags:
+        - campaigns
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AudiencePreviewRequest'
+      responses:
+        '200':
+          description: The counts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AudiencePreview'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/campaigns/{id}:
+    get:
+      operationId: getCampaign
+      summary: One campaign
+      description: Permission campaigns.read.
+      tags:
+        - campaigns
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The campaign.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Campaign'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    put:
+      operationId: updateCampaign
+      summary: Change a draft
+      description: Only a draft, at the version read (409 version_conflict, 409 campaign_not_editable). Permission campaigns.manage. Requires X-CSRF-Token.
+      tags:
+        - campaigns
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CampaignUpdate'
+      responses:
+        '200':
+          description: The draft.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Campaign'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      operationId: deleteCampaign
+      summary: Delete a draft
+      description: Only a draft; a campaign that ran is cancelled instead. Permission campaigns.manage. Requires X-CSRF-Token.
+      tags:
+        - campaigns
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: version
+          in: query
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/campaigns/{id}/status:
+    post:
+      operationId: changeCampaignStatus
+      summary: Schedule, pause, resume or cancel a campaign
+      description: 'At the version read (spec 0059 §5.4). Scheduling needs an audience that receives it (audience_filter audience_empty). Codes: campaign_invalid_transition (409), version_conflict (409). Permission campaigns.manage. Requires X-CSRF-Token.'
+      tags:
+        - campaigns
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CampaignStatusChange'
+      responses:
+        '200':
+          description: The campaign.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Campaign'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/campaigns/{id}/report:
+    get:
+      operationId: getCampaignReport
+      summary: Report of a campaign
+      description: Sent, delivered, read and replied, and why recipients were left out (spec 0059 §5.7). Permission campaigns.read.
+      tags:
+        - campaigns
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The report.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CampaignReport'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/campaigns/{id}/recipients:
+    get:
+      operationId: listCampaignRecipients
+      summary: Recipients of a campaign
+      description: In order, filtered by state (pending, sent, failed, skipped, delivered, read, replied). Permission campaigns.read.
+      tags:
+        - campaigns
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: state
+          in: query
+          schema:
+            type: string
+            enum:
+              - pending
+              - sent
+              - failed
+              - skipped
+              - delivered
+              - read
+              - replied
+        - name: cursor
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+      responses:
+        '200':
+          description: A page of recipients.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CampaignRecipientList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/tenant/marketing:
+    get:
+      operationId: getMarketingSettings
+      summary: Opt-out and opt-in words
+      description: The defaults (BAJA, STOP, CANCELAR, UNSUBSCRIBE; ALTA, START) until the company saves its own. Permission campaigns.manage.
+      tags:
+        - campaigns
+      responses:
+        '200':
+          description: The words.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketingSettings'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    put:
+      operationId: saveMarketingSettings
+      summary: Save the opt-out and opt-in words
+      description: At the version read (0 the first time). A word is matched against a whole message of the customer, without accents or case. Permission campaigns.manage. Requires X-CSRF-Token.
+      tags:
+        - campaigns
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarketingSettings'
+      responses:
+        '200':
+          description: The words.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketingSettings'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/inboxes/{id}/csat:
     get:
       operationId: getInboxCsat
@@ -12536,6 +12932,8 @@ components:
         - replies.manage
         - reports.read
         - knowledge.manage
+        - campaigns.read
+        - campaigns.manage
     CustomRoleRef:
       type: object
       description: The custom role of a member (spec 0056); their role is then agent.
@@ -19572,6 +19970,348 @@ components:
         next_cursor:
           type: string
           nullable: true
+    CampaignVariable:
+      type: object
+      description: The value of one variable of the template, a fixed text or a field of the contact (name, first_name, email, phone or attr.<key>). One of the two.
+      properties:
+        text:
+          type: string
+          maxLength: 1024
+        field:
+          type: string
+          maxLength: 70
+    ConsentMode:
+      type: string
+      description: granted sends only to those who accepted; not_revoked to every one who did not unsubscribe.
+      enum:
+        - granted
+        - not_revoked
+    CampaignStatus:
+      type: string
+      enum:
+        - draft
+        - scheduled
+        - running
+        - paused
+        - completed
+        - cancelled
+    Campaign:
+      type: object
+      required:
+        - id
+        - name
+        - inbox_id
+        - template_name
+        - template_language
+        - variables
+        - audience_filter
+        - consent_mode
+        - rate_per_minute
+        - status
+        - failures_in_row
+        - version
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        inbox_id:
+          type: string
+          format: uuid
+        template_name:
+          type: string
+        template_language:
+          type: string
+        variables:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/CampaignVariable'
+        audience_filter:
+          type: string
+        audience_view_id:
+          type: string
+          format: uuid
+          nullable: true
+        consent_mode:
+          $ref: '#/components/schemas/ConsentMode'
+        rate_per_minute:
+          type: integer
+        status:
+          $ref: '#/components/schemas/CampaignStatus'
+        scheduled_at:
+          type: string
+          format: date-time
+          nullable: true
+        started_at:
+          type: string
+          format: date-time
+          nullable: true
+        finished_at:
+          type: string
+          format: date-time
+          nullable: true
+        pause_reason:
+          type: string
+          description: Why it paused by itself (too_many_failures, inbox_gone); null when a person paused it.
+          nullable: true
+        failures_in_row:
+          type: integer
+        created_by:
+          type: string
+          format: uuid
+          nullable: true
+        version:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    CampaignList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Campaign'
+        next_cursor:
+          type: string
+          nullable: true
+    CampaignDraft:
+      type: object
+      description: What a person writes of a campaign (spec 0059 §5.1). The audience is a filter of contacts (spec 0038); audience_view_id only says which saved view it came from.
+      required:
+        - name
+        - inbox_id
+        - template_name
+        - template_language
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        inbox_id:
+          type: string
+          format: uuid
+        template_name:
+          type: string
+          maxLength: 512
+        template_language:
+          type: string
+          maxLength: 10
+        variables:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/CampaignVariable'
+        audience_filter:
+          type: string
+          description: The filter of contacts as JSON text, like the filter parameter of GET /contacts. Empty is every contact.
+          maxLength: 8000
+        audience_view_id:
+          type: string
+          format: uuid
+          nullable: true
+        consent_mode:
+          $ref: '#/components/schemas/ConsentMode'
+        rate_per_minute:
+          type: integer
+          minimum: 1
+          maximum: 600
+    AudiencePreviewRequest:
+      type: object
+      properties:
+        audience_filter:
+          type: string
+          maxLength: 8000
+        consent_mode:
+          $ref: '#/components/schemas/ConsentMode'
+    AudiencePreview:
+      type: object
+      description: How the contacts of the filter stand (spec 0059 §5.2). receivers is how many would receive it in the consent mode asked.
+      required:
+        - total
+        - blocked
+        - no_phone
+        - granted
+        - unknown
+        - revoked
+        - receivers
+      properties:
+        total:
+          type: integer
+        blocked:
+          type: integer
+        no_phone:
+          type: integer
+        granted:
+          type: integer
+        unknown:
+          type: integer
+        revoked:
+          type: integer
+        receivers:
+          type: integer
+    CampaignUpdate:
+      allOf:
+        - $ref: '#/components/schemas/CampaignDraft'
+        - type: object
+          required:
+            - version
+          properties:
+            version:
+              type: integer
+    CampaignStatusChange:
+      type: object
+      description: schedule (a draft, at scheduled_at or now), pause, resume or cancel, at the version read.
+      required:
+        - action
+        - version
+      properties:
+        action:
+          type: string
+          enum:
+            - schedule
+            - pause
+            - resume
+            - cancel
+        version:
+          type: integer
+        scheduled_at:
+          type: string
+          format: date-time
+          nullable: true
+    CampaignReport:
+      type: object
+      description: The numbers of a campaign (spec 0059 §5.7). replied counts a message of the customer within 7 days after the send.
+      required:
+        - campaign
+        - total
+        - pending
+        - sending
+        - sent
+        - failed
+        - skipped
+        - delivered
+        - read
+        - replied
+        - reasons
+      properties:
+        campaign:
+          $ref: '#/components/schemas/Campaign'
+        total:
+          type: integer
+        pending:
+          type: integer
+        sending:
+          type: integer
+        sent:
+          type: integer
+        failed:
+          type: integer
+        skipped:
+          type: integer
+        delivered:
+          type: integer
+        read:
+          type: integer
+        replied:
+          type: integer
+        reasons:
+          type: object
+          description: Recipients left out or failed, by reason.
+          additionalProperties:
+            type: integer
+    CampaignRecipient:
+      type: object
+      required:
+        - id
+        - contact_id
+        - contact_name
+        - status
+        - delivery
+        - replied
+      properties:
+        id:
+          type: string
+          format: uuid
+        contact_id:
+          type: string
+          format: uuid
+        contact_name:
+          type: string
+        status:
+          type: string
+          enum:
+            - pending
+            - sending
+            - sent
+            - failed
+            - skipped
+        reason:
+          type: string
+          nullable: true
+        conversation_id:
+          type: string
+          format: uuid
+          nullable: true
+        sent_at:
+          type: string
+          format: date-time
+          nullable: true
+        delivery:
+          type: string
+          description: The state of the message once sent (sent, delivered, read, failed); empty before.
+        replied:
+          type: boolean
+    CampaignRecipientList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CampaignRecipient'
+        next_cursor:
+          type: string
+          nullable: true
+    MarketingSettings:
+      type: object
+      description: The opt-out and opt-in words of the company (spec 0059 §5.5) and the replies to them; empty replies send nothing.
+      required:
+        - opt_out_words
+        - opt_out_reply
+        - opt_in_words
+        - opt_in_reply
+        - version
+      properties:
+        opt_out_words:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            maxLength: 32
+        opt_out_reply:
+          type: string
+          maxLength: 500
+        opt_in_words:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            maxLength: 32
+        opt_in_reply:
+          type: string
+          maxLength: 500
+        version:
+          type: integer
+          description: 0 before the first save.
     InboxCsat:
       type: object
       description: The satisfaction survey of an inbox (spec 0042). An inbox that never saved one reads off, at version 0. message empty uses the default text in the company language; tags only count with tag_rule any or none_of.

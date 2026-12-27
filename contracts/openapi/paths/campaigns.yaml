@@ -1,0 +1,385 @@
+campaigns:
+  get:
+    operationId: listCampaigns
+    summary: Campaigns of the company
+    description: 'Newest first (spec 0059). Permission campaigns.read (admins and supervisors).'
+    tags:
+    - campaigns
+    parameters:
+    - name: cursor
+      in: query
+      schema:
+        type: string
+    - name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+    responses:
+      '200':
+        description: A page of campaigns.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/campaigns.yaml#/CampaignList
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+  post:
+    operationId: createCampaign
+    summary: Write a campaign
+    description: 'A draft (spec 0059 §5.1). The inbox must be a WhatsApp one (inbox_id no_templates otherwise). Permission campaigns.manage (admins). Requires X-CSRF-Token.'
+    tags:
+    - campaigns
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/campaigns.yaml#/CampaignDraft
+    responses:
+      '201':
+        description: The draft.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/campaigns.yaml#/Campaign
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+campaign:
+  get:
+    operationId: getCampaign
+    summary: One campaign
+    description: 'Permission campaigns.read.'
+    tags:
+    - campaigns
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: The campaign.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/campaigns.yaml#/Campaign
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+  put:
+    operationId: updateCampaign
+    summary: Change a draft
+    description: 'Only a draft, at the version read (409 version_conflict, 409 campaign_not_editable). Permission campaigns.manage. Requires X-CSRF-Token.'
+    tags:
+    - campaigns
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/campaigns.yaml#/CampaignUpdate
+    responses:
+      '200':
+        description: The draft.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/campaigns.yaml#/Campaign
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+  delete:
+    operationId: deleteCampaign
+    summary: Delete a draft
+    description: 'Only a draft; a campaign that ran is cancelled instead. Permission campaigns.manage. Requires X-CSRF-Token.'
+    tags:
+    - campaigns
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: version
+      in: query
+      required: true
+      schema:
+        type: integer
+    responses:
+      '204':
+        description: Deleted.
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+campaignStatus:
+  post:
+    operationId: changeCampaignStatus
+    summary: Schedule, pause, resume or cancel a campaign
+    description: 'At the version read (spec 0059 §5.4). Scheduling needs an audience that receives it (audience_filter audience_empty). Codes: campaign_invalid_transition (409), version_conflict (409). Permission campaigns.manage. Requires X-CSRF-Token.'
+    tags:
+    - campaigns
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/campaigns.yaml#/CampaignStatusChange
+    responses:
+      '200':
+        description: The campaign.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/campaigns.yaml#/Campaign
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+campaignAudiencePreview:
+  post:
+    operationId: previewCampaignAudience
+    summary: Count the audience of a filter
+    description: 'Nothing is saved (spec 0059 §5.2). Permission campaigns.manage. Requires X-CSRF-Token.'
+    tags:
+    - campaigns
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/campaigns.yaml#/AudiencePreviewRequest
+    responses:
+      '200':
+        description: The counts.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/campaigns.yaml#/AudiencePreview
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+campaignReport:
+  get:
+    operationId: getCampaignReport
+    summary: Report of a campaign
+    description: 'Sent, delivered, read and replied, and why recipients were left out (spec 0059 §5.7). Permission campaigns.read.'
+    tags:
+    - campaigns
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: The report.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/campaigns.yaml#/CampaignReport
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+campaignRecipients:
+  get:
+    operationId: listCampaignRecipients
+    summary: Recipients of a campaign
+    description: 'In order, filtered by state (pending, sent, failed, skipped, delivered, read, replied). Permission campaigns.read.'
+    tags:
+    - campaigns
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: state
+      in: query
+      schema:
+        type: string
+        enum: [pending, sent, failed, skipped, delivered, read, replied]
+    - name: cursor
+      in: query
+      schema:
+        type: string
+    - name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+    responses:
+      '200':
+        description: A page of recipients.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/campaigns.yaml#/CampaignRecipientList
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+tenantMarketing:
+  get:
+    operationId: getMarketingSettings
+    summary: Opt-out and opt-in words
+    description: 'The defaults (BAJA, STOP, CANCELAR, UNSUBSCRIBE; ALTA, START) until the company saves its own. Permission campaigns.manage.'
+    tags:
+    - campaigns
+    responses:
+      '200':
+        description: The words.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/campaigns.yaml#/MarketingSettings
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+  put:
+    operationId: saveMarketingSettings
+    summary: Save the opt-out and opt-in words
+    description: 'At the version read (0 the first time). A word is matched against a whole message of the customer, without accents or case. Permission campaigns.manage. Requires X-CSRF-Token.'
+    tags:
+    - campaigns
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/campaigns.yaml#/MarketingSettings
+    responses:
+      '200':
+        description: The words.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/campaigns.yaml#/MarketingSettings
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable

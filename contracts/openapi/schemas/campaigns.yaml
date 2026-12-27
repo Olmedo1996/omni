@@ -1,0 +1,273 @@
+CampaignVariable:
+  type: object
+  description: The value of one variable of the template, a fixed text or a field of the contact (name, first_name, email, phone or attr.<key>). One of the two.
+  properties:
+    text:
+      type: string
+      maxLength: 1024
+    field:
+      type: string
+      maxLength: 70
+CampaignDraft:
+  type: object
+  description: What a person writes of a campaign (spec 0059 §5.1). The audience is a filter of contacts (spec 0038); audience_view_id only says which saved view it came from.
+  required: [name, inbox_id, template_name, template_language]
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 120
+    inbox_id:
+      type: string
+      format: uuid
+    template_name:
+      type: string
+      maxLength: 512
+    template_language:
+      type: string
+      maxLength: 10
+    variables:
+      type: object
+      additionalProperties:
+        $ref: '#/CampaignVariable'
+    audience_filter:
+      type: string
+      description: The filter of contacts as JSON text, like the filter parameter of GET /contacts. Empty is every contact.
+      maxLength: 8000
+    audience_view_id:
+      type: string
+      format: uuid
+      nullable: true
+    consent_mode:
+      $ref: '#/ConsentMode'
+    rate_per_minute:
+      type: integer
+      minimum: 1
+      maximum: 600
+ConsentMode:
+  type: string
+  description: granted sends only to those who accepted; not_revoked to every one who did not unsubscribe.
+  enum: [granted, not_revoked]
+CampaignUpdate:
+  allOf:
+  - $ref: '#/CampaignDraft'
+  - type: object
+    required: [version]
+    properties:
+      version:
+        type: integer
+CampaignStatus:
+  type: string
+  enum: [draft, scheduled, running, paused, completed, cancelled]
+Campaign:
+  type: object
+  required: [id, name, inbox_id, template_name, template_language, variables, audience_filter, consent_mode, rate_per_minute, status, failures_in_row, version, created_at, updated_at]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    inbox_id:
+      type: string
+      format: uuid
+    template_name:
+      type: string
+    template_language:
+      type: string
+    variables:
+      type: object
+      additionalProperties:
+        $ref: '#/CampaignVariable'
+    audience_filter:
+      type: string
+    audience_view_id:
+      type: string
+      format: uuid
+      nullable: true
+    consent_mode:
+      $ref: '#/ConsentMode'
+    rate_per_minute:
+      type: integer
+    status:
+      $ref: '#/CampaignStatus'
+    scheduled_at:
+      type: string
+      format: date-time
+      nullable: true
+    started_at:
+      type: string
+      format: date-time
+      nullable: true
+    finished_at:
+      type: string
+      format: date-time
+      nullable: true
+    pause_reason:
+      type: string
+      description: Why it paused by itself (too_many_failures, inbox_gone); null when a person paused it.
+      nullable: true
+    failures_in_row:
+      type: integer
+    created_by:
+      type: string
+      format: uuid
+      nullable: true
+    version:
+      type: integer
+    created_at:
+      type: string
+      format: date-time
+    updated_at:
+      type: string
+      format: date-time
+CampaignList:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/Campaign'
+    next_cursor:
+      type: string
+      nullable: true
+CampaignStatusChange:
+  type: object
+  description: schedule (a draft, at scheduled_at or now), pause, resume or cancel, at the version read.
+  required: [action, version]
+  properties:
+    action:
+      type: string
+      enum: [schedule, pause, resume, cancel]
+    version:
+      type: integer
+    scheduled_at:
+      type: string
+      format: date-time
+      nullable: true
+AudiencePreviewRequest:
+  type: object
+  properties:
+    audience_filter:
+      type: string
+      maxLength: 8000
+    consent_mode:
+      $ref: '#/ConsentMode'
+AudiencePreview:
+  type: object
+  description: How the contacts of the filter stand (spec 0059 §5.2). receivers is how many would receive it in the consent mode asked.
+  required: [total, blocked, no_phone, granted, unknown, revoked, receivers]
+  properties:
+    total:
+      type: integer
+    blocked:
+      type: integer
+    no_phone:
+      type: integer
+    granted:
+      type: integer
+    unknown:
+      type: integer
+    revoked:
+      type: integer
+    receivers:
+      type: integer
+CampaignReport:
+  type: object
+  description: The numbers of a campaign (spec 0059 §5.7). replied counts a message of the customer within 7 days after the send.
+  required: [campaign, total, pending, sending, sent, failed, skipped, delivered, read, replied, reasons]
+  properties:
+    campaign:
+      $ref: '#/Campaign'
+    total:
+      type: integer
+    pending:
+      type: integer
+    sending:
+      type: integer
+    sent:
+      type: integer
+    failed:
+      type: integer
+    skipped:
+      type: integer
+    delivered:
+      type: integer
+    read:
+      type: integer
+    replied:
+      type: integer
+    reasons:
+      type: object
+      description: Recipients left out or failed, by reason.
+      additionalProperties:
+        type: integer
+CampaignRecipient:
+  type: object
+  required: [id, contact_id, contact_name, status, delivery, replied]
+  properties:
+    id:
+      type: string
+      format: uuid
+    contact_id:
+      type: string
+      format: uuid
+    contact_name:
+      type: string
+    status:
+      type: string
+      enum: [pending, sending, sent, failed, skipped]
+    reason:
+      type: string
+      nullable: true
+    conversation_id:
+      type: string
+      format: uuid
+      nullable: true
+    sent_at:
+      type: string
+      format: date-time
+      nullable: true
+    delivery:
+      type: string
+      description: The state of the message once sent (sent, delivered, read, failed); empty before.
+    replied:
+      type: boolean
+CampaignRecipientList:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/CampaignRecipient'
+    next_cursor:
+      type: string
+      nullable: true
+MarketingSettings:
+  type: object
+  description: The opt-out and opt-in words of the company (spec 0059 §5.5) and the replies to them; empty replies send nothing.
+  required: [opt_out_words, opt_out_reply, opt_in_words, opt_in_reply, version]
+  properties:
+    opt_out_words:
+      type: array
+      maxItems: 20
+      items:
+        type: string
+        maxLength: 32
+    opt_out_reply:
+      type: string
+      maxLength: 500
+    opt_in_words:
+      type: array
+      maxItems: 20
+      items:
+        type: string
+        maxLength: 32
+    opt_in_reply:
+      type: string
+      maxLength: 500
+    version:
+      type: integer
+      description: 0 before the first save.

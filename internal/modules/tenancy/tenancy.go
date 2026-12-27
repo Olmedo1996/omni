@@ -110,6 +110,12 @@ const PermAutomationsManage = domain.PermAutomationsManage
 // PermReportsRead lets a role read the reports of the whole company (spec 0033).
 const PermReportsRead = domain.PermReportsRead
 
+// PermCampaignsManage lets a role write, schedule and cancel campaigns (spec 0059).
+const PermCampaignsManage = domain.PermCampaignsManage
+
+// PermCampaignsRead lets a role see campaigns and their report (spec 0059).
+const PermCampaignsRead = domain.PermCampaignsRead
+
 // PermSLAManage lets a role manage SLA policies (spec 0034).
 const PermSLAManage = domain.PermSLAManage
 

@@ -106,6 +106,14 @@ const PermAIManage Permission = "ai.manage"
 // what is published.
 const PermKnowledgeManage Permission = "knowledge.manage"
 
+// PermCampaignsManage is the permission of spec 0059 to write, schedule, pause and cancel
+// campaigns and to set the company's opt-out words. Administrators only.
+const PermCampaignsManage Permission = "campaigns.manage"
+
+// PermCampaignsRead is the permission of spec 0059 to see campaigns and their report.
+// Administrators and supervisors.
+const PermCampaignsRead Permission = "campaigns.read"
+
 var permissions = map[Role]map[Permission]bool{
 	RoleAdmin: {
 		PermTenantRead: true, PermMembersRead: true, PermTenantUpdate: true,
@@ -118,6 +126,7 @@ var permissions = map[Role]map[Permission]bool{
 		PermAuthSettingsManage: true, PermAutomationsManage: true, PermReportsRead: true,
 		PermSLAManage: true, PermSLAApply: true, PermAttributesManage: true, PermAIManage: true, PermKnowledgeManage: true, PermIntegrationsManage: true, PermAuditRead: true,
 		PermRepliesRead: true, PermRepliesWriteOwn: true, PermRepliesManage: true,
+		PermCampaignsManage: true, PermCampaignsRead: true,
 	},
 	RoleSupervisor: {
 		PermTenantRead: true, PermMembersRead: true, PermInboxesRead: true,
@@ -126,6 +135,7 @@ var permissions = map[Role]map[Permission]bool{
 		PermTeamsRead:   true,
 		PermRepliesRead: true, PermRepliesWriteOwn: true, PermRepliesManage: true,
 		PermReportsRead: true, PermSLAApply: true, PermKnowledgeManage: true,
+		PermCampaignsRead: true,
 	},
 	RoleAgent: {
 		PermTenantRead: true, PermMembersRead: true, PermInboxesRead: true,

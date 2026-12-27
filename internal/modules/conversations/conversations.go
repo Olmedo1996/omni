@@ -816,3 +816,18 @@ const CampaignSenderPrefix = app.CampaignSenderPrefix
 func (m *Module) SendCampaign(ctx context.Context, in CampaignSend) (CampaignSent, string, error) {
 	return m.svc.SendCampaign(ctx, in)
 }
+
+// ConsentListener hears the contact's opt-out and opt-in words (spec 0059).
+type ConsentListener = app.ConsentListener
+
+// ConsentSender labels the reply to an opt-out or opt-in word.
+const ConsentSender = app.ConsentSender
+
+// UseConsent connects the listener of opt-out and opt-in words. Bootstrap calls it once both
+// modules exist.
+func (m *Module) UseConsent(l ConsentListener) { m.svc.UseConsent(l) }
+
+// SendConsentReply answers an opt-out or opt-in word, in its own transaction.
+func (m *Module) SendConsentReply(ctx context.Context, conversation uuid.UUID, text, clientID string) (bool, string, error) {
+	return m.svc.SendConsentReply(ctx, conversation, text, clientID)
+}

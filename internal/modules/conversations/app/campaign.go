@@ -89,3 +89,31 @@ func campaignProblem(err error) string {
 	}
 	return stepProblem(err)
 }
+
+// ConsentListener hears every message a contact writes, in its transaction (spec 0059): an
+// opt-out or opt-in word changes the contact's consent. Set late with UseConsent.
+type ConsentListener interface {
+	Heard(ctx context.Context, conversation, contact, message uuid.UUID, body string) error
+}
+
+// UseConsent connects the listener of opt-out and opt-in words.
+func (s *Service) UseConsent(l ConsentListener) { s.d.Consent = l }
+
+// ConsentSender labels the reply to an opt-out or opt-in word.
+const ConsentSender = "consent"
+
+// SendConsentReply answers an opt-out or opt-in word with the company's text, as the
+// automatic reply "consent". sent false with a problem when it cannot go (window closed,
+// blocked contact); a retry with the same client id finds the message.
+func (s *Service) SendConsentReply(ctx context.Context, conversation uuid.UUID, text, clientID string) (sent bool, problem string, err error) {
+	tenant, ok := ptenancy.TenantID(ctx)
+	if !ok {
+		return false, "", domain.ErrForbidden
+	}
+	ctx = WithAutomation(ctx, Automation{TenantID: tenant, RuleName: ConsentSender})
+	_, created, err := s.Send(ctx, conversation, SendInput{Kind: domain.KindMessage, Body: text, ClientMessageID: clientID})
+	if reason := stepProblem(err); reason != "" {
+		return false, reason, nil
+	}
+	return created, "", err
+}

@@ -52,6 +52,8 @@ import type {
   AttributeDefinitionList,
   AttributeUsage,
   AttributeValuesChange,
+  AudiencePreview,
+  AudiencePreviewRequest,
   AuditActionList,
   AuditEventList,
   AuthDomain,
@@ -71,6 +73,13 @@ import type {
   BlockContactRequest,
   BulkRequest,
   BulkResult,
+  Campaign,
+  CampaignDraft,
+  CampaignList,
+  CampaignRecipientList,
+  CampaignReport,
+  CampaignStatusChange,
+  CampaignUpdate,
   CannedReply,
   CannedReplyList,
   ChangePasswordRequest,
@@ -111,6 +120,7 @@ import type {
   CustomRole,
   CustomRoleList,
   CustomRoleRequest,
+  DeleteCampaignParams,
   DeleteCustomRoleParams,
   EditMessageRequest,
   EmailOAuthProvider,
@@ -158,6 +168,8 @@ import type {
   ListAttributesParams,
   ListAuditEventsParams,
   ListAutomationRunsParams,
+  ListCampaignRecipientsParams,
+  ListCampaignsParams,
   ListContactHistoryParams,
   ListContactNotesParams,
   ListContactsParams,
@@ -189,6 +201,7 @@ import type {
   MacroList,
   MacroPreview,
   MarkReadRequest,
+  MarketingSettings,
   Me,
   Member,
   MemberList,
@@ -20400,6 +20413,802 @@ export const redeliverWebhookDelivery = async (id: string,
     method: 'POST'
 
 
+  }
+);}
+
+
+
+export type listCampaignsResponse200 = {
+  data: CampaignList
+  status: 200
+}
+
+export type listCampaignsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listCampaignsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listCampaignsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listCampaignsResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type listCampaignsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listCampaignsResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type listCampaignsResponseSuccess = (listCampaignsResponse200) & {
+  headers: Headers;
+};
+export type listCampaignsResponseError = (listCampaignsResponse401 | listCampaignsResponse403 | listCampaignsResponse409 | listCampaignsResponse422 | listCampaignsResponse429 | listCampaignsResponse503) & {
+  headers: Headers;
+};
+
+export type listCampaignsResponse = (listCampaignsResponseSuccess | listCampaignsResponseError)
+
+export const getListCampaignsUrl = (params?: ListCampaignsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/campaigns?${stringifiedParams}` : `/api/v1/campaigns`
+}
+
+/**
+ * Newest first (spec 0059). Permission campaigns.read (admins and supervisors).
+ * @summary Campaigns of the company
+ */
+export const listCampaigns = async (params?: ListCampaignsParams, options?: Parameters<typeof customFetch>[1]): Promise<listCampaignsResponse> => {
+
+  return customFetch<listCampaignsResponse>(getListCampaignsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createCampaignResponse201 = {
+  data: Campaign
+  status: 201
+}
+
+export type createCampaignResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type createCampaignResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type createCampaignResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type createCampaignResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type createCampaignResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type createCampaignResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type createCampaignResponseSuccess = (createCampaignResponse201) & {
+  headers: Headers;
+};
+export type createCampaignResponseError = (createCampaignResponse401 | createCampaignResponse403 | createCampaignResponse409 | createCampaignResponse422 | createCampaignResponse429 | createCampaignResponse503) & {
+  headers: Headers;
+};
+
+export type createCampaignResponse = (createCampaignResponseSuccess | createCampaignResponseError)
+
+export const getCreateCampaignUrl = () => {
+
+
+
+
+  return `/api/v1/campaigns`
+}
+
+/**
+ * A draft (spec 0059 §5.1). The inbox must be a WhatsApp one (inbox_id no_templates otherwise). Permission campaigns.manage (admins). Requires X-CSRF-Token.
+ * @summary Write a campaign
+ */
+export const createCampaign = async (campaignDraft: CampaignDraft, options?: Parameters<typeof customFetch>[1]): Promise<createCampaignResponse> => {
+
+  return customFetch<createCampaignResponse>(getCreateCampaignUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(campaignDraft)
+  }
+);}
+
+
+
+export type previewCampaignAudienceResponse200 = {
+  data: AudiencePreview
+  status: 200
+}
+
+export type previewCampaignAudienceResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type previewCampaignAudienceResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type previewCampaignAudienceResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type previewCampaignAudienceResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type previewCampaignAudienceResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type previewCampaignAudienceResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type previewCampaignAudienceResponseSuccess = (previewCampaignAudienceResponse200) & {
+  headers: Headers;
+};
+export type previewCampaignAudienceResponseError = (previewCampaignAudienceResponse401 | previewCampaignAudienceResponse403 | previewCampaignAudienceResponse409 | previewCampaignAudienceResponse422 | previewCampaignAudienceResponse429 | previewCampaignAudienceResponse503) & {
+  headers: Headers;
+};
+
+export type previewCampaignAudienceResponse = (previewCampaignAudienceResponseSuccess | previewCampaignAudienceResponseError)
+
+export const getPreviewCampaignAudienceUrl = () => {
+
+
+
+
+  return `/api/v1/campaigns/audience-preview`
+}
+
+/**
+ * Nothing is saved (spec 0059 §5.2). Permission campaigns.manage. Requires X-CSRF-Token.
+ * @summary Count the audience of a filter
+ */
+export const previewCampaignAudience = async (audiencePreviewRequest: AudiencePreviewRequest, options?: Parameters<typeof customFetch>[1]): Promise<previewCampaignAudienceResponse> => {
+
+  return customFetch<previewCampaignAudienceResponse>(getPreviewCampaignAudienceUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(audiencePreviewRequest)
+  }
+);}
+
+
+
+export type getCampaignResponse200 = {
+  data: Campaign
+  status: 200
+}
+
+export type getCampaignResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getCampaignResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getCampaignResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type getCampaignResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getCampaignResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getCampaignResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getCampaignResponseSuccess = (getCampaignResponse200) & {
+  headers: Headers;
+};
+export type getCampaignResponseError = (getCampaignResponse401 | getCampaignResponse403 | getCampaignResponse404 | getCampaignResponse409 | getCampaignResponse429 | getCampaignResponse503) & {
+  headers: Headers;
+};
+
+export type getCampaignResponse = (getCampaignResponseSuccess | getCampaignResponseError)
+
+export const getGetCampaignUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/campaigns/${id}`
+}
+
+/**
+ * Permission campaigns.read.
+ * @summary One campaign
+ */
+export const getCampaign = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<getCampaignResponse> => {
+
+  return customFetch<getCampaignResponse>(getGetCampaignUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type updateCampaignResponse200 = {
+  data: Campaign
+  status: 200
+}
+
+export type updateCampaignResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type updateCampaignResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type updateCampaignResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type updateCampaignResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type updateCampaignResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type updateCampaignResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type updateCampaignResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type updateCampaignResponseSuccess = (updateCampaignResponse200) & {
+  headers: Headers;
+};
+export type updateCampaignResponseError = (updateCampaignResponse401 | updateCampaignResponse403 | updateCampaignResponse404 | updateCampaignResponse409 | updateCampaignResponse422 | updateCampaignResponse429 | updateCampaignResponse503) & {
+  headers: Headers;
+};
+
+export type updateCampaignResponse = (updateCampaignResponseSuccess | updateCampaignResponseError)
+
+export const getUpdateCampaignUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/campaigns/${id}`
+}
+
+/**
+ * Only a draft, at the version read (409 version_conflict, 409 campaign_not_editable). Permission campaigns.manage. Requires X-CSRF-Token.
+ * @summary Change a draft
+ */
+export const updateCampaign = async (id: string,
+    campaignUpdate: CampaignUpdate, options?: Parameters<typeof customFetch>[1]): Promise<updateCampaignResponse> => {
+
+  return customFetch<updateCampaignResponse>(getUpdateCampaignUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(campaignUpdate)
+  }
+);}
+
+
+
+export type deleteCampaignResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteCampaignResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type deleteCampaignResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type deleteCampaignResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type deleteCampaignResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type deleteCampaignResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type deleteCampaignResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type deleteCampaignResponseSuccess = (deleteCampaignResponse204) & {
+  headers: Headers;
+};
+export type deleteCampaignResponseError = (deleteCampaignResponse401 | deleteCampaignResponse403 | deleteCampaignResponse404 | deleteCampaignResponse409 | deleteCampaignResponse429 | deleteCampaignResponse503) & {
+  headers: Headers;
+};
+
+export type deleteCampaignResponse = (deleteCampaignResponseSuccess | deleteCampaignResponseError)
+
+export const getDeleteCampaignUrl = (id: string,
+    params: DeleteCampaignParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/campaigns/${id}?${stringifiedParams}` : `/api/v1/campaigns/${id}`
+}
+
+/**
+ * Only a draft; a campaign that ran is cancelled instead. Permission campaigns.manage. Requires X-CSRF-Token.
+ * @summary Delete a draft
+ */
+export const deleteCampaign = async (id: string,
+    params: DeleteCampaignParams, options?: Parameters<typeof customFetch>[1]): Promise<deleteCampaignResponse> => {
+
+  return customFetch<deleteCampaignResponse>(getDeleteCampaignUrl(id,params),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type changeCampaignStatusResponse200 = {
+  data: Campaign
+  status: 200
+}
+
+export type changeCampaignStatusResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type changeCampaignStatusResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type changeCampaignStatusResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type changeCampaignStatusResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type changeCampaignStatusResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type changeCampaignStatusResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type changeCampaignStatusResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type changeCampaignStatusResponseSuccess = (changeCampaignStatusResponse200) & {
+  headers: Headers;
+};
+export type changeCampaignStatusResponseError = (changeCampaignStatusResponse401 | changeCampaignStatusResponse403 | changeCampaignStatusResponse404 | changeCampaignStatusResponse409 | changeCampaignStatusResponse422 | changeCampaignStatusResponse429 | changeCampaignStatusResponse503) & {
+  headers: Headers;
+};
+
+export type changeCampaignStatusResponse = (changeCampaignStatusResponseSuccess | changeCampaignStatusResponseError)
+
+export const getChangeCampaignStatusUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/campaigns/${id}/status`
+}
+
+/**
+ * At the version read (spec 0059 §5.4). Scheduling needs an audience that receives it (audience_filter audience_empty). Codes: campaign_invalid_transition (409), version_conflict (409). Permission campaigns.manage. Requires X-CSRF-Token.
+ * @summary Schedule, pause, resume or cancel a campaign
+ */
+export const changeCampaignStatus = async (id: string,
+    campaignStatusChange: CampaignStatusChange, options?: Parameters<typeof customFetch>[1]): Promise<changeCampaignStatusResponse> => {
+
+  return customFetch<changeCampaignStatusResponse>(getChangeCampaignStatusUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(campaignStatusChange)
+  }
+);}
+
+
+
+export type getCampaignReportResponse200 = {
+  data: CampaignReport
+  status: 200
+}
+
+export type getCampaignReportResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getCampaignReportResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getCampaignReportResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type getCampaignReportResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getCampaignReportResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getCampaignReportResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getCampaignReportResponseSuccess = (getCampaignReportResponse200) & {
+  headers: Headers;
+};
+export type getCampaignReportResponseError = (getCampaignReportResponse401 | getCampaignReportResponse403 | getCampaignReportResponse404 | getCampaignReportResponse409 | getCampaignReportResponse429 | getCampaignReportResponse503) & {
+  headers: Headers;
+};
+
+export type getCampaignReportResponse = (getCampaignReportResponseSuccess | getCampaignReportResponseError)
+
+export const getGetCampaignReportUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/campaigns/${id}/report`
+}
+
+/**
+ * Sent, delivered, read and replied, and why recipients were left out (spec 0059 §5.7). Permission campaigns.read.
+ * @summary Report of a campaign
+ */
+export const getCampaignReport = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<getCampaignReportResponse> => {
+
+  return customFetch<getCampaignReportResponse>(getGetCampaignReportUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listCampaignRecipientsResponse200 = {
+  data: CampaignRecipientList
+  status: 200
+}
+
+export type listCampaignRecipientsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listCampaignRecipientsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listCampaignRecipientsResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type listCampaignRecipientsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listCampaignRecipientsResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type listCampaignRecipientsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listCampaignRecipientsResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type listCampaignRecipientsResponseSuccess = (listCampaignRecipientsResponse200) & {
+  headers: Headers;
+};
+export type listCampaignRecipientsResponseError = (listCampaignRecipientsResponse401 | listCampaignRecipientsResponse403 | listCampaignRecipientsResponse404 | listCampaignRecipientsResponse409 | listCampaignRecipientsResponse422 | listCampaignRecipientsResponse429 | listCampaignRecipientsResponse503) & {
+  headers: Headers;
+};
+
+export type listCampaignRecipientsResponse = (listCampaignRecipientsResponseSuccess | listCampaignRecipientsResponseError)
+
+export const getListCampaignRecipientsUrl = (id: string,
+    params?: ListCampaignRecipientsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/campaigns/${id}/recipients?${stringifiedParams}` : `/api/v1/campaigns/${id}/recipients`
+}
+
+/**
+ * In order, filtered by state (pending, sent, failed, skipped, delivered, read, replied). Permission campaigns.read.
+ * @summary Recipients of a campaign
+ */
+export const listCampaignRecipients = async (id: string,
+    params?: ListCampaignRecipientsParams, options?: Parameters<typeof customFetch>[1]): Promise<listCampaignRecipientsResponse> => {
+
+  return customFetch<listCampaignRecipientsResponse>(getListCampaignRecipientsUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getMarketingSettingsResponse200 = {
+  data: MarketingSettings
+  status: 200
+}
+
+export type getMarketingSettingsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getMarketingSettingsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getMarketingSettingsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getMarketingSettingsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getMarketingSettingsResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getMarketingSettingsResponseSuccess = (getMarketingSettingsResponse200) & {
+  headers: Headers;
+};
+export type getMarketingSettingsResponseError = (getMarketingSettingsResponse401 | getMarketingSettingsResponse403 | getMarketingSettingsResponse409 | getMarketingSettingsResponse429 | getMarketingSettingsResponse503) & {
+  headers: Headers;
+};
+
+export type getMarketingSettingsResponse = (getMarketingSettingsResponseSuccess | getMarketingSettingsResponseError)
+
+export const getGetMarketingSettingsUrl = () => {
+
+
+
+
+  return `/api/v1/tenant/marketing`
+}
+
+/**
+ * The defaults (BAJA, STOP, CANCELAR, UNSUBSCRIBE; ALTA, START) until the company saves its own. Permission campaigns.manage.
+ * @summary Opt-out and opt-in words
+ */
+export const getMarketingSettings = async ( options?: Parameters<typeof customFetch>[1]): Promise<getMarketingSettingsResponse> => {
+
+  return customFetch<getMarketingSettingsResponse>(getGetMarketingSettingsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type saveMarketingSettingsResponse200 = {
+  data: MarketingSettings
+  status: 200
+}
+
+export type saveMarketingSettingsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type saveMarketingSettingsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type saveMarketingSettingsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type saveMarketingSettingsResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type saveMarketingSettingsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type saveMarketingSettingsResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type saveMarketingSettingsResponseSuccess = (saveMarketingSettingsResponse200) & {
+  headers: Headers;
+};
+export type saveMarketingSettingsResponseError = (saveMarketingSettingsResponse401 | saveMarketingSettingsResponse403 | saveMarketingSettingsResponse409 | saveMarketingSettingsResponse422 | saveMarketingSettingsResponse429 | saveMarketingSettingsResponse503) & {
+  headers: Headers;
+};
+
+export type saveMarketingSettingsResponse = (saveMarketingSettingsResponseSuccess | saveMarketingSettingsResponseError)
+
+export const getSaveMarketingSettingsUrl = () => {
+
+
+
+
+  return `/api/v1/tenant/marketing`
+}
+
+/**
+ * At the version read (0 the first time). A word is matched against a whole message of the customer, without accents or case. Permission campaigns.manage. Requires X-CSRF-Token.
+ * @summary Save the opt-out and opt-in words
+ */
+export const saveMarketingSettings = async (marketingSettings: MarketingSettings, options?: Parameters<typeof customFetch>[1]): Promise<saveMarketingSettingsResponse> => {
+
+  return customFetch<saveMarketingSettingsResponse>(getSaveMarketingSettingsUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(marketingSettings)
   }
 );}
 

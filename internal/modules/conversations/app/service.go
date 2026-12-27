@@ -355,6 +355,9 @@ type Deps struct {
 	Assistant Assistant
 	// Tone reads the customer's tone (spec 0058, module ai); nil reads nothing.
 	Tone ToneReader
+	// Consent hears the contact's opt-out and opt-in words (spec 0059, module campaigns);
+	// nil hears nothing.
+	Consent ConsentListener
 	// SLA is the SLA module (spec 0034), set late with UseSLA; nil until then (then no
 	// conversation shows an SLA).
 	SLA    SLAReader
