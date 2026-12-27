@@ -913,7 +913,7 @@ export function Composer({
         ) : null}
         {error ? <FormError message={errorMessage(t, error)} /> : null}
         {closed ? null : (
-          <div className="flex items-center justify-end gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
             {filesSlot ? (
               <>
                 <input
@@ -973,8 +973,10 @@ export function Composer({
             {optionsAllowed ? (
               <Button
                 type="button"
+                size="icon"
                 variant={withOptions ? 'secondary' : 'ghost'}
                 aria-pressed={withOptions}
+                aria-label={t('options.open')}
                 title={t('options.openHint')}
                 onClick={() => {
                   if (withOptions) {
@@ -989,7 +991,6 @@ export function Composer({
                 }}
               >
                 <ListChecksIcon aria-hidden="true" />
-                {t('options.open')}
               </Button>
             ) : null}
             {templates && kind === 'message' ? (
