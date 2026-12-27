@@ -104,6 +104,7 @@ export const automations = {
   fields: {
     'message.text': 'Message text',
     'message.has_files': 'The message has files',
+    'message.chosen_option': 'Option chosen in the message',
     inbox: 'Inbox',
     channel: 'Channel',
     status: 'Status',

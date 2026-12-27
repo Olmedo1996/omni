@@ -74,6 +74,33 @@ function Reactions({ m }: { m: Message }) {
   );
 }
 
+/** The choices of an agent's message (spec 0062): a tap answers with one; the last one chosen is marked. */
+function Options({ m }: { m: Message }) {
+  const [c, s] = useController();
+  const t = useT();
+  return (
+    <fieldset class="options">
+      <legend class="sr-only">{t('options.label')}</legend>
+      {m.options?.map((o) => {
+        const chosen = o.key === m.chosenKey;
+        return (
+          <button
+            key={o.key}
+            type="button"
+            class={chosen ? 'option chosen' : 'option'}
+            aria-pressed={chosen}
+            disabled={!!s.blocked}
+            onClick={() => void c.choose(m.id, o.key)}
+          >
+            <span>{o.title}</span>
+            {o.description && <span class="option-desc">{o.description}</span>}
+          </button>
+        );
+      })}
+    </fieldset>
+  );
+}
+
 function Bubble({ m }: { m: Message }) {
   const [c, s] = useController();
   const t = useT();
@@ -108,6 +135,7 @@ function Bubble({ m }: { m: Message }) {
               {m.body}
             </div>
           )}
+          {m.options && <Options m={m} />}
           <Reactions m={m} />
         </>
       )}

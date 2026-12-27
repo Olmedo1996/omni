@@ -47,6 +47,7 @@ import {
   type Priority,
   type ProblemReason,
   type ReplyFields,
+  type ReplyOptions,
   type Scope,
   type ScopeFilter,
 } from '../domain/reply';
@@ -137,8 +138,29 @@ function toReply(res: Res, r: unknown = res.data): CannedReply {
     shortcut: r.shortcut,
     title: r.title,
     body: r.body,
+    options: toOptions(r.options),
     version: r.version,
     updatedAt: new Date(r.updated_at),
+  };
+}
+
+function toOptions(o: unknown): ReplyOptions | null {
+  if (!isRec(o) || !Array.isArray(o.items)) return null;
+  const items = o.items.flatMap((i: unknown) =>
+    isRec(i) && str(i.title) ? [{ title: i.title, description: str(i.description) ? i.description : '' }] : [],
+  );
+  if (items.length === 0) return null;
+  return { items, ...(str(o.list_button) && o.list_button ? { listButton: o.list_button } : {}) };
+}
+
+/** Options as the API takes them; empty descriptions are left out. */
+function toOptionsDto(o: ReplyOptions | null) {
+  if (!o) return {};
+  return {
+    options: {
+      items: o.items.map((i) => ({ title: i.title, ...(i.description ? { description: i.description } : {}) })),
+      ...(o.listButton ? { list_button: o.listButton } : {}),
+    },
   };
 }
 
@@ -242,13 +264,20 @@ export class HttpRepliesApiAdapter implements RepliesApiPort {
   }
 
   async createReply(fields: ReplyFields): Promise<CannedReply> {
-    const res = await createReply(fields);
+    const { options, ...rest } = fields;
+    const res = await createReply({ ...rest, ...toOptionsDto(options) });
     ensureStatus(res, 201);
     return toReply(res);
   }
 
   async updateReply(id: string, version: number, fields: Omit<ReplyFields, 'scope'>): Promise<CannedReply> {
-    const res = await updateReply(id, { version, shortcut: fields.shortcut, title: fields.title, body: fields.body });
+    const res = await updateReply(id, {
+      version,
+      shortcut: fields.shortcut,
+      title: fields.title,
+      body: fields.body,
+      ...toOptionsDto(fields.options),
+    });
     ensureStatus(res, 200);
     return toReply(res);
   }

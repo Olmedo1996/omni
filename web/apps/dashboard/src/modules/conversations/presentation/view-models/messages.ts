@@ -16,6 +16,7 @@ import {
   NewMessagesError,
   NotAssignableError,
   NotAssigneeError,
+  OptionsError,
   RateLimitedError,
   ReplyToNotFoundError,
   ReplyWindowClosedError,
@@ -41,6 +42,7 @@ export function errorMessage(t: TFunction, err: unknown): string {
   if (err instanceof ReplyToNotFoundError) return t('conversations.errors.replyToNotFound');
   if (err instanceof MessageChangeError) return t(`conversations.changes.errors.${err.reason}`);
   if (err instanceof CommentError) return t(`comments.errors.${err.reason}`);
+  if (err instanceof OptionsError) return t(`options.errors.${err.reason}`);
   if (err instanceof ReplyWindowClosedError) return t('conversations.errors.replyWindowClosed');
   if (err instanceof TemplateNotFoundError) return t('conversations.errors.templateNotFound');
   if (err instanceof TemplateVariablesError) return t('conversations.errors.templateVariables');

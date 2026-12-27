@@ -1,7 +1,7 @@
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useId, useMemo, useState } from 'react';
 
-import { type CannedReply, rankReplies, render, type Values } from '../../domain/reply';
+import { type CannedReply, type ReplyOptions, rankReplies, render, type Values } from '../../domain/reply';
 import { ReplyMenu } from '../components/reply-menu';
 import { useReplies } from '../hooks/queries';
 import { useVariableLabel } from '../view-models/variables';
@@ -16,8 +16,11 @@ export type MenuKeyHandler = (key: string) => boolean;
 export interface ReplyMenuSlot {
   /** What was typed after `/`, in lowercase. */
   query: string;
-  /** Puts the text in place of `/query`; `missing` names, as people read them, the variables left without a value. */
-  onInsert: (text: string, missing: string[]) => void;
+  /**
+   * Puts the text in place of `/query`; `missing` names, as people read them, the variables left
+   * without a value; `options` are the reply's choices for the contact (spec 0062), if any.
+   */
+  onInsert: (text: string, missing: string[], options?: ReplyOptions) => void;
   onClose: () => void;
   /** The menu registers how it handles arrows, Enter, Tab and Esc while it is open. */
   bindKeys: (handler: MenuKeyHandler | null) => void;
@@ -42,7 +45,7 @@ export function ComposerReplyMenu({ query, values, onInsert, onClose, bindKeys }
   const label = useVariableLabel();
   const pick = (r: CannedReply) => {
     const out = render(r.body, values);
-    onInsert(out.text, out.missing.map(label));
+    onInsert(out.text, out.missing.map(label), r.options ?? undefined);
   };
 
   useEffect(() => {

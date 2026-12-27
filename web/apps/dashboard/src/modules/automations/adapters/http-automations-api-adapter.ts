@@ -12,6 +12,7 @@ import { ApiError, UnauthenticatedError } from '@/shared/http/api-error';
 import {
   ACTION_TYPES,
   type Action,
+  type ActionOptions,
   type ActionResult,
   type ActionType,
   type AutomationEvent,
@@ -149,7 +150,20 @@ function toAction(res: Res, a: unknown): Action {
   if (num(a.hours)) out.hours = a.hours;
   if (a.until === 'next_opening') out.until = 'next_opening';
   if (a.type === 'apply_sla') out.policyId = str(a.policy_id) ? a.policy_id : null;
+  if (a.type === 'send_message') {
+    const options = toOptions(a.options);
+    if (options) out.options = options;
+  }
   return out;
+}
+
+function toOptions(o: unknown): ActionOptions | null {
+  if (!isRec(o) || !Array.isArray(o.items)) return null;
+  const items = o.items.flatMap((i: unknown) =>
+    isRec(i) && str(i.title) ? [{ title: i.title, description: str(i.description) ? i.description : '' }] : [],
+  );
+  if (items.length === 0) return null;
+  return { items, ...(str(o.list_button) && o.list_button ? { listButton: o.list_button } : {}) };
 }
 
 function toRule(res: Res, r: unknown = res.data): Rule {
@@ -187,6 +201,21 @@ function toRule(res: Res, r: unknown = res.data): Rule {
 export function toActionDto(a: Action): ActionDto {
   switch (a.type) {
     case 'send_message':
+      return {
+        type: a.type,
+        body: a.body ?? '',
+        ...(a.options
+          ? {
+              options: {
+                items: a.options.items.map((i) => ({
+                  title: i.title,
+                  ...(i.description ? { description: i.description } : {}),
+                })),
+                ...(a.options.listButton ? { list_button: a.options.listButton } : {}),
+              },
+            }
+          : {}),
+      };
     case 'add_note':
       return { type: a.type, body: a.body ?? '' };
     case 'add_tags':

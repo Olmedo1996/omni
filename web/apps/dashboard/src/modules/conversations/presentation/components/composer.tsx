@@ -9,6 +9,7 @@ import {
   FileTextIcon,
   ItalicIcon,
   LinkIcon,
+  ListChecksIcon,
   ListIcon,
   ListOrderedIcon,
   MessageSquareTextIcon,
@@ -37,6 +38,7 @@ import {
 import { AttachmentNotSupportedError, NewMessagesError } from '../../domain/errors';
 import { type Edit, insertLink, type Mark, shortcutMark, toggleList, toggleMark } from '../../domain/format';
 import { filterMentionables, type Mentionable, type MentionQuery, mentionAt, mentionIds } from '../../domain/mentions';
+import { cleanOptions, type OptionDraft, type OptionsToSend, optionsReady } from '../../domain/options';
 import { cx as cn } from '../view-models/classes';
 import { useDateText } from '../view-models/dates';
 import { readDraft, writeDraft } from '../view-models/draft-store';
@@ -45,6 +47,7 @@ import { useBytesText } from '../view-models/files';
 import { errorMessage } from '../view-models/messages';
 import { ComposerFiles } from './composer-files';
 import { MentionMenu } from './mention-menu';
+import { OptionsEditor } from './options-editor';
 
 // CC, BCC and subject load only in an email inbox (spec 0035).
 const EmailReplyFields = lazy(() => import('./email-reply-fields').then((m) => ({ default: m.EmailReplyFields })));
@@ -125,8 +128,11 @@ export type MenuKeyHandler = (key: string) => boolean;
 export interface ReplyMenuSlot {
   /** What was typed after `/`, in lowercase. */
   query: string;
-  /** Puts the text in place of `/query`; `missing` names the variables left without a value. */
-  onInsert: (text: string, missing: string[]) => void;
+  /**
+   * Puts the text in place of `/query`; `missing` names the variables left without a value, and
+   * `options` are the reply's choices for the contact (spec 0062), if it has some.
+   */
+  onInsert: (text: string, missing: string[], options?: OptionsToSend) => void;
   onClose: () => void;
   bindKeys: (handler: MenuKeyHandler | null) => void;
 }
@@ -288,6 +294,10 @@ export function Composer({
   const [picked, setPicked] = useState<Mentionable[]>([]);
   const mentionListId = useId();
   const [mail, setMail] = useState<EmailReplyOptions | null>(null);
+  // The choices for the contact (spec 0062); null while the message has none.
+  const [opts, setOpts] = useState<OptionDraft[] | null>(null);
+  const [listButton, setListButton] = useState('');
+  const optionsId = useId();
   // What the AI proposed, waiting for the person to use it or not (spec 0040 §4).
   const [proposal, setProposal] = useState<string | null>(null);
   const [sources, setSources] = useState<AiSource[]>([]);
@@ -335,6 +345,12 @@ export function Composer({
   const menuOpen = replyMenu !== undefined && slash !== null && !closed;
   const mailing = channel?.email === true && kind === 'message';
   const rich = formatting && kind === 'message';
+  // Options go with a reply's text alone (spec 0062 §5): not in a note, a mail, or with files or a quote.
+  const optionsAllowed = kind === 'message' && !mailing && !closed;
+  const withOptions = opts !== null && optionsAllowed;
+  const optionsAlone = !withOptions || (files.length === 0 && !replyTo);
+  const ready = (text: string) =>
+    withOptions ? optionsAlone && optionsReady(text, opts, listButton) : canSend(text, files);
 
   const selection = () => {
     const el = area.current;
@@ -460,8 +476,12 @@ export function Composer({
     setNotice(null);
   };
 
-  const insert = (text: string, missing: string[]) => {
+  const insert = (text: string, missing: string[], options?: OptionsToSend) => {
     if (!slash) return;
+    if (options && options.items.length > 0 && optionsAllowed) {
+      setOpts(options.items.map((o) => ({ title: o.title, description: o.description })));
+      setListButton(options.listButton ?? '');
+    }
     const caret = area.current?.selectionStart ?? body.length;
     const at = slash.start + text.length;
     setSlash(null);
@@ -472,7 +492,7 @@ export function Composer({
 
   const submit = async (anyway = false) => {
     const text = body.trim();
-    if (!canSend(text, files) || busy || closed) return;
+    if (!ready(text) || busy || closed) return;
     const left = text ? (unresolved?.(text) ?? []) : [];
     if (left.length > 0 && !anyway) {
       setConfirming(left);
@@ -491,12 +511,15 @@ export function Composer({
         ...(mentioned.length > 0 ? { mentionIds: mentioned } : {}),
         ...(rich ? { format: 'markdown' as const } : {}),
         ...(mailing && mail ? { email: mail } : {}),
-        ...(replyTo && canQuote(kind, replyTo.draft) ? { replyToMessageId: replyTo.draft.id } : {}),
+        ...(replyTo && !withOptions && canQuote(kind, replyTo.draft) ? { replyToMessageId: replyTo.draft.id } : {}),
+        ...(withOptions ? { options: cleanOptions(opts, listButton) } : {}),
         clientMessageId: draftId.current,
         lastSeenSeq,
       });
       setBody('');
       setMail(null);
+      setOpts(null);
+      setListButton('');
       setFiles([]);
       setNotice(null);
       setInserted([]);
@@ -612,6 +635,29 @@ export function Composer({
               </div>
             ) : null}
             <ComposerFiles files={files} onRemove={removeFile} />
+            {withOptions ? (
+              <>
+                <OptionsEditor
+                  id={optionsId}
+                  items={opts}
+                  listButton={listButton}
+                  buttons={channel ? channel.options === true : null}
+                  onChange={(items, button) => {
+                    setOpts(items);
+                    setListButton(button);
+                  }}
+                  onRemove={() => {
+                    setOpts(null);
+                    setListButton('');
+                  }}
+                />
+                {optionsAlone ? null : (
+                  <p role="status" className="text-xs text-amber-700 dark:text-amber-300">
+                    {t('options.problems.alone')}
+                  </p>
+                )}
+              </>
+            ) : null}
             {menuOpen
               ? replyMenu({
                   query: slash.query,
@@ -924,13 +970,35 @@ export function Composer({
                 {t('replies.menu.open')}
               </Button>
             ) : null}
+            {optionsAllowed ? (
+              <Button
+                type="button"
+                variant={withOptions ? 'secondary' : 'ghost'}
+                aria-pressed={withOptions}
+                title={t('options.openHint')}
+                onClick={() => {
+                  if (withOptions) {
+                    setOpts(null);
+                    setListButton('');
+                  } else {
+                    setOpts([
+                      { title: '', description: '' },
+                      { title: '', description: '' },
+                    ]);
+                  }
+                }}
+              >
+                <ListChecksIcon aria-hidden="true" />
+                {t('options.open')}
+              </Button>
+            ) : null}
             {templates && kind === 'message' ? (
               <Button type="button" variant="ghost" onClick={() => setPicker(true)}>
                 <FileTextIcon aria-hidden="true" />
                 {t('conversations.templates.open')}
               </Button>
             ) : null}
-            <Button type="submit" disabled={busy || !canSend(body, files)}>
+            <Button type="submit" disabled={busy || !ready(body.trim())}>
               {busy ? t('conversations.composer.sending') : t('conversations.composer.send')}
             </Button>
           </div>

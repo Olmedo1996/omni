@@ -4,8 +4,10 @@ import { FormError } from '@omni/ui/components/form-alert';
 import { SelectField } from '@omni/ui/components/select-field';
 import { TextField } from '@omni/ui/components/text-field';
 import { Textarea } from '@omni/ui/components/textarea';
-import { type FormEvent, useRef, useState } from 'react';
+import { ListChecksIcon } from 'lucide-react';
+import { type FormEvent, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { cleanOptions, MAX_OPTIONS_BODY, type OptionDraft, OptionsEditor, optionsReady } from '@/modules/conversations';
 
 import {
   MAX_BODY,
@@ -57,8 +59,20 @@ export function ReplyForm({
   const [scope, setScope] = useState<Scope>(initial?.scope ?? scopes[0] ?? 'personal');
   const [body, setBody] = useState(initial?.body ?? startBody);
   const area = useRef<HTMLTextAreaElement>(null);
+  // The choices for the contact (spec 0062); null for a reply of text alone.
+  const [opts, setOpts] = useState<OptionDraft[] | null>(
+    initial?.options ? initial.options.items.map((o) => ({ ...o })) : null,
+  );
+  const [listButton, setListButton] = useState(initial?.options?.listButton ?? '');
+  const [optionsShown, setOptionsShown] = useState(false);
+  const optionsId = useId();
+  const optionsOk = opts === null || optionsReady(body, opts, listButton);
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (!optionsOk) {
+      setOptionsShown(true);
+      return;
+    }
     const data = new FormData(e.currentTarget);
     onSubmit({
       scope,
@@ -67,6 +81,7 @@ export function ReplyForm({
         .toLowerCase(),
       title: String(data.get('title') ?? '').trim(),
       body: body.trim(),
+      options: opts ? cleanOptions(opts, listButton) : null,
     });
   };
   return (
@@ -115,6 +130,44 @@ export function ReplyForm({
         {fieldErrors.body ? <FieldError>{fieldErrors.body}</FieldError> : null}
         <VariablePicker onPick={(token) => setBody(insertAtCaret(area.current, body, token))} />
       </Field>
+      {opts ? (
+        <>
+          <OptionsEditor
+            id={optionsId}
+            items={opts}
+            listButton={listButton}
+            buttons={null}
+            strict={optionsShown}
+            onChange={(items, button) => {
+              setOpts(items);
+              setListButton(button);
+            }}
+            onRemove={() => {
+              setOpts(null);
+              setListButton('');
+            }}
+          />
+          {optionsShown && !optionsOk && [...body.trim()].length > MAX_OPTIONS_BODY ? (
+            <p className="text-xs text-destructive">{t('options.problems.body', { max: MAX_OPTIONS_BODY })}</p>
+          ) : null}
+        </>
+      ) : (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="self-start"
+          onClick={() =>
+            setOpts([
+              { title: '', description: '' },
+              { title: '', description: '' },
+            ])
+          }
+        >
+          <ListChecksIcon aria-hidden="true" />
+          {t('options.open')}
+        </Button>
+      )}
       {body.trim() !== '' ? (
         <Field>
           <FieldLabel>{t('replies.settings.previewTitle')}</FieldLabel>

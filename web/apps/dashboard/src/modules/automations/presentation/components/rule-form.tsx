@@ -6,6 +6,7 @@ import { TextField } from '@omni/ui/components/text-field';
 import { PlayIcon, PlusIcon } from 'lucide-react';
 import { type FormEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { cleanOptions, optionsReady } from '@/modules/conversations';
 
 import {
   type Action,
@@ -109,6 +110,14 @@ export function RuleForm({
     setEvent(next);
   };
 
+  // A message with options goes only with valid options and a text of at most 1024 characters (spec 0062).
+  const optionsOk = actions.every(
+    (a) =>
+      a.value.type !== 'send_message' ||
+      !a.value.options ||
+      optionsReady(a.value.body ?? '', a.value.options.items, a.value.options.listButton ?? ''),
+  );
+
   const collect = (): RuleFields => {
     const conds = (g: GroupState): Condition[] => g.items.map((i) => i.value);
     return {
@@ -121,9 +130,12 @@ export function RuleForm({
         conditions: conds(root),
         groups: groups.filter((g) => g.items.length > 0).map((g) => ({ match: g.match, conditions: conds(g) })),
       },
-      actions: ordered(actions.map((a) => a.value)).map((a) =>
-        a.body !== undefined ? { ...a, body: a.body.trim() } : a,
-      ),
+      actions: ordered(actions.map((a) => a.value)).map((a) => {
+        const out = a.body !== undefined ? { ...a, body: a.body.trim() } : a;
+        // Spec 0062: the options go trimmed, and only with a message to the customer.
+        if (out.type !== 'send_message' || !out.options) return out;
+        return { ...out, options: cleanOptions(out.options.items, out.options.listButton ?? '') };
+      }),
       stopAfterMatch: stop,
     };
   };
@@ -304,7 +316,7 @@ export function RuleForm({
         <Button type="button" variant="ghost" onClick={onCancel}>
           {t('automations.cancel')}
         </Button>
-        <Button type="submit" disabled={busy || actions.length === 0 || conflict}>
+        <Button type="submit" disabled={busy || actions.length === 0 || conflict || !optionsOk}>
           {busy ? t('automations.saving') : t('automations.save')}
         </Button>
       </div>

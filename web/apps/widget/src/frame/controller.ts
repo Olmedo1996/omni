@@ -7,6 +7,7 @@ import {
   ApiError,
   type ApiFile,
   type ApiMessage,
+  type ApiOption,
   type ApiQuote,
   type ApiReaction,
   type ApiThread,
@@ -32,6 +33,11 @@ export interface Message {
   /** Spec 0055: changed after it was sent, or taken back. */
   edited?: boolean;
   deleted?: boolean;
+  /** An agent's choices for the visitor (spec 0062), and the one it chose last. */
+  options?: ApiOption[];
+  chosenKey?: string | null;
+  /** On the visitor's own message that answered options: what it chose. */
+  option?: { message_id: string; key: string };
   /** Only on the visitor's messages not yet stored. */
   local?: 'sending' | 'failed';
 }
@@ -103,6 +109,9 @@ function fromApi(m: ApiMessage): Message {
     quote: m.reply_to && typeof m.reply_to.available === 'boolean' ? m.reply_to : null,
     edited: m.edited === true,
     deleted: m.deleted === true,
+    ...(Array.isArray(m.options) && m.options.length > 0
+      ? { options: m.options, chosenKey: typeof m.chosen_key === 'string' ? m.chosen_key : null }
+      : {}),
   };
 }
 
@@ -318,7 +327,36 @@ export class Controller {
     const m = this.state.messages.find((x) => x.id === id && x.local === 'failed');
     if (!m) return;
     this.patchMessage(id, { local: 'sending' });
-    await this.deliver(id, m.body, m.files, m.quote?.message_id);
+    await this.deliver(id, m.body, m.files, m.quote?.message_id, m.option);
+  }
+
+  /** A tap on an option of an agent's message (spec 0062): the visitor answers with its title. */
+  async choose(messageId: string, key: string) {
+    if (this.state.blocked) return;
+    const offered = this.state.messages.find((x) => x.id === messageId && !x.deleted);
+    const picked = offered?.options?.find((o) => o.key === key);
+    if (!offered || !picked) return;
+    const id = this.d.newId();
+    const option = { message_id: messageId, key };
+    const local: Message = {
+      id,
+      seq: Number.MAX_SAFE_INTEGER,
+      from: 'visitor',
+      body: picked.title,
+      senderName: null,
+      createdAt: new Date().toISOString(),
+      files: [],
+      reactions: [],
+      quote: null,
+      option,
+      local: 'sending',
+    };
+    this.known.add(id);
+    // The tap marks the choice at once; the stored message confirms it.
+    const messages = this.state.messages.map((x) => (x.id === messageId ? { ...x, chosenKey: key } : x));
+    this.set({ messages: [...messages, local], error: null, screen: 'chat' });
+    this.stopTyping();
+    await this.deliver(id, picked.title, [], undefined, option);
   }
 
   /** «Responder» on a message (spec 0055): the next message quotes it; null takes the quote away. */
@@ -370,14 +408,22 @@ export class Controller {
     return url;
   }
 
-  private async deliver(id: string, body: string, files: ApiFile[], replyTo?: string) {
+  private async deliver(
+    id: string,
+    body: string,
+    files: ApiFile[],
+    replyTo?: string,
+    option?: { message_id: string; key: string },
+  ) {
     try {
       const ids = files.map((f) => f.id);
-      const sent = replyTo
-        ? await this.api.send(id, body, ids.length ? ids : undefined, replyTo)
-        : ids.length
-          ? await this.api.send(id, body, ids)
-          : await this.api.send(id, body);
+      const sent = option
+        ? await this.api.send(id, body, undefined, undefined, option)
+        : replyTo
+          ? await this.api.send(id, body, ids.length ? ids : undefined, replyTo)
+          : ids.length
+            ? await this.api.send(id, body, ids)
+            : await this.api.send(id, body);
       if (!sent.message || !sent.conversation_id) {
         // The contact is blocked: the message is kept but goes nowhere; nothing is shown.
         this.patchMessage(id, { local: undefined });
