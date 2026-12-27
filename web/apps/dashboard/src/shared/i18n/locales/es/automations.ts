@@ -76,6 +76,8 @@ export const automations = {
       'La IA agrega hasta 3 etiquetas que la empresa ya usa (sin quitar las que puso alguien) y una prioridad. Usa el modelo de clasificar de Ajustes → IA y cuenta en su presupuesto.',
     aiAssistHint:
       'El asistente de IA responde al cliente con la base de conocimiento y pasa la conversación a una persona cuando no sabe o se lo piden. Se configura en Ajustes → IA → Asistente.',
+    flowConflict:
+      '«Iniciar flujo» no puede ir con resolver, posponer, asignar ni atender con IA: el flujo atiende una conversación pendiente sin nadie asignado.',
     aiAssistConflict:
       '«Atender con IA» no puede ir con resolver, posponer ni asignar: el asistente atiende una conversación pendiente sin nadie asignado.',
     snoozeFor: 'Posponer',
@@ -158,6 +160,7 @@ export const automations = {
     apply_sla: 'Aplicar SLA',
     ai_classify: 'Clasificar con IA',
     ai_assist: 'Atender con IA',
+    start_flow: 'Iniciar flujo',
   },
   slaTargets: { first_response: 'Primera respuesta', next_response: 'Siguiente respuesta', resolution: 'Resolución' },
   ratings: { r1: '1 · Muy mal', r2: '2 · Mal', r3: '3 · Regular', r4: '4 · Bien', r5: '5 · Excelente' },
@@ -196,6 +199,11 @@ export const automations = {
       invalid: 'dato no válido',
       no_opening: 'la bandeja no tiene horario de apertura',
       unknown_policy: 'la política de SLA no existe o está archivada',
+      unknown_flow: 'el flujo no existe, no está publicado o está archivado',
+      flows_not_configured: 'los flujos no están disponibles',
+      automation_active: 'otra automatización ya atiende la conversación',
+      flow_not_found: 'el flujo no existe',
+      flow_not_published: 'el flujo no está publicado o está archivado',
       ai_not_configured: 'la IA no tiene un modelo o el asistente no está configurado',
       ai_disabled: 'la IA está apagada',
       ai_budget_reached: 'se alcanzó el presupuesto de IA del mes',
@@ -215,6 +223,7 @@ export const automations = {
     unknownVariable: 'El texto usa una variable que no existe.',
     unknownReference: 'Nombra una bandeja, persona o equipo que no existe.',
     unknownPolicy: 'La política de SLA no existe o está archivada.',
+    unknownFlow: 'El flujo no existe, no está publicado o está archivado.',
     invalidRule: 'Revisa la regla: hay una condición o acción incompleta.',
   },
   replies: {

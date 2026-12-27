@@ -18,6 +18,7 @@ import {
   ChevronDownIcon,
   RotateCcwIcon,
   UserCheckIcon,
+  WorkflowIcon,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -30,7 +31,15 @@ import { useCan, useCompanyMembers } from '@/modules/tenancy';
 import { type Conversation, type ConversationTone, slaUrgency } from '../../domain/conversation';
 import { SlaChip } from '../components/sla-chip';
 import { SnoozeMenu } from '../components/snooze-menu';
-import { useAssign, useClaim, useSendMessage, useSetResolved, useSnooze, useStopAssistant } from '../hooks/mutations';
+import {
+  useAssign,
+  useClaim,
+  useSendMessage,
+  useSetResolved,
+  useSnooze,
+  useStopAssistant,
+  useStopFlow,
+} from '../hooks/mutations';
 import { cx } from '../view-models/classes';
 import { useDateText } from '../view-models/dates';
 import { errorMessage } from '../view-models/messages';
@@ -61,6 +70,7 @@ export function ConversationHeader({
   const resolve = useSetResolved(c.id);
   const send = useSendMessage(c.id);
   const stop = useStopAssistant(c.id);
+  const stopFlow = useStopFlow(c.id);
   const snooze = useSnooze(c.id);
   const dateText = useDateText();
   // The team's members come first in the owner picker, in their own group (spec 0019 §8).
@@ -227,6 +237,30 @@ export function ConversationHeader({
           </Button>
         </div>
       ) : null}
+      {c.flow && !resolved ? (
+        // A conversation flow attends it (spec 0063): a person can take it or stop the flow.
+        <div
+          role="status"
+          className="flex flex-wrap items-center gap-2 rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-sm"
+          data-testid="flow-banner"
+        >
+          <WorkflowIcon className="size-4 shrink-0" aria-hidden="true" />
+          <span className="min-w-0 flex-1">{t('flows.conversation.banner', { name: c.flow.name })}</span>
+          <Button type="button" size="sm" disabled={busy || stopFlow.isPending} onClick={() => claim.mutate()}>
+            {t('flows.conversation.take')}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={busy || stopFlow.isPending}
+            onClick={() => stopFlow.mutate()}
+          >
+            {t('flows.conversation.stop')}
+          </Button>
+        </div>
+      ) : null}
+      {stopFlow.error ? <FormError message={t('flows.conversation.stopError')} /> : null}
       {stop.error ? <FormError message={t('ai.thread.stopError')} /> : null}
       {error ? <FormError message={errorMessage(t, error)} /> : null}
     </header>

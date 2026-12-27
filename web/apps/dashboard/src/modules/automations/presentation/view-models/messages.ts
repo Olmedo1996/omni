@@ -35,6 +35,7 @@ export function errorMessage(err: unknown): Message {
     if (codes.includes('unknown_variable')) return { key: msg('automations.errors.unknownVariable') };
     if (codes.includes('unknown_reference')) return { key: msg('automations.errors.unknownReference') };
     if (codes.includes('unknown_policy')) return { key: msg('automations.errors.unknownPolicy') };
+    if (codes.includes('unknown_flow')) return { key: msg('automations.errors.unknownFlow') };
     if (err.fields.some((f) => f.field === 'name')) return { key: msg('common.errors.checkFields') };
     return { key: msg('automations.errors.invalidRule') };
   }

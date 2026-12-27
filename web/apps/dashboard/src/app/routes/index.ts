@@ -11,6 +11,7 @@ import { createContactsRoutes } from '@/modules/contacts';
 import { createConversationsRoutes } from '@/modules/conversations';
 import { createCsatRoutes } from '@/modules/csat';
 import { createDealsRoutes } from '@/modules/deals';
+import { createFlowsRoutes } from '@/modules/flows';
 import { createIdentityRoutes } from '@/modules/identity';
 import { createInboxesRoutes } from '@/modules/inboxes';
 import { createKnowledgeRoutes } from '@/modules/knowledge';
@@ -69,6 +70,7 @@ export const routeTree = rootRoute.addChildren([
         ...createTeamsRoutes(tenancy.tenantLayout),
         ...createRepliesRoutes(tenancy.tenantLayout),
         ...createAutomationsRoutes(tenancy.tenantLayout),
+        ...createFlowsRoutes(tenancy.tenantLayout),
         ...createSearchRoutes(tenancy.tenantLayout),
         ...createReportsRoutes(tenancy.tenantLayout),
         ...createSlaRoutes(tenancy.tenantLayout),

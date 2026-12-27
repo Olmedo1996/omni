@@ -12,6 +12,7 @@ import {
   type Condition,
   type ConditionField,
   CSAT_RATINGS,
+  fieldsFor,
   type Match,
   type Operator,
   opsOf,
@@ -35,6 +36,8 @@ export interface Choices {
   teams: readonly Option[];
   /** Active SLA policies (spec 0034), for the apply_sla action. */
   policies: readonly Option[];
+  /** Published flows (spec 0063), for the start_flow action. */
+  flows?: readonly Option[];
 }
 
 export interface Keyed<T> {
@@ -293,5 +296,35 @@ export function GroupEditor({
         {t('automations.form.addCondition')}
       </Button>
     </div>
+  );
+}
+
+/** The fields a Condition block of a flow tests (spec 0063): those of rules that do not read a message. */
+const FLOW_FIELDS = fieldsFor('conversation_created');
+
+/** One group of conditions for the Condition block of a flow (spec 0063). */
+export function FlowConditionsEditor({
+  id,
+  group,
+  choices,
+  nextKey,
+  onChange,
+}: {
+  id: string;
+  group: GroupState;
+  choices: Choices;
+  nextKey: () => number;
+  onChange: (g: GroupState) => void;
+}) {
+  return (
+    <GroupEditor
+      id={id}
+      group={group}
+      fields={FLOW_FIELDS}
+      choices={choices}
+      canAdd={group.items.length < 20}
+      nextKey={nextKey}
+      onChange={onChange}
+    />
   );
 }

@@ -20,7 +20,8 @@
 // inbox (a campaign as the sender of a message), and the sales pipeline (spec 0060) with its
 // board, its settings, the contact page and the conversation panel, and the comments of posts
 // (spec 0061) with the inbox, and the messages with options (spec 0062) with the inbox, the
-// saved replies and the rules.
+// saved replies and the rules, and the conversation flows (spec 0063) with Automations, their
+// builder and the inbox (the flow notice).
 // 0041) with its own page. Satisfaction surveys (spec 0042) load with the inbox settings, the
 // reports, the conversation and the public survey page.
 // The page imports `loadLazyTexts` from this file's module and calls it at module level, so
@@ -42,6 +43,7 @@ import { contactMerge as enContactMerge } from './locales/en/contact-merge';
 import { csat as enCsat } from './locales/en/csat';
 import { deals as enDeals } from './locales/en/deals';
 import { email as enEmail } from './locales/en/email';
+import { flows as enFlows } from './locales/en/flows';
 import { inboxHealth as enInboxHealth } from './locales/en/inbox-health';
 import { inboxes as enInboxes } from './locales/en/inboxes';
 import { knowledge as enKnowledge } from './locales/en/knowledge';
@@ -74,6 +76,7 @@ import { contactMerge as esContactMerge } from './locales/es/contact-merge';
 import { csat as esCsat } from './locales/es/csat';
 import { deals as esDeals } from './locales/es/deals';
 import { email as esEmail } from './locales/es/email';
+import { flows as esFlows } from './locales/es/flows';
 import { inboxHealth as esInboxHealth } from './locales/es/inbox-health';
 import { inboxes as esInboxes } from './locales/es/inboxes';
 import { knowledge as esKnowledge } from './locales/es/knowledge';
@@ -128,6 +131,7 @@ export const lazyTexts = {
     deals: esDeals,
     comments: esComments,
     options: esOptions,
+    flows: esFlows,
   },
   en: {
     ssoSettings: enSsoSettings,
@@ -162,6 +166,7 @@ export const lazyTexts = {
     deals: enDeals,
     comments: enComments,
     options: enOptions,
+    flows: enFlows,
   },
 };
 

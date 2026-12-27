@@ -92,6 +92,8 @@ export interface Conversation {
   customAttributes: Record<string, unknown>;
   /** The AI assistant answers it now (spec 0048). */
   assistant: boolean;
+  /** The conversation flow that attends it now (spec 0063); null when none does. */
+  flow?: { runId: string; name: string; since: Date } | null;
   /** The customer's tone as the AI last read it (spec 0058); null or absent when never read. */
   tone?: ConversationTone | null;
 }

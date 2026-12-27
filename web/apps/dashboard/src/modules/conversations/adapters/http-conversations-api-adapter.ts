@@ -97,7 +97,13 @@ import {
 } from '../domain/errors';
 import type { MessageOptions, OptionsToSend } from '../domain/options';
 import type { Reaction, ReactionActor, ReactionDelivery } from '../domain/reactions';
-import { ACTIVITY_KINDS, type Activity, type ActivityKind, ASSISTANT_REASONS } from '../domain/timeline';
+import {
+  ACTIVITY_KINDS,
+  type Activity,
+  type ActivityKind,
+  ASSISTANT_REASONS,
+  FLOW_END_REASONS,
+} from '../domain/timeline';
 import type { ConversationsApiPort } from '../ports/conversations-api-port';
 
 interface Res {
@@ -254,6 +260,10 @@ function toConversation(res: Res, c: unknown): Conversation {
     sla: toSla(c.sla),
     customAttributes: isRec(c.custom_attributes) ? c.custom_attributes : {},
     assistant: c.assistant === true,
+    flow:
+      isRec(c.flow) && str(c.flow.run_id) && str(c.flow.since)
+        ? { runId: c.flow.run_id, name: str(c.flow.name) ? c.flow.name : '', since: new Date(c.flow.since) }
+        : null,
     tone: toTone(c.tone),
     ...(isRec(c.visitor)
       ? {
@@ -632,7 +642,8 @@ export class HttpConversationsApiAdapter implements ConversationsApiPort {
             e.reason === 'access_lost' ||
             e.reason === 'window_closed' ||
             e.reason === 'undeliverable' ||
-            ASSISTANT_REASONS.some((r) => r === e.reason)
+            ASSISTANT_REASONS.some((r) => r === e.reason) ||
+            FLOW_END_REASONS.some((r) => r === e.reason)
               ? (e.reason as Activity['reason'])
               : null,
           rating: e.kind === 'csat_received' && /^[1-5]$/.test(str(e.reason) ? e.reason : '') ? Number(e.reason) : null,
@@ -699,6 +710,13 @@ export class HttpConversationsApiAdapter implements ConversationsApiPort {
     const d = res.data as unknown;
     if (!isRec(d) || !Array.isArray(d.items)) throw bad(res);
     return { items: d.items.map((t) => toTemplate(res, t)), nextCursor: nullableStr(d.next_cursor) };
+  }
+
+  async stopFlow(id: string): Promise<Conversation> {
+    // customFetch keeps this call out of the initial bundle (ADR-0023).
+    const res = await customFetch<Res>(`/api/v1/conversations/${id}/flow/stop`, { method: 'POST' });
+    ensure(res, 200);
+    return toConversation(res, res.data);
   }
 
   async stopAssistant(id: string): Promise<Conversation> {

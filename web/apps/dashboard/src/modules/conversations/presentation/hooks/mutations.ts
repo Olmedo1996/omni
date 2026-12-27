@@ -70,6 +70,17 @@ export function useStopAssistant(id: string) {
   });
 }
 
+/** «Detener» on a conversation a flow attends (spec 0063). */
+export function useStopFlow(id: string) {
+  const c = useContainer();
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: () => c.conversations.stopFlow(id),
+    onSuccess: (conv) => refresh(conv),
+    onError: () => refresh(undefined, id),
+  });
+}
+
 export function useAssign(id: string) {
   const c = useContainer();
   const refresh = useRefresh();

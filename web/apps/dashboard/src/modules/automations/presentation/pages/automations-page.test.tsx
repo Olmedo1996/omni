@@ -50,8 +50,24 @@ function base() {
     http.get('*/api/v1/tenant/members', () => HttpResponse.json({ items: [] })),
     http.get('*/api/v1/teams', () => HttpResponse.json({ items: [] })),
     http.get('*/api/v1/notifications/unread-count', () => HttpResponse.json({ count: 0 })),
+    http.get('*/api/v1/flows', () =>
+      HttpResponse.json({
+        items: [FLOW, { ...FLOW, id: 'f2', name: 'Borrador', status: 'draft', published_version: 0, active_runs: 0 }],
+      }),
+    ),
   ];
 }
+
+const FLOW = {
+  id: 'f1',
+  name: 'Bienvenida',
+  description: 'Menú de entrada',
+  status: 'published',
+  published_version: 3,
+  active_runs: 2,
+  version: 4,
+  updated_at: '2026-12-27T10:00:00Z',
+};
 
 const server = setupServer();
 beforeAll(() => server.listen());
@@ -139,5 +155,39 @@ describe('automations (spec 0031)', () => {
     await user.type(wait, '2');
     await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(saved).toMatchObject({ event: 'no_customer_reply', wait_minutes: 2880 }));
+  });
+
+  it('lists the flows in their tab (spec 0063)', async () => {
+    server.use(...base());
+    const user = userEvent.setup();
+    renderApp('/settings/automations');
+    await user.click(await screen.findByRole('tab', { name: 'Flujos' }));
+    const row = await screen.findByRole('row', { name: /Bienvenida/ });
+    expect(within(row).getByText('Publicado v3')).toBeInTheDocument();
+    expect(within(row).getByText('2 conversaciones')).toBeInTheDocument();
+    expect(screen.getByRole('row', { name: /Borrador/ })).toBeInTheDocument();
+  });
+
+  it('starts a published flow from a rule and keeps it apart from closing actions (spec 0063)', async () => {
+    let created: Record<string, unknown> | null = null;
+    server.use(
+      ...base(),
+      http.post('*/api/v1/automations', async ({ request }) => {
+        created = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ ...RULE, id: 'r4', name: 'Menú' }, { status: 201 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/settings/automations');
+    await user.click(await screen.findByRole('button', { name: 'Nueva regla' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByLabelText('Nombre'), 'Menú');
+    await user.click(within(dialog).getByRole('combobox', { name: '1. Acción' }));
+    await user.click(await screen.findByRole('option', { name: 'Iniciar flujo' }));
+    await user.click(within(dialog).getByRole('combobox', { name: 'Flujo' }));
+    expect(screen.queryByRole('option', { name: 'Borrador' })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole('option', { name: 'Bienvenida' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(created).toMatchObject({ actions: [{ type: 'start_flow', flow_id: 'f1' }] }));
   });
 });

@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next';
 
-import type { Activity } from '../../domain/timeline';
+import { type Activity, FLOW_END_REASONS, type FlowEndReason } from '../../domain/timeline';
 
 /** The names an activity line needs: the company's people and teams by id, and who reads. */
 export interface ActivityNames {
@@ -43,6 +43,10 @@ const HANDOFF_REASONS = [
 
 function handoffReason(r: Activity['reason']): (typeof HANDOFF_REASONS)[number] {
   return HANDOFF_REASONS.find((h) => h === r) ?? 'no_answer';
+}
+
+function flowEndReason(r: Activity['reason']): FlowEndReason {
+  return FLOW_END_REASONS.find((x) => x === r) ?? 'stopped';
 }
 
 const PRIORITY_NAMES = ['none', 'low', 'medium', 'high', 'urgent'] as const;
@@ -92,6 +96,11 @@ export function activityText(t: TFunction, a: Activity, names: ActivityNames): s
       return a.reason === 'agent_replied'
         ? t('ai.thread.stoppedReplied', { actor: who })
         : t('ai.thread.stopped', { actor: who, context });
+    // Spec 0063: a flow attended the conversation; flow_started carries its name.
+    case 'flow_started':
+      return t('flows.activity.started', { name: a.fields[0] ?? '' });
+    case 'flow_ended':
+      return t(`flows.activity.ended.${flowEndReason(a.reason)}`, { actor: who });
     // Spec 0058: the fields hold the priority before and after.
     case 'tone_priority_raised':
       return t('ai.tone.raised', {

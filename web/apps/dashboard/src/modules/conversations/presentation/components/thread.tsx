@@ -343,6 +343,8 @@ const ACTIVITY_ICONS: Partial<Record<ActivityKind, LucideIcon>> = {
   assistant_handoff: BotIcon,
   assistant_stopped: BotIcon,
   tone_priority_raised: FlameIcon,
+  flow_started: WorkflowIcon,
+  flow_ended: WorkflowIcon,
 };
 
 /** Something that happened to the conversation (spec 0039): a small centred line between the messages. */

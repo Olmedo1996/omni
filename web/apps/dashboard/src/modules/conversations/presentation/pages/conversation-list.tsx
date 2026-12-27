@@ -271,6 +271,16 @@ function Row({
               <span className="sr-only">{t('ai.thread.chipLabel')}</span>
             </Badge>
           ) : null}
+          {c.flow ? (
+            <Badge
+              variant="outline"
+              title={t('flows.conversation.chipLabel', { name: c.flow.name })}
+              data-testid="flow-chip"
+            >
+              <span aria-hidden="true">{t('flows.conversation.chip')}</span>
+              <span className="sr-only">{t('flows.conversation.chipLabel', { name: c.flow.name })}</span>
+            </Badge>
+          ) : null}
           {c.teamId ? <TeamLabel id={c.teamId} /> : null}
           {c.status === 'resolved' ? <Badge variant="outline">{t(`conversations.status.${c.status}`)}</Badge> : null}
           {c.tags.slice(0, 3).map((tag) => (

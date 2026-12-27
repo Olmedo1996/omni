@@ -8,11 +8,13 @@ import { FormStatus } from '@omni/ui/components/form-alert';
 import { PageContainer, PageHeader } from '@omni/ui/components/page-header';
 import { Skeleton } from '@omni/ui/components/skeleton';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@omni/ui/components/table';
-import { Link } from '@tanstack/react-router';
+import { Tab, TabList } from '@omni/ui/components/tabs';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { ArrowDownIcon, ArrowUpIcon, CopyIcon, HistoryIcon, PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { FlowsTab, usePublishedFlows } from '@/modules/flows';
 import { useInboxes } from '@/modules/inboxes';
 import { useSlaPolicies } from '@/modules/sla';
 import { useTeams } from '@/modules/teams';
@@ -45,7 +47,8 @@ function useChoices(): Choices {
   const people = (useCompanyMembers().data ?? []).map((m) => ({ value: m.userId, label: m.displayName }));
   const teams = (useTeams().data ?? []).map((x) => ({ value: x.id, label: x.name }));
   const policies = (useSlaPolicies().data ?? []).map((p) => ({ value: p.id, label: p.name }));
-  return { inboxes, people, teams, policies };
+  const flows = (usePublishedFlows().data ?? []).map((f) => ({ value: f.id, label: f.name }));
+  return { inboxes, people, teams, policies, flows };
 }
 
 function History({ rule, onClose }: { rule: Rule; onClose: () => void }) {
@@ -77,12 +80,44 @@ function History({ rule, onClose }: { rule: Rule; onClose: () => void }) {
   );
 }
 
-/** /settings/automations (spec 0031 §9): the rules of the company, in their order. Admins only. */
+const TABS = ['rules', 'flows'] as const;
+type TabKey = (typeof TABS)[number];
+
+/**
+ * /settings/automations (spec 0031 §9): the rules of the company, in their order, and since
+ * spec 0063 the conversation flows in their own tab. Admins only.
+ */
 export function AutomationsPage() {
+  const { t } = useTranslation();
+  useDocumentTitle('automations.title');
+  const search = useSearch({ strict: false }) as { tab?: string };
+  const tab: TabKey = search.tab === 'flows' ? 'flows' : 'rules';
+  const navigate = useNavigate();
+  return (
+    <PageContainer>
+      <PageHeader title={t('automations.title')} description={t('automations.description')} />
+      <TabList label={t('automations.title')}>
+        {TABS.map((k) => (
+          <Tab
+            key={k}
+            selected={tab === k}
+            data-testid={`automations-tab-${k}`}
+            onSelect={() => void navigate({ to: '/settings/automations', search: { tab: k }, replace: true })}
+          >
+            {k === 'rules' ? t('flows.rulesTab') : t('flows.tab')}
+          </Tab>
+        ))}
+      </TabList>
+      {tab === 'flows' ? <FlowsTab /> : <RulesTab />}
+    </PageContainer>
+  );
+}
+
+/** The rules of the company, in their order. */
+function RulesTab() {
   const { t } = useTranslation();
   const translate = useTranslateMessage();
   const date = useDateText();
-  useDocumentTitle('automations.title');
   const rules = useRules();
   const choices = useChoices();
   const save = useSaveRule();
@@ -123,8 +158,7 @@ export function AutomationsPage() {
   };
 
   return (
-    <PageContainer>
-      <PageHeader title={t('automations.title')} description={t('automations.description')} />
+    <>
       <div className="flex items-center justify-end gap-3">
         {/* Spec 0050 §9: who changed the rules, in the audit log (the page is for admins). */}
         <Link
@@ -304,6 +338,6 @@ export function AutomationsPage() {
         </DialogContent>
       </Dialog>
       {history ? <History rule={history} onClose={() => setHistory(null)} /> : null}
-    </PageContainer>
+    </>
   );
 }
