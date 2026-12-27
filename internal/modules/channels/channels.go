@@ -29,6 +29,9 @@ var Verify = domain.Verify
 // NewLocation returns the place if its coordinates are in range, nil otherwise.
 var NewLocation = domain.NewLocation
 
+// OptionRef keeps the data of a picked option when it can be omni's (spec 0062).
+var OptionRef = domain.OptionRef
+
 // Files of customers (spec 0029).
 type (
 	// Download is a customer's file being read from a provider.

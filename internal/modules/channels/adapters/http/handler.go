@@ -69,6 +69,10 @@ func handle(s Receiver, logger *slog.Logger) nethttp.HandlerFunc {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
+		if got.Answer != nil {
+			_, _ = w.Write(got.Answer)
+			return
+		}
 		_ = json.NewEncoder(w).Encode(map[string]int{"events": got.Events, "duplicates": got.Duplicates})
 	}
 }

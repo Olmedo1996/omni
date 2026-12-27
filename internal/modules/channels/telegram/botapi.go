@@ -236,8 +236,8 @@ func (c *Client) GetMe(ctx context.Context, token string) (User, error) {
 }
 
 // AllowedUpdates are the updates omni asks Telegram for: messages and, since spec 0045,
-// reactions and, since spec 0055, edits.
-var AllowedUpdates = []string{"message", "edited_message", "message_reaction"}
+// reactions, since spec 0055, edits, and since spec 0062 the taps on option buttons.
+var AllowedUpdates = []string{"message", "edited_message", "message_reaction", "callback_query"}
 
 // SetWebhook registers url as the bot's webhook, with secret as the value Telegram puts
 // in HeaderSecret. Only messages and reactions are asked for (allowed_updates), and pending

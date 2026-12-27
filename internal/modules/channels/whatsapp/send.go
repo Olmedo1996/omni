@@ -292,3 +292,83 @@ func usableTemplate(d templateData) (Template, bool) {
 	}
 	return t, true
 }
+
+// Choice is one option of an interactive message (spec 0062): ID comes back in the
+// contact's answer.
+type Choice struct {
+	ID, Title, Description string
+}
+
+// Limits of interactive messages (Meta's reply buttons and lists).
+const (
+	MaxButtons          = 3
+	MaxListRows         = 10
+	MaxButtonTitle      = 20
+	MaxRowTitle         = 24
+	MaxRowDescription   = 72
+	MaxChoiceID         = 200
+	MaxInteractiveBody  = 1024
+	MaxListButtonLength = 20
+)
+
+// ErrBadChoices means the options do not fit an interactive message.
+var ErrBadChoices = errors.New("whatsapp: options do not fit an interactive message")
+
+// SendOptions sends text with options: reply buttons, or a list opened by button when list
+// is set. It returns Meta's message id.
+func (s Sender) SendOptions(ctx context.Context, to, text string, choices []Choice, list bool, button string) (string, error) {
+	if n := utf8.RuneCountInString(text); n == 0 || n > MaxInteractiveBody || strings.TrimSpace(text) == "" {
+		return "", ErrBadText
+	}
+	if err := checkChoices(choices, list, button); err != nil {
+		return "", err
+	}
+	msg, err := s.base(to)
+	if err != nil {
+		return "", err
+	}
+	in := map[string]any{"body": map[string]any{"text": text}}
+	if list {
+		rows := make([]map[string]any, len(choices))
+		for i, c := range choices {
+			rows[i] = map[string]any{"id": c.ID, "title": c.Title}
+			if c.Description != "" {
+				rows[i]["description"] = c.Description
+			}
+		}
+		in["type"] = "list"
+		in["action"] = map[string]any{"button": button, "sections": []map[string]any{{"rows": rows}}}
+	} else {
+		buttons := make([]map[string]any, len(choices))
+		for i, c := range choices {
+			buttons[i] = map[string]any{"type": "reply", "reply": map[string]any{"id": c.ID, "title": c.Title}}
+		}
+		in["type"] = "button"
+		in["action"] = map[string]any{"buttons": buttons}
+	}
+	msg["type"] = "interactive"
+	msg["interactive"] = in
+	s.quote(msg)
+	return s.post(ctx, msg)
+}
+
+func checkChoices(choices []Choice, list bool, button string) error {
+	limit, title := MaxButtons, MaxButtonTitle
+	if list {
+		limit, title = MaxListRows, MaxRowTitle
+		if n := utf8.RuneCountInString(button); n == 0 || n > MaxListButtonLength {
+			return ErrBadChoices
+		}
+	}
+	if len(choices) == 0 || len(choices) > limit {
+		return ErrBadChoices
+	}
+	for _, c := range choices {
+		n := utf8.RuneCountInString(c.Title)
+		if n == 0 || n > title || c.ID == "" || len(c.ID) > MaxChoiceID ||
+			utf8.RuneCountInString(c.Description) > MaxRowDescription || (!list && c.Description != "") {
+			return ErrBadChoices
+		}
+	}
+	return nil
+}

@@ -185,7 +185,8 @@ type message struct {
 		} `json:"name"`
 	} `json:"contacts"`
 	Button struct {
-		Text string `json:"text"`
+		Text    string `json:"text"`
+		Payload string `json:"payload"`
 	} `json:"button"`
 	// Context: the contact answered the message ID (spec 0055); a forward carries none.
 	Context *struct {
@@ -199,9 +200,11 @@ type message struct {
 	Interactive struct {
 		Type        string `json:"type"`
 		ButtonReply struct {
+			ID    string `json:"id"`
 			Title string `json:"title"`
 		} `json:"button_reply"`
 		ListReply struct {
+			ID    string `json:"id"`
 			Title string `json:"title"`
 		} `json:"list_reply"`
 	} `json:"interactive"`
@@ -353,6 +356,8 @@ func messageEvent(m message, account string, names, bsuids map[string]string) (c
 		ev.ContentType, ev.Text = channels.ContentText, m.Button.Text
 	case "interactive":
 		ev.ContentType, ev.Text = channels.ContentText, firstNonEmpty(m.Interactive.ButtonReply.Title, m.Interactive.ListReply.Title)
+		// The option the contact picked (spec 0062), as omni gave it.
+		ev.OptionRef = channels.OptionRef(firstNonEmpty(m.Interactive.ButtonReply.ID, m.Interactive.ListReply.ID))
 		if ev.Text == "" {
 			ev.ContentType = channels.ContentUnsupported
 		}

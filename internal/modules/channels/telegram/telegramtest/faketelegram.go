@@ -49,11 +49,43 @@ type Sent struct {
 	Preview bool // link preview left enabled
 	// Method is the Bot API method (sendMessage, sendPhoto, sendDocument…).
 	Method string
+	// Keyboard is the inline keyboard of a message with options (spec 0062), one button
+	// per row.
+	Keyboard []Button
 	// Caption, Filename, MimeType and File of a file send.
 	Caption  string
 	Filename string
 	MimeType string
 	File     []byte
+}
+
+// Button is an inline keyboard button as sent.
+type Button struct {
+	Text string `json:"text"`
+	Data string `json:"callback_data"`
+}
+
+// Tap builds the callback query of the user tapping the button with data on a message the
+// bot sent (spec 0062). The message carries its keyboard, as Telegram sends it.
+func (t *Telegram) Tap(from From, s Sent, data string) []byte {
+	t.mu.Lock()
+	t.nextUpd++
+	upd := t.nextUpd
+	t.mu.Unlock()
+	rows := make([][]Button, len(s.Keyboard))
+	for i, b := range s.Keyboard {
+		rows[i] = []Button{b}
+	}
+	user := map[string]any{"id": from.ID, "is_bot": false, "first_name": from.FirstName}
+	msg := map[string]any{
+		"message_id": s.MessageID, "date": time.Now().Unix(), "text": s.Text,
+		"chat":         map[string]any{"id": s.ChatID, "type": "private"},
+		"reply_markup": map[string]any{"inline_keyboard": rows},
+	}
+	b, _ := json.Marshal(map[string]any{"update_id": upd, "callback_query": map[string]any{
+		"id": "cbq" + strconv.FormatInt(upd, 10), "from": user, "message": msg, "chat_instance": "1", "data": data,
+	}})
+	return b
 }
 
 // File is a file a customer sent, which getFile and the download hand out.
@@ -397,6 +429,13 @@ func (t *Telegram) send(w http.ResponseWriter, bot Bot, body map[string]json.Raw
 	}
 	_ = json.Unmarshal(body["link_preview_options"], &lp)
 	s.Preview = !lp.IsDisabled
+	var rm struct {
+		InlineKeyboard [][]Button `json:"inline_keyboard"`
+	}
+	_ = json.Unmarshal(body["reply_markup"], &rm)
+	for _, row := range rm.InlineKeyboard {
+		s.Keyboard = append(s.Keyboard, row...)
+	}
 	s.BotID = bot.ID
 	s.Method = "sendMessage"
 

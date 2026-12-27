@@ -134,6 +134,20 @@ type InboundEvent struct {
 	// the edit or deletion of a comment so an inbox without comments ignores them; nil for a
 	// direct message. A comment does not open the reply window of direct messages.
 	Comment *InboundComment `json:"comment,omitempty"`
+	// OptionRef is the data of the option the contact picked (spec 0062), as omni gave it
+	// to the provider; untrusted text, conversations looks it up within the conversation.
+	OptionRef string `json:"option_ref,omitempty"`
+}
+
+// MaxOptionRefLen is the longest option data an InboundEvent keeps (omni's take 41 bytes).
+const MaxOptionRefLen = 64
+
+// OptionRef keeps s as the data of a picked option when it can be omni's; "" otherwise.
+func OptionRef(s string) string {
+	if len(s) > MaxOptionRefLen {
+		return ""
+	}
+	return s
 }
 
 // InboundComment is where a public comment was written (spec 0061). Every value comes
@@ -291,6 +305,8 @@ func (e InboundEvent) Validate() error {
 		return bad("echo_of")
 	case len(e.ReplyTo) > MaxIDLen:
 		return bad("reply_to")
+	case len(e.OptionRef) > MaxOptionRefLen:
+		return bad("option_ref")
 	case len(e.Media) > MaxMedia:
 		return bad("media")
 	case e.Location != nil && NewLocation(e.Location.Latitude, e.Location.Longitude, "", "") == nil:
