@@ -5,6 +5,7 @@ package campaigns
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 
 	"github.com/go-chi/chi/v5"
@@ -145,7 +146,12 @@ func (a conversationsAdapter) SendTemplate(ctx context.Context, inbox, contact u
 }
 
 func (a conversationsAdapter) Reply(ctx context.Context, conversation uuid.UUID, text, clientID string) (bool, string, error) {
-	return a.m.SendConsentReply(ctx, conversation, text, clientID)
+	sent, problem, err := a.m.SendConsentReply(ctx, conversation, text, clientID)
+	if errors.Is(err, conversations.ErrNotFound) {
+		// The conversation was deleted, or is of no company of ctx: nothing to answer, and a retry never will.
+		return false, "conversation_gone", nil
+	}
+	return sent, problem, err
 }
 
 // authAdapter checks the permissions of spec 0059 §3.
