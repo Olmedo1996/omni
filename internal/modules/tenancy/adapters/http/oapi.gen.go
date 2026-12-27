@@ -8,6 +8,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"mime/multipart"
 	"net/http"
 	"time"
 
@@ -31,6 +33,27 @@ func (e AccountState) Valid() bool {
 	case Unverified:
 		return true
 	case Verified:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AppearanceImageKind.
+const (
+	Favicon   AppearanceImageKind = "favicon"
+	LogoDark  AppearanceImageKind = "logo_dark"
+	LogoLight AppearanceImageKind = "logo_light"
+)
+
+// Valid indicates whether the value is a known member of the AppearanceImageKind enum.
+func (e AppearanceImageKind) Valid() bool {
+	switch e {
+	case Favicon:
+		return true
+	case LogoDark:
+		return true
+	case LogoLight:
 		return true
 	default:
 		return false
@@ -216,6 +239,9 @@ type ActiveTenant struct {
 	// Role Fixed role of a member in a company. Permissions per role live in the code (spec 0004 §3).
 	Role Role `json:"role"`
 }
+
+// AppearanceImageKind defines model for AppearanceImageKind.
+type AppearanceImageKind string
 
 // ConversationScope Which conversations of their inboxes the members of a custom role see (spec 0056).
 type ConversationScope string
@@ -473,8 +499,17 @@ type Tenant struct {
 
 // TenantAppearance defines model for TenantAppearance.
 type TenantAppearance struct {
+	// FaviconUrl Where the favicon is served; null without one.
+	FaviconUrl *string `json:"favicon_url"`
+
 	// FontSize The base size of the text (spec 0057).
 	FontSize UiFontSize `json:"font_size"`
+
+	// LogoDarkUrl Where the logo for dark backgrounds is served; null without one.
+	LogoDarkUrl *string `json:"logo_dark_url"`
+
+	// LogoLightUrl Where the logo for light backgrounds is served (spec 0057 part 3); null without one.
+	LogoLightUrl *string `json:"logo_light_url"`
 
 	// PrimaryColor The primary colour as `#rrggbb`; null is Omni's own.
 	PrimaryColor *string `json:"primary_color"`
@@ -625,6 +660,16 @@ type Unauthorized = Problem
 // (for example identity.email_taken).
 type ValidationFailed = Problem
 
+// GetTenantAppearanceImageParams defines parameters for GetTenantAppearanceImage.
+type GetTenantAppearanceImageParams struct {
+	V *int `form:"v,omitempty" json:"v,omitempty"`
+}
+
+// UploadTenantAppearanceImageMultipartBody defines body for UploadTenantAppearanceImage for multipart/form-data ContentType.
+type UploadTenantAppearanceImageMultipartBody struct {
+	File openapi_types.File `json:"file"`
+}
+
 // DeleteCustomRoleParams defines parameters for DeleteCustomRole.
 type DeleteCustomRoleParams struct {
 	Version int     `form:"version" json:"version"`
@@ -651,6 +696,9 @@ type UpdateTenantJSONRequestBody = UpdateTenantRequest
 
 // UpdateTenantAppearanceJSONRequestBody defines body for UpdateTenantAppearance for application/json ContentType.
 type UpdateTenantAppearanceJSONRequestBody = UpdateTenantAppearanceRequest
+
+// UploadTenantAppearanceImageMultipartRequestBody defines body for UploadTenantAppearanceImage for multipart/form-data ContentType.
+type UploadTenantAppearanceImageMultipartRequestBody UploadTenantAppearanceImageMultipartBody
 
 // CreateInvitationJSONRequestBody defines body for CreateInvitation for application/json ContentType.
 type CreateInvitationJSONRequestBody = CreateInvitationRequest
@@ -702,6 +750,15 @@ type ServerInterface interface {
 	// UpdateTenantAppearance Change the company appearance
 	// (PUT /api/v1/tenant/appearance)
 	UpdateTenantAppearance(w http.ResponseWriter, r *http.Request)
+	// DeleteTenantAppearanceImage Remove one image of the company appearance
+	// (DELETE /api/v1/tenant/appearance/images/{kind})
+	DeleteTenantAppearanceImage(w http.ResponseWriter, r *http.Request, kind AppearanceImageKind)
+	// GetTenantAppearanceImage One image of the company appearance
+	// (GET /api/v1/tenant/appearance/images/{kind})
+	GetTenantAppearanceImage(w http.ResponseWriter, r *http.Request, kind AppearanceImageKind, params GetTenantAppearanceImageParams)
+	// UploadTenantAppearanceImage Set one image of the company appearance
+	// (POST /api/v1/tenant/appearance/images/{kind})
+	UploadTenantAppearanceImage(w http.ResponseWriter, r *http.Request, kind AppearanceImageKind)
 	// ListInvitations Open invitations
 	// (GET /api/v1/tenant/invitations)
 	ListInvitations(w http.ResponseWriter, r *http.Request)
@@ -812,6 +869,24 @@ func (_ Unimplemented) GetTenantAppearance(w http.ResponseWriter, r *http.Reques
 // UpdateTenantAppearance Change the company appearance
 // (PUT /api/v1/tenant/appearance)
 func (_ Unimplemented) UpdateTenantAppearance(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteTenantAppearanceImage Remove one image of the company appearance
+// (DELETE /api/v1/tenant/appearance/images/{kind})
+func (_ Unimplemented) DeleteTenantAppearanceImage(w http.ResponseWriter, r *http.Request, kind AppearanceImageKind) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetTenantAppearanceImage One image of the company appearance
+// (GET /api/v1/tenant/appearance/images/{kind})
+func (_ Unimplemented) GetTenantAppearanceImage(w http.ResponseWriter, r *http.Request, kind AppearanceImageKind, params GetTenantAppearanceImageParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UploadTenantAppearanceImage Set one image of the company appearance
+// (POST /api/v1/tenant/appearance/images/{kind})
+func (_ Unimplemented) UploadTenantAppearanceImage(w http.ResponseWriter, r *http.Request, kind AppearanceImageKind) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1053,6 +1128,100 @@ func (siw *ServerInterfaceWrapper) UpdateTenantAppearance(w http.ResponseWriter,
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateTenantAppearance(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteTenantAppearanceImage operation middleware
+func (siw *ServerInterfaceWrapper) DeleteTenantAppearanceImage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "kind" -------------
+	var kind AppearanceImageKind
+
+	err = runtime.BindStyledParameterWithOptions("simple", "kind", chi.URLParam(r, "kind"), &kind, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteTenantAppearanceImage(w, r, kind)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetTenantAppearanceImage operation middleware
+func (siw *ServerInterfaceWrapper) GetTenantAppearanceImage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "kind" -------------
+	var kind AppearanceImageKind
+
+	err = runtime.BindStyledParameterWithOptions("simple", "kind", chi.URLParam(r, "kind"), &kind, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetTenantAppearanceImageParams
+
+	// ------------- Optional query parameter "v" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "v", r.URL.Query(), &params.V, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "v"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "v", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTenantAppearanceImage(w, r, kind, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UploadTenantAppearanceImage operation middleware
+func (siw *ServerInterfaceWrapper) UploadTenantAppearanceImage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "kind" -------------
+	var kind AppearanceImageKind
+
+	err = runtime.BindStyledParameterWithOptions("simple", "kind", chi.URLParam(r, "kind"), &kind, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UploadTenantAppearanceImage(w, r, kind)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1517,6 +1686,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/api/v1/tenant/appearance", wrapper.UpdateTenantAppearance)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/tenant/appearance/images/{kind}", wrapper.DeleteTenantAppearanceImage)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/tenant/appearance/images/{kind}", wrapper.GetTenantAppearanceImage)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/tenant/appearance/images/{kind}", wrapper.UploadTenantAppearanceImage)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/tenant/roles", wrapper.ListCustomRoles)
@@ -2707,6 +2885,249 @@ func (response UpdateTenantAppearance503ApplicationProblemPlusJSONResponse) Visi
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteTenantAppearanceImageRequestObject struct {
+	Kind AppearanceImageKind `json:"kind"`
+}
+
+type DeleteTenantAppearanceImageResponseObject interface {
+	VisitDeleteTenantAppearanceImageResponse(w http.ResponseWriter) error
+}
+
+type DeleteTenantAppearanceImage200JSONResponse TenantAppearance
+
+func (response DeleteTenantAppearanceImage200JSONResponse) VisitDeleteTenantAppearanceImageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteTenantAppearanceImage401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteTenantAppearanceImage401ApplicationProblemPlusJSONResponse) VisitDeleteTenantAppearanceImageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteTenantAppearanceImage403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteTenantAppearanceImage403ApplicationProblemPlusJSONResponse) VisitDeleteTenantAppearanceImageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTenantAppearanceImageRequestObject struct {
+	Kind   AppearanceImageKind `json:"kind"`
+	Params GetTenantAppearanceImageParams
+}
+
+type GetTenantAppearanceImageResponseObject interface {
+	VisitGetTenantAppearanceImageResponse(w http.ResponseWriter) error
+}
+
+type GetTenantAppearanceImage200ResponseHeaders struct {
+	CacheControl *string
+}
+
+type GetTenantAppearanceImage200ImageResponse struct {
+	Body          io.Reader
+	Headers       GetTenantAppearanceImage200ResponseHeaders
+	ContentType   string
+	ContentLength int64
+}
+
+func (response GetTenantAppearanceImage200ImageResponse) VisitGetTenantAppearanceImageResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", response.ContentType)
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetTenantAppearanceImage401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetTenantAppearanceImage401ApplicationProblemPlusJSONResponse) VisitGetTenantAppearanceImageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTenantAppearanceImage403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetTenantAppearanceImage403ApplicationProblemPlusJSONResponse) VisitGetTenantAppearanceImageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTenantAppearanceImage404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetTenantAppearanceImage404ApplicationProblemPlusJSONResponse) VisitGetTenantAppearanceImageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadTenantAppearanceImageRequestObject struct {
+	Kind AppearanceImageKind `json:"kind"`
+	Body *multipart.Reader
+}
+
+type UploadTenantAppearanceImageResponseObject interface {
+	VisitUploadTenantAppearanceImageResponse(w http.ResponseWriter) error
+}
+
+type UploadTenantAppearanceImage200JSONResponse TenantAppearance
+
+func (response UploadTenantAppearanceImage200JSONResponse) VisitUploadTenantAppearanceImageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadTenantAppearanceImage400ApplicationProblemPlusJSONResponse Problem
+
+func (response UploadTenantAppearanceImage400ApplicationProblemPlusJSONResponse) VisitUploadTenantAppearanceImageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadTenantAppearanceImage401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UploadTenantAppearanceImage401ApplicationProblemPlusJSONResponse) VisitUploadTenantAppearanceImageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadTenantAppearanceImage403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UploadTenantAppearanceImage403ApplicationProblemPlusJSONResponse) VisitUploadTenantAppearanceImageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadTenantAppearanceImage413ApplicationProblemPlusJSONResponse Problem
+
+func (response UploadTenantAppearanceImage413ApplicationProblemPlusJSONResponse) VisitUploadTenantAppearanceImageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadTenantAppearanceImage422ApplicationProblemPlusJSONResponse Problem
+
+func (response UploadTenantAppearanceImage422ApplicationProblemPlusJSONResponse) VisitUploadTenantAppearanceImageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -4423,6 +4844,15 @@ type StrictServerInterface interface {
 	// UpdateTenantAppearance Change the company appearance
 	// (PUT /api/v1/tenant/appearance)
 	UpdateTenantAppearance(ctx context.Context, request UpdateTenantAppearanceRequestObject) (UpdateTenantAppearanceResponseObject, error)
+	// DeleteTenantAppearanceImage Remove one image of the company appearance
+	// (DELETE /api/v1/tenant/appearance/images/{kind})
+	DeleteTenantAppearanceImage(ctx context.Context, request DeleteTenantAppearanceImageRequestObject) (DeleteTenantAppearanceImageResponseObject, error)
+	// GetTenantAppearanceImage One image of the company appearance
+	// (GET /api/v1/tenant/appearance/images/{kind})
+	GetTenantAppearanceImage(ctx context.Context, request GetTenantAppearanceImageRequestObject) (GetTenantAppearanceImageResponseObject, error)
+	// UploadTenantAppearanceImage Set one image of the company appearance
+	// (POST /api/v1/tenant/appearance/images/{kind})
+	UploadTenantAppearanceImage(ctx context.Context, request UploadTenantAppearanceImageRequestObject) (UploadTenantAppearanceImageResponseObject, error)
 	// ListInvitations Open invitations
 	// (GET /api/v1/tenant/invitations)
 	ListInvitations(ctx context.Context, request ListInvitationsRequestObject) (ListInvitationsResponseObject, error)
@@ -4815,6 +5245,92 @@ func (sh *strictHandler) UpdateTenantAppearance(w http.ResponseWriter, r *http.R
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateTenantAppearanceResponseObject); ok {
 		if err := validResponse.VisitUpdateTenantAppearanceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteTenantAppearanceImage operation middleware
+func (sh *strictHandler) DeleteTenantAppearanceImage(w http.ResponseWriter, r *http.Request, kind AppearanceImageKind) {
+	var request DeleteTenantAppearanceImageRequestObject
+
+	request.Kind = kind
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteTenantAppearanceImage(ctx, request.(DeleteTenantAppearanceImageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteTenantAppearanceImage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteTenantAppearanceImageResponseObject); ok {
+		if err := validResponse.VisitDeleteTenantAppearanceImageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetTenantAppearanceImage operation middleware
+func (sh *strictHandler) GetTenantAppearanceImage(w http.ResponseWriter, r *http.Request, kind AppearanceImageKind, params GetTenantAppearanceImageParams) {
+	var request GetTenantAppearanceImageRequestObject
+
+	request.Kind = kind
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetTenantAppearanceImage(ctx, request.(GetTenantAppearanceImageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetTenantAppearanceImage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetTenantAppearanceImageResponseObject); ok {
+		if err := validResponse.VisitGetTenantAppearanceImageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UploadTenantAppearanceImage operation middleware
+func (sh *strictHandler) UploadTenantAppearanceImage(w http.ResponseWriter, r *http.Request, kind AppearanceImageKind) {
+	var request UploadTenantAppearanceImageRequestObject
+
+	request.Kind = kind
+
+	if reader, err := r.MultipartReader(); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode multipart body: %w", err))
+		return
+	} else {
+		request.Body = reader
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UploadTenantAppearanceImage(ctx, request.(UploadTenantAppearanceImageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UploadTenantAppearanceImage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UploadTenantAppearanceImageResponseObject); ok {
+		if err := validResponse.VisitUploadTenantAppearanceImageResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

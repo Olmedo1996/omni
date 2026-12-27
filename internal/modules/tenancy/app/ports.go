@@ -46,12 +46,19 @@ type Tenants interface {
 	// UpdateAppearance saves a if the look's version is still version; else
 	// domain.ErrVersionConflict.
 	UpdateAppearance(ctx context.Context, id uuid.UUID, version int32, a domain.Appearance, now time.Time) (Appearance, error)
+	// Image returns one image of the look; empty data when the company has none.
+	Image(ctx context.Context, id uuid.UUID, kind string) (data []byte, contentType string, err error)
+	// SetImage puts one image, or removes it with nil data.
+	SetImage(ctx context.Context, id uuid.UUID, kind string, data []byte, contentType string, now time.Time) error
 }
 
-// Appearance is the company's look with its version (spec 0057).
+// Appearance is the company's look with its version (spec 0057), and which images it has.
 type Appearance struct {
 	domain.Appearance
 	Version int32
+	// The images it has, and their version: it changes with each image (part 3).
+	HasLogoLight, HasLogoDark, HasFavicon bool
+	ImagesVersion                         int32
 }
 
 // Membership is the role of a user in a company.

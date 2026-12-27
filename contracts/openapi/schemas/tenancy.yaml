@@ -46,10 +46,25 @@ UiFontSize:
   type: string
   description: The base size of the text (spec 0057).
   enum: [small, normal, large]
+AppearanceImageKind:
+  type: string
+  enum: [logo_light, logo_dark, favicon]
 TenantAppearance:
   type: object
-  required: [primary_color, radius, font_size, version]
+  required: [primary_color, radius, font_size, version, logo_light_url, logo_dark_url, favicon_url]
   properties:
+    logo_light_url:
+      type: string
+      nullable: true
+      description: Where the logo for light backgrounds is served (spec 0057 part 3); null without one.
+    logo_dark_url:
+      type: string
+      nullable: true
+      description: Where the logo for dark backgrounds is served; null without one.
+    favicon_url:
+      type: string
+      nullable: true
+      description: Where the favicon is served; null without one.
     primary_color:
       type: string
       nullable: true

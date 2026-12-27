@@ -16,9 +16,16 @@ import {
   type Appearance,
   DEFAULT_APPEARANCE,
   FONT_SIZES,
+  IMAGE_KINDS,
+  IMAGE_TYPES,
+  type ImageKind,
+  type Images,
   isFontSize,
   isHexColor,
   isRadius,
+  type Look,
+  MAX_IMAGE_BYTES,
+  NO_IMAGES,
   RADII,
   textOnPrimary,
   themeVars,
@@ -26,8 +33,6 @@ import {
 
 // A few soft colours to start from; any other can be typed.
 const SWATCHES = ['#6e62cd', '#3b6fd4', '#0f8a7e', '#2f8a4c', '#c2416b', '#b45309'] as const;
-
-type Look = Omit<Appearance, 'version'>;
 
 export interface AppearanceFormProps {
   appearance: Appearance;
@@ -39,11 +44,85 @@ export interface AppearanceFormProps {
   conflict: boolean;
   onSubmit: (look: Look) => void;
   onReload: () => void;
+  /** The image being sent or removed, if any. */
+  imagePending: ImageKind | null;
+  imageError?: Message;
+  onImage: (kind: ImageKind, file: File | null) => void;
+}
+
+/** A logo or the favicon: what there is, a button to send another and one to take it off. */
+function ImageRow(props: {
+  kind: ImageKind;
+  url: string | null;
+  pending: boolean;
+  disabled: boolean;
+  onImage: (kind: ImageKind, file: File | null) => void;
+}) {
+  const { kind, url, pending, disabled, onImage } = props;
+  const { t } = useTranslation();
+  const [problem, setProblem] = useState<string | null>(null);
+  const id = `appearance-${kind}`;
+  const label = t(`appearance.images.kinds.${kind}`);
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      {/* A fixed white or near-black box, whatever the theme: the logo is shown on what it is for. */}
+      <div
+        className={`flex h-14 w-36 shrink-0 items-center justify-center rounded-md border p-2 ${kind === 'logo_dark' ? 'bg-neutral-900' : 'bg-white'}`}
+      >
+        {url ? (
+          <img
+            src={url}
+            alt={t('appearance.images.current', { name: label })}
+            className="max-h-full max-w-full object-contain"
+          />
+        ) : (
+          <span className={`text-xs ${kind === 'logo_dark' ? 'text-neutral-300' : 'text-neutral-600'}`}>
+            {t('appearance.images.none')}
+          </span>
+        )}
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <label htmlFor={id} className="font-medium">
+          {label}
+        </label>
+        <p className="text-muted-foreground text-xs">{t(`appearance.images.hints.${kind}`)}</p>
+        <div className="flex flex-wrap gap-2">
+          <input
+            id={id}
+            type="file"
+            accept={IMAGE_TYPES.join(',')}
+            disabled={disabled}
+            className="text-sm file:mr-2 file:rounded-md file:border file:bg-secondary file:px-2 file:py-1 file:text-secondary-foreground"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (!file) return;
+              if (!(IMAGE_TYPES as readonly string[]).includes(file.type)) setProblem(t('appearance.images.wrongType'));
+              else if (file.size > MAX_IMAGE_BYTES) setProblem(t('appearance.images.tooLarge'));
+              else {
+                setProblem(null);
+                onImage(kind, file);
+              }
+            }}
+          />
+          {url ? (
+            <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={() => onImage(kind, null)}>
+              {t('appearance.images.remove', { name: label })}
+            </Button>
+          ) : null}
+        </div>
+        {pending ? <p role="status">{t('appearance.images.sending')}</p> : null}
+        {problem ? <p className="text-destructive text-sm">{problem}</p> : null}
+      </div>
+    </div>
+  );
 }
 
 /** The company's look with a live preview (spec 0057 §4); nothing changes until it is saved. */
 export function AppearanceForm(props: AppearanceFormProps) {
-  const { appearance, dark, pending, saved, error, conflict, onSubmit, onReload } = props;
+  const { appearance, dark, pending, saved, error, conflict, onSubmit, onReload, imagePending, imageError, onImage } =
+    props;
+  const images: Images = appearance.images ?? NO_IMAGES;
   const { t } = useTranslation();
   const translate = useTranslateMessage();
   const [look, setLook] = useState<Look>({
@@ -135,6 +214,22 @@ export function AppearanceForm(props: AppearanceFormProps) {
             options={FONT_SIZES.map((s) => ({ value: s, label: t(`appearance.shape.sizes.${s}`) }))}
           />
         </FieldGroup>
+      </SectionCard>
+
+      <SectionCard title={t('appearance.images.title')} description={t('appearance.images.help')}>
+        <div className="flex flex-col gap-4">
+          {IMAGE_KINDS.map((kind) => (
+            <ImageRow
+              key={kind}
+              kind={kind}
+              url={images[kind]}
+              pending={imagePending === kind}
+              disabled={imagePending !== null}
+              onImage={onImage}
+            />
+          ))}
+          <FormError message={translate(imageError)} />
+        </div>
       </SectionCard>
 
       <SectionCard title={t('appearance.preview.title')} description={t('appearance.preview.help')}>

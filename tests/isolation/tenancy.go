@@ -40,6 +40,11 @@ func tenancyModule() Module {
 			{ID: "getTenantAppearance", Class: Tenant},
 			{ID: "updateTenantAppearance", Class: Tenant,
 				Body: body(map[string]any{"primary_color": "#0f8a7e", "radius": "round", "font_size": "large", "version": 1})},
+			// The images live in the company's own row too; the path names a kind, not an id.
+			{ID: "getTenantAppearanceImage", Class: Tenant, Plain: map[string]string{"kind": "favicon", "v": "1"}},
+			{ID: "uploadTenantAppearanceImage", Class: Tenant, Plain: map[string]string{"kind": "favicon"},
+				Upload: func(c Company) (string, []byte) { return c.Mark + ".png", []byte("\x89PNG\r\n\x1a\n" + c.Mark) }},
+			{ID: "deleteTenantAppearanceImage", Class: Tenant, Plain: map[string]string{"kind": "favicon"}},
 			{ID: "listMembers", Class: Tenant},
 			{ID: "updateMember", Class: Tenant, PathIDs: map[string]Ref{"user_id": member},
 				// Gives the member a custom role; one of B is invalid for A, like one that does not
@@ -111,6 +116,8 @@ func seedTenancy(e *testkit.Env, c *Company) {
 	e.Exec(`INSERT INTO invitations (id, tenant_id, email, role, invited_by, expires_at)
 		VALUES ($1, $2, $3, 'agent', $4, now() + interval '7 days')`,
 		c.InvitationID, c.ID, c.InvitationEmail, c.AdminID)
+	// A favicon of the company's look (spec 0057), so that reading it answers.
+	e.Exec(`UPDATE tenants SET favicon = $2, favicon_type = 'image/png' WHERE id = $1`, c.ID, []byte("\x89PNG\r\n\x1a\n"+c.Mark))
 }
 
 // A company id of B is answered like an id that does not exist, and the session stays in

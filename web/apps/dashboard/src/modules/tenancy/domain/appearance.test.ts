@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { contrast, DEFAULT_APPEARANCE, textOnPrimary, themeCss, themeVars, toOklch } from './appearance';
+import { contrast, DEFAULT_APPEARANCE, logoFor, textOnPrimary, themeCss, themeVars, toOklch } from './appearance';
 
 describe('company look (spec 0057 §5)', () => {
   it('leaves Omni its own theme', () => {
@@ -29,5 +29,13 @@ describe('company look (spec 0057 §5)', () => {
     const css = themeCss({ primaryColor: '#0f8a7e', radius: 'round', fontSize: 'large' });
     expect(css.startsWith('html{font-size:106.25%;}:root{')).toBe(true);
     expect(css).toContain('.dark{--primary:oklch(0.780');
+  });
+
+  it('shows the logo of the theme, or the other one when there is only that one', () => {
+    const both = { logo_light: '/l', logo_dark: '/d', favicon: null };
+    expect(logoFor(both, true)).toBe('/d');
+    expect(logoFor({ ...both, logo_dark: null }, true)).toBe('/l');
+    expect(logoFor({ ...both, logo_light: null }, false)).toBe('/d');
+    expect(logoFor(undefined, false)).toBeNull();
   });
 });

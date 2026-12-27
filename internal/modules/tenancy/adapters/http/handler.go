@@ -3,6 +3,7 @@ package http
 import (
 	"context"
 	"errors"
+	"fmt"
 	"math"
 	"net/http"
 	"net/netip"
@@ -24,6 +25,8 @@ type UseCases interface {
 	UpdateTenant(ctx context.Context, ch domain.SettingsChange, version int32) (app.TenantView, error)
 	GetAppearance(ctx context.Context) (app.Appearance, error)
 	UpdateAppearance(ctx context.Context, a domain.Appearance, version int32) (app.Appearance, error)
+	Image(ctx context.Context, kind string) ([]byte, string, error)
+	SetImage(ctx context.Context, kind string, data []byte) (app.Appearance, error)
 	ListMembers(ctx context.Context) ([]app.MemberView, error)
 	ChangeRole(ctx context.Context, target uuid.UUID, role domain.Role) (app.MemberView, error)
 	SetMemberCustomRole(ctx context.Context, target, roleID uuid.UUID) (app.MemberView, error)
@@ -244,8 +247,16 @@ func (s *Server) UpdateTenant(ctx context.Context, req UpdateTenantRequestObject
 }
 
 func toAppearance(a app.Appearance) TenantAppearance {
+	url := func(has bool, kind string) *string {
+		if !has {
+			return nil
+		}
+		u := fmt.Sprintf("/api/v1/tenant/appearance/images/%s?v=%d", kind, a.ImagesVersion)
+		return &u
+	}
 	return TenantAppearance{PrimaryColor: a.PrimaryColor, Radius: UiRadius(a.Radius), FontSize: UiFontSize(a.FontSize),
-		Version: int(a.Version)}
+		Version: int(a.Version), LogoLightUrl: url(a.HasLogoLight, domain.ImageLogoLight),
+		LogoDarkUrl: url(a.HasLogoDark, domain.ImageLogoDark), FaviconUrl: url(a.HasFavicon, domain.ImageFavicon)}
 }
 
 // GetTenantAppearance implements GET /api/v1/tenant/appearance (spec 0057).

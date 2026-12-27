@@ -21,6 +21,22 @@ export const appearance = {
     fontSize: 'Tamaño de letra',
     sizes: { small: 'Chico', normal: 'Normal', large: 'Grande' },
   },
+  images: {
+    title: 'Logo y favicon',
+    help: 'El logo va arriba del menú; el favicon, en la pestaña del navegador. PNG, JPEG o WebP de hasta 512 KB.',
+    kinds: { logo_light: 'Logo para fondo claro', logo_dark: 'Logo para fondo oscuro', favicon: 'Favicon' },
+    hints: {
+      logo_light: 'Se ve con el tema claro. Mejor ancho y bajo, por ejemplo 400 × 100 px.',
+      logo_dark: 'Se ve con el tema oscuro. Sin él, va el de fondo claro.',
+      favicon: 'Cuadrado, por ejemplo 64 × 64 px.',
+    },
+    none: 'Sin imagen',
+    current: '{{name}} actual',
+    remove: 'Quitar el {{name}}',
+    sending: 'Enviando…',
+    wrongType: 'Elige una imagen PNG, JPEG o WebP.',
+    tooLarge: 'La imagen puede tener hasta 512 KB.',
+  },
   preview: {
     title: 'Vista previa',
     help: 'Así se ve con lo que elegiste, antes de guardar.',

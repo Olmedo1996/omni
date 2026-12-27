@@ -42,6 +42,7 @@ import type {
   AddInboxMembersRequest,
   AddPasskeyRequest,
   AddTeamMembersRequest,
+  AppearanceImageKind,
   ApplyMacroRequest,
   ApplySlaInput,
   AssignConversationRequest,
@@ -133,6 +134,7 @@ import type {
   GetReportsSeriesParams,
   GetReportsSummaryParams,
   GetReportsTeamsParams,
+  GetTenantAppearanceImageParams,
   Health,
   HelpCenter,
   Inbox,
@@ -310,6 +312,7 @@ import type {
   UploadConversationFileBody,
   UploadHelpCenterLogoBody,
   UploadKnowledgePDFBody,
+  UploadTenantAppearanceImageBody,
   UploadedAttachment,
   ValidationFailedResponse,
   VersionRequest,
@@ -3041,6 +3044,185 @@ export const updateTenantAppearance = async (updateTenantAppearanceRequest: Upda
     method: 'PUT',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(updateTenantAppearanceRequest)
+  }
+);}
+
+
+
+export type getTenantAppearanceImageResponse200 = {
+  data: Blob
+  status: 200
+}
+
+export type getTenantAppearanceImageResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getTenantAppearanceImageResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getTenantAppearanceImageResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type getTenantAppearanceImageResponseSuccess = (getTenantAppearanceImageResponse200) & {
+  headers: Headers;
+};
+export type getTenantAppearanceImageResponseError = (getTenantAppearanceImageResponse401 | getTenantAppearanceImageResponse403 | getTenantAppearanceImageResponse404) & {
+  headers: Headers;
+};
+
+export type getTenantAppearanceImageResponse = (getTenantAppearanceImageResponseSuccess | getTenantAppearanceImageResponseError)
+
+export const getGetTenantAppearanceImageUrl = (kind: AppearanceImageKind,
+    params?: GetTenantAppearanceImageParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/tenant/appearance/images/${kind}?${stringifiedParams}` : `/api/v1/tenant/appearance/images/${kind}`
+}
+
+/**
+ * The logo for light backgrounds, the logo for dark ones or the favicon of the active company (spec 0057 part 3), with its detected type. Every member reads it. The address carries ?v=<images_version>, so it may be cached for long. Permission tenant.read.
+ * @summary One image of the company appearance
+ */
+export const getTenantAppearanceImage = async (kind: AppearanceImageKind,
+    params?: GetTenantAppearanceImageParams, options?: Parameters<typeof customFetch>[1]): Promise<getTenantAppearanceImageResponse> => {
+
+  return customFetch<getTenantAppearanceImageResponse>(getGetTenantAppearanceImageUrl(kind,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type uploadTenantAppearanceImageResponse200 = {
+  data: TenantAppearance
+  status: 200
+}
+
+export type uploadTenantAppearanceImageResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type uploadTenantAppearanceImageResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type uploadTenantAppearanceImageResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type uploadTenantAppearanceImageResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type uploadTenantAppearanceImageResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type uploadTenantAppearanceImageResponseSuccess = (uploadTenantAppearanceImageResponse200) & {
+  headers: Headers;
+};
+export type uploadTenantAppearanceImageResponseError = (uploadTenantAppearanceImageResponse400 | uploadTenantAppearanceImageResponse401 | uploadTenantAppearanceImageResponse403 | uploadTenantAppearanceImageResponse413 | uploadTenantAppearanceImageResponse422) & {
+  headers: Headers;
+};
+
+export type uploadTenantAppearanceImageResponse = (uploadTenantAppearanceImageResponseSuccess | uploadTenantAppearanceImageResponseError)
+
+export const getUploadTenantAppearanceImageUrl = (kind: AppearanceImageKind,) => {
+
+
+
+
+  return `/api/v1/tenant/appearance/images/${kind}`
+}
+
+/**
+ * Requires X-CSRF-Token and tenant.update. Multipart form: file, a PNG, JPEG or WebP up to 512 KB, told by its bytes (never SVG).
+ * @summary Set one image of the company appearance
+ */
+export const uploadTenantAppearanceImage = async (kind: AppearanceImageKind,
+    uploadTenantAppearanceImageBody: UploadTenantAppearanceImageBody, options?: Parameters<typeof customFetch>[1]): Promise<uploadTenantAppearanceImageResponse> => {
+    const formData = new FormData();
+formData.append(`file`, uploadTenantAppearanceImageBody.file);
+
+  return customFetch<uploadTenantAppearanceImageResponse>(getUploadTenantAppearanceImageUrl(kind),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+);}
+
+
+
+export type deleteTenantAppearanceImageResponse200 = {
+  data: TenantAppearance
+  status: 200
+}
+
+export type deleteTenantAppearanceImageResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type deleteTenantAppearanceImageResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type deleteTenantAppearanceImageResponseSuccess = (deleteTenantAppearanceImageResponse200) & {
+  headers: Headers;
+};
+export type deleteTenantAppearanceImageResponseError = (deleteTenantAppearanceImageResponse401 | deleteTenantAppearanceImageResponse403) & {
+  headers: Headers;
+};
+
+export type deleteTenantAppearanceImageResponse = (deleteTenantAppearanceImageResponseSuccess | deleteTenantAppearanceImageResponseError)
+
+export const getDeleteTenantAppearanceImageUrl = (kind: AppearanceImageKind,) => {
+
+
+
+
+  return `/api/v1/tenant/appearance/images/${kind}`
+}
+
+/**
+ * Requires X-CSRF-Token and tenant.update.
+ * @summary Remove one image of the company appearance
+ */
+export const deleteTenantAppearanceImage = async (kind: AppearanceImageKind, options?: Parameters<typeof customFetch>[1]): Promise<deleteTenantAppearanceImageResponse> => {
+
+  return customFetch<deleteTenantAppearanceImageResponse>(getDeleteTenantAppearanceImageUrl(kind),
+  {
+    ...options,
+    method: 'DELETE'
+
+
   }
 );}
 

@@ -69,3 +69,34 @@ func NormalizeAppearance(a Appearance) (Appearance, error) {
 	}
 	return a, nil
 }
+
+// The images of a company's look (spec 0057 part 3).
+const (
+	ImageLogoLight = "logo_light"
+	ImageLogoDark  = "logo_dark"
+	ImageFavicon   = "favicon"
+
+	// MaxImageBytes is the largest image, as the help center's logo.
+	MaxImageBytes = 512 << 10
+
+	CodeNotImage = "not_image"
+)
+
+// IsImageKind reports whether k names one of the images.
+func IsImageKind(k string) bool {
+	return k == ImageLogoLight || k == ImageLogoDark || k == ImageFavicon
+}
+
+// ImageType is the type of a PNG, JPEG or WebP image by its first bytes; empty for anything
+// else, SVG included, which can carry scripts.
+func ImageType(b []byte) string {
+	switch {
+	case len(b) >= 8 && string(b[:8]) == "\x89PNG\r\n\x1a\n":
+		return "image/png"
+	case len(b) >= 3 && b[0] == 0xff && b[1] == 0xd8 && b[2] == 0xff:
+		return "image/jpeg"
+	case len(b) >= 12 && string(b[:4]) == "RIFF" && string(b[8:12]) == "WEBP":
+		return "image/webp"
+	}
+	return ""
+}

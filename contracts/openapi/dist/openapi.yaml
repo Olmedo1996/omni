@@ -1426,6 +1426,107 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/tenant/appearance/images/{kind}:
+    parameters:
+      - name: kind
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/AppearanceImageKind'
+    get:
+      operationId: getTenantAppearanceImage
+      summary: One image of the company appearance
+      description: The logo for light backgrounds, the logo for dark ones or the favicon of the active company (spec 0057 part 3), with its detected type. Every member reads it. The address carries ?v=<images_version>, so it may be cached for long. Permission tenant.read.
+      tags:
+        - tenancy
+      parameters:
+        - name: v
+          in: query
+          required: false
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: The image.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            image/*:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      operationId: uploadTenantAppearanceImage
+      summary: Set one image of the company appearance
+      description: 'Requires X-CSRF-Token and tenant.update. Multipart form: file, a PNG, JPEG or WebP up to 512 KB, told by its bytes (never SVG).'
+      tags:
+        - tenancy
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: The appearance.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantAppearance'
+        '400':
+          description: The body is not multipart/form-data with a part named file (code bad_request).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '413':
+          description: The body is larger than an image allows (payload_too_large).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: 'Invalid fields (validation_failed): file not_image or too_long.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    delete:
+      operationId: deleteTenantAppearanceImage
+      summary: Remove one image of the company appearance
+      description: Requires X-CSRF-Token and tenant.update.
+      tags:
+        - tenancy
+      responses:
+        '200':
+          description: The appearance.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantAppearance'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
   /api/v1/tenant/roles:
     get:
       operationId: listCustomRoles
@@ -17422,7 +17523,22 @@ components:
         - radius
         - font_size
         - version
+        - logo_light_url
+        - logo_dark_url
+        - favicon_url
       properties:
+        logo_light_url:
+          type: string
+          nullable: true
+          description: Where the logo for light backgrounds is served (spec 0057 part 3); null without one.
+        logo_dark_url:
+          type: string
+          nullable: true
+          description: Where the logo for dark backgrounds is served; null without one.
+        favicon_url:
+          type: string
+          nullable: true
+          description: Where the favicon is served; null without one.
         primary_color:
           type: string
           nullable: true
@@ -17452,6 +17568,12 @@ components:
           $ref: '#/components/schemas/UiFontSize'
         version:
           type: integer
+    AppearanceImageKind:
+      type: string
+      enum:
+        - logo_light
+        - logo_dark
+        - favicon
     ProviderCapabilities:
       type: object
       description: What the channel supports (spec 0020). The interface adapts to these, never to the provider key.

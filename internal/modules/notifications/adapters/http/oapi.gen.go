@@ -16,6 +16,27 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AppearanceImageKind.
+const (
+	Favicon   AppearanceImageKind = "favicon"
+	LogoDark  AppearanceImageKind = "logo_dark"
+	LogoLight AppearanceImageKind = "logo_light"
+)
+
+// Valid indicates whether the value is a known member of the AppearanceImageKind enum.
+func (e AppearanceImageKind) Valid() bool {
+	switch e {
+	case Favicon:
+		return true
+	case LogoDark:
+		return true
+	case LogoLight:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for NotificationActorType.
 const (
 	Contact NotificationActorType = "contact"
@@ -168,6 +189,9 @@ func (e ListMyRemindersParamsStatus) Valid() bool {
 		return false
 	}
 }
+
+// AppearanceImageKind defines model for AppearanceImageKind.
+type AppearanceImageKind string
 
 // CreateReminderRequest defines model for CreateReminderRequest.
 type CreateReminderRequest struct {

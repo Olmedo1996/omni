@@ -12,6 +12,27 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AppearanceImageKind.
+const (
+	Favicon   AppearanceImageKind = "favicon"
+	LogoDark  AppearanceImageKind = "logo_dark"
+	LogoLight AppearanceImageKind = "logo_light"
+)
+
+// Valid indicates whether the value is a known member of the AppearanceImageKind enum.
+func (e AppearanceImageKind) Valid() bool {
+	switch e {
+	case Favicon:
+		return true
+	case LogoDark:
+		return true
+	case LogoLight:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AttachmentKind.
 const (
 	Archive  AttachmentKind = "archive"
@@ -38,6 +59,9 @@ func (e AttachmentKind) Valid() bool {
 		return false
 	}
 }
+
+// AppearanceImageKind defines model for AppearanceImageKind.
+type AppearanceImageKind string
 
 // AttachmentKind The class of a file (spec 0029 §5.3).
 type AttachmentKind string

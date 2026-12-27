@@ -113,8 +113,8 @@ func (Tenants) UpsertDev(ctx context.Context, id uuid.UUID, name string, created
 func (Tenants) GetAppearance(ctx context.Context, id uuid.UUID) (app.Appearance, error) {
 	return run(ctx, "get tenant appearance", domain.ErrNotFound, func(ctx context.Context, q *sqlcgen.Queries) (app.Appearance, error) {
 		r, err := q.GetTenantAppearance(ctx, id)
-		return app.Appearance{Appearance: domain.Appearance{PrimaryColor: r.PrimaryColor, Radius: r.UiRadius, FontSize: r.UiFontSize},
-			Version: r.AppearanceVersion}, err
+		return look(r.PrimaryColor, r.UiRadius, r.UiFontSize, r.AppearanceVersion, r.HasLogoLight, r.HasLogoDark, r.HasFavicon,
+			r.ImagesVersion), err
 	})
 }
 
@@ -124,9 +124,37 @@ func (Tenants) UpdateAppearance(ctx context.Context, id uuid.UUID, version int32
 		r, err := q.UpdateTenantAppearance(ctx, sqlcgen.UpdateTenantAppearanceParams{
 			ID: id, Version: version, PrimaryColor: a.PrimaryColor, UiRadius: a.Radius, UiFontSize: a.FontSize, Now: now,
 		})
-		return app.Appearance{Appearance: domain.Appearance{PrimaryColor: r.PrimaryColor, Radius: r.UiRadius, FontSize: r.UiFontSize},
-			Version: r.AppearanceVersion}, err
+		return look(r.PrimaryColor, r.UiRadius, r.UiFontSize, r.AppearanceVersion, r.HasLogoLight, r.HasLogoDark, r.HasFavicon,
+			r.ImagesVersion), err
 	})
+}
+
+func look(color *string, radius, size string, version int32, light, dark, favicon bool, images int32) app.Appearance {
+	return app.Appearance{Appearance: domain.Appearance{PrimaryColor: color, Radius: radius, FontSize: size}, Version: version,
+		HasLogoLight: light, HasLogoDark: dark, HasFavicon: favicon, ImagesVersion: images}
+}
+
+// Image returns one image of the company's look; empty data without one.
+func (Tenants) Image(ctx context.Context, id uuid.UUID, kind string) ([]byte, string, error) {
+	r, err := run(ctx, "get tenant image", domain.ErrNotFound, func(ctx context.Context, q *sqlcgen.Queries) (sqlcgen.GetTenantImageRow, error) {
+		return q.GetTenantImage(ctx, sqlcgen.GetTenantImageParams{ID: id, Kind: kind})
+	})
+	return r.Data, r.ContentType, err
+}
+
+// SetImage puts or (with nil data) removes one image of the company's look.
+func (Tenants) SetImage(ctx context.Context, id uuid.UUID, kind string, data []byte, contentType string, now time.Time) error {
+	n, err := run(ctx, "set tenant image", domain.ErrNotFound, func(ctx context.Context, q *sqlcgen.Queries) (int64, error) {
+		p := sqlcgen.SetTenantImageParams{ID: id, Kind: kind, Data: data, Now: now}
+		if data != nil {
+			p.ContentType = &contentType
+		}
+		return q.SetTenantImage(ctx, p)
+	})
+	if err == nil && n == 0 {
+		return domain.ErrNotFound
+	}
+	return err
 }
 
 // ---- memberships ----

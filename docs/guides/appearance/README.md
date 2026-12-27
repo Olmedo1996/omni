@@ -15,4 +15,10 @@ Cómo probar en local el menú nuevo y el tema propio de una empresa.
 4. Abre otra ventana con otra persona de la empresa y recarga: ve el mismo color y redondeo.
 5. **Volver al tema de Omni** deja el violeta, el radio medio y la letra normal (hay que guardar).
 
+## Logo y favicon
+1. En la misma página, en **Logo y favicon**, elige un PNG, JPEG o WebP de hasta 512 KB para cada uno.
+2. El logo para fondo claro aparece arriba del menú con el tema claro; el de fondo oscuro, con el oscuro (si falta uno, se usa el otro).
+3. El favicon reemplaza el de Omni en la pestaña del navegador.
+4. **Quitar** deja la imagen de Omni. Un SVG o una imagen más grande no se acepta.
+
 Un agente o un supervisor ven la página pero no pueden cambiarla, y no tienen la entrada en el menú.

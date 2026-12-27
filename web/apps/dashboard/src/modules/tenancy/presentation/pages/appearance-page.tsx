@@ -9,7 +9,7 @@ import { useTheme } from '@/shared/preferences/theme';
 
 import { VersionConflictError } from '../../domain/errors';
 import { AppearanceForm } from '../components/appearance-form';
-import { useUpdateAppearance } from '../hooks/mutations';
+import { useSetAppearanceImage, useUpdateAppearance } from '../hooks/mutations';
 import { useAppearance, useCan } from '../hooks/queries';
 import { errorMessage } from '../view-models/messages';
 
@@ -27,6 +27,7 @@ export function AppearancePage() {
   const translate = useTranslateMessage();
   const query = useAppearance();
   const update = useUpdateAppearance();
+  const image = useSetAppearanceImage();
   const canEdit = useCan('tenant.update');
   const [theme] = useTheme();
   useDocumentTitle('appearance.title');
@@ -52,6 +53,9 @@ export function AppearancePage() {
             update.reset();
             void query.refetch();
           }}
+          imagePending={image.isPending ? (image.variables?.kind ?? null) : null}
+          imageError={image.error ? errorMessage(image.error) : undefined}
+          onImage={(kind, file) => image.mutate({ kind, file })}
         />
       ) : query.isError ? (
         <FormError message={translate(errorMessage(query.error))} />
