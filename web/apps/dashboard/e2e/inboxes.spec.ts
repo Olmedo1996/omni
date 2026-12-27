@@ -9,10 +9,21 @@ import { login, newAgent, openSettings, useDemoCompany, userMenu } from './helpe
 
 /** Axe violations that matter (serious or critical), the same bar as the shell journeys. */
 async function seriousViolations(page: Page): Promise<string[]> {
+  // Colours are read once the transitions end: a button that was just enabled fades in from half
+  // opacity, and axe read it half way, as a contrast failure that a person never sees.
+  // A spinner never ends, so only the finite ones are awaited.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().iterations !== Number.POSITIVE_INFINITY)
+        .map((a) => a.finished.catch(() => undefined)),
+    ),
+  );
   const { violations } = await new AxeBuilder({ page }).analyze();
   return violations
     .filter((v) => v.impact === 'serious' || v.impact === 'critical')
-    .map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
+    .map((v) => `${v.id}: ${v.nodes.map((n) => `${n.target.join(' ')} ${n.html.slice(0, 120)}`).join(', ')}`);
 }
 
 test('an admin creates, configures, disconnects, reconnects and archives an inbox; an agent sees it only when added', async ({

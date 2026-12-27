@@ -31,6 +31,14 @@ describe('company look (spec 0057 §5)', () => {
     expect(css).toContain('.dark{--primary:oklch(0.780');
   });
 
+  it('lightens a light colour on hover and leaves a dark one to the theme, so a hovered button keeps its contrast', () => {
+    expect(themeVars({ ...DEFAULT_APPEARANCE, primaryColor: '#f6c453' }).light['--primary-hover']).toBe(
+      'color-mix(in oklab, var(--primary) 88%, white)',
+    );
+    // Dark colours darken on hover, which the default of the theme already does.
+    expect(themeVars({ ...DEFAULT_APPEARANCE, primaryColor: '#6e62cd' }).light['--primary-hover']).toBeUndefined();
+  });
+
   it('shows the logo of the theme, or the other one when there is only that one', () => {
     const both = { logo_light: '/l', logo_dark: '/d', favicon: null };
     expect(logoFor(both, true)).toBe('/d');
