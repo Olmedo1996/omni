@@ -42,6 +42,8 @@ export type Match = 'all' | 'any';
 export const CONDITION_FIELDS = [
   'message.text',
   'message.has_files',
+  // Spec 0062: the title of the option the message chose.
+  'message.chosen_option',
   'inbox',
   'channel',
   'status',
@@ -114,6 +116,7 @@ const contact: Partial<Record<Operator, ValueKind>> = {
 export const FIELD_OPS: Record<ConditionField, Partial<Record<Operator, ValueKind>>> = {
   'message.text': { contains_any: 'words', contains_none: 'words', starts_with: 'words' },
   'message.has_files': { is: 'bool' },
+  'message.chosen_option': { in: 'words', present: 'none', absent: 'none' },
   inbox: { in: 'inboxes', not_in: 'inboxes' },
   channel: { in: 'channels' },
   status: { in: 'statuses' },
@@ -202,6 +205,13 @@ export interface Action {
   until?: 'next_opening';
   /** apply_sla: the policy. */
   policyId?: string | null;
+  /** send_message: choices for the contact (spec 0062); the body then has at most 1024 characters. */
+  options?: ActionOptions | null;
+}
+
+export interface ActionOptions {
+  items: Array<{ title: string; description: string }>;
+  listButton?: string;
 }
 
 export const actionHasText = (t: ActionType) => t === 'send_message' || t === 'add_note';

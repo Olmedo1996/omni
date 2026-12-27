@@ -368,3 +368,40 @@ func (c *Client) do(req *http.Request, out any) error {
 	}
 	return nil
 }
+
+// QuickReply is one option of a message with options (spec 0062): Payload comes back when
+// the contact taps it.
+type QuickReply struct {
+	Payload, Title string
+}
+
+// Limits of quick replies (Messenger and Instagram).
+const (
+	MaxQuickReplies      = 13
+	MaxQuickReplyTitle   = 20
+	MaxQuickReplyPayload = 1000
+)
+
+// ErrBadQuickReplies means the options do not fit quick replies.
+var ErrBadQuickReplies = errors.New("meta: options do not fit quick replies")
+
+// SendQuickReplies sends text with quick replies and returns Meta's message id.
+func (s Sender) SendQuickReplies(ctx context.Context, to, text string, replies []QuickReply) (string, error) {
+	if !validRecipient(to) {
+		return "", ErrBadRecipient
+	}
+	if !TextFits(s.Channel, text) {
+		return "", ErrBadText
+	}
+	if len(replies) == 0 || len(replies) > MaxQuickReplies {
+		return "", ErrBadQuickReplies
+	}
+	qr := make([]map[string]any, len(replies))
+	for i, r := range replies {
+		if n := utf8.RuneCountInString(r.Title); n == 0 || n > MaxQuickReplyTitle || r.Payload == "" || len(r.Payload) > MaxQuickReplyPayload {
+			return "", ErrBadQuickReplies
+		}
+		qr[i] = map[string]any{"content_type": "text", "title": r.Title, "payload": r.Payload}
+	}
+	return s.post(ctx, s.message(to, map[string]any{"text": text, "quick_replies": qr}))
+}

@@ -278,6 +278,8 @@ type Capabilities struct {
 	// Comments: the channel can bring in the public comments of the account's posts and
 	// answer them (spec 0061), when the inbox turns them on.
 	Comments bool
+	// Options: the contact sees the options of a message as buttons (spec 0062).
+	Options bool
 }
 
 // WebhookRegistrar is implemented by a provider whose webhook omni registers through the

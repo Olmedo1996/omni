@@ -957,6 +957,8 @@ export interface ProviderCapabilities {
   human_agent_window_hours?: number;
   /** Spec 0061. The channel can bring in the public comments of the account's posts (comments_enabled). */
   comments?: boolean;
+  /** Spec 0062. The contact sees the options of a message as buttons; without, they go as a numbered list in the text. */
+  options?: boolean;
 }
 
 /**
@@ -1608,6 +1610,8 @@ export interface ChannelFeatures {
   delete?: boolean;
   /** Spec 0055. How many hours after sending a message can still be edited or deleted; absent when unlimited. */
   edit_window_hours?: number;
+  /** Spec 0062. The contact sees the options of a message as buttons. Absent on other channels, where they go as a numbered list in the text. */
+  options?: boolean;
 }
 
 /**
@@ -1974,6 +1978,33 @@ export const Scope = {
 
 export type ReplyScope = Scope;
 
+export interface OptionToSend {
+  /**
+     * Unique in the message regardless of case and accents.
+     * @minLength 1
+     * @maxLength 20
+     */
+  title: string;
+  /** @maxLength 72 */
+  description?: string;
+}
+
+/**
+ * Spec 0062. Makes a message with options: only with kind message and a body of 1 to 1024 characters, without attachment_ids, reply_to_message_id, template or email (422 options_not_allowed or options_with_files). Each channel shows them its way (WhatsApp buttons up to 3 without descriptions, a list otherwise; quick replies; a keyboard; the widget's buttons); a channel without buttons gets the text with the numbered options.
+ */
+export interface OptionsToSend {
+  /**
+     * @minItems 1
+     * @maxItems 10
+     */
+  items: OptionToSend[];
+  /**
+     * The button that opens a WhatsApp list; "Ver opciones" when left out.
+     * @maxLength 20
+     */
+  list_button?: string;
+}
+
 /**
  * A canned reply (spec 0024 §5.1). The body may use the variables of §5.3, which the client renders.
  */
@@ -1986,6 +2017,8 @@ export interface CannedReply {
   title: string;
   /** @maxLength 4096 */
   body: string;
+  /** Spec 0062. The reply is a message with options; the composer sends them with the text (at most 1024 characters). */
+  options?: OptionsToSend | null;
   version: number;
   updated_at: string;
 }
@@ -2011,10 +2044,11 @@ export interface CreateReplyRequest {
      * @maxLength 4096
      */
   body: string;
+  options?: OptionsToSend;
 }
 
 /**
- * Replaces the shortcut, the title and the body at the version the person read.
+ * Replaces the shortcut, the title, the body and the options (none when left out) at the version the person read.
  */
 export interface UpdateReplyRequest {
   version: number;
@@ -2033,6 +2067,7 @@ export interface UpdateReplyRequest {
      * @maxLength 4096
      */
   body: string;
+  options?: OptionsToSend;
 }
 
 export type MacroActionType = typeof MacroActionType[keyof typeof MacroActionType];
@@ -2474,6 +2509,7 @@ export interface SendMessageRequest {
   email?: EmailReplyOptions;
   /** Spec 0055. The message of this conversation the new one answers. A message to the contact cannot quote an internal note; a message of another conversation, or a note quoted by a message, is a 422 reply_to_not_found. */
   reply_to_message_id?: string;
+  options?: OptionsToSend;
 }
 
 export type MessageDirection = typeof MessageDirection[keyof typeof MessageDirection];
@@ -2676,6 +2712,31 @@ export interface MessageComment {
   private_reply_until: string;
 }
 
+export interface MessageOption {
+  /** Its position, "1" to "10". */
+  key: string;
+  title: string;
+  description?: string;
+}
+
+export interface MessageOptions {
+  items: MessageOption[];
+  list_button?: string;
+  /**
+     * The option the contact chose last; absent while it chose none.
+     * @nullable
+     */
+  chosen_key?: string | null;
+  /** @nullable */
+  chosen_at?: string | null;
+}
+
+export interface ChosenOption {
+  key: string;
+  /** The title as it was sent. */
+  title: string;
+}
+
 export interface Message {
   format: BodyFormat;
   id: string;
@@ -2745,6 +2806,10 @@ export interface Message {
      * @nullable
      */
   comment_reply?: MessageCommentReply;
+  /** Spec 0062. The choices of a message with options, and the one the contact chose last. */
+  options?: MessageOptions | null;
+  /** Spec 0062. On a message of the contact, the option it chose (reply_to is the message with the options). */
+  chosen_option?: ChosenOption | null;
   created_at: string;
 }
 
@@ -4047,6 +4112,7 @@ export type AutomationConditionField = typeof AutomationConditionField[keyof typ
 export const AutomationConditionField = {
   messagetext: 'message.text',
   messagehas_files: 'message.has_files',
+  messagechosen_option: 'message.chosen_option',
   inbox: 'inbox',
   channel: 'channel',
   status: 'status',
@@ -4082,7 +4148,7 @@ export const AutomationConditionOp = {
 } as const;
 
 /**
- * One typed test (spec 0031 §5.2). field and op come from a closed list; values are the texts, ids or choices the operator needs (none for none, present and absent). message.text and message.has_files only exist for message_received. Text is compared ignoring case and accents.
+ * One typed test (spec 0031 §5.2). field and op come from a closed list; values are the texts, ids or choices the operator needs (none for none, present and absent). message.text and message.has_files only exist for message_received. Text is compared ignoring case and accents. message.chosen_option (spec 0062, message_received only) is the title of the option the message chose: in one of the values, present or absent.
  */
 export interface AutomationCondition {
   field: AutomationConditionField;
@@ -4150,7 +4216,7 @@ export const AutomationActionUntil = {
 } as const;
 
 /**
- * One step of a rule (spec 0031 §5.3). Only the fields of its type count: body for send_message and add_note (with the variables of canned replies); tags for add_tags and remove_tags; priority for set_priority; team_id for set_team (null = out of its team); user_id for assign; hours (1 to 720) or until next_opening for snooze; policy_id for apply_sla (spec 0034). ai_classify takes nothing: the AI adds at most 3 of the company's tags and sets a priority, in a job after the rule (spec 0040). ai_assist takes nothing: the AI assistant answers the customer until it hands the conversation to people (spec 0048); it cannot go with resolve, snooze, assign or auto_assign.
+ * One step of a rule (spec 0031 §5.3). Only the fields of its type count: body for send_message and add_note (with the variables of canned replies); tags for add_tags and remove_tags; priority for set_priority; team_id for set_team (null = out of its team); user_id for assign; hours (1 to 720) or until next_opening for snooze; policy_id for apply_sla (spec 0034). ai_classify takes nothing: the AI adds at most 3 of the company's tags and sets a priority, in a job after the rule (spec 0040). ai_assist takes nothing: the AI assistant answers the customer until it hands the conversation to people (spec 0048); it cannot go with resolve, snooze, assign or auto_assign. options (spec 0062) make the message of send_message a message with options; its body is then at most 1024 characters.
  */
 export interface AutomationAction {
   type: AutomationActionType;
@@ -4173,6 +4239,7 @@ export interface AutomationAction {
   hours?: number;
   until?: AutomationActionUntil;
   policy_id?: string;
+  options?: OptionsToSend;
 }
 
 export interface AutomationRule {

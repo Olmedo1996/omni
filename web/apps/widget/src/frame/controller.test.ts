@@ -303,6 +303,31 @@ describe('Controller', () => {
     expect(c.state.replyTo).toBeNull();
   });
 
+  it('answers an option with its title and marks it chosen (spec 0062)', async () => {
+    const { c, api, init } = setup();
+    api.thread.mockResolvedValue(
+      thread([
+        {
+          ...message(1, 'agent', '¿Con qué te ayudamos?'),
+          options: [
+            { key: '1', title: 'Ventas' },
+            { key: '2', title: 'Pagos', description: 'Facturas y cobros' },
+          ],
+          chosen_key: null,
+        },
+      ]),
+    );
+    await init({}, { has_conversation: true });
+    await vi.waitFor(() => expect(c.state.messages).toHaveLength(1));
+    expect(c.state.messages[0]?.options).toHaveLength(2);
+    await c.choose('id-1', '9');
+    expect(api.send).not.toHaveBeenCalled();
+    await c.choose('id-1', '2');
+    expect(api.send).toHaveBeenCalledWith('local-1', 'Pagos', undefined, undefined, { message_id: 'id-1', key: '2' });
+    expect(c.state.messages.find((m) => m.id === 'id-1')?.chosenKey).toBe('2');
+    expect(c.state.messages.at(-1)?.body).toBe('Pagos');
+  });
+
   it('takes no files when the widget does not allow them, and says so when the server refuses', async () => {
     const { c, api, init } = setup();
     await init();

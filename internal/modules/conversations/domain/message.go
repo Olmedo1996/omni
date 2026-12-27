@@ -157,6 +157,10 @@ type Message struct {
 	// CommentReply is "public" or "private" on omni's answer to one, nil otherwise.
 	Comment      *Comment
 	CommentReply *string
+	// Options are the choices of an outgoing message with options (spec 0062), filled by
+	// the reads that show messages; ChosenOption is what a message of the contact chose.
+	Options      *Options
+	ChosenOption *ChosenOption
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
 }

@@ -222,22 +222,23 @@ func (e AutomationActionType) Valid() bool {
 
 // Defines values for AutomationConditionField.
 const (
-	Assignee          AutomationConditionField = "assignee"
-	BusinessHours     AutomationConditionField = "business_hours"
-	Channel           AutomationConditionField = "channel"
-	ContactEmail      AutomationConditionField = "contact.email"
-	ContactName       AutomationConditionField = "contact.name"
-	ContactPhone      AutomationConditionField = "contact.phone"
-	CsatRating        AutomationConditionField = "csat_rating"
-	FirstConversation AutomationConditionField = "first_conversation"
-	Inbox             AutomationConditionField = "inbox"
-	MessageHasFiles   AutomationConditionField = "message.has_files"
-	MessageText       AutomationConditionField = "message.text"
-	Priority          AutomationConditionField = "priority"
-	SlaTarget         AutomationConditionField = "sla_target"
-	Status            AutomationConditionField = "status"
-	Tags              AutomationConditionField = "tags"
-	Team              AutomationConditionField = "team"
+	Assignee            AutomationConditionField = "assignee"
+	BusinessHours       AutomationConditionField = "business_hours"
+	Channel             AutomationConditionField = "channel"
+	ContactEmail        AutomationConditionField = "contact.email"
+	ContactName         AutomationConditionField = "contact.name"
+	ContactPhone        AutomationConditionField = "contact.phone"
+	CsatRating          AutomationConditionField = "csat_rating"
+	FirstConversation   AutomationConditionField = "first_conversation"
+	Inbox               AutomationConditionField = "inbox"
+	MessageChosenOption AutomationConditionField = "message.chosen_option"
+	MessageHasFiles     AutomationConditionField = "message.has_files"
+	MessageText         AutomationConditionField = "message.text"
+	Priority            AutomationConditionField = "priority"
+	SlaTarget           AutomationConditionField = "sla_target"
+	Status              AutomationConditionField = "status"
+	Tags                AutomationConditionField = "tags"
+	Team                AutomationConditionField = "team"
 )
 
 // Valid indicates whether the value is a known member of the AutomationConditionField enum.
@@ -260,6 +261,8 @@ func (e AutomationConditionField) Valid() bool {
 	case FirstConversation:
 		return true
 	case Inbox:
+		return true
+	case MessageChosenOption:
 		return true
 	case MessageHasFiles:
 		return true
@@ -436,10 +439,13 @@ func (e BusinessDayMode) Valid() bool {
 // AppearanceImageKind defines model for AppearanceImageKind.
 type AppearanceImageKind string
 
-// AutomationAction One step of a rule (spec 0031 §5.3). Only the fields of its type count: body for send_message and add_note (with the variables of canned replies); tags for add_tags and remove_tags; priority for set_priority; team_id for set_team (null = out of its team); user_id for assign; hours (1 to 720) or until next_opening for snooze; policy_id for apply_sla (spec 0034). ai_classify takes nothing: the AI adds at most 3 of the company's tags and sets a priority, in a job after the rule (spec 0040). ai_assist takes nothing: the AI assistant answers the customer until it hands the conversation to people (spec 0048); it cannot go with resolve, snooze, assign or auto_assign.
+// AutomationAction One step of a rule (spec 0031 §5.3). Only the fields of its type count: body for send_message and add_note (with the variables of canned replies); tags for add_tags and remove_tags; priority for set_priority; team_id for set_team (null = out of its team); user_id for assign; hours (1 to 720) or until next_opening for snooze; policy_id for apply_sla (spec 0034). ai_classify takes nothing: the AI adds at most 3 of the company's tags and sets a priority, in a job after the rule (spec 0040). ai_assist takes nothing: the AI assistant answers the customer until it hands the conversation to people (spec 0048); it cannot go with resolve, snooze, assign or auto_assign. options (spec 0062) make the message of send_message a message with options; its body is then at most 1024 characters.
 type AutomationAction struct {
-	Body     *string                   `json:"body,omitempty"`
-	Hours    *int                      `json:"hours,omitempty"`
+	Body  *string `json:"body,omitempty"`
+	Hours *int    `json:"hours,omitempty"`
+
+	// Options Spec 0062. Makes a message with options: only with kind message and a body of 1 to 1024 characters, without attachment_ids, reply_to_message_id, template or email (422 options_not_allowed or options_with_files). Each channel shows them its way (WhatsApp buttons up to 3 without descriptions, a list otherwise; quick replies; a keyboard; the widget's buttons); a channel without buttons gets the text with the numbered options.
+	Options  *OptionsToSend            `json:"options,omitempty"`
 	PolicyId *openapi_types.UUID       `json:"policy_id,omitempty"`
 	Priority *AutomationActionPriority `json:"priority,omitempty"`
 	Tags     *[]string                 `json:"tags,omitempty"`
@@ -476,7 +482,7 @@ type AutomationActionResultResult string
 // AutomationActionType defines model for AutomationActionType.
 type AutomationActionType string
 
-// AutomationCondition One typed test (spec 0031 §5.2). field and op come from a closed list; values are the texts, ids or choices the operator needs (none for none, present and absent). message.text and message.has_files only exist for message_received. Text is compared ignoring case and accents.
+// AutomationCondition One typed test (spec 0031 §5.2). field and op come from a closed list; values are the texts, ids or choices the operator needs (none for none, present and absent). message.text and message.has_files only exist for message_received. Text is compared ignoring case and accents. message.chosen_option (spec 0062, message_received only) is the title of the option the message chose: in one of the values, present or absent.
 type AutomationCondition struct {
 	Field  AutomationConditionField `json:"field"`
 	Op     AutomationConditionOp    `json:"op"`
@@ -643,6 +649,22 @@ type InboxAutoReplies struct {
 	OutOfOfficeMessage string        `json:"out_of_office_message"`
 	TimeZone           string        `json:"time_zone"`
 	Version            int32         `json:"version"`
+}
+
+// OptionToSend defines model for OptionToSend.
+type OptionToSend struct {
+	Description *string `json:"description,omitempty"`
+
+	// Title Unique in the message regardless of case and accents.
+	Title string `json:"title"`
+}
+
+// OptionsToSend Spec 0062. Makes a message with options: only with kind message and a body of 1 to 1024 characters, without attachment_ids, reply_to_message_id, template or email (422 options_not_allowed or options_with_files). Each channel shows them its way (WhatsApp buttons up to 3 without descriptions, a list otherwise; quick replies; a keyboard; the widget's buttons); a channel without buttons gets the text with the numbered options.
+type OptionsToSend struct {
+	Items []OptionToSend `json:"items"`
+
+	// ListButton The button that opens a WhatsApp list; "Ver opciones" when left out.
+	ListButton *string `json:"list_button,omitempty"`
 }
 
 // Problem RFC 9457 problem details. Every API error uses it. Clients translate by `code`, never

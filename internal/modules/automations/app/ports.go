@@ -65,6 +65,8 @@ type ConversationFacts struct {
 	HasMessage      bool
 	MessageText     string
 	MessageHasFiles bool
+	// ChosenOption is the title of the option the message chose (spec 0062).
+	ChosenOption    string
 	FirstForContact bool
 	// LastTeamMessageAt is when somebody of the team last wrote to the contact.
 	LastTeamMessageAt *time.Time
@@ -87,6 +89,8 @@ type Step struct {
 	Team            uuid.UUID // uuid.Nil = out of its team
 	User            uuid.UUID
 	Until           time.Time
+	// Options make the message of send_message a message with options (spec 0062).
+	Options *domain.Options
 }
 
 // The step kinds the conversations module runs.

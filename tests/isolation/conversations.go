@@ -155,6 +155,9 @@ func seedConversations(e *testkit.Env, c *Company) {
 		VALUES ($1, $2, $3, 1, 'outgoing', 'message', 'hello', 'user', 'iso-seed', 'pending')`, c.MessageID, c.ID, c.ConversationID)
 	e.Exec(`INSERT INTO message_emails (message_id, tenant_id, subject, to_addresses, html)
 		VALUES ($1, $2, $3, '{}', '<p>hello</p>')`, c.MessageID, c.ID, c.Mark+" subject")
+	// The seed message offers options (spec 0062): its items show in the message lists.
+	e.Exec(`INSERT INTO message_options (message_id, tenant_id, items) VALUES ($1, $2, jsonb_build_array(jsonb_build_object('key', '1', 'title', $3::text)))`,
+		c.MessageID, c.ID, c.Mark)
 	c.ReactedNoteID = id.New()
 	e.Exec(`INSERT INTO messages (id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, delivery_status)
 		VALUES ($1, $2, $3, 2, 'outgoing', 'note', 'for the team', 'user', $4, 'iso-note-seed', 'none')`, c.ReactedNoteID, c.ID, c.ConversationID, c.AdminID)

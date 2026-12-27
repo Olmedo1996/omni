@@ -19,7 +19,8 @@
 // with its settings page, and campaigns (spec 0059) with their pages, the contact page and the
 // inbox (a campaign as the sender of a message), and the sales pipeline (spec 0060) with its
 // board, its settings, the contact page and the conversation panel, and the comments of posts
-// (spec 0061) with the inbox.
+// (spec 0061) with the inbox, and the messages with options (spec 0062) with the inbox, the
+// saved replies and the rules.
 // 0041) with its own page. Satisfaction surveys (spec 0042) load with the inbox settings, the
 // reports, the conversation and the public survey page.
 // The page imports `loadLazyTexts` from this file's module and calls it at module level, so
@@ -47,6 +48,7 @@ import { knowledge as enKnowledge } from './locales/en/knowledge';
 import { messageChanges as enMessageChanges } from './locales/en/message-changes';
 import { mfa as enMfa } from './locales/en/mfa';
 import { notifications as enNotifications } from './locales/en/notifications';
+import { options as enOptions } from './locales/en/options';
 import { pwa as enPwa } from './locales/en/pwa';
 import { reminders as enReminders } from './locales/en/reminders';
 import { replies as enReplies } from './locales/en/replies';
@@ -78,6 +80,7 @@ import { knowledge as esKnowledge } from './locales/es/knowledge';
 import { messageChanges as esMessageChanges } from './locales/es/message-changes';
 import { mfa as esMfa } from './locales/es/mfa';
 import { notifications as esNotifications } from './locales/es/notifications';
+import { options as esOptions } from './locales/es/options';
 import { pwa as esPwa } from './locales/es/pwa';
 import { reminders as esReminders } from './locales/es/reminders';
 import { replies as esReplies } from './locales/es/replies';
@@ -124,6 +127,7 @@ export const lazyTexts = {
     campaigns: esCampaigns,
     deals: esDeals,
     comments: esComments,
+    options: esOptions,
   },
   en: {
     ssoSettings: enSsoSettings,
@@ -157,6 +161,7 @@ export const lazyTexts = {
     campaigns: enCampaigns,
     deals: enDeals,
     comments: enComments,
+    options: enOptions,
   },
 };
 

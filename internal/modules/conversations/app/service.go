@@ -99,6 +99,9 @@ type ChannelCaps struct {
 	Quote bool
 	// Change is what the company may do to a message it already sent (spec 0055 §5).
 	Change domain.ChangeCaps
+	// Options: the contact sees options as buttons (spec 0062); without, they go as a
+	// numbered list in the text.
+	Options bool
 }
 
 // HumanAgentInboxes is what an Inboxes may also answer: whether an inbox turned the human

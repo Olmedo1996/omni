@@ -43,14 +43,34 @@ func (Adapter) Key() string { return Key }
 // Receive implements channels.Adapter. Telegram signs nothing; the secret header, compared
 // in constant time, is what proves the update comes from the bot's registration (spec
 // 0021 §5.2). The URL token already chose the connection.
-func (Adapter) Receive(credentials map[string]string, header http.Header, body []byte, _ time.Time) ([]channels.InboundEvent, error) {
+func (Adapter) Receive(credentials map[string]string, header http.Header, body []byte, now time.Time) ([]channels.InboundEvent, error) {
 	secret := credentials[CredWebhookSecret]
 	got := header.Get(HeaderSecret)
 	if secret == "" || subtle.ConstantTimeCompare([]byte(got), []byte(secret)) != 1 {
 		return nil, channels.ErrUnauthorized
 	}
-	return Parse(body)
+	return ParseAt(body, now)
 }
+
+// WebhookAnswer implements the channels answerer: Telegram takes one Bot API call in the
+// answer to its webhook, so a tap on a button is answered (answerCallbackQuery) without a
+// request of its own and the app stops showing that it waits (spec 0062 §5).
+func (Adapter) WebhookAnswer(events []channels.InboundEvent) []byte {
+	for _, e := range events {
+		if id, ok := strings.CutPrefix(e.EventID, callbackPrefix); ok && id != "" {
+			b, err := json.Marshal(map[string]string{"method": "answerCallbackQuery", "callback_query_id": id})
+			if err != nil {
+				return nil
+			}
+			return b
+		}
+	}
+	return nil
+}
+
+// callbackPrefix starts the event id of a tap on a button: a callback query id is unique
+// per bot, and never looks like a MessageRef.
+const callbackPrefix = "cb:"
 
 // ---- payload ----
 
@@ -62,6 +82,16 @@ type Update struct {
 	EditedMessage *Message `json:"edited_message,omitempty"`
 	// MessageReaction: a person changed its reactions to a message (spec 0045).
 	MessageReaction *MessageReaction `json:"message_reaction,omitempty"`
+	// CallbackQuery: a person tapped a button of a message with options (spec 0062).
+	CallbackQuery *CallbackQuery `json:"callback_query,omitempty"`
+}
+
+// CallbackQuery is the part of a Bot API CallbackQuery omni reads.
+type CallbackQuery struct {
+	ID      string   `json:"id"`
+	From    User     `json:"from"`
+	Message *Message `json:"message,omitempty"`
+	Data    string   `json:"data,omitempty"`
 }
 
 // MessageReaction is the part of a Bot API MessageReactionUpdated omni reads.
@@ -117,6 +147,13 @@ type Message struct {
 		FirstName string `json:"first_name"`
 		LastName  string `json:"last_name"`
 	} `json:"contact,omitempty"`
+	// ReplyMarkup is the keyboard of a message the bot sent (in a callback query).
+	ReplyMarkup *struct {
+		InlineKeyboard [][]struct {
+			Text         string `json:"text"`
+			CallbackData string `json:"callback_data"`
+		} `json:"inline_keyboard"`
+	} `json:"reply_markup,omitempty"`
 }
 
 // file is any Bot API file object omni reads: PhotoSize, Video, VideoNote, Animation,
@@ -169,9 +206,23 @@ func largest(sizes []file) *file {
 // updates of private chats become an event; everything else (groups, channels, service-only messages without a sender)
 // is counted and dropped. A body that is not an update is malformed.
 func Parse(body []byte) ([]channels.InboundEvent, error) {
+	return ParseAt(body, time.Now().UTC())
+}
+
+// ParseAt is Parse with the time a tap on a button happened (a callback query has none).
+func ParseAt(body []byte, now time.Time) ([]channels.InboundEvent, error) {
 	var u Update
 	if err := json.Unmarshal(body, &u); err != nil || u.UpdateID <= 0 {
 		return nil, channels.ErrMalformed
+	}
+	if q := u.CallbackQuery; q != nil && u.Message == nil {
+		ev, ok := callbackEvent(*q, now)
+		if !ok {
+			count("dropped")
+			return nil, nil
+		}
+		count("option")
+		return []channels.InboundEvent{ev}, nil
 	}
 	if r := u.MessageReaction; r != nil && u.Message == nil {
 		ev, ok := reactionEvent(*r)
@@ -227,6 +278,40 @@ func messageEvent(m Message) (channels.InboundEvent, bool) {
 		ev.ReplyTo = MessageRef(m.Chat.ID, r.MessageID)
 	}
 	ev.Text = clip(ev.Text, MaxText)
+	if ev.Validate() != nil {
+		return channels.InboundEvent{}, false
+	}
+	return ev, true
+}
+
+// callbackEvent is a tap of the contact on a button of a message omni sent (spec 0062):
+// the button's text is what the contact said, its data the option.
+func callbackEvent(q CallbackQuery, now time.Time) (channels.InboundEvent, bool) {
+	m := q.Message
+	if q.ID == "" || len(q.ID) > 200 || m == nil || m.Chat.Type != "private" || q.From.IsBot || q.From.ID <= 0 || q.Data == "" {
+		return channels.InboundEvent{}, false
+	}
+	var text string
+	if m.ReplyMarkup != nil {
+		for _, row := range m.ReplyMarkup.InlineKeyboard {
+			for _, b := range row {
+				if b.CallbackData == q.Data && text == "" {
+					text = b.Text
+				}
+			}
+		}
+	}
+	if strings.TrimSpace(text) == "" {
+		return channels.InboundEvent{}, false
+	}
+	id := callbackPrefix + q.ID
+	ev := channels.InboundEvent{
+		EventID: id, Kind: channels.KindMessage, ContactRef: itoa(q.From.ID), ContactName: contactName(q.From),
+		MessageID: id, Text: clip(text, MaxText), OccurredAt: now.UTC(), OptionRef: channels.OptionRef(q.Data),
+	}
+	if m.MessageID > 0 {
+		ev.ReplyTo = MessageRef(m.Chat.ID, m.MessageID)
+	}
 	if ev.Validate() != nil {
 		return channels.InboundEvent{}, false
 	}

@@ -54,6 +54,8 @@ const (
 	FieldSLATarget = "sla_target"
 	// FieldCSATRating is the rating of a survey (spec 0042), only with csat_received.
 	FieldCSATRating = "csat_rating"
+	// FieldChosenOption is the title of the option the message chose (spec 0062).
+	FieldChosenOption = "message.chosen_option"
 )
 
 // The operators.
@@ -111,6 +113,7 @@ var fields = map[string]fieldSpec{
 		OpContainsAny: {values: kindWords}, OpContainsNon: {values: kindWords}, OpStartsWith: {values: kindWords},
 	}},
 	FieldMessageHasFiles: {messageOnly: true, ops: map[string]opSpec{OpIs: {values: kindBool}}},
+	FieldChosenOption:    {messageOnly: true, ops: map[string]opSpec{OpIn: {values: kindWords}, OpPresent: {}, OpAbsent: {}}},
 	FieldInbox:           {ops: map[string]opSpec{OpIn: {values: kindIDs}, OpNotIn: {values: kindIDs}}},
 	FieldChannel:         {ops: map[string]opSpec{OpIn: {values: kindEnum, enum: channels}}},
 	FieldStatus:          {ops: map[string]opSpec{OpIn: {values: kindEnum, enum: statuses}}},
@@ -319,6 +322,8 @@ type Facts struct {
 	HasMessage      bool
 	MessageText     string
 	MessageHasFiles bool
+	// ChosenOption is the title of the option the message chose (spec 0062), "" for none.
+	ChosenOption    string
 	InsideHours     bool
 	FirstForContact bool
 	// SLATarget is the missed target of an sla_missed event, "" otherwise.
@@ -371,6 +376,19 @@ func (c Condition) Matches(f Facts) bool {
 		}
 	case FieldMessageHasFiles:
 		return f.HasMessage && f.MessageHasFiles == (c.Values[0] == "true")
+	case FieldChosenOption:
+		if !f.HasMessage {
+			return false
+		}
+		switch c.Op {
+		case OpPresent:
+			return f.ChosenOption != ""
+		case OpAbsent:
+			return f.ChosenOption == ""
+		case OpIn:
+			chosen := Fold(f.ChosenOption)
+			return chosen != "" && slices.ContainsFunc(c.Values, func(v string) bool { return Fold(v) == chosen })
+		}
 	case FieldInbox:
 		in := c.hasID(&f.InboxID)
 		return in == (c.Op == OpIn)

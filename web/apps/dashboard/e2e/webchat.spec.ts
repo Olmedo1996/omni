@@ -36,7 +36,7 @@ async function widgetFrame(site: Page): Promise<Frame> {
   return frame;
 }
 
-test('an admin installs the web chat, talks with a visitor of the site and they exchange files', async ({
+test('an admin installs the web chat, talks with a visitor of the site, they exchange files and options', async ({
   page,
   browser,
 }) => {
@@ -145,6 +145,21 @@ test('an admin installs the web chat, talks with a visitor of the site and they 
     const download = page.waitForEvent('download');
     await link.click();
     expect((await download).suggestedFilename()).toBe(pdf);
+
+    // Options (spec 0062): the agent offers two choices, the visitor taps one and the agent sees it.
+    const ask = `¿Qué necesitas? ${stamp}`;
+    await page.getByRole('textbox', { name: 'Escribe tu respuesta' }).fill(ask);
+    await page.getByRole('button', { name: 'Opciones', exact: true }).click();
+    await page.getByLabel('Opción 1', { exact: true }).fill('Envíos');
+    await page.getByLabel('Opción 2', { exact: true }).fill('Pagos');
+    await expect(page.getByTestId('options-look')).toHaveText('El cliente verá botones.');
+    await page.getByRole('button', { name: 'Enviar', exact: true }).click();
+    await expect(bubble(ask).getByText('Opciones enviadas')).toBeVisible();
+    const offered = visitorLog.getByRole('listitem').filter({ hasText: ask });
+    await offered.getByRole('button', { name: 'Pagos' }).click();
+    await expect(offered.getByRole('button', { name: 'Pagos' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(thread.getByTestId('chosen-option').filter({ hasText: 'Eligió: Pagos' })).toBeVisible();
+    await expect(bubble(ask).getByLabel('Elegida')).toBeVisible();
   } finally {
     await visitorContext.close();
     await new Promise((resolve) => server.close(resolve));

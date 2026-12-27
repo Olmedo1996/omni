@@ -51,6 +51,7 @@ import { CommentActions, CommentHeader, CommentReplyMark, type ThreadComments } 
 import { LocationCard } from './location-card';
 import { ChangeButtons, EditBox, EditedMark, RetractedToggle, type ThreadChanges } from './message-changes';
 import { MessageFiles } from './message-files';
+import { ChosenMark, OptionChips } from './message-options';
 import { Reactions } from './reactions';
 import { VirtualList } from './virtual-list';
 
@@ -567,6 +568,7 @@ function Bubble({
           ) : null}
           <CommentHeader m={m} />
           {m.commentReply ? <CommentReplyMark kind={m.commentReply} /> : null}
+          {m.chosenOption ? <ChosenMark chosen={m.chosenOption} /> : null}
           {m.replyTo ? (
             <QuoteBlock quote={m.replyTo} people={files.people} me={me} mine={mine && !note} onJump={actions.onJump} />
           ) : null}
@@ -594,6 +596,7 @@ function Bubble({
           {m.contentType === 'unsupported' ? (
             <span className="block text-xs opacity-80">{t('conversations.content.unsupportedHelp')}</span>
           ) : null}
+          {m.options ? <OptionChips options={m.options} /> : null}
           <EmailOriginalToggle m={m} render={files.emailOriginal} />
         </div>
         {(hasText || replyable || changeable) && !editing ? (

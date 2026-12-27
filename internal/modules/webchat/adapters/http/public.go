@@ -227,6 +227,12 @@ type sendRequest struct {
 	AttachmentIDs   []uuid.UUID `json:"attachment_ids"`
 	// ReplyTo is the message the visitor quotes (spec 0055).
 	ReplyTo *uuid.UUID `json:"reply_to_message_id"`
+	// Option is the option of a message with options the visitor tapped (spec 0062); body
+	// is its title.
+	Option *struct {
+		MessageID uuid.UUID `json:"message_id"`
+		Key       string    `json:"key"`
+	} `json:"option"`
 }
 
 func (s *Server) send(w http.ResponseWriter, r *http.Request) {
@@ -239,10 +245,14 @@ func (s *Server) send(w http.ResponseWriter, r *http.Request) {
 	if !s.decode(w, r, &in) {
 		return
 	}
-	out, err := s.Svc.Send(ctx, c, app.SendInput{
-		ClientMessageID: in.ClientMessageID, Body: in.Body, Files: in.AttachmentIDs,
+	send := app.SendInput{
+		ClientMessageID: in.ClientMessageID, Body: in.Body, Files: in.AttachmentIDs, ReplyTo: in.ReplyTo,
 		Meta: domain.Meta{PageURL: in.PageURL, Browser: Browser(r.UserAgent())},
-	})
+	}
+	if o := in.Option; o != nil && o.MessageID != uuid.Nil && len(o.Key) <= 2 {
+		send.Option = &app.OptionPick{MessageID: o.MessageID, Key: o.Key}
+	}
+	out, err := s.Svc.Send(ctx, c, send)
 	if err != nil {
 		countMessage(ctx, "rejected")
 		s.fail(w, r, err)

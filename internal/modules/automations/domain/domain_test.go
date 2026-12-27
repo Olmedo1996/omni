@@ -276,3 +276,33 @@ func TestAIClassifyAction(t *testing.T) {
 		t.Error("two classifications in one rule accepted")
 	}
 }
+
+// Spec 0062: a rule's message may carry options, and a condition reads the chosen one.
+func TestOptionsActionAndChosenCondition(t *testing.T) {
+	acts, err := NormalizeActions([]Action{{Type: ActionSendMessage, Body: "¿Qué necesitas?",
+		Options: &Options{Items: []Option{{Title: " Ventas "}, {Title: "Pagos", Description: "Facturas"}}}}})
+	if err != nil || acts[0].Options == nil || acts[0].Options.Items[0].Title != "Ventas" {
+		t.Fatalf("actions = %+v, %v", acts, err)
+	}
+	for name, a := range map[string]Action{
+		"on a note":  {Type: ActionAddNote, Body: "x", Options: &Options{Items: []Option{{Title: "a"}}}},
+		"none":       {Type: ActionSendMessage, Body: "x", Options: &Options{}},
+		"duplicate":  {Type: ActionSendMessage, Body: "x", Options: &Options{Items: []Option{{Title: "Sí"}, {Title: "si"}}}},
+		"long title": {Type: ActionSendMessage, Body: "x", Options: &Options{Items: []Option{{Title: "un título muy muy largo"}}}},
+	} {
+		if _, err := NormalizeActions([]Action{a}); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+	in := Condition{Field: FieldChosenOption, Op: OpIn, Values: []string{"pagos"}}
+	if !in.Matches(Facts{HasMessage: true, ChosenOption: "Pagos"}) {
+		t.Error("in: the chosen option matches regardless of case")
+	}
+	if in.Matches(Facts{HasMessage: true, ChosenOption: "Ventas"}) || in.Matches(Facts{HasMessage: true}) {
+		t.Error("in: another option or none does not match")
+	}
+	present := Condition{Field: FieldChosenOption, Op: OpPresent}
+	if !present.Matches(Facts{HasMessage: true, ChosenOption: "x"}) || present.Matches(Facts{HasMessage: true}) {
+		t.Error("present")
+	}
+}

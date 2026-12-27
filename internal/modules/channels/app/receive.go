@@ -24,6 +24,15 @@ var (
 type Received struct {
 	Events     int // events in the body
 	Duplicates int // already received before
+	// Answer is the body the provider takes back, when its adapter is a WebhookAnswerer and
+	// has something to say; nil for the usual summary.
+	Answer []byte
+}
+
+// WebhookAnswerer is implemented by an adapter whose provider reads the answer to its
+// webhook (Telegram runs one Bot API call from it, spec 0062). It is pure: no network.
+type WebhookAnswerer interface {
+	WebhookAnswer(events []domain.InboundEvent) []byte
 }
 
 // Receive handles one webhook: it finds the connection by token, rate limits it, verifies
@@ -92,6 +101,9 @@ func (s *Service) Receive(ctx context.Context, provider, token string, header ht
 	if err != nil {
 		s.d.Logger.LogAttrs(ctx, slog.LevelError, "channels: cannot store webhook", slog.String("connection_id", conn.ID.String()))
 		return Received{}, domain.ErrUnavailable
+	}
+	if a, ok := adapter.(WebhookAnswerer); ok {
+		out.Answer = a.WebhookAnswer(events)
 	}
 	return out, nil
 }

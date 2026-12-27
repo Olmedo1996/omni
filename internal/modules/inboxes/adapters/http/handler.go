@@ -246,6 +246,9 @@ func (s *Server) ListProviders(ctx context.Context, _ ListProvidersRequestObject
 		if h := int(c.HumanAgentWindow.Hours()); h > 0 {
 			out.Items[i].Capabilities.HumanAgentWindowHours = &h
 		}
+		if c.Options {
+			out.Items[i].Capabilities.Options = &c.Options
+		}
 		if c.Comments {
 			out.Items[i].Capabilities.Comments = &c.Comments
 		}

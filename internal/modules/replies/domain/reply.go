@@ -3,6 +3,7 @@ package domain
 import (
 	"errors"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -45,10 +46,12 @@ type Reply struct {
 	Shortcut     string
 	Title        string
 	Body         string
-	Version      int32
-	UpdatedBy    *uuid.UUID
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	// Options make the reply a message with options (spec 0062), nil for plain text.
+	Options   *Options
+	Version   int32
+	UpdatedBy *uuid.UUID
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 // Scope of the reply.
@@ -60,13 +63,73 @@ func (r Reply) Scope() Scope {
 }
 
 // ReplyFields are the editable columns of a canned reply.
-type ReplyFields struct{ Shortcut, Title, Body string }
+type ReplyFields struct {
+	Shortcut, Title, Body string
+	Options               *Options
+}
+
+// Options are the choices of a reply that is a message with options (spec 0062); the
+// conversations module checks them again when the message goes.
+type Options struct {
+	Items      []Option `json:"items"`
+	ListButton string   `json:"list_button,omitempty"`
+}
+
+// Option is one choice of a message with options.
+type Option struct {
+	Title       string `json:"title"`
+	Description string `json:"description,omitempty"`
+}
+
+// Limits of options (spec 0062 §5).
+const (
+	MaxOptions           = 10
+	MaxOptionTitle       = 20
+	MaxOptionDescription = 72
+	MaxListButton        = 20
+	MaxOptionsBody       = 1024
+)
+
+// newOptions trims the options and checks their limits; titles are unique regardless of
+// case.
+func newOptions(o *Options) (*Options, []FieldError) {
+	if o == nil {
+		return nil, nil
+	}
+	if len(o.Items) == 0 || len(o.Items) > MaxOptions {
+		return nil, []FieldError{{"options.items", "count"}}
+	}
+	out := &Options{ListButton: strings.TrimSpace(o.ListButton), Items: make([]Option, len(o.Items))}
+	var bad []FieldError
+	if utf8.RuneCountInString(out.ListButton) > MaxListButton || strings.IndexFunc(out.ListButton, unicode.IsControl) >= 0 {
+		bad = append(bad, FieldError{"options.list_button", "too_long"})
+	}
+	seen := map[string]bool{}
+	for i, it := range o.Items {
+		field := "options.items[" + strconv.Itoa(i) + "]"
+		t, d := strings.TrimSpace(it.Title), strings.TrimSpace(it.Description)
+		if c := checkLine(t, MaxOptionTitle); c != "" {
+			bad = append(bad, FieldError{field + ".title", c})
+		} else if k := strings.ToLower(t); seen[k] {
+			bad = append(bad, FieldError{field + ".title", "duplicate"})
+		} else {
+			seen[k] = true
+		}
+		if d != "" {
+			if c := checkLine(d, MaxOptionDescription); c != "" {
+				bad = append(bad, FieldError{field + ".description", c})
+			}
+		}
+		out.Items[i] = Option{Title: t, Description: d}
+	}
+	return out, bad
+}
 
 var shortcutRE = regexp.MustCompile(`^[a-z0-9_-]{1,32}$`)
 
 // NewReplyFields validates and trims the fields of a canned reply. The shortcut is
 // lowercased; an unknown variable in the text is ErrUnknownVariable.
-func NewReplyFields(shortcut, title, body string) (ReplyFields, error) {
+func NewReplyFields(shortcut, title, body string, options *Options) (ReplyFields, error) {
 	f := ReplyFields{
 		Shortcut: strings.ToLower(strings.TrimSpace(shortcut)),
 		Title:    strings.TrimSpace(title),
@@ -82,6 +145,12 @@ func NewReplyFields(shortcut, title, body string) (ReplyFields, error) {
 	if c := checkText(f.Body); c != "" {
 		bad = append(bad, FieldError{"body", c})
 	}
+	o, obad := newOptions(options)
+	bad = append(bad, obad...)
+	if o != nil && utf8.RuneCountInString(f.Body) > MaxOptionsBody {
+		bad = append(bad, FieldError{"body", "too_long"})
+	}
+	f.Options = o
 	if len(bad) > 0 {
 		return ReplyFields{}, &ValidationError{Fields: bad}
 	}

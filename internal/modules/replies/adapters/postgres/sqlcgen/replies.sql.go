@@ -155,7 +155,7 @@ func (q *Queries) GetMacro(ctx context.Context, arg GetMacroParams) (Macro, erro
 }
 
 const getReply = `-- name: GetReply :one
-SELECT id, tenant_id, owner_user_id, shortcut, title, body, version, created_by, updated_by, created_at, updated_at FROM canned_replies
+SELECT id, tenant_id, owner_user_id, shortcut, title, body, version, created_by, updated_by, created_at, updated_at, options FROM canned_replies
 WHERE tenant_id = $1 AND id = $2 AND (owner_user_id IS NULL OR owner_user_id = $3)
 `
 
@@ -181,6 +181,7 @@ func (q *Queries) GetReply(ctx context.Context, arg GetReplyParams) (CannedReply
 		&i.UpdatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Options,
 	)
 	return i, err
 }
@@ -265,9 +266,9 @@ func (q *Queries) InsertMacro(ctx context.Context, arg InsertMacroParams) (Macro
 
 const insertReply = `-- name: InsertReply :one
 
-INSERT INTO canned_replies (id, tenant_id, owner_user_id, shortcut, title, body, created_by, updated_by, created_at, updated_at)
-VALUES ($1, $2, $3::uuid, $4, $5, $6, $7, $7, $8, $8)
-RETURNING id, tenant_id, owner_user_id, shortcut, title, body, version, created_by, updated_by, created_at, updated_at
+INSERT INTO canned_replies (id, tenant_id, owner_user_id, shortcut, title, body, options, created_by, updated_by, created_at, updated_at)
+VALUES ($1, $2, $3::uuid, $4, $5, $6, $7::jsonb, $8, $8, $9, $9)
+RETURNING id, tenant_id, owner_user_id, shortcut, title, body, version, created_by, updated_by, created_at, updated_at, options
 `
 
 type InsertReplyParams struct {
@@ -277,6 +278,7 @@ type InsertReplyParams struct {
 	Shortcut    string
 	Title       string
 	Body        string
+	Options     []byte
 	UserID      *uuid.UUID
 	Now         time.Time
 }
@@ -291,6 +293,7 @@ func (q *Queries) InsertReply(ctx context.Context, arg InsertReplyParams) (Canne
 		arg.Shortcut,
 		arg.Title,
 		arg.Body,
+		arg.Options,
 		arg.UserID,
 		arg.Now,
 	)
@@ -307,6 +310,7 @@ func (q *Queries) InsertReply(ctx context.Context, arg InsertReplyParams) (Canne
 		&i.UpdatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Options,
 	)
 	return i, err
 }
@@ -355,7 +359,7 @@ func (q *Queries) ListMacros(ctx context.Context, arg ListMacrosParams) ([]Macro
 }
 
 const listReplies = `-- name: ListReplies :many
-SELECT id, tenant_id, owner_user_id, shortcut, title, body, version, created_by, updated_by, created_at, updated_at FROM canned_replies
+SELECT id, tenant_id, owner_user_id, shortcut, title, body, version, created_by, updated_by, created_at, updated_at, options FROM canned_replies
 WHERE tenant_id = $1
   AND (owner_user_id IS NULL OR owner_user_id = $2)
   AND ($3::text = 'all' OR ($3 = 'shared' AND owner_user_id IS NULL) OR ($3 = 'mine' AND owner_user_id IS NOT NULL))
@@ -404,6 +408,7 @@ func (q *Queries) ListReplies(ctx context.Context, arg ListRepliesParams) ([]Can
 			&i.UpdatedBy,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Options,
 		); err != nil {
 			return nil, err
 		}
@@ -502,15 +507,16 @@ func (q *Queries) UpdateMacro(ctx context.Context, arg UpdateMacroParams) (Macro
 
 const updateReply = `-- name: UpdateReply :one
 UPDATE canned_replies
-SET shortcut = $1, title = $2, body = $3, version = version + 1, updated_by = $4, updated_at = $5
-WHERE tenant_id = $6 AND id = $7 AND version = $8
-RETURNING id, tenant_id, owner_user_id, shortcut, title, body, version, created_by, updated_by, created_at, updated_at
+SET shortcut = $1, title = $2, body = $3, options = $4::jsonb, version = version + 1, updated_by = $5, updated_at = $6
+WHERE tenant_id = $7 AND id = $8 AND version = $9
+RETURNING id, tenant_id, owner_user_id, shortcut, title, body, version, created_by, updated_by, created_at, updated_at, options
 `
 
 type UpdateReplyParams struct {
 	Shortcut string
 	Title    string
 	Body     string
+	Options  []byte
 	UserID   *uuid.UUID
 	Now      time.Time
 	TenantID uuid.UUID
@@ -524,6 +530,7 @@ func (q *Queries) UpdateReply(ctx context.Context, arg UpdateReplyParams) (Canne
 		arg.Shortcut,
 		arg.Title,
 		arg.Body,
+		arg.Options,
 		arg.UserID,
 		arg.Now,
 		arg.TenantID,
@@ -543,6 +550,7 @@ func (q *Queries) UpdateReply(ctx context.Context, arg UpdateReplyParams) (Canne
 		&i.UpdatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Options,
 	)
 	return i, err
 }

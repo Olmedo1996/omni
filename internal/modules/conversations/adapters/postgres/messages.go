@@ -33,6 +33,9 @@ func toMessage(m sqlcgen.Message) domain.Message {
 		EditVersion: m.EditVersion, EditedAt: m.EditedAt, DeletedAt: m.DeletedAt, DeletedBy: m.DeletedBy,
 		DeletedByContact: m.DeletedByContact, CommentReply: m.CommentReply,
 	}
+	if m.ChosenOptionKey != nil && m.ChosenOptionTitle != nil {
+		out.ChosenOption = &domain.ChosenOption{Key: *m.ChosenOptionKey, Title: *m.ChosenOptionTitle}
+	}
 	if m.Billable.Valid {
 		b := m.Billable.Bool
 		out.Billable = &b
@@ -84,7 +87,7 @@ func (Messages) Insert(ctx context.Context, m domain.Message) (domain.Message, e
 		}
 	}
 	lat, lng, name, addr := locationParams(m.Location)
-	row, err := q.InsertMessage(ctx, sqlcgen.InsertMessageParams{
+	p := sqlcgen.InsertMessageParams{
 		ID: m.ID, TenantID: tenant, ConversationID: m.ConversationID, Seq: m.Seq, Direction: string(m.Direction),
 		Kind: string(m.Kind), Body: m.Body, SenderType: m.SenderType, SenderID: m.SenderID,
 		ClientMessageID: m.ClientMessageID, ConnectionID: m.ConnectionID, ProviderMessageID: m.ProviderMessageID,
@@ -93,7 +96,11 @@ func (Messages) Insert(ctx context.Context, m domain.Message) (domain.Message, e
 		LocationLatitude: lat, LocationLongitude: lng, LocationName: name, LocationAddress: addr,
 		MentionIds: m.MentionIDs, SenderLabel: m.SenderLabel, Format: string(m.Format.OrText()),
 		ReplyToMessageID: m.ReplyToID, ReplyToProviderID: m.ReplyToProviderID, CommentReply: m.CommentReply,
-	})
+	}
+	if c := m.ChosenOption; c != nil {
+		p.ChosenOptionKey, p.ChosenOptionTitle = &c.Key, &c.Title
+	}
+	row, err := q.InsertMessage(ctx, p)
 	if err != nil {
 		return domain.Message{}, fmt.Errorf("conversations: insert message: %w", err)
 	}

@@ -49,6 +49,56 @@ type Action struct {
 	Hours    int        `json:"hours,omitempty"`     // snooze, unless Until
 	Until    string     `json:"until,omitempty"`     // snooze: next_opening
 	PolicyID *uuid.UUID `json:"policy_id,omitempty"` // apply_sla
+	// Options make the message of send_message a message with options (spec 0062).
+	Options *Options `json:"options,omitempty"`
+}
+
+// Options are the choices of a message a rule sends (spec 0062 §5): the conversations
+// module checks them again when the message goes.
+type Options struct {
+	Items      []Option `json:"items"`
+	ListButton string   `json:"list_button,omitempty"`
+}
+
+// Option is one choice of a message with options.
+type Option struct {
+	Title       string `json:"title"`
+	Description string `json:"description,omitempty"`
+}
+
+// Limits of options (spec 0062 §5).
+const (
+	MaxOptions           = 10
+	MaxOptionTitle       = 20
+	MaxOptionDescription = 72
+	MaxListButton        = 20
+	MaxOptionsBody       = 1024
+)
+
+// normalizeOptions trims the options and checks their limits; "" when they are fine.
+func normalizeOptions(o *Options) (*Options, string) {
+	if o == nil {
+		return nil, ""
+	}
+	if len(o.Items) == 0 || len(o.Items) > MaxOptions {
+		return nil, "options"
+	}
+	out := &Options{ListButton: strings.TrimSpace(o.ListButton), Items: make([]Option, len(o.Items))}
+	if utf8.RuneCountInString(out.ListButton) > MaxListButton || hasControl(out.ListButton, false) {
+		return nil, "options"
+	}
+	seen := map[string]bool{}
+	for i, it := range o.Items {
+		t, d := strings.TrimSpace(it.Title), strings.TrimSpace(it.Description)
+		f := Fold(t)
+		if t == "" || utf8.RuneCountInString(t) > MaxOptionTitle || hasControl(t, false) || seen[f] ||
+			utf8.RuneCountInString(d) > MaxOptionDescription || hasControl(d, false) {
+			return nil, "options"
+		}
+		seen[f] = true
+		out.Items[i] = Option{Title: t, Description: d}
+	}
+	return out, ""
 }
 
 // NormalizeActions validates the actions and returns them normalised: 1 to MaxActions; at
@@ -93,6 +143,16 @@ func normalizeAction(a Action) (Action, string) {
 			return Action{}, "required"
 		case utf8.RuneCountInString(body) > MaxBodyLen || hasControl(body, true):
 			return Action{}, "invalid"
+		}
+		if a.Options != nil {
+			if a.Type != ActionSendMessage || utf8.RuneCountInString(body) > MaxOptionsBody {
+				return Action{}, "options"
+			}
+			o, code := normalizeOptions(a.Options)
+			if code != "" {
+				return Action{}, code
+			}
+			return Action{Type: a.Type, Body: body, Options: o}, ""
 		}
 		return Action{Type: a.Type, Body: body}, ""
 	case ActionAddTags, ActionRemoveTags:

@@ -58,6 +58,10 @@ ProviderCapabilities:
       type: boolean
       x-omitempty: true
       description: Spec 0061. The channel can bring in the public comments of the account's posts (comments_enabled).
+    options:
+      type: boolean
+      x-omitempty: true
+      description: Spec 0062. The contact sees the options of a message as buttons; without, they go as a numbered list in the text.
 Provider:
   type: object
   description: A channel that can be connected and the fields it needs.

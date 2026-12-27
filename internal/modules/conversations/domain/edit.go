@@ -64,7 +64,7 @@ func CanEdit(m Message, user uuid.UUID, caps ChangeCaps, now time.Time) (ChangeA
 	if m.Kind == KindNote {
 		return ChangeLocal, nil
 	}
-	if !caps.Edit || (m.ContentType != "" && m.ContentType != ContentText) || m.TemplateName != nil || len(m.Attachments) > 0 {
+	if !caps.Edit || (m.ContentType != "" && m.ContentType != ContentText) || m.TemplateName != nil || len(m.Attachments) > 0 || m.Options != nil {
 		return 0, ErrEditUnsupported
 	}
 	if caps.Window > 0 && now.Sub(m.CreatedAt) > caps.Window {

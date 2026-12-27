@@ -20,8 +20,8 @@ const MaxBodyBytes = 64 << 10
 // own permission: the handler does not.
 type UseCases interface {
 	ListReplies(ctx context.Context, f app.ListFilter) ([]domain.Reply, error)
-	CreateReply(ctx context.Context, scope domain.Scope, shortcut, title, body string) (domain.Reply, error)
-	UpdateReply(ctx context.Context, id uuid.UUID, version int32, shortcut, title, body string) (domain.Reply, error)
+	CreateReply(ctx context.Context, scope domain.Scope, shortcut, title, body string, options *domain.Options) (domain.Reply, error)
+	UpdateReply(ctx context.Context, id uuid.UUID, version int32, shortcut, title, body string, options *domain.Options) (domain.Reply, error)
 	DeleteReply(ctx context.Context, id uuid.UUID) error
 	ListMacros(ctx context.Context) ([]domain.Macro, error)
 	GetMacro(ctx context.Context, id uuid.UUID) (domain.Macro, error)
@@ -99,10 +99,44 @@ func limitError(err error, code string) error {
 func badBody() error { return httpx.BadRequest("A JSON body is required.") }
 
 func toReply(r domain.Reply) CannedReply {
-	return CannedReply{
+	out := CannedReply{
 		Id: r.ID, Scope: Scope(r.Scope()), Shortcut: r.Shortcut, Title: r.Title, Body: r.Body,
 		Version: r.Version, UpdatedAt: r.UpdatedAt,
 	}
+	if o := r.Options; o != nil {
+		opts := OptionsToSend{Items: make([]OptionToSend, len(o.Items))}
+		if o.ListButton != "" {
+			b := o.ListButton
+			opts.ListButton = &b
+		}
+		for i, it := range o.Items {
+			opts.Items[i] = OptionToSend{Title: it.Title}
+			if it.Description != "" {
+				d := it.Description
+				opts.Items[i].Description = &d
+			}
+		}
+		out.Options = &opts
+	}
+	return out
+}
+
+// fromOptions reads the options of a reply (spec 0062).
+func fromOptions(o *OptionsToSend) *domain.Options {
+	if o == nil {
+		return nil
+	}
+	out := &domain.Options{Items: make([]domain.Option, len(o.Items))}
+	if o.ListButton != nil {
+		out.ListButton = *o.ListButton
+	}
+	for i, it := range o.Items {
+		out.Items[i] = domain.Option{Title: it.Title}
+		if it.Description != nil {
+			out.Items[i].Description = *it.Description
+		}
+	}
+	return out
 }
 
 func toAction(a domain.Action) MacroAction {
@@ -181,7 +215,7 @@ func (s *Server) CreateReply(ctx context.Context, req CreateReplyRequestObject) 
 		return nil, badBody()
 	}
 	b := req.Body
-	r, err := s.uc.CreateReply(ctx, domain.Scope(b.Scope), b.Shortcut, b.Title, b.Body)
+	r, err := s.uc.CreateReply(ctx, domain.Scope(b.Scope), b.Shortcut, b.Title, b.Body, fromOptions(b.Options))
 	if err != nil {
 		return nil, limitError(err, "reply_limit_reached")
 	}
@@ -194,7 +228,7 @@ func (s *Server) UpdateReply(ctx context.Context, req UpdateReplyRequestObject) 
 		return nil, badBody()
 	}
 	b := req.Body
-	r, err := s.uc.UpdateReply(ctx, req.Id, b.Version, b.Shortcut, b.Title, b.Body)
+	r, err := s.uc.UpdateReply(ctx, req.Id, b.Version, b.Shortcut, b.Title, b.Body, fromOptions(b.Options))
 	if err != nil {
 		return nil, ToHTTP(err)
 	}

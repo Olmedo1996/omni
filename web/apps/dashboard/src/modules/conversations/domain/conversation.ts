@@ -1,4 +1,5 @@
 import type { WaitingReason } from '@/modules/assignments';
+import type { ChosenOption, MessageOptions, OptionsToSend } from './options';
 import type { Reaction } from './reactions';
 
 // What the inbox screens work with (spec 0015). Plain data: no framework, no HTTP.
@@ -224,6 +225,8 @@ export interface ChannelFeatures {
   delete?: boolean;
   /** How many hours after sending it can still be changed; null for no limit. */
   editWindowHours?: number | null;
+  /** The contact can tap options (spec 0062): buttons, a list or quick replies; otherwise a numbered text. */
+  options?: boolean;
 }
 
 /** The window as it stands at `now`: an open one closes on its own at closesAt. */
@@ -335,6 +338,10 @@ export interface Message {
   comment?: MessageComment | null;
   /** On omni's answer to a comment: how it went out. */
   commentReply?: CommentReply | null;
+  /** The choices it offered the contact (spec 0062); absent or null when none. */
+  options?: MessageOptions | null;
+  /** On the contact's answer: what it chose. */
+  chosenOption?: ChosenOption | null;
 }
 
 export type CommentReply = 'public' | 'private';
@@ -380,7 +387,8 @@ const SETTLED: readonly DeliveryStatus[] = ['sent', 'delivered', 'read'];
 
 /**
  * Whether the person may edit the message now (spec 0055 §3): only its author, a note always,
- * a message only in a channel that edits, while its window lasts, plain text that arrived.
+ * a message only in a channel that edits, while its window lasts, plain text that arrived. A
+ * message with options never changes (spec 0062): the contact may already have chosen one.
  */
 export function canEditMessage(
   m: Message,
@@ -390,7 +398,8 @@ export function canEditMessage(
 ): boolean {
   if (m.deletedAt || m.direction !== 'outgoing' || m.senderType !== 'user' || !me || m.senderId !== me) return false;
   if (m.kind === 'note') return true;
-  if (!channel?.edit || m.contentType !== 'text' || m.attachments.length > 0 || m.templateName) return false;
+  if (!channel?.edit || m.contentType !== 'text' || m.attachments.length > 0 || m.templateName || m.options)
+    return false;
   return SETTLED.includes(m.deliveryStatus) && withinWindow(m, channel, now);
 }
 
@@ -625,6 +634,8 @@ export interface OutgoingMessage {
   email?: EmailReplyOptions;
   /** The message of the conversation it answers (spec 0055). */
   replyToMessageId?: string;
+  /** Choices for the contact (spec 0062); only with kind message, no files and no quote. */
+  options?: OptionsToSend;
   /** Stable per draft: sending twice returns the same message (spec 0012). */
   clientMessageId: string;
   lastSeenSeq: number;

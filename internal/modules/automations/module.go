@@ -188,6 +188,7 @@ func (a conversationsAdapter) Facts(ctx context.Context, id uuid.UUID, message *
 		Status: string(c.Status), Priority: string(c.Priority), Tags: f.Tags,
 		AssigneeID: c.AssigneeID, TeamID: c.TeamID, FirstReplyAt: c.FirstReplyAt,
 		HasMessage: f.MessageBody != "" || f.MessageHasFiles, MessageText: f.MessageBody, MessageHasFiles: f.MessageHasFiles,
+		ChosenOption:    f.ChosenOption,
 		FirstForContact: f.FirstForContact, LastTeamMessageAt: f.LastTeamMessageAt,
 	}, nil
 }
@@ -223,6 +224,12 @@ func (a conversationsAdapter) Apply(ctx context.Context, r app.Run, id uuid.UUID
 		in[i] = conversations.MacroStep{
 			Kind: s.Kind, Body: s.Body, ClientMessageID: s.ClientMessageID, Tags: s.Tags,
 			Priority: s.Priority, Team: s.Team, User: s.User, Until: s.Until,
+		}
+		if o := s.Options; o != nil {
+			in[i].Options = &conversations.OptionsInput{ListButton: o.ListButton, Items: make([]conversations.OptionInput, len(o.Items))}
+			for j, it := range o.Items {
+				in[i].Options.Items[j] = conversations.OptionInput{Title: it.Title, Description: it.Description}
+			}
 		}
 	}
 	res, err := a.m.ApplyAutomation(ctx, id, in)

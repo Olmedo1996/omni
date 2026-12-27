@@ -3,9 +3,10 @@ import { Field, FieldLabel } from '@omni/ui/components/field';
 import { Input } from '@omni/ui/components/input';
 import { SelectField } from '@omni/ui/components/select-field';
 import { Textarea } from '@omni/ui/components/textarea';
-import { ArrowDownIcon, ArrowUpIcon, XIcon } from 'lucide-react';
+import { ArrowDownIcon, ArrowUpIcon, ListChecksIcon, XIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { MAX_OPTIONS_BODY, OptionsEditor } from '@/modules/conversations';
 
 import {
   ACTION_TYPES,
@@ -96,7 +97,7 @@ export function ActionRow({
           <Textarea
             id={`${id}-body`}
             rows={3}
-            maxLength={LIMITS.body}
+            maxLength={action.options ? MAX_OPTIONS_BODY : LIMITS.body}
             value={action.body ?? ''}
             aria-describedby={`${id}-vars`}
             onChange={(e) => onChange({ ...action, body: e.target.value })}
@@ -108,6 +109,42 @@ export function ActionRow({
             ))}
           </span>
         </Field>
+      ) : null}
+      {action.type === 'send_message' ? (
+        action.options ? (
+          <OptionsEditor
+            id={`${id}-options`}
+            items={action.options.items}
+            listButton={action.options.listButton ?? ''}
+            buttons={null}
+            onChange={(items, listButton) =>
+              onChange({ ...action, options: { items, ...(listButton ? { listButton } : {}) } })
+            }
+            onRemove={() => onChange({ ...action, options: null })}
+          />
+        ) : (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="self-start"
+            onClick={() =>
+              onChange({
+                ...action,
+                body: (action.body ?? '').slice(0, MAX_OPTIONS_BODY),
+                options: {
+                  items: [
+                    { title: '', description: '' },
+                    { title: '', description: '' },
+                  ],
+                },
+              })
+            }
+          >
+            <ListChecksIcon aria-hidden="true" />
+            {t('options.open')}
+          </Button>
+        )
       ) : null}
       {action.type === 'add_tags' || action.type === 'remove_tags' ? (
         <Field>

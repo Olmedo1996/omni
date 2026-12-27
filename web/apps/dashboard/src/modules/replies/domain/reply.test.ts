@@ -11,6 +11,7 @@ import {
 } from './reply';
 
 const reply = (shortcut: string, over: Partial<CannedReply> = {}): CannedReply => ({
+  options: null,
   id: `${shortcut}-${over.scope ?? 'shared'}`,
   scope: 'shared',
   shortcut,

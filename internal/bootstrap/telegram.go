@@ -47,6 +47,11 @@ func (d telegramDeliverer) Deliver(ctx context.Context, r conversations.Delivery
 	}
 	r, html := converted(ctx, "telegram", r, richtext.TelegramHTML)
 	sender := telegram.Sender{API: d.api, Token: s.Credentials[telegram.FieldBotToken], HTML: html, ReplyTo: r.ReplyToRef}
+	if r.Options != nil && len(r.Files) == 0 {
+		for _, o := range r.Options.Items {
+			sender.Keyboard = append(sender.Keyboard, telegram.Button{Text: o.Title, Data: o.Payload})
+		}
+	}
 	var id string
 	if len(r.Files) > 0 && d.files != nil {
 		id, err = deliverFiles(ctx, d.files, r, telegramFiles{sender: sender, to: r.ContactRef})
@@ -65,6 +70,8 @@ func (d telegramDeliverer) Deliver(ctx context.Context, r conversations.Delivery
 		return "", &conversations.PermanentError{Code: "invalid_recipient"}
 	case errors.Is(err, telegram.ErrBadText):
 		return "", &conversations.PermanentError{Code: "invalid_text"}
+	case errors.Is(err, telegram.ErrBadKeyboard):
+		return "", &conversations.PermanentError{Code: "invalid_options"}
 	}
 	e, ok := telegram.AsError(err)
 	if !ok {

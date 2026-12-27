@@ -369,6 +369,7 @@ type CannedReply struct {
 	UpdatedBy   *uuid.UUID
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+	Options     []byte
 }
 
 type ChannelConnection struct {
@@ -926,6 +927,8 @@ type Message struct {
 	DeletedBy         *uuid.UUID
 	DeletedByContact  bool
 	CommentReply      *string
+	ChosenOptionKey   *string
+	ChosenOptionTitle *string
 }
 
 type MessageComment struct {
@@ -960,6 +963,16 @@ type MessageEmail struct {
 	CreatedAt       time.Time
 	ListUnsubscribe *string
 	UnsubscribePage *string
+}
+
+type MessageOption struct {
+	MessageID  uuid.UUID
+	TenantID   uuid.UUID
+	Items      []byte
+	ListButton *string
+	ChosenKey  *string
+	ChosenAt   *time.Time
+	CreatedAt  time.Time
 }
 
 type MessageReaction struct {

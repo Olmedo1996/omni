@@ -251,3 +251,13 @@ export class CommentError extends Error {
     this.name = 'CommentError';
   }
 }
+
+export type OptionsFailure = 'options_with_files' | 'options_not_allowed';
+
+/** A message with options that cannot go as it is (spec 0062). */
+export class OptionsError extends Error {
+  constructor(readonly reason: OptionsFailure) {
+    super(reason);
+    this.name = 'OptionsError';
+  }
+}

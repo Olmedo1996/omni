@@ -298,6 +298,10 @@ func message(ev channels.InboundEvent, m messaging) ([]channels.InboundEvent, st
 	if msg.ReplyTo != nil && msg.ReplyTo.MID != "" {
 		ev.ReplyTo = msg.ReplyTo.MID
 	}
+	if msg.QuickReply != nil {
+		// The quick reply the contact tapped (spec 0062); its title is the text.
+		ev.OptionRef = channels.OptionRef(msg.QuickReply.Payload)
+	}
 	if ev.EventID == "" {
 		ev.EventID = msg.MID
 	}

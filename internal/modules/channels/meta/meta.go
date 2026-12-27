@@ -110,7 +110,7 @@ func (p Provider) idField() string {
 func (p Provider) Capabilities() integrations.Capabilities {
 	c := integrations.Capabilities{ReplyWindow: ReplyWindow, WebhookVerification: true, MaxTextLength: MaxMessengerText,
 		FileFits: MessengerFileFits, MaxDownloadBytes: MaxDownloadBytes, HumanAgentWindow: HumanAgentWindow,
-		Comments: true}
+		Comments: true, Options: true}
 	if p.Channel == Instagram {
 		// Instagram takes files only by a public link, which omni does not give yet. Its
 		// contacts see the company's reactions; Messenger's Send API has none (§5.5).

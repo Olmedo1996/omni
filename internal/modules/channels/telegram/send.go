@@ -29,6 +29,34 @@ type Sender struct {
 	// ReplyTo is the omni ref ("chat:message") of the message a text or a file answers (spec
 	// 0055); a message of another chat is not quoted. Empty quotes nothing.
 	ReplyTo string
+	// Keyboard puts a button under the text for each option (spec 0062), one per row.
+	Keyboard []Button
+}
+
+// Button is an inline keyboard button: Data comes back in the callback query.
+type Button struct {
+	Text, Data string
+}
+
+// MaxCallbackData is the most bytes of a button's callback data.
+const MaxCallbackData = 64
+
+// ErrBadKeyboard means the options do not fit an inline keyboard.
+var ErrBadKeyboard = errors.New("telegram: options do not fit an inline keyboard")
+
+// keyboard is the Bot API reply_markup for Keyboard, or nil.
+func (s Sender) keyboard() (map[string]any, error) {
+	if len(s.Keyboard) == 0 {
+		return nil, nil
+	}
+	rows := make([][]map[string]any, len(s.Keyboard))
+	for i, b := range s.Keyboard {
+		if strings.TrimSpace(b.Text) == "" || b.Data == "" || len(b.Data) > MaxCallbackData {
+			return nil, ErrBadKeyboard
+		}
+		rows[i] = []map[string]any{{"text": b.Text, "callback_data": b.Data}}
+	}
+	return map[string]any{"inline_keyboard": rows}, nil
 }
 
 // replyTo is the Bot API reply_parameters for ReplyTo in chat, or nil. A quoted message
@@ -78,6 +106,13 @@ func (s Sender) SendText(ctx context.Context, contactRef, text string) (_ string
 	}
 	if r := s.replyTo(contactRef); r != nil {
 		body["reply_parameters"] = r
+	}
+	kb, kerr := s.keyboard()
+	if kerr != nil {
+		return "", kerr
+	}
+	if kb != nil {
+		body["reply_markup"] = kb
 	}
 	var out sentMessage
 	if err := s.API.call(ctx, s.Token, "sendMessage", body, &out, true); err != nil {

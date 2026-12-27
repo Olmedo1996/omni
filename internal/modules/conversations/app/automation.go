@@ -168,6 +168,8 @@ type Facts struct {
 	// test): its text and whether it holds files. Empty without one.
 	MessageBody     string
 	MessageHasFiles bool
+	// ChosenOption is the title of the option the message chose (spec 0062), "" for none.
+	ChosenOption string
 	// FirstForContact: the contact has no other conversation in the company.
 	FirstForContact bool
 	// LastTeamMessageAt is when somebody of the team last wrote to the contact, or nil.
@@ -197,6 +199,9 @@ func (s *Service) FactsOf(ctx context.Context, id uuid.UUID, message *uuid.UUID)
 	switch {
 	case err == nil:
 		f.MessageBody, f.MessageHasFiles = m.Body, domain.HasMedia(m.ContentType)
+		if m.ChosenOption != nil {
+			f.ChosenOption = m.ChosenOption.Title
+		}
 	case !errors.Is(err, domain.ErrNotFound):
 		return Facts{}, err
 	}

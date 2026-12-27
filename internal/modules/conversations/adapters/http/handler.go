@@ -83,6 +83,14 @@ func ToHTTP(err error) error {
 		e.Meta = map[string]string{"code": rejected.Code}
 		return e
 	}
+	var ov *domain.OptionsValidationError
+	if errors.As(err, &ov) {
+		fields := make([]httpx.FieldError, len(ov.Fields))
+		for i, f := range ov.Fields {
+			fields[i] = httpx.FieldError{Field: f.Field, Code: f.Code}
+		}
+		return httpx.Validation(fields...)
+	}
 	var unavailable *domain.ReactionUnavailableError
 	if errors.As(err, &unavailable) {
 		e := httpx.NewError(http.StatusUnprocessableEntity, "reaction_unavailable", "This message cannot take a reaction now.")
@@ -125,6 +133,8 @@ func ToHTTP(err error) error {
 		{domain.ErrInvalidReaction, http.StatusUnprocessableEntity, "invalid_reaction", "A reaction is one emoji."},
 		{domain.ErrEmailFieldsNotAllowed, http.StatusUnprocessableEntity, "email_fields_not_allowed", "CC, BCC and subject are only for replies in an email inbox."},
 		{domain.ErrReplyToNotFound, http.StatusUnprocessableEntity, "reply_to_not_found", "The quoted message is not in this conversation."},
+		{domain.ErrOptionsWithFiles, http.StatusUnprocessableEntity, "options_with_files", "Options go with text alone, without files or a quote."},
+		{domain.ErrOptionsNotAllowed, http.StatusUnprocessableEntity, "options_not_allowed", "Only a message to the contact can carry options."},
 		{domain.ErrNotAuthor, http.StatusForbidden, "not_author", "Only who wrote the message can edit it; its author or an administrator can delete it."},
 		{domain.ErrEditUnsupported, http.StatusUnprocessableEntity, "edit_unsupported", "This message cannot be edited here."},
 		{domain.ErrEditExpired, http.StatusUnprocessableEntity, "edit_expired", "The channel no longer lets you edit this message."},
@@ -226,6 +236,10 @@ func toConversation(v app.View) Conversation {
 		if c.Quote {
 			quote := true
 			out.Channel.Quote = &quote
+		}
+		if c.Options {
+			options := true
+			out.Channel.Options = &options
 		}
 		if c.Change.Edit {
 			edit := true
@@ -481,7 +495,47 @@ func toMessage(m domain.Message) Message {
 		Reactions: toReactions(m.Reactions), ReplyTo: toQuote(m.Quote),
 		EditVersion: max(m.EditVersion, 1), EditedAt: m.EditedAt, DeletedAt: m.DeletedAt, DeletedBy: m.DeletedBy,
 		DeletedByContact: trueOrNil(m.DeletedByContact), Comment: toComment(m), CommentReply: toCommentReply(m.CommentReply),
+		Options: toOptions(m.Options), ChosenOption: toChosenOption(m.ChosenOption),
 	}
+}
+
+// toOptions is what a message with options offers (spec 0062), nil for any other message.
+func toOptions(o *domain.Options) *MessageOptions {
+	if o == nil {
+		return nil
+	}
+	out := &MessageOptions{Items: make([]MessageOption, len(o.Items)), ChosenKey: o.ChosenKey, ChosenAt: o.ChosenAt}
+	for i, it := range o.Items {
+		out.Items[i] = MessageOption{Key: it.Key, Title: it.Title}
+		if it.Description != "" {
+			d := it.Description
+			out.Items[i].Description = &d
+		}
+	}
+	if o.ListButton != "" {
+		b := o.ListButton
+		out.ListButton = &b
+	}
+	return out
+}
+
+func toChosenOption(c *domain.ChosenOption) *ChosenOption {
+	if c == nil {
+		return nil
+	}
+	return &ChosenOption{Key: c.Key, Title: c.Title}
+}
+
+// fromOptions reads the options of a message to send.
+func fromOptions(o *OptionsToSend) *domain.OptionsInput {
+	if o == nil {
+		return nil
+	}
+	in := &domain.OptionsInput{ListButton: deref(o.ListButton), Items: make([]domain.OptionInput, len(o.Items))}
+	for i, it := range o.Items {
+		in.Items[i] = domain.OptionInput{Title: it.Title, Description: deref(it.Description)}
+	}
+	return in
 }
 
 // toComment is the post side of a comment (spec 0061), nil for any other message.
@@ -643,7 +697,7 @@ func (s *Server) SendConversationMessage(ctx context.Context, req SendConversati
 	}
 	in := app.SendInput{
 		Kind: domain.MessageKind(req.Body.Kind), Body: deref(req.Body.Body), ClientMessageID: req.Body.ClientMessageId,
-		LastSeenSeq: req.Body.LastSeenSeq, ReplyTo: req.Body.ReplyToMessageId,
+		LastSeenSeq: req.Body.LastSeenSeq, ReplyTo: req.Body.ReplyToMessageId, Options: fromOptions(req.Body.Options),
 	}
 	if req.Body.Format != nil {
 		in.Format = domain.BodyFormat(*req.Body.Format)

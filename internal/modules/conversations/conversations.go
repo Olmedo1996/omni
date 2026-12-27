@@ -111,6 +111,18 @@ type (
 	IdentityLinker = app.IdentityLinker
 	// Comment is the post side of a public comment.
 	Comment = domain.Comment
+	// OptionsDelivery is the options of a message as a channel with buttons sends them (spec 0062).
+	OptionsDelivery = app.OptionsDelivery
+	// OptionDelivery is one option of an OptionsDelivery.
+	OptionDelivery = app.OptionDelivery
+	// OptionsInput is options as written.
+	OptionsInput = domain.OptionsInput
+	// OptionInput is one option as written.
+	OptionInput = domain.OptionInput
+	// Options is the validated options of a message.
+	Options = domain.Options
+	// OptionsValidationError lists what is wrong with options.
+	OptionsValidationError = domain.OptionsValidationError
 	// TemplateRef is a provider template to send with its variables.
 	TemplateRef = app.TemplateRef
 	// DeliveryReport is a delivery state a provider reported.
@@ -850,3 +862,12 @@ func (m *Module) SendCampaignEmail(ctx context.Context, in CampaignEmail) (Campa
 func (m *Module) SendConsentReply(ctx context.Context, conversation uuid.UUID, text, clientID string) (bool, string, error) {
 	return m.svc.SendConsentReply(ctx, conversation, text, clientID)
 }
+
+// NewOptions validates options as a person, a saved reply or a rule writes them (spec 0062).
+func NewOptions(in OptionsInput) (Options, error) { return domain.NewOptions(in) }
+
+// ValidateOptionsBody checks the text that goes with options.
+func ValidateOptionsBody(body string) error { return domain.ValidateOptionsBody(body) }
+
+// OptionPayload is the data a provider sends back when the contact picks an option.
+func OptionPayload(message uuid.UUID, key string) string { return domain.OptionPayload(message, key) }

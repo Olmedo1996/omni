@@ -15129,6 +15129,12 @@ components:
         body:
           type: string
           maxLength: 4096
+        options:
+          allOf:
+            - $ref: '#/components/schemas/OptionsToSend'
+          nullable: true
+          x-omitempty: true
+          description: Spec 0062. The reply is a message with options; the composer sends them with the text (at most 1024 characters).
         version:
           type: integer
           format: int32
@@ -15166,9 +15172,11 @@ components:
           type: string
           minLength: 1
           maxLength: 4096
+        options:
+          $ref: '#/components/schemas/OptionsToSend'
     UpdateReplyRequest:
       type: object
-      description: Replaces the shortcut, the title and the body at the version the person read.
+      description: Replaces the shortcut, the title, the body and the options (none when left out) at the version the person read.
       required:
         - version
         - shortcut
@@ -15190,6 +15198,8 @@ components:
           type: string
           minLength: 1
           maxLength: 4096
+        options:
+          $ref: '#/components/schemas/OptionsToSend'
     MacroActionType:
       type: string
       enum:
@@ -15711,6 +15721,8 @@ components:
           type: string
           format: uuid
           description: Spec 0055. The message of this conversation the new one answers. A message to the contact cannot quote an internal note; a message of another conversation, or a note quoted by a message, is a 422 reply_to_not_found.
+        options:
+          $ref: '#/components/schemas/OptionsToSend'
     Message:
       type: object
       required:
@@ -15888,6 +15900,18 @@ components:
           nullable: true
           x-omitempty: true
           description: Spec 0061. On omni's answer to a comment (reply_to is the comment), how it went out.
+        options:
+          allOf:
+            - $ref: '#/components/schemas/MessageOptions'
+          nullable: true
+          x-omitempty: true
+          description: Spec 0062. The choices of a message with options, and the one the contact chose last.
+        chosen_option:
+          allOf:
+            - $ref: '#/components/schemas/ChosenOption'
+          nullable: true
+          x-omitempty: true
+          description: Spec 0062. On a message of the contact, the option it chose (reply_to is the message with the options).
         created_at:
           type: string
           format: date-time
@@ -17982,7 +18006,7 @@ components:
         - any
     AutomationCondition:
       type: object
-      description: One typed test (spec 0031 §5.2). field and op come from a closed list; values are the texts, ids or choices the operator needs (none for none, present and absent). message.text and message.has_files only exist for message_received. Text is compared ignoring case and accents.
+      description: 'One typed test (spec 0031 §5.2). field and op come from a closed list; values are the texts, ids or choices the operator needs (none for none, present and absent). message.text and message.has_files only exist for message_received. Text is compared ignoring case and accents. message.chosen_option (spec 0062, message_received only) is the title of the option the message chose: in one of the values, present or absent.'
       required:
         - field
         - op
@@ -17992,6 +18016,7 @@ components:
           enum:
             - message.text
             - message.has_files
+            - message.chosen_option
             - inbox
             - channel
             - status
@@ -18076,7 +18101,7 @@ components:
         - ai_assist
     AutomationAction:
       type: object
-      description: 'One step of a rule (spec 0031 §5.3). Only the fields of its type count: body for send_message and add_note (with the variables of canned replies); tags for add_tags and remove_tags; priority for set_priority; team_id for set_team (null = out of its team); user_id for assign; hours (1 to 720) or until next_opening for snooze; policy_id for apply_sla (spec 0034). ai_classify takes nothing: the AI adds at most 3 of the company''s tags and sets a priority, in a job after the rule (spec 0040). ai_assist takes nothing: the AI assistant answers the customer until it hands the conversation to people (spec 0048); it cannot go with resolve, snooze, assign or auto_assign.'
+      description: 'One step of a rule (spec 0031 §5.3). Only the fields of its type count: body for send_message and add_note (with the variables of canned replies); tags for add_tags and remove_tags; priority for set_priority; team_id for set_team (null = out of its team); user_id for assign; hours (1 to 720) or until next_opening for snooze; policy_id for apply_sla (spec 0034). ai_classify takes nothing: the AI adds at most 3 of the company''s tags and sets a priority, in a job after the rule (spec 0040). ai_assist takes nothing: the AI assistant answers the customer until it hands the conversation to people (spec 0048); it cannot go with resolve, snooze, assign or auto_assign. options (spec 0062) make the message of send_message a message with options; its body is then at most 1024 characters.'
       required:
         - type
       properties:
@@ -18118,6 +18143,8 @@ components:
         policy_id:
           type: string
           format: uuid
+        options:
+          $ref: '#/components/schemas/OptionsToSend'
     AutomationRule:
       type: object
       required:
@@ -18850,6 +18877,10 @@ components:
           type: boolean
           x-omitempty: true
           description: Spec 0061. The channel can bring in the public comments of the account's posts (comments_enabled).
+        options:
+          type: boolean
+          x-omitempty: true
+          description: Spec 0062. The contact sees the options of a message as buttons; without, they go as a numbered list in the text.
     WebhookRegistration:
       type: object
       description: Whether the provider accepted the webhook URL omni registered (spec 0021 §5.1). Only for providers with the webhook_registration capability, only for people with inboxes.manage. pending means it was never tried with the current credentials; POST /inboxes/{id}/webhook-registration tries again.
@@ -19387,6 +19418,10 @@ components:
           type: integer
           description: Spec 0055. How many hours after sending a message can still be edited or deleted; absent when unlimited.
           x-omitempty: true
+        options:
+          type: boolean
+          description: Spec 0062. The contact sees the options of a message as buttons. Absent on other channels, where they go as a numbered list in the text.
+          x-omitempty: true
     WidgetVisitor:
       type: object
       description: Spec 0028. The web widget visitor of the conversation's contact. Only in GET /conversations/{id}, and only for web widget conversations whose contact has used the widget.
@@ -19583,6 +19618,37 @@ components:
       enum:
         - shared
         - personal
+    OptionToSend:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 20
+          description: Unique in the message regardless of case and accents.
+        description:
+          type: string
+          maxLength: 72
+    OptionsToSend:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      description: 'Spec 0062. Makes a message with options: only with kind message and a body of 1 to 1024 characters, without attachment_ids, reply_to_message_id, template or email (422 options_not_allowed or options_with_files). Each channel shows them its way (WhatsApp buttons up to 3 without descriptions, a list otherwise; quick replies; a keyboard; the widget''s buttons); a channel without buttons gets the text with the numbered options.'
+      properties:
+        items:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/OptionToSend'
+        list_button:
+          type: string
+          maxLength: 20
+          description: The button that opens a WhatsApp list; "Ver opciones" when left out.
     BodyFormat:
       type: string
       enum:
@@ -19756,6 +19822,53 @@ components:
           type: string
           format: date-time
           description: Until when the private reply can go (7 days after the comment).
+    MessageOption:
+      type: object
+      required:
+        - key
+        - title
+      properties:
+        key:
+          type: string
+          description: Its position, "1" to "10".
+        title:
+          type: string
+        description:
+          type: string
+          x-omitempty: true
+    MessageOptions:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MessageOption'
+        list_button:
+          type: string
+          x-omitempty: true
+        chosen_key:
+          type: string
+          nullable: true
+          x-omitempty: true
+          description: The option the contact chose last; absent while it chose none.
+        chosen_at:
+          type: string
+          format: date-time
+          nullable: true
+          x-omitempty: true
+    ChosenOption:
+      type: object
+      required:
+        - key
+        - title
+      properties:
+        key:
+          type: string
+        title:
+          type: string
+          description: The title as it was sent.
     TemplateToSend:
       type: object
       required:

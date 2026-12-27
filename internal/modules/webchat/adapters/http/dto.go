@@ -82,6 +82,16 @@ type messageJSON struct {
 	// Edited and Deleted (spec 0055): a deleted message has no text nor files.
 	Edited  bool `json:"edited,omitempty"`
 	Deleted bool `json:"deleted,omitempty"`
+	// Options are the choices of a message with options (spec 0062); chosen_key is the
+	// one the visitor chose last.
+	Options   []optionJSON `json:"options,omitempty"`
+	ChosenKey *string      `json:"chosen_key,omitempty"`
+}
+
+type optionJSON struct {
+	Key         string `json:"key"`
+	Title       string `json:"title"`
+	Description string `json:"description,omitempty"`
 }
 
 type quoteJSON struct {
@@ -166,7 +176,10 @@ func toMessage(m app.Message, names map[uuid.UUID]string) messageJSON {
 	out := messageJSON{
 		ID: m.ID, Seq: m.Seq, From: "agent", Body: m.Body, Status: m.Delivery, CreatedAt: m.CreatedAt.UTC(),
 		Attachments: make([]fileJSON, 0, len(m.Attachments)), Reactions: make([]reactionJSON, 0, len(m.Reactions)),
-		Edited: m.Edited, Deleted: m.Deleted,
+		Edited: m.Edited, Deleted: m.Deleted, ChosenKey: m.ChosenKey,
+	}
+	for _, o := range m.Options {
+		out.Options = append(out.Options, optionJSON{Key: o.Key, Title: o.Title, Description: o.Description})
 	}
 	for _, r := range m.Reactions {
 		from := "agent"

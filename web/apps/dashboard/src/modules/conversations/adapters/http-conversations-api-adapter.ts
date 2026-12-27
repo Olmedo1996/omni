@@ -21,7 +21,7 @@ import {
   uploadConversationFile,
 } from '@omni/api-client';
 import { customFetch } from '@omni/api-client/custom-fetch';
-import type { BulkAction as ApiBulkAction } from '@omni/api-client/schemas';
+import type { BulkAction as ApiBulkAction, OptionsToSend as ApiOptionsToSend } from '@omni/api-client/schemas';
 import { isWaitingReason } from '@/modules/assignments';
 import { ApiError, UnauthenticatedError } from '@/shared/http/api-error';
 import { BULK_REASONS, type BulkAction, type BulkItem, type BulkRequest, type BulkResult } from '../domain/bulk';
@@ -83,6 +83,7 @@ import {
   NotAssignableError,
   NotAssigneeError,
   NotFoundError,
+  OptionsError,
   RateLimitedError,
   ReplyToNotFoundError,
   ReplyWindowClosedError,
@@ -94,6 +95,7 @@ import {
   UnknownTeamError,
   VersionConflictError,
 } from '../domain/errors';
+import type { MessageOptions, OptionsToSend } from '../domain/options';
 import type { Reaction, ReactionActor, ReactionDelivery } from '../domain/reactions';
 import { ACTIVITY_KINDS, type Activity, type ActivityKind, ASSISTANT_REASONS } from '../domain/timeline';
 import type { ConversationsApiPort } from '../ports/conversations-api-port';
@@ -137,6 +139,8 @@ const CODES: Record<string, () => Error> = {
   private_reply_expired: () => new CommentError('private_reply_expired'),
   not_a_comment: () => new CommentError('not_a_comment'),
   comment_rejected: () => new CommentError('comment_rejected'),
+  options_with_files: () => new OptionsError('options_with_files'),
+  options_not_allowed: () => new OptionsError('options_not_allowed'),
   template_not_found: () => new TemplateNotFoundError(),
   template_variables: () => new TemplateVariablesError(),
   invalid_message: () => new InvalidMessageError(),
@@ -238,6 +242,7 @@ function toConversation(res: Res, c: unknown): Conversation {
             email: c.channel.email === true,
             reactions: c.channel.reactions === true,
             quote: c.channel.quote === true,
+            options: c.channel.options === true,
             edit: c.channel.edit === true,
             delete: c.channel.delete === true,
             editWindowHours: num(c.channel.edit_window_hours) ? c.channel.edit_window_hours : null,
@@ -397,6 +402,35 @@ function toMessage(res: Res, m: unknown): Message {
     deletedByContact: m.deleted_by_contact === true,
     comment: toComment(m.comment),
     commentReply: m.comment_reply === 'public' || m.comment_reply === 'private' ? m.comment_reply : null,
+    options: toOptions(m.options),
+    chosenOption:
+      isRec(m.chosen_option) && str(m.chosen_option.key) && str(m.chosen_option.title)
+        ? { key: m.chosen_option.key, title: m.chosen_option.title }
+        : null,
+  };
+}
+
+function toOptions(o: unknown): MessageOptions | null {
+  if (!isRec(o) || !Array.isArray(o.items)) return null;
+  const items = o.items.flatMap((i: unknown) =>
+    isRec(i) && str(i.key) && str(i.title)
+      ? [{ key: i.key, title: i.title, description: nullableStr(i.description) }]
+      : [],
+  );
+  if (items.length === 0) return null;
+  return {
+    items,
+    listButton: nullableStr(o.list_button),
+    chosenKey: nullableStr(o.chosen_key),
+    chosenAt: str(o.chosen_at) ? new Date(o.chosen_at) : null,
+  };
+}
+
+/** Options as the API takes them; empty descriptions are left out. */
+export function toApiOptions(o: OptionsToSend): ApiOptionsToSend {
+  return {
+    items: o.items.map((i) => ({ title: i.title, ...(i.description ? { description: i.description } : {}) })),
+    ...(o.listButton ? { list_button: o.listButton } : {}),
   };
 }
 
@@ -637,6 +671,7 @@ export class HttpConversationsApiAdapter implements ConversationsApiPort {
             ...(message.attachmentIds?.length ? { attachment_ids: message.attachmentIds } : {}),
             ...(message.mentionIds?.length ? { mention_ids: message.mentionIds } : {}),
             ...(message.replyToMessageId ? { reply_to_message_id: message.replyToMessageId } : {}),
+            ...(message.options ? { options: toApiOptions(message.options) } : {}),
             ...(message.format === 'markdown' ? { format: 'markdown' as const } : {}),
             ...(message.email
               ? {

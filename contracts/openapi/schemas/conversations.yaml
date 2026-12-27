@@ -196,6 +196,12 @@ ChannelFeatures:
       type: integer
       description: Spec 0055. How many hours after sending a message can still be edited or deleted; absent when unlimited.
       x-omitempty: true
+    options:
+      type: boolean
+      description: >-
+        Spec 0062. The contact sees the options of a message as buttons. Absent on other channels, where they go as a
+        numbered list in the text.
+      x-omitempty: true
 ReplyWindow:
   type: object
   description: >-
@@ -398,6 +404,83 @@ SendMessageRequest:
       description: >-
         Spec 0055. The message of this conversation the new one answers. A message to the contact cannot quote an
         internal note; a message of another conversation, or a note quoted by a message, is a 422 reply_to_not_found.
+    options:
+      $ref: '#/OptionsToSend'
+OptionsToSend:
+  type: object
+  additionalProperties: false
+  required: [items]
+  description: >-
+    Spec 0062. Makes a message with options: only with kind message and a body of 1 to 1024 characters, without
+    attachment_ids, reply_to_message_id, template or email (422 options_not_allowed or options_with_files). Each
+    channel shows them its way (WhatsApp buttons up to 3 without descriptions, a list otherwise; quick replies;
+    a keyboard; the widget's buttons); a channel without buttons gets the text with the numbered options.
+  properties:
+    items:
+      type: array
+      minItems: 1
+      maxItems: 10
+      items:
+        $ref: '#/OptionToSend'
+    list_button:
+      type: string
+      maxLength: 20
+      description: The button that opens a WhatsApp list; "Ver opciones" when left out.
+OptionToSend:
+  type: object
+  additionalProperties: false
+  required: [title]
+  properties:
+    title:
+      type: string
+      minLength: 1
+      maxLength: 20
+      description: Unique in the message regardless of case and accents.
+    description:
+      type: string
+      maxLength: 72
+MessageOptions:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/MessageOption'
+    list_button:
+      type: string
+      x-omitempty: true
+    chosen_key:
+      type: string
+      nullable: true
+      x-omitempty: true
+      description: The option the contact chose last; absent while it chose none.
+    chosen_at:
+      type: string
+      format: date-time
+      nullable: true
+      x-omitempty: true
+MessageOption:
+  type: object
+  required: [key, title]
+  properties:
+    key:
+      type: string
+      description: Its position, "1" to "10".
+    title:
+      type: string
+    description:
+      type: string
+      x-omitempty: true
+ChosenOption:
+  type: object
+  required: [key, title]
+  properties:
+    key:
+      type: string
+    title:
+      type: string
+      description: The title as it was sent.
 TemplateToSend:
   type: object
   required: [name, language]
@@ -557,6 +640,18 @@ Message:
       nullable: true
       x-omitempty: true
       description: Spec 0061. On omni's answer to a comment (reply_to is the comment), how it went out.
+    options:
+      allOf:
+        - $ref: '#/MessageOptions'
+      nullable: true
+      x-omitempty: true
+      description: Spec 0062. The choices of a message with options, and the one the contact chose last.
+    chosen_option:
+      allOf:
+        - $ref: '#/ChosenOption'
+      nullable: true
+      x-omitempty: true
+      description: Spec 0062. On a message of the contact, the option it chose (reply_to is the message with the options).
     created_at:
       type: string
       format: date-time

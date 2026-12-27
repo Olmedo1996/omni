@@ -13,12 +13,19 @@ export const MAX_ACTIONS = 10;
 export const MAX_ACTION_TAGS = 10;
 export const SHORTCUT_PATTERN = /^[a-z0-9_-]{1,32}$/;
 
+/** The choices a reply offers the contact (spec 0062); the composer sends them with the text. */
+export interface ReplyOptions {
+  items: Array<{ title: string; description: string }>;
+  listButton?: string;
+}
+
 export interface CannedReply {
   id: string;
   scope: Scope;
   shortcut: string;
   title: string;
   body: string;
+  options: ReplyOptions | null;
   version: number;
   updatedAt: Date;
 }
@@ -28,6 +35,8 @@ export interface ReplyFields {
   shortcut: string;
   title: string;
   body: string;
+  /** Null for a reply of text alone. */
+  options: ReplyOptions | null;
 }
 
 export type ActionType =

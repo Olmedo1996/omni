@@ -53,6 +53,14 @@ type Sent struct {
 	Tag           string
 	// Metadata omni sent with the message (spec 0051 §5.4).
 	Metadata string
+	// QuickReplies of a message with options (spec 0062), as sent.
+	QuickReplies []QuickReply
+}
+
+// QuickReply is a quick reply of a message the account sent.
+type QuickReply struct {
+	Title   string `json:"title"`
+	Payload string `json:"payload"`
 }
 
 // Reaction is a reaction the account sent on Instagram: Love false removes it.
@@ -366,8 +374,9 @@ func (m *Meta) send(w http.ResponseWriter, r *http.Request, acc Account) {
 				Reaction  string `json:"reaction"`
 			} `json:"payload"`
 			Message struct {
-				Text     string `json:"text"`
-				Metadata string `json:"metadata"`
+				Text         string       `json:"text"`
+				Metadata     string       `json:"metadata"`
+				QuickReplies []QuickReply `json:"quick_replies"`
 			} `json:"message"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&in); err != nil || (in.Recipient.ID == "" && in.Recipient.CommentID == "") {
@@ -386,6 +395,7 @@ func (m *Meta) send(w http.ResponseWriter, r *http.Request, acc Account) {
 			return
 		}
 		s.To, s.Text, s.MessagingType, s.Tag, s.Metadata = in.Recipient.ID, in.Message.Text, in.MessagingType, in.Tag, in.Message.Metadata
+		s.QuickReplies = in.Message.QuickReplies
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -413,6 +423,8 @@ type Message struct {
 	FileURL  string
 	FileType string
 	At       time.Time
+	// QuickReply is the payload of the quick reply the person tapped (spec 0062).
+	QuickReply string
 }
 
 // Inbound returns the webhook body Meta sends for messages to the account.
@@ -433,6 +445,9 @@ func Inbound(acc Account, msgs ...Message) []byte {
 		}
 		if msg.FileURL != "" {
 			body["attachments"] = []map[string]any{{"type": msg.FileType, "payload": map[string]any{"url": msg.FileURL}}}
+		}
+		if msg.QuickReply != "" {
+			body["quick_reply"] = map[string]any{"payload": msg.QuickReply}
 		}
 		items = append(items, map[string]any{
 			"sender": map[string]any{"id": msg.From}, "recipient": map[string]any{"id": acc.ID},
