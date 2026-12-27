@@ -106,6 +106,7 @@ func toContact(c sqlcgen.Contact) domain.Contact {
 		DeletedAt: c.DeletedAt, DeletedBy: c.DeletedBy, ErasedAt: c.ErasedAt,
 		MergedIntoID: c.MergedIntoID, MergedAt: c.MergedAt,
 		CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt, CustomAttributes: attrs(c.CustomAttributes),
+		MarketingConsent: c.MarketingConsent, MarketingConsentAt: c.MarketingConsentAt,
 	}
 }
 
@@ -557,5 +558,37 @@ func (Repo) PurgeAttribute(ctx context.Context, key string, limit int) (int64, e
 		return q.PurgeContactAttribute(ctx, sqlcgen.PurgeContactAttributeParams{
 			Key: key, TenantID: tenant, Path: customattrs.Path(key), Lim: int32(limit), //nolint:gosec // bounded by the caller
 		})
+	})
+}
+
+// SetConsent implements app.Repository (spec 0059).
+func (Repo) SetConsent(ctx context.Context, id uuid.UUID, status string, now time.Time) (domain.Contact, bool, error) {
+	c, err := run(ctx, "set contact consent", func(ctx context.Context, q *sqlcgen.Queries, tenant uuid.UUID) (domain.Contact, error) {
+		r, err := q.SetContactConsent(ctx, sqlcgen.SetContactConsentParams{Status: status, Now: now, TenantID: tenant, ID: id})
+		return toContact(r), err
+	})
+	return maybe(c, err)
+}
+
+// InsertConsentEvent implements app.Repository.
+func (Repo) InsertConsentEvent(ctx context.Context, e app.NewConsentEvent) error {
+	_, err := run(ctx, "insert consent event", func(ctx context.Context, q *sqlcgen.Queries, tenant uuid.UUID) (struct{}, error) {
+		return struct{}{}, q.InsertConsentEvent(ctx, sqlcgen.InsertConsentEventParams{
+			ID: e.ID, TenantID: tenant, ContactID: e.ContactID, Status: e.Status, Source: e.Source,
+			ActorID: e.ActorID, Note: e.Note, Now: e.Now,
+		})
+	})
+	return err
+}
+
+// ListConsentEvents implements app.Repository.
+func (Repo) ListConsentEvents(ctx context.Context, contact uuid.UUID) ([]app.ConsentEvent, error) {
+	return run(ctx, "list consent events", func(ctx context.Context, q *sqlcgen.Queries, tenant uuid.UUID) ([]app.ConsentEvent, error) {
+		rows, err := q.ListConsentEvents(ctx, sqlcgen.ListConsentEventsParams{TenantID: tenant, ContactID: contact})
+		out := make([]app.ConsentEvent, len(rows))
+		for i, r := range rows {
+			out[i] = app.ConsentEvent{ID: r.ID, Status: r.Status, Source: r.Source, ActorID: r.ActorID, Note: r.Note, CreatedAt: r.CreatedAt}
+		}
+		return out, err
 	})
 }

@@ -21,6 +21,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/attributes"
 	"github.com/Olmedo1996/omni/internal/modules/audit"
 	"github.com/Olmedo1996/omni/internal/modules/automations"
+	"github.com/Olmedo1996/omni/internal/modules/campaigns"
 	"github.com/Olmedo1996/omni/internal/modules/channels"
 	"github.com/Olmedo1996/omni/internal/modules/channels/email"
 	"github.com/Olmedo1996/omni/internal/modules/channels/email/oauth"
@@ -139,7 +140,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 	}
 	dl := deliverers(cfg, integ, att)
 	conv := conversations.New(conversations.Deps{
-		Pool: pool, Logger: logger, Inboxes: conversationInboxes{inboxes: inb, integrations: integ, identity: ident}, Contacts: conversationContacts{contacts: con},
+		Pool: pool, Logger: logger, Inboxes: conversationInboxes{inboxes: inb, integrations: integ, identity: ident}, Contacts: conversationContacts{contacts: con, integrations: integ},
 		Teams: tms, Jobs: conversationJobs(infra.Jobs), Deliverer: dl, Reactor: dl, Changer: dl, Publisher: conversationPublisher{},
 		Channels: conversationChannels{integrations: integ},
 	})
@@ -177,6 +178,9 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 	csm := csat.New(csat.Deps{Pool: pool, Logger: logger, Conversations: conv, Jobs: csatJobs(infra.Jobs),
 		PublicURL: cfg.Auth.PublicOrigin()})
 	conv.UseAutomator(csm.Automator(aut.Automator()))
+	// Campaigns (spec 0059): opt-out and opt-in words heard in the messages stored here.
+	cmp := campaigns.New(campaigns.Deps{Pool: pool, Logger: logger, Contacts: con, Conversations: conv, Jobs: campaignJobs(infra.Jobs)})
+	conv.UseConsent(cmp.Consent())
 	// Outgoing webhooks (spec 0043): conversations, contacts and ratings publish their events
 	// in the transaction of each change.
 	whk := newWebhooks(cfg, pool, logger, infra.Jobs, ten, inb)
@@ -261,7 +265,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 			kb.Public(knowledge.PublicOptions{
 				Limiter: limiter, TrustedProxies: cfg.TrustedProxies, PublicURL: cfg.Auth.PublicOrigin(), WidgetOrigin: cfg.Widget.Origin(),
 			})},
-	}, ident.Mount, ten.Mount, keys.Mount, adt.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, tms.Mount, rep.Mount, attr.Mount, vws.Mount, aim.Mount, kb.Mount, aut.Mount, srch.Mount, rpt.Mount, slas.Mount, csm.Mount, whk.Mount, asg.Mount, wc.Panel(cfg.Widget.Origin()), sign.Mount, rt.Mount, ntf.Mount,
+	}, ident.Mount, ten.Mount, keys.Mount, adt.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, tms.Mount, rep.Mount, attr.Mount, vws.Mount, aim.Mount, kb.Mount, aut.Mount, srch.Mount, rpt.Mount, slas.Mount, csm.Mount, cmp.Mount, whk.Mount, asg.Mount, wc.Panel(cfg.Widget.Origin()), sign.Mount, rt.Mount, ntf.Mount,
 		att.Routes(attachmentAccess{conversations: conv}, limiter, cfg.Storage.MapTilesURL)), nil
 }
 
@@ -454,7 +458,7 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	}
 	dl := deliverers(cfg, integ, att)
 	conv := conversations.New(conversations.Deps{
-		Pool: pool, Logger: logger, Inboxes: conversationInboxes{inboxes: inb, integrations: integ, identity: ident}, Contacts: conversationContacts{contacts: con},
+		Pool: pool, Logger: logger, Inboxes: conversationInboxes{inboxes: inb, integrations: integ, identity: ident}, Contacts: conversationContacts{contacts: con, integrations: integ},
 		// Channels: the receipts processed here need each provider's download limit (spec 0029).
 		// Jobs: automation rules (spec 0031) send messages from here, queued for delivery.
 		Teams: tms, Jobs: conversationJobs(inserter), Deliverer: dl, Reactor: dl, Changer: dl, Publisher: conversationPublisher{}, Channels: conversationChannels{integrations: integ},
@@ -529,6 +533,11 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 		PublicURL: cfg.Auth.PublicOrigin()})
 	conv.UseAutomator(csw.Automator(aut.Automator()))
 	csw.AddWorkers(ws)
+	// Campaigns (spec 0059): the tick, the advance of each campaign, its sends and the replies
+	// to opt-out words; words heard in the messages stored here change consent too.
+	cmw := campaigns.New(campaigns.Deps{Pool: pool, Logger: logger, Contacts: con, Conversations: conv, Jobs: campaignJobs(inserter)})
+	conv.UseConsent(cmw.Consent())
+	cmw.AddWorkers(ws)
 	// Outgoing webhooks (spec 0043): changes processed here publish events too, and the jobs
 	// send the deliveries, retry them and purge the old ones.
 	whw := newWebhooks(cfg, pool, logger, inserter, ten, inb)
@@ -568,7 +577,7 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	periodic := slices.Concat(identity.PeriodicJobs(), channels.PeriodicJobs(), sso.PeriodicJobs(), replies.PeriodicJobs(), contacts.PeriodicJobs(),
 		conversations.PeriodicJobs(), assignments.PeriodicJobs(), webchat.PeriodicJobs(), attachments.PeriodicJobs(),
 		notifications.PeriodicJobs(), automations.PeriodicJobs(), analytics.PeriodicJobs(), sla.PeriodicJobs(), ai.PeriodicJobs(),
-		knowledge.PeriodicJobs(), csat.PeriodicJobs(), audit.PeriodicJobs(), outhooks.PeriodicJobs(), inboxes.PeriodicJobs(), ops.PeriodicJobs())
+		knowledge.PeriodicJobs(), csat.PeriodicJobs(), campaigns.PeriodicJobs(), audit.PeriodicJobs(), outhooks.PeriodicJobs(), inboxes.PeriodicJobs(), ops.PeriodicJobs())
 	if cfg.HealthChecksEnabled {
 		periodic = slices.Concat(periodic, integrations.PeriodicJobs())
 	}
@@ -694,6 +703,14 @@ func wireWebhooks(w *outhooks.Module, conv *conversations.Module, con *contacts.
 
 // csatJobs is jobsInserter for the satisfaction surveys module (spec 0042).
 func csatJobs(c *jobs.Client) csat.Inserter {
+	if c == nil {
+		return nil
+	}
+	return c
+}
+
+// campaignJobs is jobsInserter for the campaigns module (spec 0059).
+func campaignJobs(c *jobs.Client) campaigns.Inserter {
 	if c == nil {
 		return nil
 	}

@@ -113,6 +113,12 @@ func (r notifyingMessages) Insert(ctx context.Context, m domain.Message) (domain
 				return out, err
 			}
 		}
+		// Spec 0059: an opt-out or opt-in word changes the contact's marketing consent.
+		if l := r.s.d.Consent; l != nil && out.SenderID != nil {
+			if err := l.Heard(ctx, out.ConversationID, *out.SenderID, out.ID, out.Body); err != nil {
+				return out, err
+			}
+		}
 		// Spec 0048: the assistant answers what the contact writes while it attends.
 		if a := r.s.d.Assistant; a != nil {
 			c, err := r.s.d.Repo.Get(ctx, out.ConversationID)

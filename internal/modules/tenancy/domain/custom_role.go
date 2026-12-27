@@ -54,6 +54,7 @@ var grantable = []Permission{
 	PermRepliesManage,
 	PermReportsRead,
 	PermKnowledgeManage,
+	PermCampaignsRead, PermCampaignsManage,
 }
 
 // Grantable returns the permissions a custom role may add, in display order.

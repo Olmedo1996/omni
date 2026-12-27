@@ -180,6 +180,13 @@ type Repository interface {
 
 	// The state changes return false when the row was not in the state they need.
 	Block(ctx context.Context, id, by uuid.UUID, reason *string, now time.Time) (domain.Contact, bool, error)
+	// SetConsent changes the marketing consent (spec 0059); false when it already had status.
+	SetConsent(ctx context.Context, id uuid.UUID, status string, now time.Time) (domain.Contact, bool, error)
+	InsertConsentEvent(ctx context.Context, e NewConsentEvent) error
+	ListConsentEvents(ctx context.Context, contact uuid.UUID) ([]ConsentEvent, error)
+	// Audience and CountAudience read the contacts of a filter for a campaign (spec 0059).
+	Audience(ctx context.Context, adv *AdvancedFilter, after uuid.UUID, limit int) ([]AudienceContact, error)
+	CountAudience(ctx context.Context, adv *AdvancedFilter) (AudienceCounts, error)
 	Unblock(ctx context.Context, id uuid.UUID, now time.Time) (domain.Contact, bool, error)
 	SoftDelete(ctx context.Context, id, by uuid.UUID, now time.Time) (domain.Contact, bool, error)
 	Restore(ctx context.Context, id uuid.UUID, now time.Time) (domain.Contact, bool, error)

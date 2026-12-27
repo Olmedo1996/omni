@@ -42,6 +42,14 @@ describe('menu (spec 0057 §4)', () => {
     expect(rail).toContain('myMetrics');
   });
 
+  it('shows campaigns to who may read them and their words to who manages them (spec 0059)', () => {
+    const base = { isAdmin: false, canReadReports: false };
+    expect(railEntries(base).map((e) => e.key)).not.toContain('campaigns');
+    expect(railEntries({ ...base, canReadCampaigns: true }).map((e) => e.key)).toContain('campaigns');
+    expect(sectionOf('/campaigns/x')).toBe('campaigns');
+    expect(keys(settingsGroups({ ...base, canManageCampaigns: true })).channels).toEqual(['inboxes', 'consent']);
+  });
+
   it('without a company leaves home and the profile', () => {
     expect(railEntries(null).map((e) => e.to)).toEqual(['/welcome', '/settings/profile']);
     expect(keys(settingsGroups(null))).toEqual({ account: ['profile'] });

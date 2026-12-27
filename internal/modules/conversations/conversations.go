@@ -801,3 +801,33 @@ func (m *Module) AssistantReply(ctx context.Context, id uuid.UUID, fromSeq, seq 
 func (m *Module) AssistantHandoff(ctx context.Context, id uuid.UUID, reason, message, clientID string) error {
 	return m.svc.AssistantHandoff(ctx, id, reason, message, clientID)
 }
+
+// CampaignSend is one message of a campaign (spec 0059).
+type CampaignSend = app.CampaignSend
+
+// CampaignSent is where a campaign's message went.
+type CampaignSent = app.CampaignSent
+
+// CampaignSenderPrefix starts the label of a campaign's messages.
+const CampaignSenderPrefix = app.CampaignSenderPrefix
+
+// SendCampaign opens or reuses the contact's conversation in the inbox and sends the template
+// of a campaign, in transactions of its own; problem names a failure a retry would not mend.
+func (m *Module) SendCampaign(ctx context.Context, in CampaignSend) (CampaignSent, string, error) {
+	return m.svc.SendCampaign(ctx, in)
+}
+
+// ConsentListener hears the contact's opt-out and opt-in words (spec 0059).
+type ConsentListener = app.ConsentListener
+
+// ConsentSender labels the reply to an opt-out or opt-in word.
+const ConsentSender = app.ConsentSender
+
+// UseConsent connects the listener of opt-out and opt-in words. Bootstrap calls it once both
+// modules exist.
+func (m *Module) UseConsent(l ConsentListener) { m.svc.UseConsent(l) }
+
+// SendConsentReply answers an opt-out or opt-in word, in its own transaction.
+func (m *Module) SendConsentReply(ctx context.Context, conversation uuid.UUID, text, clientID string) (bool, string, error) {
+	return m.svc.SendConsentReply(ctx, conversation, text, clientID)
+}

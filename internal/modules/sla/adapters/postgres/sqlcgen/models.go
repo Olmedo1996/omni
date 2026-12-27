@@ -314,6 +314,45 @@ type BulkOperationItem struct {
 	CreatedAt      time.Time
 }
 
+type Campaign struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	Name           string
+	InboxID        uuid.UUID
+	TemplateName   string
+	TemplateLang   string
+	Variables      []byte
+	AudienceFilter []byte
+	AudienceViewID *uuid.UUID
+	ConsentMode    string
+	RatePerMinute  int32
+	Status         string
+	ScheduledAt    *time.Time
+	StartedAt      *time.Time
+	FinishedAt     *time.Time
+	NextBatchAt    *time.Time
+	PauseReason    *string
+	FailuresInRow  int32
+	CreatedBy      *uuid.UUID
+	Version        int32
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+type CampaignRecipient struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	CampaignID     uuid.UUID
+	ContactID      uuid.UUID
+	Status         string
+	Reason         *string
+	ConversationID *uuid.UUID
+	MessageID      *uuid.UUID
+	SentAt         *time.Time
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
 type CannedReply struct {
 	ID          uuid.UUID
 	TenantID    uuid.UUID
@@ -373,24 +412,37 @@ type ConnectionHealth struct {
 }
 
 type Contact struct {
-	ID               uuid.UUID
-	TenantID         uuid.UUID
-	Name             *string
-	Email            *string
-	Phone            *string
-	Version          int32
-	BlockedAt        *time.Time
-	BlockedBy        *uuid.UUID
-	BlockReason      *string
-	DeletedAt        *time.Time
-	DeletedBy        *uuid.UUID
-	ErasedAt         *time.Time
-	CreatedBy        *uuid.UUID
-	CreatedAt        time.Time
-	UpdatedAt        time.Time
-	MergedIntoID     *uuid.UUID
-	MergedAt         *time.Time
-	CustomAttributes []byte
+	ID                 uuid.UUID
+	TenantID           uuid.UUID
+	Name               *string
+	Email              *string
+	Phone              *string
+	Version            int32
+	BlockedAt          *time.Time
+	BlockedBy          *uuid.UUID
+	BlockReason        *string
+	DeletedAt          *time.Time
+	DeletedBy          *uuid.UUID
+	ErasedAt           *time.Time
+	CreatedBy          *uuid.UUID
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
+	MergedIntoID       *uuid.UUID
+	MergedAt           *time.Time
+	CustomAttributes   []byte
+	MarketingConsent   string
+	MarketingConsentAt *time.Time
+}
+
+type ContactConsentEvent struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	ContactID uuid.UUID
+	Status    string
+	Source    string
+	ActorID   *uuid.UUID
+	Note      *string
+	CreatedAt time.Time
 }
 
 type ContactEvent struct {
@@ -1195,6 +1247,16 @@ type TenantAuthSetting struct {
 	Version              int32
 	UpdatedAt            time.Time
 	MfaRequired          bool
+}
+
+type TenantMarketingSetting struct {
+	TenantID    uuid.UUID
+	OptOutWords []string
+	OptOutReply string
+	OptInWords  []string
+	OptInReply  string
+	Version     int32
+	UpdatedAt   time.Time
 }
 
 type TrustedDevice struct {

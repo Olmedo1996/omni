@@ -166,7 +166,12 @@ func (c conversationInboxes) Channel(ctx context.Context, inbox uuid.UUID) (uuid
 }
 
 // conversationContacts answers whether an agent may write to a contact.
-type conversationContacts struct{ contacts *contacts.Module }
+type conversationContacts struct {
+	contacts *contacts.Module
+	// integrations tells the provider of a connection, for a WhatsApp contact known only by
+	// its phone (spec 0059); nil knows none.
+	integrations *integrations.Module
+}
 
 var _ conversations.Contacts = conversationContacts{}
 
@@ -187,11 +192,37 @@ func (c conversationContacts) ReplyTarget(ctx context.Context, contact, connecti
 	id, err := c.contacts.ReplyIdentity(ctx, contact, connection)
 	switch {
 	case errors.Is(err, contacts.ErrNotFound):
+		// Spec 0059: a contact imported with a phone who never wrote on WhatsApp is reached
+		// at that phone; the reply window is closed, so only a template goes.
+		if to, ok := c.phoneTarget(ctx, contact, connection); ok {
+			return to, nil, nil
+		}
 		return "", nil, conversations.ErrNotFound
 	case err != nil:
 		return "", nil, err
 	}
 	return id.ExternalID, id.LastInboundAt, nil
+}
+
+// phoneTarget is the WhatsApp id of a contact's phone (its digits, no "+") when the
+// connection is a WhatsApp one.
+func (c conversationContacts) phoneTarget(ctx context.Context, contact, connection uuid.UUID) (string, bool) {
+	if c.integrations == nil {
+		return "", false
+	}
+	conn, err := c.integrations.Get(ctx, connection)
+	if err != nil || conn.Provider != "whatsapp" {
+		return "", false
+	}
+	ct, err := c.contacts.Get(ctx, contact)
+	if err != nil || ct.Phone == nil {
+		return "", false
+	}
+	digits := strings.TrimPrefix(*ct.Phone, "+")
+	if digits == "" || strings.Trim(digits, "0123456789") != "" {
+		return "", false
+	}
+	return digits, true
 }
 
 // conversationSink turns an accepted inbound event into its effect (spec 0012): a message

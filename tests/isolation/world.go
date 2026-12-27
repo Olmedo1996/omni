@@ -133,11 +133,14 @@ type Company struct {
 	// AssistantConversationID is a pending conversation the AI assistant attends, with one
 	// unanswered message of ContactID (spec 0048).
 	AssistantConversationID uuid.UUID
+	// CampaignInboxID is a WhatsApp inbox that sends campaigns, CampaignID a completed
+	// campaign with one recipient (CampaignRecipientID) and CampaignDraftID a draft (spec 0059).
+	CampaignInboxID, CampaignID, CampaignRecipientID, CampaignDraftID uuid.UUID
 }
 
 // IDs are the ids that belong to the company only.
 func (c Company) IDs() []uuid.UUID {
-	return []uuid.UUID{c.ID, c.AdminID, c.SecondAdmin, c.AgentID, c.InvitationID, c.ConnectionID, c.InboxID, c.OffConnectionID, c.OffInboxID, c.OAuthInboxID, c.ContactID, c.NoteID, c.BlockedContactID, c.DeletedContactID, c.ReceiptID, c.FailedReceiptID, c.MessageID, c.ReactedNoteID, c.ConversationID, c.ResolvedConversationID, c.TeamID, c.CustomRoleID, c.SpareRoleID, c.ReplyID, c.MacroID, c.SSOProviderID, c.SSODraftProviderID, c.SSODomainID, c.SSOPendingDomainID, c.WebchatConnectionID, c.WebchatInboxID, c.VisitorID, c.AttachmentID, c.NotificationID, c.ReminderID, c.AutomationID, c.SLAPolicyID, c.ConversationSLAID, c.KnowledgeSourceID, c.KnowledgePageID, c.KnowledgePDFID, c.KnowledgeCategoryID, c.APIKeyID, c.WebhookID, c.WebhookDeliveryID, c.WebhookPendingID, c.AssistantConversationID, c.AIAudioModelID, c.AudioID, c.ReadingID, c.AIVisionModelID}
+	return []uuid.UUID{c.ID, c.AdminID, c.SecondAdmin, c.AgentID, c.InvitationID, c.ConnectionID, c.InboxID, c.OffConnectionID, c.OffInboxID, c.OAuthInboxID, c.ContactID, c.NoteID, c.BlockedContactID, c.DeletedContactID, c.ReceiptID, c.FailedReceiptID, c.MessageID, c.ReactedNoteID, c.ConversationID, c.ResolvedConversationID, c.TeamID, c.CustomRoleID, c.SpareRoleID, c.ReplyID, c.MacroID, c.SSOProviderID, c.SSODraftProviderID, c.SSODomainID, c.SSOPendingDomainID, c.WebchatConnectionID, c.WebchatInboxID, c.VisitorID, c.AttachmentID, c.NotificationID, c.ReminderID, c.AutomationID, c.SLAPolicyID, c.ConversationSLAID, c.KnowledgeSourceID, c.KnowledgePageID, c.KnowledgePDFID, c.KnowledgeCategoryID, c.APIKeyID, c.WebhookID, c.WebhookDeliveryID, c.WebhookPendingID, c.AssistantConversationID, c.CampaignInboxID, c.CampaignID, c.CampaignRecipientID, c.CampaignDraftID, c.AIAudioModelID, c.AudioID, c.ReadingID, c.AIVisionModelID}
 }
 
 // World is the environment of the attacks: A attacks, B is attacked. B is seeded once and

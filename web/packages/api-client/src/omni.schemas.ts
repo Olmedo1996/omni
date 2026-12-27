@@ -755,6 +755,8 @@ export const GrantablePermission = {
   repliesmanage: 'replies.manage',
   reportsread: 'reports.read',
   knowledgemanage: 'knowledge.manage',
+  campaignsread: 'campaigns.read',
+  campaignsmanage: 'campaigns.manage',
 } as const;
 
 export interface CustomRole {
@@ -1306,6 +1308,18 @@ export interface ContactIdentity {
 }
 
 /**
+ * Spec 0059. Whether the contact accepts campaigns; revoked never receives one.
+ */
+export type ContactMarketingConsent = typeof ContactMarketingConsent[keyof typeof ContactMarketingConsent];
+
+
+export const ContactMarketingConsent = {
+  unknown: 'unknown',
+  granted: 'granted',
+  revoked: 'revoked',
+} as const;
+
+/**
  * The custom attribute values: the key of each attribute with a value, and the value as its JSON type (number, boolean or string; a list stores the option id).
  */
 export interface AttributeValues { [key: string]: unknown }
@@ -1339,6 +1353,10 @@ export interface Contact {
   merged_into_id?: string | null;
   /** @nullable */
   merged_at?: string | null;
+  /** Spec 0059. Whether the contact accepts campaigns; revoked never receives one. */
+  marketing_consent: ContactMarketingConsent;
+  /** @nullable */
+  marketing_consent_at?: string | null;
   /** Also sent as the ETag; send it back in If-Match to change the contact. */
   version: number;
   identities: ContactIdentity[];
@@ -4740,6 +4758,59 @@ export interface MessageTemplatePage {
   next_cursor?: string | null;
 }
 
+export type SetConsentRequestStatus = typeof SetConsentRequestStatus[keyof typeof SetConsentRequestStatus];
+
+
+export const SetConsentRequestStatus = {
+  granted: 'granted',
+  revoked: 'revoked',
+} as const;
+
+export interface SetConsentRequest {
+  status: SetConsentRequestStatus;
+  /**
+     * Why, as the person writes it (how the contact said so).
+     * @maxLength 280
+     */
+  note?: string;
+}
+
+export type ConsentEventStatus = typeof ConsentEventStatus[keyof typeof ConsentEventStatus];
+
+
+export const ConsentEventStatus = {
+  granted: 'granted',
+  revoked: 'revoked',
+} as const;
+
+/**
+ * A person, a keyword the contact wrote, the unsubscribe link of an email, or the API.
+ */
+export type ConsentEventSource = typeof ConsentEventSource[keyof typeof ConsentEventSource];
+
+
+export const ConsentEventSource = {
+  agent: 'agent',
+  keyword: 'keyword',
+  email_link: 'email_link',
+  api: 'api',
+} as const;
+
+export interface ConsentEvent {
+  id: string;
+  status: ConsentEventStatus;
+  /** A person, a keyword the contact wrote, the unsubscribe link of an email, or the API. */
+  source: ConsentEventSource;
+  actor?: UserRef | null;
+  /** @nullable */
+  note?: string | null;
+  created_at: string;
+}
+
+export interface ConsentEventList {
+  items: ConsentEvent[];
+}
+
 export interface MergeSide {
   contact: Contact;
   conversations: number;
@@ -5557,6 +5628,228 @@ export interface WebhookDeliveryList {
   next_cursor: string | null;
 }
 
+/**
+ * The value of one variable of the template, a fixed text or a field of the contact (name, first_name, email, phone or attr.<key>). One of the two.
+ */
+export interface CampaignVariable {
+  /** @maxLength 1024 */
+  text?: string;
+  /** @maxLength 70 */
+  field?: string;
+}
+
+/**
+ * granted sends only to those who accepted; not_revoked to every one who did not unsubscribe.
+ */
+export type ConsentMode = typeof ConsentMode[keyof typeof ConsentMode];
+
+
+export const ConsentMode = {
+  granted: 'granted',
+  not_revoked: 'not_revoked',
+} as const;
+
+export type CampaignStatus = typeof CampaignStatus[keyof typeof CampaignStatus];
+
+
+export const CampaignStatus = {
+  draft: 'draft',
+  scheduled: 'scheduled',
+  running: 'running',
+  paused: 'paused',
+  completed: 'completed',
+  cancelled: 'cancelled',
+} as const;
+
+export type CampaignVariables = {[key: string]: CampaignVariable};
+
+export interface Campaign {
+  id: string;
+  name: string;
+  inbox_id: string;
+  template_name: string;
+  template_language: string;
+  variables: CampaignVariables;
+  audience_filter: string;
+  consent_mode: ConsentMode;
+  rate_per_minute: number;
+  status: CampaignStatus;
+  /** @nullable */
+  scheduled_at?: string | null;
+  /** @nullable */
+  started_at?: string | null;
+  /** @nullable */
+  finished_at?: string | null;
+  /**
+     * Why it paused by itself (too_many_failures, inbox_gone); null when a person paused it.
+     * @nullable
+     */
+  pause_reason?: string | null;
+  failures_in_row: number;
+  /** @nullable */
+  created_by?: string | null;
+  version: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CampaignList {
+  items: Campaign[];
+  /** @nullable */
+  next_cursor?: string | null;
+}
+
+export type CampaignDraftVariables = {[key: string]: CampaignVariable};
+
+/**
+ * What a person writes of a campaign (spec 0059 §5.1). The audience is a filter of contacts (spec 0038), copied from a saved view or built by hand.
+ */
+export interface CampaignDraft {
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  name: string;
+  inbox_id: string;
+  /** @maxLength 512 */
+  template_name: string;
+  /** @maxLength 10 */
+  template_language: string;
+  variables?: CampaignDraftVariables;
+  /**
+     * The filter of contacts as JSON text, like the filter parameter of GET /contacts. Empty is every contact.
+     * @maxLength 8000
+     */
+  audience_filter?: string;
+  consent_mode?: ConsentMode;
+  /**
+     * @minimum 1
+     * @maximum 600
+     */
+  rate_per_minute?: number;
+}
+
+export interface AudiencePreviewRequest {
+  /** @maxLength 8000 */
+  audience_filter?: string;
+  consent_mode?: ConsentMode;
+}
+
+/**
+ * How the contacts of the filter stand (spec 0059 §5.2). receivers is how many would receive it in the consent mode asked.
+ */
+export interface AudiencePreview {
+  total: number;
+  blocked: number;
+  no_phone: number;
+  granted: number;
+  unknown: number;
+  revoked: number;
+  receivers: number;
+}
+
+export type CampaignUpdate = CampaignDraft & {
+  version: number;
+};
+
+export type CampaignStatusChangeAction = typeof CampaignStatusChangeAction[keyof typeof CampaignStatusChangeAction];
+
+
+export const CampaignStatusChangeAction = {
+  schedule: 'schedule',
+  pause: 'pause',
+  resume: 'resume',
+  cancel: 'cancel',
+} as const;
+
+/**
+ * schedule (a draft, at scheduled_at or now), pause, resume or cancel, at the version read.
+ */
+export interface CampaignStatusChange {
+  action: CampaignStatusChangeAction;
+  version: number;
+  /** @nullable */
+  scheduled_at?: string | null;
+}
+
+/**
+ * Recipients left out or failed, by reason.
+ */
+export type CampaignReportReasons = {[key: string]: number};
+
+/**
+ * The numbers of a campaign (spec 0059 §5.7). replied counts a message of the customer within 7 days after the send.
+ */
+export interface CampaignReport {
+  campaign: Campaign;
+  total: number;
+  pending: number;
+  sending: number;
+  sent: number;
+  failed: number;
+  skipped: number;
+  delivered: number;
+  read: number;
+  replied: number;
+  /** Recipients left out or failed, by reason. */
+  reasons: CampaignReportReasons;
+}
+
+export type CampaignRecipientStatus = typeof CampaignRecipientStatus[keyof typeof CampaignRecipientStatus];
+
+
+export const CampaignRecipientStatus = {
+  pending: 'pending',
+  sending: 'sending',
+  sent: 'sent',
+  failed: 'failed',
+  skipped: 'skipped',
+} as const;
+
+export interface CampaignRecipient {
+  id: string;
+  contact_id: string;
+  contact_name: string;
+  status: CampaignRecipientStatus;
+  /** @nullable */
+  reason?: string | null;
+  /** @nullable */
+  conversation_id?: string | null;
+  /** @nullable */
+  sent_at?: string | null;
+  /** The state of the message once sent (sent, delivered, read, failed); empty before. */
+  delivery: string;
+  replied: boolean;
+}
+
+export interface CampaignRecipientList {
+  items: CampaignRecipient[];
+  /** @nullable */
+  next_cursor?: string | null;
+}
+
+/**
+ * The opt-out and opt-in words of the company (spec 0059 §5.5) and the replies to them; empty replies send nothing.
+ */
+export interface MarketingSettings {
+  /**
+     * @maxItems 20
+     * @items.maxLength 32
+     */
+  opt_out_words: string[];
+  /** @maxLength 500 */
+  opt_out_reply: string;
+  /**
+     * @maxItems 20
+     * @items.maxLength 32
+     */
+  opt_in_words: string[];
+  /** @maxLength 500 */
+  opt_in_reply: string;
+  /** 0 before the first save. */
+  version: number;
+}
+
 export type InboxCsatTagRule = typeof InboxCsatTagRule[keyof typeof InboxCsatTagRule];
 
 
@@ -6336,6 +6629,42 @@ export type ListWebhookDeliveriesParams = {
    */
   limit?: number;
 };
+
+export type ListCampaignsParams = {
+  cursor?: string;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+};
+
+export type DeleteCampaignParams = {
+  version: number;
+};
+
+export type ListCampaignRecipientsParams = {
+  state?: ListCampaignRecipientsState;
+  cursor?: string;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+};
+
+export type ListCampaignRecipientsState = typeof ListCampaignRecipientsState[keyof typeof ListCampaignRecipientsState];
+
+
+export const ListCampaignRecipientsState = {
+  pending: 'pending',
+  sent: 'sent',
+  failed: 'failed',
+  skipped: 'skipped',
+  delivered: 'delivered',
+  read: 'read',
+  replied: 'replied',
+} as const;
 
 export type GetReportsCsatParams = {
   from: string;

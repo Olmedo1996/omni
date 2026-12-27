@@ -872,3 +872,80 @@ contactAttributes:
         $ref: ../responses/errors.yaml#/TooManyRequests
       '503':
         $ref: ../responses/errors.yaml#/ServiceUnavailable
+contactConsent:
+  put:
+    operationId: setContactConsent
+    summary: Change a contact's marketing consent
+    description: >-
+      Spec 0059. Permission contacts.write. Requires X-CSRF-Token. Setting the consent it already has changes nothing and records nothing. A revoked contact never receives a campaign. Each change is kept in the consent history with who made it.
+    tags:
+    - contacts
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/contacts.yaml#/SetConsentRequest
+    responses:
+      '200':
+        description: The contact.
+        headers:
+          ETag:
+            description: The version of the contact, like "3".
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/contacts.yaml#/Contact
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/Conflict
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+contactConsentEvents:
+  get:
+    operationId: listContactConsentEvents
+    summary: The history of a contact's marketing consent
+    description: >-
+      Spec 0059. Permission contacts.read. The last 50 changes, newest first.
+    tags:
+    - contacts
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: The changes.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/contacts.yaml#/ConsentEventList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable

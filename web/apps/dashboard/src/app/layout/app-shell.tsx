@@ -30,6 +30,8 @@ import {
   InboxIcon,
   KeyRoundIcon,
   type LucideIcon,
+  MailXIcon,
+  MegaphoneIcon,
   MessageSquareTextIcon,
   PaletteIcon,
   PlugIcon,
@@ -82,6 +84,8 @@ const ICONS: Record<NavKey, LucideIcon> = {
   reminders: AlarmClockIcon,
   reports: BarChart3Icon,
   myMetrics: GaugeIcon,
+  campaigns: MegaphoneIcon,
+  consent: MailXIcon,
   settings: Settings2Icon,
   general: Building2Icon,
   appearance: PaletteIcon,
@@ -203,7 +207,12 @@ function AppSidebar() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const section = sectionOf(pathname);
   const company: NavCompany | null = tenant
-    ? { isAdmin: tenant.role === 'admin', canReadReports: hasPermission(tenant, 'reports.read') }
+    ? {
+        isAdmin: tenant.role === 'admin',
+        canReadReports: hasPermission(tenant, 'reports.read'),
+        canReadCampaigns: hasPermission(tenant, 'campaigns.read'),
+        canManageCampaigns: hasPermission(tenant, 'campaigns.manage'),
+      }
     : null;
   return (
     <Sidebar

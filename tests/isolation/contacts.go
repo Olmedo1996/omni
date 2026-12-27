@@ -56,6 +56,10 @@ func contactsModule() Module {
 						"picks": map[string]any{"name": "other", "email": "kept", "phone": "kept"}}
 				}},
 			{ID: "listContactMerges", Class: Tenant, PathIDs: map[string]Ref{"id": contact}},
+			{ID: "setContactConsent", Class: Tenant, PathIDs: map[string]Ref{"id": contact}, Body: func(c Company) map[string]any {
+				return map[string]any{"status": "revoked", "note": c.Mark + " dijo que no"}
+			}},
+			{ID: "listContactConsentEvents", Class: Tenant, PathIDs: map[string]Ref{"id": contact}},
 			{ID: "undoContactMerge", Class: Tenant, PathIDs: map[string]Ref{"id": contact, "merge_id": merge}},
 		},
 		Jobs: []Job{

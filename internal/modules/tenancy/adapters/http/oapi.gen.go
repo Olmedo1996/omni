@@ -83,6 +83,8 @@ func (e ConversationScope) Valid() bool {
 
 // Defines values for GrantablePermission.
 const (
+	CampaignsManage       GrantablePermission = "campaigns.manage"
+	CampaignsRead         GrantablePermission = "campaigns.read"
 	ContactsBlock         GrantablePermission = "contacts.block"
 	ContactsDelete        GrantablePermission = "contacts.delete"
 	ContactsMerge         GrantablePermission = "contacts.merge"
@@ -96,6 +98,10 @@ const (
 // Valid indicates whether the value is a known member of the GrantablePermission enum.
 func (e GrantablePermission) Valid() bool {
 	switch e {
+	case CampaignsManage:
+		return true
+	case CampaignsRead:
+		return true
 	case ContactsBlock:
 		return true
 	case ContactsDelete:

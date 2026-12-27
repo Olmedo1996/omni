@@ -161,6 +161,8 @@ function toContact(res: Res, data: unknown = res.data): Contact {
     mergedIntoId: nullableStr(c.merged_into_id),
     mergedAt: str(c.merged_at) ? new Date(c.merged_at) : null,
     customAttributes: isRec(c.custom_attributes) && !Array.isArray(c.custom_attributes) ? c.custom_attributes : {},
+    marketingConsent:
+      c.marketing_consent === 'granted' || c.marketing_consent === 'revoked' ? c.marketing_consent : 'unknown',
   };
 }
 

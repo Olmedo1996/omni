@@ -121,6 +121,10 @@ tags:
       applying one to a conversation by hand or by a rule, and the SLA report.
   - name: csat
     description: Satisfaction surveys (spec 0042).
+  - name: campaigns
+    description: |
+      Campaigns (spec 0059): an approved WhatsApp template sent to a segment of contacts at a
+      set pace, with consent, opt-out words and a report.
   - name: sso
     description: |
       Single sign-on per company with OpenID Connect (spec 0022): providers (Google
@@ -271,6 +275,10 @@ paths:
     $ref: "./paths/contacts.yaml#/contacts"
   /api/v1/contacts/{id}:
     $ref: "./paths/contacts.yaml#/contact"
+  /api/v1/contacts/{id}/consent:
+    $ref: "./paths/contacts.yaml#/contactConsent"
+  /api/v1/contacts/{id}/consent-events:
+    $ref: "./paths/contacts.yaml#/contactConsentEvents"
   /api/v1/contacts/{id}/block:
     $ref: "./paths/contacts.yaml#/blockContact"
   /api/v1/contacts/{id}/unblock:
@@ -575,6 +583,20 @@ paths:
     $ref: "./paths/webhooks.yaml#/deliveries"
   /api/v1/webhooks/{id}/deliveries/{delivery}/redeliver:
     $ref: "./paths/webhooks.yaml#/redeliver"
+  /api/v1/campaigns:
+    $ref: "./paths/campaigns.yaml#/campaigns"
+  /api/v1/campaigns/audience-preview:
+    $ref: "./paths/campaigns.yaml#/campaignAudiencePreview"
+  /api/v1/campaigns/{id}:
+    $ref: "./paths/campaigns.yaml#/campaign"
+  /api/v1/campaigns/{id}/status:
+    $ref: "./paths/campaigns.yaml#/campaignStatus"
+  /api/v1/campaigns/{id}/report:
+    $ref: "./paths/campaigns.yaml#/campaignReport"
+  /api/v1/campaigns/{id}/recipients:
+    $ref: "./paths/campaigns.yaml#/campaignRecipients"
+  /api/v1/tenant/marketing:
+    $ref: "./paths/campaigns.yaml#/tenantMarketing"
   /api/v1/inboxes/{id}/csat:
     $ref: "./paths/csat.yaml#/inboxCsat"
   /api/v1/conversations/{id}/csat:

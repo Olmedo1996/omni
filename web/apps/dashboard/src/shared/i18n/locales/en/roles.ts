@@ -56,6 +56,8 @@ export const roles = {
     'replies.manage': 'Create and edit shared replies and macros',
     'reports.read': "See the whole company's reports",
     'knowledge.manage': 'Write in the knowledge base',
+    'campaigns.read': 'See campaigns and their reports',
+    'campaigns.manage': 'Create, schedule and cancel campaigns',
   },
   scopes: {
     all: 'All of their inboxes',

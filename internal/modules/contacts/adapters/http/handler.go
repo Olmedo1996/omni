@@ -23,6 +23,8 @@ const MaxBodyBytes = 32 << 10
 // checks its own permission: the handler does not.
 type UseCases interface {
 	List(ctx context.Context, in app.ListInput) (app.ContactPage, error)
+	SetConsent(ctx context.Context, id uuid.UUID, status, note string) (app.ContactView, error)
+	ConsentEvents(ctx context.Context, id uuid.UUID) ([]app.ConsentEvent, error)
 	Block(ctx context.Context, id uuid.UUID, reason string) (app.ContactView, error)
 	Unblock(ctx context.Context, id uuid.UUID) (app.ContactView, error)
 	SetAttributes(ctx context.Context, id uuid.UUID, r customattrs.Request) (app.ContactView, error)
@@ -135,7 +137,11 @@ func toContact(v app.ContactView) Contact {
 		Id: v.ID, Name: v.Name, Email: v.Email, Phone: v.Phone, Blocked: v.IsBlocked(), BlockedAt: v.BlockedAt,
 		BlockReason: v.BlockReason, Deleted: v.IsDeleted(), Erased: v.IsErased(), Version: v.Version,
 		Identities: make([]ContactIdentity, len(v.Identities)), CreatedAt: v.CreatedAt, UpdatedAt: v.UpdatedAt,
-		CustomAttributes: v.CustomAttributes,
+		CustomAttributes: v.CustomAttributes, MarketingConsent: ContactMarketingConsent(v.MarketingConsent),
+		MarketingConsentAt: v.MarketingConsentAt,
+	}
+	if out.MarketingConsent == "" {
+		out.MarketingConsent = ContactMarketingConsentUnknown
 	}
 	if out.CustomAttributes == nil {
 		out.CustomAttributes = AttributeValues{}
@@ -271,6 +277,32 @@ func (s *Server) BlockContact(ctx context.Context, req BlockContactRequestObject
 		return nil, ToHTTP(err)
 	}
 	return BlockContact200JSONResponse{Body: toContact(v), Headers: BlockContact200ResponseHeaders{ETag: etag(v.Version)}}, nil
+}
+
+// SetContactConsent implements PUT /api/v1/contacts/{id}/consent (spec 0059).
+func (s *Server) SetContactConsent(ctx context.Context, req SetContactConsentRequestObject) (SetContactConsentResponseObject, error) {
+	v, err := s.uc.SetConsent(ctx, req.Id, string(req.Body.Status), deref(req.Body.Note))
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return SetContactConsent200JSONResponse{Body: toContact(v), Headers: SetContactConsent200ResponseHeaders{ETag: etag(v.Version)}}, nil
+}
+
+// ListContactConsentEvents implements GET /api/v1/contacts/{id}/consent-events.
+func (s *Server) ListContactConsentEvents(ctx context.Context, req ListContactConsentEventsRequestObject) (ListContactConsentEventsResponseObject, error) {
+	list, err := s.uc.ConsentEvents(ctx, req.Id)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	out := ListContactConsentEvents200JSONResponse{Items: make([]ConsentEvent, len(list))}
+	for i, e := range list {
+		out.Items[i] = ConsentEvent{Id: e.ID, Status: ConsentEventStatus(e.Status), Source: ConsentEventSource(e.Source),
+			Note: e.Note, CreatedAt: e.CreatedAt}
+		if e.ActorID != nil {
+			out.Items[i].Actor = &UserRef{UserId: *e.ActorID, DisplayName: e.ActorName}
+		}
+	}
+	return out, nil
 }
 
 // UnblockContact implements POST /api/v1/contacts/{id}/unblock.

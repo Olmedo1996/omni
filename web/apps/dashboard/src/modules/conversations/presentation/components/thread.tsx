@@ -440,6 +440,9 @@ export function senderName(
   if (m.senderLabel === 'greeting') return t('automations.thread.greeting');
   if (m.senderLabel === 'out_of_office') return t('automations.thread.out_of_office');
   if (m.senderLabel === 'csat') return t('csat.thread.sender');
+  // Spec 0059: a campaign's message and the reply to an opt-out word.
+  if (m.senderLabel === 'consent') return t('campaigns.thread.consent');
+  if (m.senderLabel?.startsWith('campaign:')) return t('campaigns.thread.sender', { name: m.senderLabel.slice(9) });
   return m.senderLabel ?? t('automations.thread.automatic');
 }
 
