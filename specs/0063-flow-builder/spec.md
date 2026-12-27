@@ -119,7 +119,7 @@ Ver `docs/research/chatwoot-flow-builder.md`: Chatwoot no tiene constructor; omn
 Migración nueva. Sin bandera: la pestaña **Flujos** aparece con `automations.manage`. Dos PR: (1) módulo `flows`, ejecución, reglas y API; (2) constructor con React Flow, aviso en la conversación, guía y E2E.
 
 ## 14. Clarificaciones
-Decisiones propias aprobadas según la regla de Diego de 2026-12-24 («Continúa automáticamente»), y su pedido de 2026-12-27 (React Flow, arrastrar y soltar, conectores y panel a la derecha al elegir un bloque o una flecha):
+Decisiones propias aprobadas según la regla de Diego de 2026-12-24 («Continúa automáticamente»), y su pedido de 2026-12-27 (React Flow, arrastrar y soltar, conectores y panel a la derecha al elegir un bloque o una flecha), que aprobó con este diseño el mismo día («Ok perfecto continúa»):
 - P: ¿Cómo empieza un flujo? → R: con una regla, para reusar sus eventos y condiciones en lugar de repetirlos en el bloque Inicio.
 - P: ¿Qué pasa si una persona contesta? → R: el flujo se detiene, como la IA.
 - P: ¿Las corridas en curso toman los cambios? → R: no; cada corrida sigue su versión.
