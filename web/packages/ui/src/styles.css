@@ -165,6 +165,13 @@
   * {
     @apply border-border outline-ring/50;
   }
+  /* Pages use the whole width (spec 0057): a form's button keeps its own size instead of
+     stretching across it. Dialogs and the sign-in pages are outside #content. */
+  #content form > [data-slot="button"],
+  #content [data-slot="field-group"] > [data-slot="button"],
+  #content [data-slot="card-content"] > [data-slot="button"] {
+    align-self: flex-start;
+  }
   body {
     @apply bg-background font-sans text-sm text-foreground antialiased;
   }

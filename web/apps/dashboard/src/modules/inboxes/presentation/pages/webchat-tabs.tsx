@@ -118,7 +118,9 @@ function SaveBar({
   return (
     <form noValidate onSubmit={submit} aria-label={title}>
       <FieldGroup>
-        <FieldSet disabled={save.isPending}>{children}</FieldSet>
+        <FieldSet grid disabled={save.isPending}>
+          {children}
+        </FieldSet>
         {save.isSuccess ? <FormStatus>{t('webchat.saved')}</FormStatus> : null}
         {conflict ? (
           <FormError message={t('webchat.conflict')}>

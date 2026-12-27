@@ -78,7 +78,7 @@ function GeneralFormBody(props: GeneralFormProps) {
   return (
     <form noValidate onSubmit={submit} aria-label={t('inboxes.detail.general')}>
       <FieldGroup>
-        <FieldSet disabled={!canEdit || pending}>
+        <FieldSet grid disabled={!canEdit || pending}>
           <TextField
             id="inbox-name"
             name="name"

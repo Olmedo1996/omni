@@ -73,7 +73,7 @@ export function EmailFields({ values, onChange, errors, idPrefix, disabled }: Em
   // Errors in the servers open the section, so they are never hidden.
   const serverError = Object.keys(errors).some((k) => /^config\.(imap|smtp)_/.test(k));
   return (
-    <FieldGroup>
+    <FieldGroup grid>
       <SelectField
         id={`${idPrefix}-preset`}
         label={t('inboxes.email.preset')}
@@ -115,7 +115,7 @@ export function EmailFields({ values, onChange, errors, idPrefix, disabled }: Em
       />
       <details open={serverError || preset === 'other'} className="rounded-md border p-3">
         <summary className="cursor-pointer font-medium">{t('inboxes.email.servers')}</summary>
-        <FieldGroup className="mt-3">
+        <FieldGroup grid className="mt-3">
           <p className="text-muted-foreground text-sm">{t('inboxes.email.serversHint')}</p>
           {text('imap_host', t('inboxes.providers.email.fields.imap_host'), { required: true })}
           {text('imap_port', t('inboxes.providers.email.fields.imap_port'), { inputMode: 'numeric', required: true })}
