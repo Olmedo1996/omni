@@ -40,7 +40,7 @@ func aiModule() Module {
 	model := Ref(func(c Company) uuid.UUID { return c.AIModelID })
 	conversation := Ref(func(c Company) uuid.UUID { return c.ConversationID })
 	featureModels, featureRejections := map[string]Ref{}, map[string]Rejection{}
-	for _, f := range []string{"rewrite", "summary", "reply", "copilot", "classify", "embedding", "transcription", "vision"} {
+	for _, f := range []string{"rewrite", "summary", "reply", "copilot", "classify", "tone", "embedding", "transcription", "vision"} {
 		featureModels["models."+f] = model
 		switch f {
 		case "embedding":
@@ -116,6 +116,10 @@ func aiModule() Module {
 			{Kind: "ai.purge_usage", Class: SystemJob}, {Kind: "ai.purge_copilot", Class: SystemJob},
 			{Kind: "ai.assistant_reply", Class: TenantJob, NoEmail: true, Args: func(argsTenant uuid.UUID, object Company) river.JobArgs {
 				return aijobs.AssistantArgs{Tenant: argsTenant, Conversation: object.AssistantConversationID, Seq: 1}
+			}},
+			// Spec 0058: a reading of another company's conversation finds nothing to read.
+			{Kind: "ai.tone", Class: TenantJob, NoEmail: true, Args: func(argsTenant uuid.UUID, object Company) river.JobArgs {
+				return aijobs.ToneArgs{Tenant: argsTenant, Conversation: object.AssistantConversationID, Seq: 1}
 			}},
 			{Kind: "ai.read_file", Class: TenantJob, NoEmail: true, Args: func(argsTenant uuid.UUID, object Company) river.JobArgs {
 				return aijobs.ReadArgs{Tenant: argsTenant, Reading: object.ReadingID}

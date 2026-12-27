@@ -35,6 +35,7 @@ import {
   type ConversationFilter,
   type ConversationPage,
   type ConversationSla,
+  type ConversationTone,
   type DeliveryStatus,
   type EmailBody,
   type FileSettings,
@@ -57,6 +58,7 @@ import {
   type TagUse,
   type TeamScope,
   type TemplatePage,
+  TONE_VALUES,
   teamParams,
   type UploadedFile,
 } from '../domain/conversation';
@@ -240,6 +242,7 @@ function toConversation(res: Res, c: unknown): Conversation {
     sla: toSla(c.sla),
     customAttributes: isRec(c.custom_attributes) ? c.custom_attributes : {},
     assistant: c.assistant === true,
+    tone: toTone(c.tone),
     ...(isRec(c.visitor)
       ? {
           visitor: {
@@ -260,6 +263,13 @@ function toSlaTarget(t: unknown): SlaTarget {
     status: str(t.status) && SLA_STATUSES.includes(t.status) ? (t.status as SlaTarget['status']) : null,
     dueAt: str(t.due_at) ? new Date(t.due_at) : null,
   };
+}
+
+function toTone(v: unknown): ConversationTone | null {
+  if (!isRec(v) || !str(v.at)) return null;
+  const value = TONE_VALUES.find((x) => x === v.value);
+  if (!value) return null;
+  return { value, urgent: v.urgent === true, reason: str(v.reason) ? v.reason : '', at: new Date(v.at) };
 }
 
 function toSla(s: unknown): ConversationSla | null {

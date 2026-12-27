@@ -257,12 +257,13 @@ func (Repo) Settings(ctx context.Context, tenant uuid.UUID) (domain.Settings, er
 			return domain.Settings{}, err
 		}
 		s := domain.Settings{Enabled: r.Enabled, Models: map[domain.Feature]uuid.UUID{}, DailyCallsPerUser: r.DailyCallsPerUser,
-			AutoTranscribe: r.AutoTranscribe, AutoReadImages: r.AutoReadImages, Version: r.Version}
+			AutoTranscribe: r.AutoTranscribe, AutoReadImages: r.AutoReadImages, AutoTone: r.AutoTone,
+			ToneRaisesPriority: r.ToneRaisesPriority, Version: r.Version}
 		for f, id := range map[domain.Feature]*uuid.UUID{
 			domain.FeatureRewrite: r.RewriteModelID, domain.FeatureSummary: r.SummaryModelID, domain.FeatureReply: r.ReplyModelID,
 			domain.FeatureClassify: r.ClassifyModelID, domain.FeatureEmbedding: r.EmbeddingModelID,
 			domain.FeatureCopilot: r.CopilotModelID, domain.FeatureTranscription: r.TranscriptionModelID,
-			domain.FeatureVision: r.VisionModelID,
+			domain.FeatureVision: r.VisionModelID, domain.FeatureTone: r.ToneModelID,
 		} {
 			if id != nil {
 				s.Models[f] = *id
@@ -301,6 +302,7 @@ func (Repo) SaveSettings(ctx context.Context, tenant uuid.UUID, s domain.Setting
 				ClassifyModelID: modelPtr(s.Models, domain.FeatureClassify), EmbeddingModelID: modelPtr(s.Models, domain.FeatureEmbedding),
 				CopilotModelID: modelPtr(s.Models, domain.FeatureCopilot), TranscriptionModelID: modelPtr(s.Models, domain.FeatureTranscription),
 				VisionModelID: modelPtr(s.Models, domain.FeatureVision), AutoReadImages: s.AutoReadImages,
+				ToneModelID: modelPtr(s.Models, domain.FeatureTone), AutoTone: s.AutoTone, ToneRaisesPriority: s.ToneRaisesPriority,
 				AutoTranscribe: s.AutoTranscribe, BudgetCents: budget, DailyCallsPerUser: s.DailyCallsPerUser, Now: now,
 			})
 		}
@@ -310,6 +312,7 @@ func (Repo) SaveSettings(ctx context.Context, tenant uuid.UUID, s domain.Setting
 			ClassifyModelID: modelPtr(s.Models, domain.FeatureClassify), EmbeddingModelID: modelPtr(s.Models, domain.FeatureEmbedding),
 			CopilotModelID: modelPtr(s.Models, domain.FeatureCopilot), TranscriptionModelID: modelPtr(s.Models, domain.FeatureTranscription),
 			VisionModelID: modelPtr(s.Models, domain.FeatureVision), AutoReadImages: s.AutoReadImages,
+			ToneModelID: modelPtr(s.Models, domain.FeatureTone), AutoTone: s.AutoTone, ToneRaisesPriority: s.ToneRaisesPriority,
 			AutoTranscribe: s.AutoTranscribe, BudgetCents: budget, DailyCallsPerUser: s.DailyCallsPerUser, Now: now, TenantID: tenant,
 			Version: version,
 		})

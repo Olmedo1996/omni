@@ -75,16 +75,16 @@ DELETE FROM ai_models WHERE id = @id;
 
 -- name: GetSettings :one
 SELECT enabled, rewrite_model_id, summary_model_id, reply_model_id, classify_model_id, embedding_model_id,
-       copilot_model_id, transcription_model_id, auto_transcribe, vision_model_id, auto_read_images, (monthly_budget_usd IS NOT NULL)::boolean AS has_budget,
+       copilot_model_id, transcription_model_id, auto_transcribe, vision_model_id, auto_read_images, tone_model_id, auto_tone, tone_raises_priority, (monthly_budget_usd IS NOT NULL)::boolean AS has_budget,
        COALESCE(monthly_budget_usd * 100, 0)::bigint AS budget_cents, daily_calls_per_user, version
 FROM ai_settings WHERE tenant_id = @tenant_id;
 
 -- name: InsertSettings :one
 INSERT INTO ai_settings (tenant_id, enabled, rewrite_model_id, summary_model_id, reply_model_id, classify_model_id,
                          embedding_model_id, copilot_model_id, transcription_model_id, auto_transcribe, vision_model_id, auto_read_images,
-                         monthly_budget_usd, daily_calls_per_user, updated_at)
+                         tone_model_id, auto_tone, tone_raises_priority, monthly_budget_usd, daily_calls_per_user, updated_at)
 VALUES (@tenant_id, @enabled, @rewrite_model_id, @summary_model_id, @reply_model_id, @classify_model_id,
-        @embedding_model_id, @copilot_model_id, @transcription_model_id, @auto_transcribe, @vision_model_id, @auto_read_images, (sqlc.narg(budget_cents)::bigint)::numeric / 100, @daily_calls_per_user, @now)
+        @embedding_model_id, @copilot_model_id, @transcription_model_id, @auto_transcribe, @vision_model_id, @auto_read_images, @tone_model_id, @auto_tone, @tone_raises_priority, (sqlc.narg(budget_cents)::bigint)::numeric / 100, @daily_calls_per_user, @now)
 ON CONFLICT (tenant_id) DO NOTHING
 RETURNING version;
 
@@ -92,7 +92,8 @@ RETURNING version;
 UPDATE ai_settings SET enabled = @enabled, rewrite_model_id = @rewrite_model_id, summary_model_id = @summary_model_id,
     reply_model_id = @reply_model_id, classify_model_id = @classify_model_id, embedding_model_id = @embedding_model_id,
     copilot_model_id = @copilot_model_id, transcription_model_id = @transcription_model_id,
-    auto_transcribe = @auto_transcribe, vision_model_id = @vision_model_id, auto_read_images = @auto_read_images, monthly_budget_usd = (sqlc.narg(budget_cents)::bigint)::numeric / 100, daily_calls_per_user = @daily_calls_per_user,
+    auto_transcribe = @auto_transcribe, vision_model_id = @vision_model_id, auto_read_images = @auto_read_images,
+    tone_model_id = @tone_model_id, auto_tone = @auto_tone, tone_raises_priority = @tone_raises_priority, monthly_budget_usd = (sqlc.narg(budget_cents)::bigint)::numeric / 100, daily_calls_per_user = @daily_calls_per_user,
     warned_80_month = NULL, warned_100_month = NULL, version = version + 1, updated_at = @now
 WHERE tenant_id = @tenant_id AND version = @version
 RETURNING version;

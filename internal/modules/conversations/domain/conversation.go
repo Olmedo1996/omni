@@ -65,6 +65,53 @@ type Conversation struct {
 	AssistantSince   *time.Time
 	AssistantReplies int
 	AssistantSeq     int64
+	// Spec 0058: the customer's tone read by the AI ("none" until read), whether there is an
+	// urgency, why in one line, the contact's last message read and when; ToneRaisedTo is the
+	// highest priority the AI asked for ("" = none).
+	Tone         string
+	ToneUrgent   bool
+	ToneReason   string
+	ToneSeq      int64
+	ToneAt       *time.Time
+	ToneRaisedTo Priority
+}
+
+// Rank orders the priorities from none (0) to urgent (4).
+func (p Priority) Rank() int {
+	switch p {
+	case PriorityLow:
+		return 1
+	case PriorityMedium:
+		return 2
+	case PriorityHigh:
+		return 3
+	case PriorityUrgent:
+		return 4
+	}
+	return 0
+}
+
+// TonePriority is the priority a tone asks for (spec 0058 §5.6): urgent for an urgency, high
+// for a negative tone, none otherwise.
+func TonePriority(tone string, urgent bool) Priority {
+	switch {
+	case urgent:
+		return PriorityUrgent
+	case tone == "negative":
+		return PriorityHigh
+	}
+	return PriorityNone
+}
+
+// ToneRaise is the priority the AI raises c to after reading tone, or "" to keep it: never
+// lower, and never again what it already asked for (a person who lowered it wins until the
+// tone gets worse).
+func ToneRaise(c Conversation, tone string, urgent bool) Priority {
+	want := TonePriority(tone, urgent)
+	if want == PriorityNone || want.Rank() <= c.Priority.Rank() || want.Rank() <= c.ToneRaisedTo.Rank() {
+		return ""
+	}
+	return want
 }
 
 // Priority of a conversation, set by agents. It does not change the order of the list.
@@ -174,7 +221,10 @@ const (
 	// a person stopped it (Reason agent_replied or stopped).
 	EventAssistantStarted = "assistant_started"
 	EventAssistantHandoff = "assistant_handoff"
-	EventAssistantStopped = "assistant_stopped"
+	// EventTonePriorityRaised: the AI raised the priority for the customer's tone (spec 0058);
+	// Fields are the priority before and after.
+	EventTonePriorityRaised = "tone_priority_raised"
+	EventAssistantStopped   = "assistant_stopped"
 )
 
 // Why the assistant handed over or stopped (spec 0048).

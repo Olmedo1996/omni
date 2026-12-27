@@ -15,6 +15,7 @@ import {
   teamParams,
   teamScopeParam,
   templateReady,
+  toneMark,
   windowAt,
 } from './conversation';
 
@@ -65,6 +66,23 @@ describe('filterParams', () => {
     expect(filterParams('resolved')).toEqual({ status: 'resolved' });
     expect(filterParams('at_risk')).toEqual({ sla: 'at_risk' });
     expect(filterParams('assistant')).toEqual({ assistant: true });
+    expect(filterParams('upset')).toEqual({ status: 'open', tone: 'upset' });
+  });
+});
+
+describe('toneMark (spec 0058 §9)', () => {
+  const at = new Date('2026-12-27T10:00:00Z');
+  it('marks only what asks for attention, urgent first', () => {
+    expect(toneMark({ status: 'open', tone: null })).toBeNull();
+    expect(toneMark({ status: 'open' })).toBeNull();
+    expect(toneMark({ status: 'open', tone: { value: 'neutral', urgent: false, reason: '', at } })).toBeNull();
+    expect(toneMark({ status: 'open', tone: { value: 'positive', urgent: false, reason: '', at } })).toBeNull();
+    expect(toneMark({ status: 'open', tone: { value: 'negative', urgent: false, reason: '', at } })).toBe('upset');
+    expect(toneMark({ status: 'open', tone: { value: 'negative', urgent: true, reason: '', at } })).toBe('urgent');
+    expect(toneMark({ status: 'open', tone: { value: 'neutral', urgent: true, reason: '', at } })).toBe('urgent');
+  });
+  it('shows nothing once resolved', () => {
+    expect(toneMark({ status: 'resolved', tone: { value: 'negative', urgent: true, reason: '', at } })).toBeNull();
   });
 });
 

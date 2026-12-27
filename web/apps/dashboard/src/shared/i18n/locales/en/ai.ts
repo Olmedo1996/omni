@@ -116,6 +116,7 @@ export const ai = {
       reply: 'Suggest replies',
       copilot: 'Copilot',
       classify: 'Classify (rules)',
+      tone: 'Read the customer’s tone',
       embedding: 'Embeddings',
       transcription: 'Transcribe audios',
       vision: 'Read images',
@@ -127,12 +128,19 @@ export const ai = {
       copilot:
         'The copilot of a conversation and “Create FAQ with AI”. Without its own model it uses the one of Suggest replies.',
       classify: 'The “Classify with AI” action of automations.',
+      tone: 'Marks upset or urgent customers. Without its own model it uses the Classify one, then the Suggest replies one.',
       embedding: 'So the knowledge base also finds by meaning.',
       transcription: 'The text of the audios in the conversation. It needs an audio model.',
       vision: 'What an image shows and its text (amounts, dates, references). It needs a text model with vision.',
     },
     autoTranscribe: 'Transcribe customers’ audios by themselves',
     autoReadImages: 'Read customers’ images by themselves',
+    autoTone: 'Read customers’ tone by itself',
+    autoToneHint:
+      'A few seconds after the customer writes, their last messages go to the provider; several in a row cost one call.',
+    toneRaisesPriority: 'Raise the priority when the customer is upset or urgent',
+    toneRaisesPriorityHint:
+      'Upset raises it to at least High and urgent to Urgent. It never lowers it, and if someone changes it by hand, theirs stays.',
     autoReadImagesHint:
       'Each image that arrives goes to the provider and is charged by tokens. Off, an image is read with the button.',
     autoTranscribeHint:
@@ -191,6 +199,7 @@ export const ai = {
       reply: 'Suggest reply',
       copilot: 'Copilot',
       classify: 'Classify',
+      tone: 'Tone',
       embedding: 'Embeddings',
       transcription: 'Transcribe',
       vision: 'Read images',
@@ -365,6 +374,20 @@ export const ai = {
     stopError: 'The assistant could not be stopped. Try again.',
     chip: 'AI',
     chipLabel: 'The AI assistant handles it',
+  },
+  tone: {
+    chip: {
+      upset: 'Upset',
+      urgent: 'Urgent',
+      long: '{{label}}: {{reason}}',
+    },
+    values: { positive: 'Happy', neutral: 'Calm', negative: 'Upset' },
+    withUrgent: '{{tone}} and urgent',
+    line: 'Customer’s tone: {{tone}}. {{reason}}',
+    lineShort: 'Customer’s tone: {{tone}}',
+    hint: 'The AI reads it from the customer’s last messages.',
+    raised: 'The AI raised the priority from {{from}} to {{to}} because of the customer’s tone',
+    priorities: { none: 'No priority', low: 'Low', medium: 'Medium', high: 'High', urgent: 'Urgent' },
   },
   errors: {
     notConfigured: 'This AI action has no model. An admin picks it in Settings → AI.',

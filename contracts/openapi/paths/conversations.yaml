@@ -61,6 +61,13 @@ conversations:
       description: Spec 0048. true = only the conversations the AI assistant attends now.
       schema:
         type: boolean
+    - name: tone
+      in: query
+      required: false
+      description: Spec 0058. upset = only the conversations whose customer sounds negative or has an urgency.
+      schema:
+        type: string
+        enum: [upset]
     - name: filter
       in: query
       required: false

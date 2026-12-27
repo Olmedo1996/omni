@@ -29,6 +29,7 @@ const SUMMARY: UsageSummary = {
     reply: true,
     copilot: false,
     classify: false,
+    tone: false,
     embedding: false,
     transcription: false,
     vision: false,

@@ -115,6 +115,7 @@ export const ai = {
       reply: 'Sugerir respuestas',
       copilot: 'Copiloto',
       classify: 'Clasificar (reglas)',
+      tone: 'Leer el tono del cliente',
       embedding: 'Embeddings',
       transcription: 'Transcribir audios',
       vision: 'Leer imágenes',
@@ -125,6 +126,7 @@ export const ai = {
       reply: 'Sugerir respuesta en el cuadro de respuesta.',
       copilot: 'El copiloto de la conversación y «Crear FAQ con IA». Sin modelo propio usa el de Sugerir respuestas.',
       classify: 'La acción «Clasificar con IA» de las automatizaciones.',
+      tone: 'Marca a los clientes molestos o con urgencia. Sin modelo propio usa el de Clasificar y, si no, el de Sugerir respuestas.',
       embedding: 'Para que la base de conocimiento también encuentre por significado.',
       transcription: 'El texto de los audios en la conversación. Necesita un modelo de audio.',
       vision:
@@ -132,6 +134,12 @@ export const ai = {
     },
     autoTranscribe: 'Transcribir solos los audios de los clientes',
     autoReadImages: 'Leer solas las imágenes de los clientes',
+    autoTone: 'Leer solo el tono de los clientes',
+    autoToneHint:
+      'Unos segundos después de que el cliente escribe se envían sus últimos mensajes al proveedor; varios seguidos cuestan una llamada.',
+    toneRaisesPriority: 'Subir la prioridad si el cliente está molesto o tiene urgencia',
+    toneRaisesPriorityHint:
+      'Molesto la sube al menos a Alta y urgente a Urgente. Nunca la baja, y si alguien la cambia a mano, queda la suya.',
     autoReadImagesHint:
       'Cada imagen que llega se envía al proveedor y se cobra por tokens. Apagado, se lee con el botón.',
     autoTranscribeHint:
@@ -190,6 +198,7 @@ export const ai = {
       reply: 'Sugerir respuesta',
       copilot: 'Copiloto',
       classify: 'Clasificar',
+      tone: 'Tono',
       embedding: 'Embeddings',
       transcription: 'Transcribir',
       vision: 'Leer imágenes',
@@ -364,6 +373,20 @@ export const ai = {
     stopError: 'No se pudo detener al asistente. Inténtalo de nuevo.',
     chip: 'IA',
     chipLabel: 'La atiende el asistente de IA',
+  },
+  tone: {
+    chip: {
+      upset: 'Molesto',
+      urgent: 'Urgente',
+      long: '{{label}}: {{reason}}',
+    },
+    values: { positive: 'Contento', neutral: 'Tranquilo', negative: 'Molesto' },
+    withUrgent: '{{tone}} y con urgencia',
+    line: 'Tono del cliente: {{tone}}. {{reason}}',
+    lineShort: 'Tono del cliente: {{tone}}',
+    hint: 'Lo lee la IA con los últimos mensajes del cliente.',
+    raised: 'La IA subió la prioridad de {{from}} a {{to}} por el tono del cliente',
+    priorities: { none: 'Sin prioridad', low: 'Baja', medium: 'Media', high: 'Alta', urgent: 'Urgente' },
   },
   errors: {
     notConfigured: 'Esta acción de IA no tiene un modelo. Un admin lo elige en Ajustes → IA.',

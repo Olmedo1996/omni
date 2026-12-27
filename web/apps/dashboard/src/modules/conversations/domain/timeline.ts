@@ -22,7 +22,9 @@ export type ActivityKind =
   // The AI assistant (spec 0048).
   | 'assistant_started'
   | 'assistant_handoff'
-  | 'assistant_stopped';
+  | 'assistant_stopped'
+  // The customer's tone raised the priority (spec 0058).
+  | 'tone_priority_raised';
 
 export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   'created',
@@ -45,6 +47,7 @@ export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   'assistant_started',
   'assistant_handoff',
   'assistant_stopped',
+  'tone_priority_raised',
 ];
 
 /** Why the AI assistant handed a conversation over or stopped (spec 0048). */

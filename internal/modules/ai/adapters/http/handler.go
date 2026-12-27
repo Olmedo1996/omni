@@ -125,8 +125,9 @@ func toTest(r app.TestResult) AITestResult {
 }
 
 func toSettings(s domain.Settings) AISettings {
-	auto, images := s.AutoTranscribe, s.AutoReadImages
-	out := AISettings{Enabled: s.Enabled, DailyCallsPerUser: s.DailyCallsPerUser, AutoTranscribe: &auto, AutoReadImages: &images, Version: s.Version}
+	auto, images, tone, raises := s.AutoTranscribe, s.AutoReadImages, s.AutoTone, s.ToneRaisesPriority
+	out := AISettings{Enabled: s.Enabled, DailyCallsPerUser: s.DailyCallsPerUser, AutoTranscribe: &auto, AutoReadImages: &images,
+		AutoTone: &tone, ToneRaisesPriority: &raises, Version: s.Version}
 	pick := func(f domain.Feature) *uuid.UUID {
 		if id, ok := s.Models[f]; ok {
 			return &id
@@ -136,7 +137,7 @@ func toSettings(s domain.Settings) AISettings {
 	out.Models = AIFeatureModels{
 		Rewrite: pick(domain.FeatureRewrite), Summary: pick(domain.FeatureSummary), Reply: pick(domain.FeatureReply),
 		Copilot: pick(domain.FeatureCopilot), Classify: pick(domain.FeatureClassify), Embedding: pick(domain.FeatureEmbedding),
-		Transcription: pick(domain.FeatureTranscription), Vision: pick(domain.FeatureVision),
+		Transcription: pick(domain.FeatureTranscription), Vision: pick(domain.FeatureVision), Tone: pick(domain.FeatureTone),
 	}
 	if s.BudgetCents != nil {
 		b := float64(*s.BudgetCents) / 100
@@ -312,11 +313,12 @@ func (s *Server) PutAISettings(ctx context.Context, req PutAISettingsRequestObje
 	}
 	b := req.Body
 	in := domain.Settings{Enabled: b.Enabled, DailyCallsPerUser: b.DailyCallsPerUser, Models: map[domain.Feature]uuid.UUID{},
-		AutoTranscribe: b.AutoTranscribe != nil && *b.AutoTranscribe, AutoReadImages: b.AutoReadImages != nil && *b.AutoReadImages}
+		AutoTranscribe: b.AutoTranscribe != nil && *b.AutoTranscribe, AutoReadImages: b.AutoReadImages != nil && *b.AutoReadImages,
+		AutoTone: b.AutoTone != nil && *b.AutoTone, ToneRaisesPriority: b.ToneRaisesPriority != nil && *b.ToneRaisesPriority}
 	for f, id := range map[domain.Feature]*uuid.UUID{
 		domain.FeatureRewrite: b.Models.Rewrite, domain.FeatureSummary: b.Models.Summary, domain.FeatureReply: b.Models.Reply,
 		domain.FeatureCopilot: b.Models.Copilot, domain.FeatureClassify: b.Models.Classify, domain.FeatureEmbedding: b.Models.Embedding,
-		domain.FeatureTranscription: b.Models.Transcription, domain.FeatureVision: b.Models.Vision,
+		domain.FeatureTranscription: b.Models.Transcription, domain.FeatureVision: b.Models.Vision, domain.FeatureTone: b.Models.Tone,
 	} {
 		if id != nil {
 			in.Models[f] = *id

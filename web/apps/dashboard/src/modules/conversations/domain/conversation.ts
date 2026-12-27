@@ -89,6 +89,31 @@ export interface Conversation {
   customAttributes: Record<string, unknown>;
   /** The AI assistant answers it now (spec 0048). */
   assistant: boolean;
+  /** The customer's tone as the AI last read it (spec 0058); null or absent when never read. */
+  tone?: ConversationTone | null;
+}
+
+/** How the customer sounds (spec 0058). */
+export type ToneValue = 'positive' | 'neutral' | 'negative';
+export const TONE_VALUES: readonly ToneValue[] = ['positive', 'neutral', 'negative'];
+
+export interface ConversationTone {
+  value: ToneValue;
+  /** The customer has a real urgency. */
+  urgent: boolean;
+  /** Why, in one line, in the customer's language. */
+  reason: string;
+  at: Date;
+}
+
+/**
+ * The mark the list shows for a tone (spec 0058 §9): only what asks for attention, urgent
+ * before upset; a calm or happy customer shows nothing, and neither does a resolved one.
+ */
+export function toneMark(c: Pick<Conversation, 'tone' | 'status'>): 'urgent' | 'upset' | null {
+  if (!c.tone || c.status === 'resolved') return null;
+  if (c.tone.urgent) return 'urgent';
+  return c.tone.value === 'negative' ? 'upset' : null;
 }
 
 /** The targets of an SLA (spec 0034). */
@@ -530,10 +555,10 @@ export function mapLinks(l: Location): { osm: string; google: string } {
   };
 }
 
-export type ConversationFilter = 'mine' | 'unassigned' | 'open' | 'resolved' | 'at_risk' | 'assistant';
+export type ConversationFilter = 'mine' | 'unassigned' | 'open' | 'resolved' | 'at_risk' | 'assistant' | 'upset';
 
-/** Views of the list without a number on their tab: at risk (spec 0034) and the AI's (spec 0048). */
-export type UncountedFilter = 'at_risk' | 'assistant';
+/** Views of the list without a number on their tab: at risk (spec 0034), the AI's (spec 0048) and the upset (spec 0058). */
+export type UncountedFilter = 'at_risk' | 'assistant' | 'upset';
 
 /** What the inbox keeps in its address while one moves between conversations. */
 export interface InboxSearch {
@@ -604,6 +629,7 @@ export function filterParams(f: ConversationFilter): {
   assignee?: 'me' | 'unassigned';
   sla?: 'at_risk';
   assistant?: boolean;
+  tone?: 'upset';
 } {
   switch (f) {
     case 'mine':
@@ -618,6 +644,8 @@ export function filterParams(f: ConversationFilter): {
       return { sla: 'at_risk' };
     case 'assistant':
       return { assistant: true };
+    case 'upset':
+      return { status: 'open', tone: 'upset' };
   }
 }
 

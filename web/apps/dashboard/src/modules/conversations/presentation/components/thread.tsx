@@ -14,6 +14,7 @@ import {
   CopyIcon,
   FileIcon,
   FileTextIcon,
+  FlameIcon,
   HelpCircleIcon,
   ImageIcon,
   type LucideIcon,
@@ -338,6 +339,7 @@ const ACTIVITY_ICONS: Partial<Record<ActivityKind, LucideIcon>> = {
   assistant_started: BotIcon,
   assistant_handoff: BotIcon,
   assistant_stopped: BotIcon,
+  tone_priority_raised: FlameIcon,
 };
 
 /** Something that happened to the conversation (spec 0039): a small centred line between the messages. */

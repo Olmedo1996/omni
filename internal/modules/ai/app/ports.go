@@ -280,6 +280,9 @@ type Deps struct {
 	// set with UseAssistant, nil until then (then it never attends a conversation).
 	Attended      Attended
 	AssistantJobs AssistantJobs
+	// Spec 0058: the tone of the customer.
+	Toned    Toned
+	ToneJobs ToneJobs
 	// Readings keeps what the AI read from files; Files, ReadingJobs and Messages serve the
 	// transcriptions (spec 0054), set with UseFiles; without them nothing is transcribed.
 	Readings    ReadingRepository

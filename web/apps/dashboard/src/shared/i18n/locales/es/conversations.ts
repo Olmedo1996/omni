@@ -18,6 +18,7 @@ export const conversations = {
     resolved: 'Resueltas',
     at_risk: 'SLA en riesgo',
     assistant: 'Atendidas por IA',
+    upset: 'Molestos o urgentes',
   },
   row: {
     number: 'Conversación n.º {{number}}',

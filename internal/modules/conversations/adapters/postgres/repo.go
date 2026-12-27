@@ -59,6 +59,8 @@ func toDomain(c sqlcgen.Conversation) domain.Conversation {
 		TeamID: c.TeamID, WaitingSince: c.WaitingSince, WaitingReason: deref(c.WaitingReason),
 		SnoozedUntil: c.SnoozedUntil, CustomAttributes: attrs(c.CustomAttributes), AwaitingReplySince: c.AwaitingReplySince,
 		AssistantSince: c.AssistantSince, AssistantReplies: int(c.AssistantReplies), AssistantSeq: c.AssistantSeq,
+		Tone: c.Tone, ToneUrgent: c.ToneUrgent, ToneReason: deref(c.ToneReason), ToneSeq: c.ToneSeq, ToneAt: c.ToneAt,
+		ToneRaisedTo: domain.Priority(deref(c.ToneRaisedTo)),
 	}
 }
 
@@ -253,7 +255,7 @@ func (Repo) List(ctx context.Context, inboxes []uuid.UUID, f app.ListFilter, aft
 	defer cancel()
 	p := sqlcgen.ListConversationsParams{
 		TenantID: tenant, InboxIds: inboxes, Status: string(f.Status),
-		FilterInbox: f.InboxID, FilterContact: f.ContactID, AssistantOnly: f.Assistant,
+		FilterInbox: f.InboxID, FilterContact: f.ContactID, AssistantOnly: f.Assistant, UpsetOnly: f.Upset,
 		PageSize: int32(limit), //nolint:gosec // limit is bounded by app.MaxPage
 		Scope:    string(f.Scope), ScopeUser: f.ScopeUser,
 	}
@@ -440,6 +442,45 @@ func (Repo) SetPriority(ctx context.Context, id uuid.UUID, p domain.Priority, ex
 		return domain.Conversation{}, fmt.Errorf("conversations: set priority: %w", err)
 	}
 	return toDomain(row), nil
+}
+
+// SetTone implements app.Repository.
+func (Repo) SetTone(ctx context.Context, id uuid.UUID, tone string, urgent bool, reason string, seq int64, now time.Time) (domain.Conversation, bool, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return domain.Conversation{}, false, err
+	}
+	defer cancel()
+	row, err := q.SetTone(ctx, sqlcgen.SetToneParams{
+		Tone: tone, Urgent: urgent, Reason: optString(reason), Seq: seq, Now: &now, TenantID: tenant, ID: id,
+	})
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return domain.Conversation{}, false, nil
+	case err != nil:
+		return domain.Conversation{}, false, fmt.Errorf("conversations: set tone: %w", err)
+	}
+	return toDomain(row), true, nil
+}
+
+// RaiseTonePriority implements app.Repository.
+func (Repo) RaiseTonePriority(ctx context.Context, id uuid.UUID, from, to domain.Priority, version int32, now time.Time) (domain.Conversation, bool, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return domain.Conversation{}, false, err
+	}
+	defer cancel()
+	p := string(to)
+	row, err := q.RaiseTonePriority(ctx, sqlcgen.RaiseTonePriorityParams{
+		Priority: p, Now: now, TenantID: tenant, ID: id, FromPriority: string(from), ExpectedVersion: version,
+	})
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return domain.Conversation{}, false, nil
+	case err != nil:
+		return domain.Conversation{}, false, fmt.Errorf("conversations: raise tone priority: %w", err)
+	}
+	return toDomain(row), true, nil
 }
 
 // SetLastMessage implements app.Repository.

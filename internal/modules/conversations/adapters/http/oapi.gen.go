@@ -262,26 +262,27 @@ func (e ConversationEventActorType) Valid() bool {
 
 // Defines values for ConversationEventKind.
 const (
-	ConversationEventKindAssigned          ConversationEventKind = "assigned"
-	ConversationEventKindAssistantHandoff  ConversationEventKind = "assistant_handoff"
-	ConversationEventKindAssistantStarted  ConversationEventKind = "assistant_started"
-	ConversationEventKindAssistantStopped  ConversationEventKind = "assistant_stopped"
-	ConversationEventKindAttributesChanged ConversationEventKind = "attributes_changed"
-	ConversationEventKindAutoAssigned      ConversationEventKind = "auto_assigned"
-	ConversationEventKindAutomationApplied ConversationEventKind = "automation_applied"
-	ConversationEventKindClaimed           ConversationEventKind = "claimed"
-	ConversationEventKindCreated           ConversationEventKind = "created"
-	ConversationEventKindCsatNotSent       ConversationEventKind = "csat_not_sent"
-	ConversationEventKindCsatReceived      ConversationEventKind = "csat_received"
-	ConversationEventKindCsatSent          ConversationEventKind = "csat_sent"
-	ConversationEventKindMacroApplied      ConversationEventKind = "macro_applied"
-	ConversationEventKindReopened          ConversationEventKind = "reopened"
-	ConversationEventKindResolved          ConversationEventKind = "resolved"
-	ConversationEventKindReturnedToQueue   ConversationEventKind = "returned_to_queue"
-	ConversationEventKindSnoozed           ConversationEventKind = "snoozed"
-	ConversationEventKindTeamChanged       ConversationEventKind = "team_changed"
-	ConversationEventKindTransferred       ConversationEventKind = "transferred"
-	ConversationEventKindUnassigned        ConversationEventKind = "unassigned"
+	ConversationEventKindAssigned           ConversationEventKind = "assigned"
+	ConversationEventKindAssistantHandoff   ConversationEventKind = "assistant_handoff"
+	ConversationEventKindAssistantStarted   ConversationEventKind = "assistant_started"
+	ConversationEventKindAssistantStopped   ConversationEventKind = "assistant_stopped"
+	ConversationEventKindAttributesChanged  ConversationEventKind = "attributes_changed"
+	ConversationEventKindAutoAssigned       ConversationEventKind = "auto_assigned"
+	ConversationEventKindAutomationApplied  ConversationEventKind = "automation_applied"
+	ConversationEventKindClaimed            ConversationEventKind = "claimed"
+	ConversationEventKindCreated            ConversationEventKind = "created"
+	ConversationEventKindCsatNotSent        ConversationEventKind = "csat_not_sent"
+	ConversationEventKindCsatReceived       ConversationEventKind = "csat_received"
+	ConversationEventKindCsatSent           ConversationEventKind = "csat_sent"
+	ConversationEventKindMacroApplied       ConversationEventKind = "macro_applied"
+	ConversationEventKindReopened           ConversationEventKind = "reopened"
+	ConversationEventKindResolved           ConversationEventKind = "resolved"
+	ConversationEventKindReturnedToQueue    ConversationEventKind = "returned_to_queue"
+	ConversationEventKindSnoozed            ConversationEventKind = "snoozed"
+	ConversationEventKindTeamChanged        ConversationEventKind = "team_changed"
+	ConversationEventKindTonePriorityRaised ConversationEventKind = "tone_priority_raised"
+	ConversationEventKindTransferred        ConversationEventKind = "transferred"
+	ConversationEventKindUnassigned         ConversationEventKind = "unassigned"
 )
 
 // Valid indicates whether the value is a known member of the ConversationEventKind enum.
@@ -322,6 +323,8 @@ func (e ConversationEventKind) Valid() bool {
 	case ConversationEventKindSnoozed:
 		return true
 	case ConversationEventKindTeamChanged:
+		return true
+	case ConversationEventKindTonePriorityRaised:
 		return true
 	case ConversationEventKindTransferred:
 		return true
@@ -413,6 +416,27 @@ func (e ConversationPriority) Valid() bool {
 	case ConversationPriorityNone:
 		return true
 	case ConversationPriorityUrgent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConversationToneValue.
+const (
+	Negative ConversationToneValue = "negative"
+	Neutral  ConversationToneValue = "neutral"
+	Positive ConversationToneValue = "positive"
+)
+
+// Valid indicates whether the value is a known member of the ConversationToneValue enum.
+func (e ConversationToneValue) Valid() bool {
+	switch e {
+	case Negative:
+		return true
+	case Neutral:
+		return true
+	case Positive:
 		return true
 	default:
 		return false
@@ -875,6 +899,21 @@ func (e ListConversationsParamsSla) Valid() bool {
 	}
 }
 
+// Defines values for ListConversationsParamsTone.
+const (
+	Upset ListConversationsParamsTone = "upset"
+)
+
+// Valid indicates whether the value is a known member of the ListConversationsParamsTone enum.
+func (e ListConversationsParamsTone) Valid() bool {
+	switch e {
+	case Upset:
+		return true
+	default:
+		return false
+	}
+}
+
 // AppearanceImageKind defines model for AppearanceImageKind.
 type AppearanceImageKind string
 
@@ -1050,6 +1089,9 @@ type Conversation struct {
 	// TeamId The team the conversation was handed to (spec 0019); null when it has none.
 	TeamId *openapi_types.UUID `json:"team_id"`
 
+	// Tone Spec 0058. The customer's tone read by the AI; null until read.
+	Tone *ConversationTone `json:"tone"`
+
 	// Unread The contact wrote after the position the person last read.
 	Unread bool `json:"unread"`
 
@@ -1096,7 +1138,7 @@ type ConversationEvent struct {
 	ActorType  ConversationEventActorType `json:"actor_type"`
 	CreatedAt  time.Time                  `json:"created_at"`
 
-	// Fields Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values).
+	// Fields Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values). Spec 0058. For tone_priority_raised, the priority before and after.
 	Fields *[]string             `json:"fields,omitempty"`
 	Id     openapi_types.UUID    `json:"id"`
 	Kind   ConversationEventKind `json:"kind"`
@@ -1147,6 +1189,21 @@ type ConversationSla struct {
 	Resolution SlaTargetStatus `json:"resolution"`
 	StartedAt  time.Time       `json:"started_at"`
 }
+
+// ConversationTone Spec 0058. The customer's tone read by the AI; null until read.
+type ConversationTone struct {
+	At time.Time `json:"at"`
+
+	// Reason Why, in one line; it is about the customer.
+	Reason string `json:"reason"`
+
+	// Urgent The customer has a real urgency.
+	Urgent bool                  `json:"urgent"`
+	Value  ConversationToneValue `json:"value"`
+}
+
+// ConversationToneValue defines model for ConversationTone.Value.
+type ConversationToneValue string
 
 // EditMessageRequest defines model for EditMessageRequest.
 type EditMessageRequest struct {
@@ -1702,6 +1759,9 @@ type ListConversationsParams struct {
 	// Assistant Spec 0048. true = only the conversations the AI assistant attends now.
 	Assistant *bool `form:"assistant,omitempty" json:"assistant,omitempty"`
 
+	// Tone Spec 0058. upset = only the conversations whose customer sounds negative or has an urgency.
+	Tone *ListConversationsParamsTone `form:"tone,omitempty" json:"tone,omitempty"`
+
 	// Filter Spec 0038. A filter as JSON, {"conditions":[{"field","op","values"}]}: conditions on different fields must all hold, the values of one condition are alternatives. A condition on a custom attribute that no longer exists is left out. At most 15 conditions of 50 values. 422 invalid_filter names the condition in fields (filter.conditions.N) with a reason.
 	Filter *string `form:"filter,omitempty" json:"filter,omitempty"`
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
@@ -1719,6 +1779,9 @@ type ListConversationsParamsTeam string
 
 // ListConversationsParamsSla defines parameters for ListConversations.
 type ListConversationsParamsSla string
+
+// ListConversationsParamsTone defines parameters for ListConversations.
+type ListConversationsParamsTone string
 
 // AssignConversationParams defines parameters for AssignConversation.
 type AssignConversationParams struct {
@@ -2172,6 +2235,19 @@ func (siw *ServerInterfaceWrapper) ListConversations(w http.ResponseWriter, r *h
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "assistant"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "assistant", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "tone" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "tone", r.URL.Query(), &params.Tone, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "tone"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tone", Err: err})
 		}
 		return
 	}

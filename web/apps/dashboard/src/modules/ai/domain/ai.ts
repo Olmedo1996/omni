@@ -21,6 +21,7 @@ export const FEATURES = [
   'reply',
   'copilot',
   'classify',
+  'tone',
   'embedding',
   'transcription',
   'vision',
@@ -128,6 +129,10 @@ export interface Settings {
   autoTranscribe: boolean;
   /** Customers' images are read as they arrive (spec 0054). */
   autoReadImages: boolean;
+  /** The tone of customers' messages is read as they arrive (spec 0058). */
+  autoTone: boolean;
+  /** An upset or urgent customer raises the conversation's priority (spec 0058). */
+  toneRaisesPriority: boolean;
   /** 0 while the company never saved them. */
   version: number;
 }

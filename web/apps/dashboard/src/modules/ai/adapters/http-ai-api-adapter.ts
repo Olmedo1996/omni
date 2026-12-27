@@ -163,6 +163,8 @@ export function toSettings(d: unknown): Settings {
     dailyCallsPerUser: num(r.daily_calls_per_user),
     autoTranscribe: r.auto_transcribe === true,
     autoReadImages: r.auto_read_images === true,
+    autoTone: r.auto_tone === true,
+    toneRaisesPriority: r.tone_raises_priority === true,
     version: num(r.version),
   };
 }
@@ -354,6 +356,8 @@ export class HttpAiApiAdapter implements AiApiPort {
       daily_calls_per_user: s.dailyCallsPerUser,
       auto_transcribe: s.autoTranscribe,
       auto_read_images: s.autoReadImages,
+      auto_tone: s.autoTone,
+      tone_raises_priority: s.toneRaisesPriority,
       version: s.version,
     };
     return toSettings((await ok(call('/api/v1/ai/settings', 'PUT', body))).data);
