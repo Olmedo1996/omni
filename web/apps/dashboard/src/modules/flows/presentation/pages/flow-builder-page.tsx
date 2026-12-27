@@ -511,7 +511,13 @@ function Builder({ initial }: { initial: Flow }) {
     if (after && handle) next = connect(next, after.id, handle, out.id);
     commit(next);
     setSelection({ nodes: [out.id], edges: [] });
-    if (!at) void rf.setCenter(position.x + 128, position.y + 60, { zoom: rf.getZoom(), duration: 200 });
+    if (!at) {
+      // After a chosen block, center between both, so the block it follows stays in view.
+      const from = after?.position ?? position;
+      const cx = (from.x + position.x) / 2 + 128;
+      const cy = (from.y + position.y) / 2 + 60;
+      void rf.setCenter(cx, cy, { zoom: rf.getZoom(), duration: 200 });
+    }
   };
 
   const onDrop = (e: DragEvent) => {

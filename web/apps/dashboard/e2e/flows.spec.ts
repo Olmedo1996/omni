@@ -33,6 +33,8 @@ test('an admin builds a menu flow, tries it, publishes it and starts it from a r
   await panel.getByLabel('Opción 1', { exact: true }).fill('Ventas');
   await panel.getByLabel('Opción 2', { exact: true }).fill('Soporte');
   await page.getByRole('button', { name: 'Agregar Pasar a una persona' }).click();
+  // The canvas is narrow at this window size: framing the whole flow keeps the question in view.
+  await page.getByRole('button', { name: 'Encuadrar' }).click();
   await page.getByTestId('flow-node-question-1').click();
   await page.getByRole('button', { name: 'Agregar Fin' }).click();
   await expect(page.getByTestId('flow-save-state')).toHaveText('Guardado');
