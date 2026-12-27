@@ -56,6 +56,10 @@ type Contact struct {
 	UpdatedAt    time.Time
 	// CustomAttributes are the custom attribute values, by key (spec 0038; never nil once read).
 	CustomAttributes map[string]any
+	// MarketingConsent is whether the contact accepts campaigns (spec 0059): unknown,
+	// granted or revoked; MarketingConsentAt is when it last changed.
+	MarketingConsent   string
+	MarketingConsentAt *time.Time
 }
 
 // IsBlocked reports whether the contact's messages are discarded.

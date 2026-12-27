@@ -38,6 +38,69 @@ func (e AppearanceImageKind) Valid() bool {
 	}
 }
 
+// Defines values for ConsentEventSource.
+const (
+	Agent     ConsentEventSource = "agent"
+	Api       ConsentEventSource = "api"
+	EmailLink ConsentEventSource = "email_link"
+	Keyword   ConsentEventSource = "keyword"
+)
+
+// Valid indicates whether the value is a known member of the ConsentEventSource enum.
+func (e ConsentEventSource) Valid() bool {
+	switch e {
+	case Agent:
+		return true
+	case Api:
+		return true
+	case EmailLink:
+		return true
+	case Keyword:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConsentEventStatus.
+const (
+	ConsentEventStatusGranted ConsentEventStatus = "granted"
+	ConsentEventStatusRevoked ConsentEventStatus = "revoked"
+)
+
+// Valid indicates whether the value is a known member of the ConsentEventStatus enum.
+func (e ConsentEventStatus) Valid() bool {
+	switch e {
+	case ConsentEventStatusGranted:
+		return true
+	case ConsentEventStatusRevoked:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ContactMarketingConsent.
+const (
+	ContactMarketingConsentGranted ContactMarketingConsent = "granted"
+	ContactMarketingConsentRevoked ContactMarketingConsent = "revoked"
+	ContactMarketingConsentUnknown ContactMarketingConsent = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the ContactMarketingConsent enum.
+func (e ContactMarketingConsent) Valid() bool {
+	switch e {
+	case ContactMarketingConsentGranted:
+		return true
+	case ContactMarketingConsentRevoked:
+		return true
+	case ContactMarketingConsentUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ContactEventKind.
 const (
 	AttributesChanged ContactEventKind = "attributes_changed"
@@ -101,6 +164,24 @@ func (e MergePick) Valid() bool {
 	}
 }
 
+// Defines values for SetConsentRequestStatus.
+const (
+	SetConsentRequestStatusGranted SetConsentRequestStatus = "granted"
+	SetConsentRequestStatusRevoked SetConsentRequestStatus = "revoked"
+)
+
+// Valid indicates whether the value is a known member of the SetConsentRequestStatus enum.
+func (e SetConsentRequestStatus) Valid() bool {
+	switch e {
+	case SetConsentRequestStatusGranted:
+		return true
+	case SetConsentRequestStatusRevoked:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListContactsParamsSort.
 const (
 	Name   ListContactsParamsSort = "name"
@@ -137,6 +218,29 @@ type BlockContactRequest struct {
 	Reason *string `json:"reason,omitempty"`
 }
 
+// ConsentEvent defines model for ConsentEvent.
+type ConsentEvent struct {
+	Actor     *UserRef           `json:"actor,omitempty"`
+	CreatedAt time.Time          `json:"created_at"`
+	Id        openapi_types.UUID `json:"id"`
+	Note      *string            `json:"note,omitempty"`
+
+	// Source A person, a keyword the contact wrote, the unsubscribe link of an email, or the API.
+	Source ConsentEventSource `json:"source"`
+	Status ConsentEventStatus `json:"status"`
+}
+
+// ConsentEventSource A person, a keyword the contact wrote, the unsubscribe link of an email, or the API.
+type ConsentEventSource string
+
+// ConsentEventStatus defines model for ConsentEvent.Status.
+type ConsentEventStatus string
+
+// ConsentEventList defines model for ConsentEventList.
+type ConsentEventList struct {
+	Items []ConsentEvent `json:"items"`
+}
+
 // Contact defines model for Contact.
 type Contact struct {
 	BlockReason *string    `json:"block_reason,omitempty"`
@@ -156,7 +260,11 @@ type Contact struct {
 	Erased     bool               `json:"erased"`
 	Id         openapi_types.UUID `json:"id"`
 	Identities []ContactIdentity  `json:"identities"`
-	MergedAt   *time.Time         `json:"merged_at,omitempty"`
+
+	// MarketingConsent Spec 0059. Whether the contact accepts campaigns; revoked never receives one.
+	MarketingConsent   ContactMarketingConsent `json:"marketing_consent"`
+	MarketingConsentAt *time.Time              `json:"marketing_consent_at,omitempty"`
+	MergedAt           *time.Time              `json:"merged_at,omitempty"`
 
 	// MergedIntoId Set when the contact was merged into another one (spec 0037); the page leads there.
 	MergedIntoId *openapi_types.UUID `json:"merged_into_id,omitempty"`
@@ -169,6 +277,9 @@ type Contact struct {
 	// Version Also sent as the ETag; send it back in If-Match to change the contact.
 	Version int `json:"version"`
 }
+
+// ContactMarketingConsent Spec 0059. Whether the contact accepts campaigns; revoked never receives one.
+type ContactMarketingConsent string
 
 // ContactEvent One entry of the history of a contact. It names the fields that changed, never their values.
 type ContactEvent struct {
@@ -400,6 +511,16 @@ type Problem struct {
 	Type string `json:"type"`
 }
 
+// SetConsentRequest defines model for SetConsentRequest.
+type SetConsentRequest struct {
+	// Note Why, as the person writes it (how the contact said so).
+	Note   *string                 `json:"note,omitempty"`
+	Status SetConsentRequestStatus `json:"status"`
+}
+
+// SetConsentRequestStatus defines model for SetConsentRequest.Status.
+type SetConsentRequestStatus string
+
 // UndoMergeResult defines model for UndoMergeResult.
 type UndoMergeResult struct {
 	// ClearedFields Fields of the restored contact left empty because another contact took the value.
@@ -431,6 +552,14 @@ type IfMatchParameter = string
 // internal (500), service_unavailable (503). Modules add codes with their prefix
 // (for example identity.email_taken).
 type ActiveTenantChanged = Problem
+
+// Conflict RFC 9457 problem details. Every API error uses it. Clients translate by `code`, never
+// by `title` or `detail`. Generic codes: bad_request (400), validation_failed (422),
+// unauthorized (401), forbidden (403), not_found (404, also when the resource belongs
+// to another tenant), method_not_allowed (405), conflict (409), rate_limited (429),
+// internal (500), service_unavailable (503). Modules add codes with their prefix
+// (for example identity.email_taken).
+type Conflict = Problem
 
 // NotFound RFC 9457 problem details. Every API error uses it. Clients translate by `code`, never
 // by `title` or `detail`. Generic codes: bad_request (400), validation_failed (422),
@@ -540,6 +669,9 @@ type SetContactAttributesJSONRequestBody = AttributeValuesChange
 // BlockContactJSONRequestBody defines body for BlockContact for application/json ContentType.
 type BlockContactJSONRequestBody = BlockContactRequest
 
+// SetContactConsentJSONRequestBody defines body for SetContactConsent for application/json ContentType.
+type SetContactConsentJSONRequestBody = SetConsentRequest
+
 // EraseContactJSONRequestBody defines body for EraseContact for application/json ContentType.
 type EraseContactJSONRequestBody = EraseContactRequest
 
@@ -575,6 +707,12 @@ type ServerInterface interface {
 	// BlockContact Block a contact
 	// (POST /api/v1/contacts/{id}/block)
 	BlockContact(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// SetContactConsent Change a contact's marketing consent
+	// (PUT /api/v1/contacts/{id}/consent)
+	SetContactConsent(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// ListContactConsentEvents The history of a contact's marketing consent
+	// (GET /api/v1/contacts/{id}/consent-events)
+	ListContactConsentEvents(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// EraseContact Erase the personal data of a contact
 	// (POST /api/v1/contacts/{id}/erase)
 	EraseContact(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -655,6 +793,18 @@ func (_ Unimplemented) SetContactAttributes(w http.ResponseWriter, r *http.Reque
 // BlockContact Block a contact
 // (POST /api/v1/contacts/{id}/block)
 func (_ Unimplemented) BlockContact(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetContactConsent Change a contact's marketing consent
+// (PUT /api/v1/contacts/{id}/consent)
+func (_ Unimplemented) SetContactConsent(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListContactConsentEvents The history of a contact's marketing consent
+// (GET /api/v1/contacts/{id}/consent-events)
+func (_ Unimplemented) ListContactConsentEvents(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1009,6 +1159,58 @@ func (siw *ServerInterfaceWrapper) BlockContact(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.BlockContact(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetContactConsent operation middleware
+func (siw *ServerInterfaceWrapper) SetContactConsent(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetContactConsent(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListContactConsentEvents operation middleware
+func (siw *ServerInterfaceWrapper) ListContactConsentEvents(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListContactConsentEvents(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1535,6 +1737,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Patch(options.BaseURL+"/api/v1/contacts/{id}", wrapper.UpdateContact)
 	})
 	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/contacts/{id}/consent", wrapper.SetContactConsent)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/contacts/{id}/consent-events", wrapper.ListContactConsentEvents)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/contacts/{id}/block", wrapper.BlockContact)
 	})
 	r.Group(func(r chi.Router) {
@@ -1581,6 +1789,8 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 }
 
 type ActiveTenantChangedApplicationProblemPlusJSONResponse Problem
+
+type ConflictApplicationProblemPlusJSONResponse Problem
 
 type NotFoundApplicationProblemPlusJSONResponse Problem
 
@@ -2599,6 +2809,252 @@ type BlockContact503ApplicationProblemPlusJSONResponse struct {
 }
 
 func (response BlockContact503ApplicationProblemPlusJSONResponse) VisitBlockContactResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetContactConsentRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *SetContactConsentJSONRequestBody
+}
+
+type SetContactConsentResponseObject interface {
+	VisitSetContactConsentResponse(w http.ResponseWriter) error
+}
+
+type SetContactConsent200ResponseHeaders struct {
+	ETag *string
+}
+
+type SetContactConsent200JSONResponse struct {
+	Body    Contact
+	Headers SetContactConsent200ResponseHeaders
+}
+
+func (response SetContactConsent200JSONResponse) VisitSetContactConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetContactConsent401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SetContactConsent401ApplicationProblemPlusJSONResponse) VisitSetContactConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetContactConsent403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response SetContactConsent403ApplicationProblemPlusJSONResponse) VisitSetContactConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetContactConsent404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SetContactConsent404ApplicationProblemPlusJSONResponse) VisitSetContactConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetContactConsent409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response SetContactConsent409ApplicationProblemPlusJSONResponse) VisitSetContactConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetContactConsent422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response SetContactConsent422ApplicationProblemPlusJSONResponse) VisitSetContactConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetContactConsent429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response SetContactConsent429ApplicationProblemPlusJSONResponse) VisitSetContactConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetContactConsent503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response SetContactConsent503ApplicationProblemPlusJSONResponse) VisitSetContactConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListContactConsentEventsRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type ListContactConsentEventsResponseObject interface {
+	VisitListContactConsentEventsResponse(w http.ResponseWriter) error
+}
+
+type ListContactConsentEvents200JSONResponse ConsentEventList
+
+func (response ListContactConsentEvents200JSONResponse) VisitListContactConsentEventsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListContactConsentEvents401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListContactConsentEvents401ApplicationProblemPlusJSONResponse) VisitListContactConsentEventsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListContactConsentEvents403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListContactConsentEvents403ApplicationProblemPlusJSONResponse) VisitListContactConsentEventsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListContactConsentEvents404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ListContactConsentEvents404ApplicationProblemPlusJSONResponse) VisitListContactConsentEventsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListContactConsentEvents503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response ListContactConsentEvents503ApplicationProblemPlusJSONResponse) VisitListContactConsentEventsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
@@ -4279,6 +4735,12 @@ type StrictServerInterface interface {
 	// BlockContact Block a contact
 	// (POST /api/v1/contacts/{id}/block)
 	BlockContact(ctx context.Context, request BlockContactRequestObject) (BlockContactResponseObject, error)
+	// SetContactConsent Change a contact's marketing consent
+	// (PUT /api/v1/contacts/{id}/consent)
+	SetContactConsent(ctx context.Context, request SetContactConsentRequestObject) (SetContactConsentResponseObject, error)
+	// ListContactConsentEvents The history of a contact's marketing consent
+	// (GET /api/v1/contacts/{id}/consent-events)
+	ListContactConsentEvents(ctx context.Context, request ListContactConsentEventsRequestObject) (ListContactConsentEventsResponseObject, error)
 	// EraseContact Erase the personal data of a contact
 	// (POST /api/v1/contacts/{id}/erase)
 	EraseContact(ctx context.Context, request EraseContactRequestObject) (EraseContactResponseObject, error)
@@ -4564,6 +5026,65 @@ func (sh *strictHandler) BlockContact(w http.ResponseWriter, r *http.Request, id
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(BlockContactResponseObject); ok {
 		if err := validResponse.VisitBlockContactResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetContactConsent operation middleware
+func (sh *strictHandler) SetContactConsent(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request SetContactConsentRequestObject
+
+	request.Id = id
+
+	var body SetContactConsentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetContactConsent(ctx, request.(SetContactConsentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetContactConsent")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetContactConsentResponseObject); ok {
+		if err := validResponse.VisitSetContactConsentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListContactConsentEvents operation middleware
+func (sh *strictHandler) ListContactConsentEvents(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request ListContactConsentEventsRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListContactConsentEvents(ctx, request.(ListContactConsentEventsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListContactConsentEvents")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListContactConsentEventsResponseObject); ok {
+		if err := validResponse.VisitListContactConsentEventsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

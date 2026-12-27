@@ -31,7 +31,7 @@ ContactIdentity:
       format: date-time
 Contact:
   type: object
-  required: [id, name, email, phone, blocked, deleted, erased, version, identities, created_at, updated_at, custom_attributes]
+  required: [id, name, email, phone, blocked, deleted, erased, version, identities, created_at, updated_at, custom_attributes, marketing_consent]
   properties:
     custom_attributes:
       $ref: "./attributes.yaml#/AttributeValues"
@@ -77,6 +77,15 @@ Contact:
       x-omitempty: true
       description: Set when the contact was merged into another one (spec 0037); the page leads there.
     merged_at:
+      type: string
+      format: date-time
+      nullable: true
+      x-omitempty: true
+    marketing_consent:
+      type: string
+      enum: [unknown, granted, revoked]
+      description: Spec 0059. Whether the contact accepts campaigns; revoked never receives one.
+    marketing_consent_at:
       type: string
       format: date-time
       nullable: true
@@ -374,3 +383,51 @@ UndoMergeResult:
       description: Fields of the restored contact left empty because another contact took the value.
       items:
         type: string
+
+SetConsentRequest:
+  type: object
+  required: [status]
+  properties:
+    status:
+      type: string
+      enum: [granted, revoked]
+    note:
+      type: string
+      maxLength: 280
+      description: Why, as the person writes it (how the contact said so).
+
+ConsentEvent:
+  type: object
+  required: [id, status, source, created_at]
+  properties:
+    id:
+      type: string
+      format: uuid
+    status:
+      type: string
+      enum: [granted, revoked]
+    source:
+      type: string
+      enum: [agent, keyword, email_link, api]
+      description: A person, a keyword the contact wrote, the unsubscribe link of an email, or the API.
+    actor:
+      allOf:
+      - $ref: "#/UserRef"
+      nullable: true
+      x-omitempty: true
+    note:
+      type: string
+      nullable: true
+      x-omitempty: true
+    created_at:
+      type: string
+      format: date-time
+
+ConsentEventList:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: "#/ConsentEvent"

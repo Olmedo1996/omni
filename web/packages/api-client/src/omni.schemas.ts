@@ -1306,6 +1306,18 @@ export interface ContactIdentity {
 }
 
 /**
+ * Spec 0059. Whether the contact accepts campaigns; revoked never receives one.
+ */
+export type ContactMarketingConsent = typeof ContactMarketingConsent[keyof typeof ContactMarketingConsent];
+
+
+export const ContactMarketingConsent = {
+  unknown: 'unknown',
+  granted: 'granted',
+  revoked: 'revoked',
+} as const;
+
+/**
  * The custom attribute values: the key of each attribute with a value, and the value as its JSON type (number, boolean or string; a list stores the option id).
  */
 export interface AttributeValues { [key: string]: unknown }
@@ -1339,6 +1351,10 @@ export interface Contact {
   merged_into_id?: string | null;
   /** @nullable */
   merged_at?: string | null;
+  /** Spec 0059. Whether the contact accepts campaigns; revoked never receives one. */
+  marketing_consent: ContactMarketingConsent;
+  /** @nullable */
+  marketing_consent_at?: string | null;
   /** Also sent as the ETag; send it back in If-Match to change the contact. */
   version: number;
   identities: ContactIdentity[];
@@ -4738,6 +4754,59 @@ export interface MessageTemplatePage {
      * @nullable
      */
   next_cursor?: string | null;
+}
+
+export type SetConsentRequestStatus = typeof SetConsentRequestStatus[keyof typeof SetConsentRequestStatus];
+
+
+export const SetConsentRequestStatus = {
+  granted: 'granted',
+  revoked: 'revoked',
+} as const;
+
+export interface SetConsentRequest {
+  status: SetConsentRequestStatus;
+  /**
+     * Why, as the person writes it (how the contact said so).
+     * @maxLength 280
+     */
+  note?: string;
+}
+
+export type ConsentEventStatus = typeof ConsentEventStatus[keyof typeof ConsentEventStatus];
+
+
+export const ConsentEventStatus = {
+  granted: 'granted',
+  revoked: 'revoked',
+} as const;
+
+/**
+ * A person, a keyword the contact wrote, the unsubscribe link of an email, or the API.
+ */
+export type ConsentEventSource = typeof ConsentEventSource[keyof typeof ConsentEventSource];
+
+
+export const ConsentEventSource = {
+  agent: 'agent',
+  keyword: 'keyword',
+  email_link: 'email_link',
+  api: 'api',
+} as const;
+
+export interface ConsentEvent {
+  id: string;
+  status: ConsentEventStatus;
+  /** A person, a keyword the contact wrote, the unsubscribe link of an email, or the API. */
+  source: ConsentEventSource;
+  actor?: UserRef | null;
+  /** @nullable */
+  note?: string | null;
+  created_at: string;
+}
+
+export interface ConsentEventList {
+  items: ConsentEvent[];
 }
 
 export interface MergeSide {

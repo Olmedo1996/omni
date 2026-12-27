@@ -3227,6 +3227,81 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/contacts/{id}/consent:
+    put:
+      operationId: setContactConsent
+      summary: Change a contact's marketing consent
+      description: Spec 0059. Permission contacts.write. Requires X-CSRF-Token. Setting the consent it already has changes nothing and records nothing. A revoked contact never receives a campaign. Each change is kept in the consent history with who made it.
+      tags:
+        - contacts
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetConsentRequest'
+      responses:
+        '200':
+          description: The contact.
+          headers:
+            ETag:
+              description: The version of the contact, like "3".
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contact'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/contacts/{id}/consent-events:
+    get:
+      operationId: listContactConsentEvents
+      summary: The history of a contact's marketing consent
+      description: Spec 0059. Permission contacts.read. The last 50 changes, newest first.
+      tags:
+        - contacts
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The changes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsentEventList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/contacts/{id}/block:
     post:
       operationId: blockContact
@@ -13190,6 +13265,7 @@ components:
         - created_at
         - updated_at
         - custom_attributes
+        - marketing_consent
       properties:
         custom_attributes:
           $ref: '#/components/schemas/AttributeValues'
@@ -13235,6 +13311,18 @@ components:
           x-omitempty: true
           description: Set when the contact was merged into another one (spec 0037); the page leads there.
         merged_at:
+          type: string
+          format: date-time
+          nullable: true
+          x-omitempty: true
+        marketing_consent:
+          type: string
+          enum:
+            - unknown
+            - granted
+            - revoked
+          description: Spec 0059. Whether the contact accepts campaigns; revoked never receives one.
+        marketing_consent_at:
           type: string
           format: date-time
           nullable: true
@@ -17867,6 +17955,65 @@ components:
           nullable: true
           x-omitempty: true
           description: Pass it as cursor for the next page; absent on the last page.
+    SetConsentRequest:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - granted
+            - revoked
+        note:
+          type: string
+          maxLength: 280
+          description: Why, as the person writes it (how the contact said so).
+    ConsentEvent:
+      type: object
+      required:
+        - id
+        - status
+        - source
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - granted
+            - revoked
+        source:
+          type: string
+          enum:
+            - agent
+            - keyword
+            - email_link
+            - api
+          description: A person, a keyword the contact wrote, the unsubscribe link of an email, or the API.
+        actor:
+          allOf:
+            - $ref: '#/components/schemas/UserRef'
+          nullable: true
+          x-omitempty: true
+        note:
+          type: string
+          nullable: true
+          x-omitempty: true
+        created_at:
+          type: string
+          format: date-time
+    ConsentEventList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConsentEvent'
     ContactRef:
       type: object
       description: Another contact named in an entry (spec 0037).

@@ -76,6 +76,7 @@ import type {
   ChangePasswordRequest,
   CloneAutomationRequest,
   ConflictResponse,
+  ConsentEventList,
   Contact,
   ContactEventList,
   ContactList,
@@ -258,6 +259,7 @@ import type {
   SetActiveTenantRequest,
   SetAutomationActiveRequest,
   SetAvailabilityRequest,
+  SetConsentRequest,
   SetPriorityRequest,
   SetReactionRequest,
   SetTagsRequest,
@@ -6385,6 +6387,140 @@ export const updateContact = async (id: string,
     method: 'PATCH',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(updateContactRequest)
+  }
+);}
+
+
+
+export type setContactConsentResponse200 = {
+  data: Contact
+  status: 200
+}
+
+export type setContactConsentResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type setContactConsentResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type setContactConsentResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type setContactConsentResponse409 = {
+  data: ConflictResponse
+  status: 409
+}
+
+export type setContactConsentResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type setContactConsentResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type setContactConsentResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type setContactConsentResponseSuccess = (setContactConsentResponse200) & {
+  headers: Headers;
+};
+export type setContactConsentResponseError = (setContactConsentResponse401 | setContactConsentResponse403 | setContactConsentResponse404 | setContactConsentResponse409 | setContactConsentResponse422 | setContactConsentResponse429 | setContactConsentResponse503) & {
+  headers: Headers;
+};
+
+export type setContactConsentResponse = (setContactConsentResponseSuccess | setContactConsentResponseError)
+
+export const getSetContactConsentUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/contacts/${id}/consent`
+}
+
+/**
+ * Spec 0059. Permission contacts.write. Requires X-CSRF-Token. Setting the consent it already has changes nothing and records nothing. A revoked contact never receives a campaign. Each change is kept in the consent history with who made it.
+ * @summary Change a contact's marketing consent
+ */
+export const setContactConsent = async (id: string,
+    setConsentRequest: SetConsentRequest, options?: Parameters<typeof customFetch>[1]): Promise<setContactConsentResponse> => {
+
+  return customFetch<setContactConsentResponse>(getSetContactConsentUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(setConsentRequest)
+  }
+);}
+
+
+
+export type listContactConsentEventsResponse200 = {
+  data: ConsentEventList
+  status: 200
+}
+
+export type listContactConsentEventsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listContactConsentEventsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listContactConsentEventsResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type listContactConsentEventsResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type listContactConsentEventsResponseSuccess = (listContactConsentEventsResponse200) & {
+  headers: Headers;
+};
+export type listContactConsentEventsResponseError = (listContactConsentEventsResponse401 | listContactConsentEventsResponse403 | listContactConsentEventsResponse404 | listContactConsentEventsResponse503) & {
+  headers: Headers;
+};
+
+export type listContactConsentEventsResponse = (listContactConsentEventsResponseSuccess | listContactConsentEventsResponseError)
+
+export const getListContactConsentEventsUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/contacts/${id}/consent-events`
+}
+
+/**
+ * Spec 0059. Permission contacts.read. The last 50 changes, newest first.
+ * @summary The history of a contact's marketing consent
+ */
+export const listContactConsentEvents = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<listContactConsentEventsResponse> => {
+
+  return customFetch<listContactConsentEventsResponse>(getListContactConsentEventsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 

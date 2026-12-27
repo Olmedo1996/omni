@@ -183,3 +183,85 @@ func (Repo) ListByCreatedFiltered(ctx context.Context, f app.ListFilter, adv *ap
 	}
 	return toContacts(rows), nil
 }
+
+// The contacts of a campaign (spec 0059): in id order after $2, and their counts. Deleted and
+// merged contacts are never part of an audience.
+const (
+	audienceSQL = `SELECT ct.id, ct.name, ct.email, ct.phone, ct.marketing_consent, (ct.blocked_at IS NOT NULL), ct.custom_attributes
+FROM contacts ct
+WHERE ct.tenant_id = $1 AND ct.deleted_at IS NULL AND ct.merged_into_id IS NULL AND ct.id > $2::uuid
+  AND (%s)
+ORDER BY ct.id
+LIMIT $3`
+	audienceParams = 3
+
+	countAudienceSQL = `SELECT count(*),
+  count(*) FILTER (WHERE ct.blocked_at IS NOT NULL),
+  count(*) FILTER (WHERE ct.phone IS NULL),
+  count(*) FILTER (WHERE ct.email IS NULL),
+  count(*) FILTER (WHERE ct.blocked_at IS NULL AND ct.marketing_consent = 'granted'),
+  count(*) FILTER (WHERE ct.blocked_at IS NULL AND ct.marketing_consent = 'unknown'),
+  count(*) FILTER (WHERE ct.blocked_at IS NULL AND ct.marketing_consent = 'revoked'),
+  count(*) FILTER (WHERE ct.blocked_at IS NULL AND ct.phone IS NOT NULL AND ct.marketing_consent = 'granted'),
+  count(*) FILTER (WHERE ct.blocked_at IS NULL AND ct.phone IS NOT NULL AND ct.marketing_consent <> 'revoked')
+FROM contacts ct
+WHERE ct.tenant_id = $1 AND ct.deleted_at IS NULL AND ct.merged_into_id IS NULL
+  AND (%s)`
+	countAudienceParams = 1
+)
+
+type audienceRow struct {
+	ID                 uuid.UUID
+	Name, Email, Phone *string
+	Consent            string
+	Blocked            bool
+	Attrs              []byte
+}
+
+// Audience implements app.Repository.
+func (Repo) Audience(ctx context.Context, adv *app.AdvancedFilter, after uuid.UUID, limit int) ([]app.AudienceContact, error) {
+	tenant, err := tenantOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	cond, fargs, err := compileFilter(adv, audienceParams+1)
+	if err != nil {
+		return nil, err
+	}
+	args := append([]any{tenant, after, limit}, fargs...)
+	rows, err := queryFiltered[audienceRow](ctx, fmt.Sprintf(audienceSQL, cond), args)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]app.AudienceContact, len(rows))
+	for i, r := range rows {
+		out[i] = app.AudienceContact{ID: r.ID, Name: r.Name, Email: r.Email, Phone: r.Phone, Consent: r.Consent,
+			Blocked: r.Blocked, CustomAttributes: attrs(r.Attrs)}
+	}
+	return out, nil
+}
+
+type countRow struct {
+	Total, Blocked, NoPhone, NoEmail, Granted, Unknown, Revoked, PhoneGranted, PhoneNotRevoked int64
+}
+
+// CountAudience implements app.Repository.
+func (Repo) CountAudience(ctx context.Context, adv *app.AdvancedFilter) (app.AudienceCounts, error) {
+	tenant, err := tenantOf(ctx)
+	if err != nil {
+		return app.AudienceCounts{}, err
+	}
+	cond, fargs, err := compileFilter(adv, countAudienceParams+1)
+	if err != nil {
+		return app.AudienceCounts{}, err
+	}
+	args := append([]any{tenant}, fargs...)
+	rows, err := queryFiltered[countRow](ctx, fmt.Sprintf(countAudienceSQL, cond), args)
+	if err != nil || len(rows) == 0 {
+		return app.AudienceCounts{}, err
+	}
+	r := rows[0]
+	return app.AudienceCounts{Total: int(r.Total), Blocked: int(r.Blocked), NoPhone: int(r.NoPhone), NoEmail: int(r.NoEmail),
+		Granted: int(r.Granted), Unknown: int(r.Unknown), Revoked: int(r.Revoked),
+		PhoneGranted: int(r.PhoneGranted), PhoneNotRevoked: int(r.PhoneNotRevoked)}, nil
+}

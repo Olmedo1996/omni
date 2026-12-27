@@ -25,6 +25,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/platform/httpx"
 	"github.com/Olmedo1996/omni/internal/platform/id"
 	"github.com/Olmedo1996/omni/internal/platform/jobs"
+	"github.com/Olmedo1996/omni/internal/platform/listfilter"
 	"github.com/Olmedo1996/omni/internal/platform/ratelimit"
 	"github.com/Olmedo1996/omni/internal/platform/tx"
 )
@@ -215,4 +216,44 @@ func (m *Module) CountAttributeOptionsTx(ctx context.Context, key string, option
 // PurgeAttributeTx removes a deleted attribute from up to limit rows and says how many changed.
 func (m *Module) PurgeAttributeTx(ctx context.Context, key string, limit int) (int64, error) {
 	return m.svc.PurgeAttributeTx(ctx, key, limit)
+}
+
+// Spec 0059: what the campaigns module needs of contacts.
+
+// AudienceContact is a contact as a campaign sends to it.
+type AudienceContact = app.AudienceContact
+
+// AudienceCounts are how the contacts of a filter stand for a campaign.
+type AudienceCounts = app.AudienceCounts
+
+// The consent values and the sources of a change without a person.
+const (
+	ConsentUnknown     = app.ConsentUnknown
+	ConsentGranted     = app.ConsentGranted
+	ConsentRevoked     = app.ConsentRevoked
+	ConsentFromKeyword = app.ConsentFromKeyword
+	ConsentFromLink    = app.ConsentFromLink
+)
+
+// Audience returns up to limit contacts of the filter after the id given, in id order, in the
+// transaction of ctx.
+func (m *Module) Audience(ctx context.Context, f listfilter.Filter, after uuid.UUID, limit int) ([]AudienceContact, error) {
+	return m.svc.Audience(ctx, f, after, limit)
+}
+
+// CountAudience counts the contacts of the filter, in the transaction of ctx.
+func (m *Module) CountAudience(ctx context.Context, f listfilter.Filter) (AudienceCounts, error) {
+	return m.svc.CountAudience(ctx, f)
+}
+
+// ContactForCampaign reads one contact right before a campaign sends to it, in the
+// transaction of ctx; false when it is gone.
+func (m *Module) ContactForCampaign(ctx context.Context, id uuid.UUID) (AudienceContact, bool, error) {
+	return m.svc.ContactForCampaign(ctx, id)
+}
+
+// SystemConsent changes a contact's consent without a person (a keyword or an unsubscribe
+// link), in the transaction of ctx; it reports whether something changed.
+func (m *Module) SystemConsent(ctx context.Context, id uuid.UUID, status, source string) (bool, error) {
+	return m.svc.SystemConsent(ctx, id, status, source)
 }

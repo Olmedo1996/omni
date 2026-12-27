@@ -20,6 +20,8 @@ func counter(name, desc string) metric.Int64Counter {
 var (
 	resolvedTotal = counter("omni.contacts.resolved", "ResolveByIdentity outcomes by result.")
 	actionsTotal  = counter("omni.contacts.actions", "Contact state changes by action.")
+	// consentChanges counts the changes of marketing consent (spec 0059).
+	consentChanges = counter("omni.contacts.consent_changes", "Changes of a contact's marketing consent.")
 )
 
 func count(ctx context.Context, c metric.Int64Counter, attrs ...attribute.KeyValue) {
