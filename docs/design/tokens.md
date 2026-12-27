@@ -59,6 +59,7 @@ Los tamaños se declaran en `rem` para respetar el zoom y el tamaño de letra de
 |---|---|
 | Menú lateral | riel de iconos de 48 px y columna de la sección de 240 px; plegado, solo el riel (spec 0057) |
 | Páginas | todo el ancho del área principal, como libredesk (spec 0057); los formularios largos de un paso tras otro, hasta 896 px |
+| Formularios | campos cortos en columnas de al menos 18rem, como el FormGrid de libredesk (`FieldSet grid`, `FieldGroup grid` o `FIELD_GRID`); textos largos, casillas y botones ocupan la fila; los botones no se estiran |
 | Pestañas | estilo shadcn: fondo gris suave y la pestaña elegida en blanco con sombra (`TabList` y `Tab` de `@omni/ui`) |
 | Lista | 340 px (400 px desde 1536 px de ventana) |
 | Conversación | resto |

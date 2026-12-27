@@ -1,7 +1,7 @@
 import { Button } from '@omni/ui/components/button';
 import { CheckboxField } from '@omni/ui/components/checkbox-field';
 import { ConfirmDialog } from '@omni/ui/components/confirm-dialog';
-import { Field, FieldDescription, FieldError, FieldLabel } from '@omni/ui/components/field';
+import { FIELD_GRID, Field, FieldDescription, FieldError, FieldLabel } from '@omni/ui/components/field';
 import { FormError, FormStatus } from '@omni/ui/components/form-alert';
 import { Input } from '@omni/ui/components/input';
 import { PageContainer, PageHeader } from '@omni/ui/components/page-header';
@@ -152,7 +152,7 @@ function SettingsForm({
 
   return (
     <SectionCard title={t('knowledge.help.title')}>
-      <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+      <form onSubmit={submit} className={FIELD_GRID} noValidate>
         <div className="flex flex-col gap-1">
           <CheckboxField
             id="hc-enabled"

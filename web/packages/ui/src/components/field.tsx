@@ -3,12 +3,22 @@ import { Separator } from '@omni/ui/components/separator';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from 'cn';
 
-function FieldSet({ className, ...props }: React.ComponentProps<'fieldset'>) {
+/**
+ * The grid of a form on a wide page (spec 0057, as libredesk's FormGrid): short fields sit side by
+ * side in columns of at least 18rem, and whatever is not a plain field (a text area, a checkbox,
+ * a group, a button or a message) takes the whole row. A narrow container keeps one column.
+ */
+export const FIELD_GRID =
+  'grid gap-x-6 gap-y-5 [grid-template-columns:repeat(auto-fill,minmax(min(100%,18rem),1fr))] *:min-w-0 [&>*:not([data-slot=field])]:col-span-full [&>[data-slot=field]:has(textarea)]:col-span-full [&>[data-slot=field][data-orientation=horizontal]]:col-span-full [&>[data-slot=button]]:justify-self-start';
+
+function FieldSet({ className, grid = false, ...props }: React.ComponentProps<'fieldset'> & { grid?: boolean }) {
   return (
     <fieldset
       data-slot="field-set"
       className={cn(
-        'flex flex-col gap-4 has-[>[data-slot=checkbox-group]]:gap-3 has-[>[data-slot=radio-group]]:gap-3',
+        grid
+          ? FIELD_GRID
+          : 'flex flex-col gap-4 has-[>[data-slot=checkbox-group]]:gap-3 has-[>[data-slot=radio-group]]:gap-3',
         className,
       )}
       {...props}
@@ -31,12 +41,13 @@ function FieldLegend({
   );
 }
 
-function FieldGroup({ className, ...props }: React.ComponentProps<'div'>) {
+function FieldGroup({ className, grid = false, ...props }: React.ComponentProps<'div'> & { grid?: boolean }) {
   return (
     <div
       data-slot="field-group"
       className={cn(
-        'group/field-group @container/field-group flex w-full flex-col gap-5 data-[slot=checkbox-group]:gap-3 *:data-[slot=field-group]:gap-4',
+        'group/field-group @container/field-group w-full',
+        grid ? FIELD_GRID : 'flex flex-col gap-5 data-[slot=checkbox-group]:gap-3 *:data-[slot=field-group]:gap-4',
         className,
       )}
       {...props}

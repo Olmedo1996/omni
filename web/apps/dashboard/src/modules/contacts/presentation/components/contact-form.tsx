@@ -46,7 +46,7 @@ export function ContactForm(props: ContactFormProps) {
   return (
     <form noValidate onSubmit={submit} aria-label={props.label}>
       <FieldGroup>
-        <FieldSet disabled={!canEdit || pending}>
+        <FieldSet grid disabled={!canEdit || pending}>
           <TextField
             id={`${idPrefix}-name`}
             name="name"

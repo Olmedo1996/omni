@@ -1,4 +1,5 @@
 import { Button } from '@omni/ui/components/button';
+import { FIELD_GRID } from '@omni/ui/components/field';
 import { FormError } from '@omni/ui/components/form-alert';
 import { SelectField } from '@omni/ui/components/select-field';
 import { TextField } from '@omni/ui/components/text-field';
@@ -69,7 +70,7 @@ export function ProviderForm({ initial, busy, error, fieldErrors, onSubmit }: Pr
   const err = (name: string) => translate(fieldErrors[name]);
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+    <form onSubmit={submit} className={FIELD_GRID} noValidate>
       <SelectField
         id="provider-kind"
         label={t('ssoSettings.providerForm.kind')}

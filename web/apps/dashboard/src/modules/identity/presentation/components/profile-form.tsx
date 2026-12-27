@@ -35,7 +35,7 @@ export function ProfileForm({ form, onSubmit, timeZones, email, pending, saved, 
   return (
     <SectionCard title={t('identity.profile.title')}>
       <form noValidate onSubmit={form.handleSubmit(onSubmit)}>
-        <FieldGroup>
+        <FieldGroup grid>
           <p className="break-all text-muted-foreground">{t('identity.profile.email', { email })}</p>
           <TextField
             id="profile-name"

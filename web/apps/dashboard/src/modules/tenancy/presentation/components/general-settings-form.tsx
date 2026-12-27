@@ -46,7 +46,7 @@ export function GeneralSettingsForm(props: GeneralSettingsFormProps) {
     // key: a reload shows the new values in the uncontrolled inputs.
     <form key={settings.version} noValidate onSubmit={submit} aria-label={t('tenancy.settings.title')}>
       <FieldGroup>
-        <FieldSet disabled={!canEdit || pending}>
+        <FieldSet grid disabled={!canEdit || pending}>
           <TextField
             id="settings-name"
             name="name"
