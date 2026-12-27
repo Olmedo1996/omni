@@ -391,6 +391,10 @@ type MessageEmail struct {
 	AutoReply       bool
 	Bounce          bool
 	QuotePrevious   bool
+	// ListUnsubscribe and UnsubscribePage are the unsubscribe addresses of a campaign mail
+	// (spec 0059 PR 2): the one-click one sent in List-Unsubscribe, and the page of its foot.
+	ListUnsubscribe string
+	UnsubscribePage string
 	// HTML is the sanitized body, set only when stored or read on its own.
 	HTML            string
 	HasHTML         bool

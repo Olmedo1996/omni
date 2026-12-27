@@ -4,8 +4,10 @@
 package domain
 
 import (
+	"encoding/base64"
 	"errors"
 	"fmt"
+	"io"
 	"regexp"
 	"strings"
 	"time"
@@ -41,6 +43,16 @@ const (
 	ConsentNotRevoked ConsentMode = "not_revoked"
 )
 
+// Channel is how a campaign reaches its contacts (spec 0059): an approved WhatsApp template,
+// or a mail with a subject and a Markdown body (PR 2).
+type Channel string
+
+// The channels.
+const (
+	ChannelWhatsApp Channel = "whatsapp"
+	ChannelEmail    Channel = "email"
+)
+
 // The states of a recipient.
 const (
 	RecipientPending = "pending"
@@ -55,6 +67,7 @@ const (
 	ReasonNoConsent       = "no_consent"
 	ReasonRevoked         = "revoked"
 	ReasonNoPhone         = "no_phone"
+	ReasonNoEmail         = "no_email"
 	ReasonBlocked         = "blocked"
 	ReasonGone            = "contact_gone"
 	ReasonMissingVariable = "missing_variable"
@@ -76,6 +89,8 @@ const (
 	DefaultRate     = 60
 	MaxVariables    = 10
 	MaxVariableText = 1024
+	MaxEmailSubject = 255
+	MaxEmailBody    = 20000
 	// FailuresToPause in a row pause a campaign.
 	FailuresToPause = 10
 	// ReplyWindow is how long after the send a message of the customer counts as a reply.
@@ -106,8 +121,11 @@ type Campaign struct {
 	ID, TenantID   uuid.UUID
 	Name           string
 	InboxID        uuid.UUID
+	Channel        Channel
 	TemplateName   string
 	TemplateLang   string
+	EmailSubject   string
+	EmailBody      string
 	Variables      map[string]Variable
 	AudienceFilter string
 	AudienceViewID *uuid.UUID
@@ -154,8 +172,11 @@ var (
 type Draft struct {
 	Name           string
 	InboxID        uuid.UUID
+	Channel        Channel
 	TemplateName   string
 	TemplateLang   string
+	EmailSubject   string
+	EmailBody      string
 	Variables      map[string]Variable
 	AudienceFilter string
 	AudienceViewID *uuid.UUID
@@ -168,6 +189,17 @@ func (d Draft) Normalize() Draft {
 	d.Name = strings.TrimSpace(d.Name)
 	d.TemplateName = strings.TrimSpace(d.TemplateName)
 	d.TemplateLang = strings.TrimSpace(d.TemplateLang)
+	d.EmailSubject = strings.TrimSpace(d.EmailSubject)
+	d.EmailBody = strings.TrimSpace(d.EmailBody)
+	if d.Channel == "" {
+		d.Channel = ChannelWhatsApp
+	}
+	if d.Channel == ChannelEmail {
+		// A mail has no template, and its data goes in the text as {{field}} (spec 0059 PR 2).
+		d.TemplateName, d.TemplateLang, d.Variables = "", "", nil
+	} else {
+		d.EmailSubject, d.EmailBody = "", ""
+	}
 	if d.ConsentMode == "" {
 		d.ConsentMode = ConsentGranted
 	}
@@ -192,11 +224,27 @@ func (d Draft) Validate() error {
 	if d.InboxID == uuid.Nil {
 		bad = append(bad, FieldError{"inbox_id", "required"})
 	}
-	if !templateNameRe.MatchString(d.TemplateName) {
-		bad = append(bad, FieldError{"template_name", "invalid"})
-	}
-	if !templateLangRe.MatchString(d.TemplateLang) {
-		bad = append(bad, FieldError{"template_language", "invalid"})
+	switch d.Channel {
+	case ChannelWhatsApp:
+		if !templateNameRe.MatchString(d.TemplateName) {
+			bad = append(bad, FieldError{"template_name", "invalid"})
+		}
+		if !templateLangRe.MatchString(d.TemplateLang) {
+			bad = append(bad, FieldError{"template_language", "invalid"})
+		}
+	case ChannelEmail:
+		if n := utf8.RuneCountInString(d.EmailSubject); n < 1 || n > MaxEmailSubject || strings.ContainsAny(d.EmailSubject, "\r\n") {
+			bad = append(bad, FieldError{"email_subject", "invalid"})
+		} else if !placeholdersValid(d.EmailSubject) {
+			bad = append(bad, FieldError{"email_subject", "unknown_field"})
+		}
+		if n := utf8.RuneCountInString(d.EmailBody); n < 1 || n > MaxEmailBody {
+			bad = append(bad, FieldError{"email_body", "invalid"})
+		} else if !placeholdersValid(d.EmailBody) {
+			bad = append(bad, FieldError{"email_body", "unknown_field"})
+		}
+	default:
+		bad = append(bad, FieldError{"channel", "invalid"})
 	}
 	if d.ConsentMode != ConsentGranted && d.ConsentMode != ConsentNotRevoked {
 		bad = append(bad, FieldError{"consent_mode", "invalid"})
@@ -294,8 +342,9 @@ func field(f string, r Recipient) string {
 }
 
 // LeftOut says why a contact of the audience does not receive the campaign; "" when it does.
-// consent is the contact's: unknown, granted or revoked.
-func LeftOut(mode ConsentMode, consent string, blocked, hasPhone bool) string {
+// consent is the contact's: unknown, granted or revoked. reachable is whether the contact has
+// a phone (WhatsApp) or an email address (email).
+func LeftOut(ch Channel, mode ConsentMode, consent string, blocked, reachable bool) string {
 	switch {
 	case blocked:
 		return ReasonBlocked
@@ -303,10 +352,50 @@ func LeftOut(mode ConsentMode, consent string, blocked, hasPhone bool) string {
 		return ReasonRevoked
 	case mode == ConsentGranted && consent != "granted":
 		return ReasonNoConsent
-	case !hasPhone:
+	case !reachable && ch == ChannelEmail:
+		return ReasonNoEmail
+	case !reachable:
 		return ReasonNoPhone
 	}
 	return ""
+}
+
+// placeholderRe is a field of the contact in the text of a mail: {{first_name}}, {{attr.plan}}.
+var placeholderRe = regexp.MustCompile(`\{\{\s*([a-z][a-z0-9_.]*)\s*\}\}`)
+
+func placeholdersValid(text string) bool {
+	for _, m := range placeholderRe.FindAllStringSubmatch(text, -1) {
+		if !(Variable{Field: m[1]}).valid() {
+			return false
+		}
+	}
+	return true
+}
+
+// Render puts the contact's data in the text of a mail, or returns the first field the contact
+// lacks: like a template, a mail is never sent with a blank where a name should be.
+func Render(text string, r Recipient) (string, string) {
+	missing := ""
+	out := placeholderRe.ReplaceAllStringFunc(text, func(m string) string {
+		f := placeholderRe.FindStringSubmatch(m)[1]
+		v := field(f, r)
+		if v == "" && missing == "" {
+			missing = f
+		}
+		return v
+	})
+	if missing != "" {
+		return "", missing
+	}
+	return out, ""
+}
+
+// Reachable is whether the contact can receive the campaign by its channel.
+func (c Campaign) Reachable(email, phone *string) bool {
+	if c.Channel == ChannelEmail {
+		return email != nil && strings.TrimSpace(*email) != ""
+	}
+	return phone != nil && strings.TrimSpace(*phone) != ""
 }
 
 // CanPause tells whether a campaign in this status can be paused (spec 0059 §5.4).
@@ -441,4 +530,38 @@ type Report struct {
 	Delivered, Read, Replied                       int
 	// Reasons counts the recipients left out or failed by reason.
 	Reasons map[string]int
+}
+
+// UnsubscribeTokenLen is the length of an unsubscribe token: the company and 32 random bytes,
+// base64url without padding.
+const UnsubscribeTokenLen = 64
+
+// ErrBadToken is a malformed unsubscribe token.
+var ErrBadToken = errors.New("campaigns: malformed unsubscribe token")
+
+// NewUnsubscribeToken makes the token of one recipient's unsubscribe link. It carries the
+// company, so the link opens the right company's transaction before anything is read.
+func NewUnsubscribeToken(r io.Reader, tenant uuid.UUID) (string, error) {
+	b := make([]byte, 16+32)
+	copy(b, tenant[:])
+	if _, err := io.ReadFull(r, b[16:]); err != nil {
+		return "", err
+	}
+	return base64.RawURLEncoding.EncodeToString(b), nil
+}
+
+// TokenTenant reads the company of an unsubscribe token without touching the database.
+func TokenTenant(raw string) (uuid.UUID, error) {
+	if len(raw) != UnsubscribeTokenLen {
+		return uuid.Nil, ErrBadToken
+	}
+	b, err := base64.RawURLEncoding.DecodeString(raw)
+	if err != nil || len(b) != 48 {
+		return uuid.Nil, ErrBadToken
+	}
+	t, err := uuid.FromBytes(b[:16])
+	if err != nil || t == uuid.Nil {
+		return uuid.Nil, ErrBadToken
+	}
+	return t, nil
 }

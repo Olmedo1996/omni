@@ -337,20 +337,24 @@ type Campaign struct {
 	Version        int32
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
+	Channel        string
+	EmailSubject   string
+	EmailBody      string
 }
 
 type CampaignRecipient struct {
-	ID             uuid.UUID
-	TenantID       uuid.UUID
-	CampaignID     uuid.UUID
-	ContactID      uuid.UUID
-	Status         string
-	Reason         *string
-	ConversationID *uuid.UUID
-	MessageID      *uuid.UUID
-	SentAt         *time.Time
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
+	ID               uuid.UUID
+	TenantID         uuid.UUID
+	CampaignID       uuid.UUID
+	ContactID        uuid.UUID
+	Status           string
+	Reason           *string
+	ConversationID   *uuid.UUID
+	MessageID        *uuid.UUID
+	SentAt           *time.Time
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+	UnsubscribeToken *string
 }
 
 type CannedReply struct {
@@ -908,6 +912,8 @@ type MessageEmail struct {
 	Html            *string
 	HasRemoteImages bool
 	CreatedAt       time.Time
+	ListUnsubscribe *string
+	UnsubscribePage *string
 }
 
 type MessageReaction struct {

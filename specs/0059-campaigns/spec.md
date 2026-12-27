@@ -147,3 +147,14 @@ Ninguna.
 - Un contacto con teléfono y sin identidad de WhatsApp recibe la plantilla en su número (se usa el teléfono sin el «+»).
 - El webhook `contact.consent_changed` queda para más adelante.
 - Variables desde atributos personalizados: el backend las acepta (`attr.<clave>`); el asistente ofrece por ahora nombre, primer nombre, correo, teléfono y texto fijo.
+
+### Notas de la implementación (parte 2: correo)
+
+- La campaña tiene `channel` (`whatsapp` o `email`). La de correo guarda asunto (hasta 255) y texto (hasta 20 000) y no lleva plantilla; la base lo garantiza con un CHECK por canal. La bandeja tiene que ser de correo.
+- El asunto y el texto aceptan datos del contacto entre llaves (`{{first_name}}`, `{{name}}`, `{{email}}`, `{{phone}}`, `{{attr.<clave>}}`). Un dato que no existe se rechaza al guardar; a un contacto que no tiene el dato no se le envía (motivo «Les falta un dato»), como con las variables de WhatsApp.
+- El texto es texto plano: los enlaces se pueden pulsar. El editor de correos con formato queda fuera (§2).
+- Quien no tiene correo queda fuera con el motivo `no_email`. Un contacto importado con correo que nunca escribió al buzón recibe el correo en esa dirección.
+- Baja: en lugar de un enlace firmado, cada destinatario tiene un token aleatorio de 64 caracteres (la empresa en 16 bytes y 32 bytes al azar, base64url), guardado tal cual y único por empresa. Guardarlo hace que un reintento del envío escriba el mismo enlace y permite dar de baja aunque la clave del servidor cambie. El token solo da de baja a ese contacto, no deja leer nada más.
+- Cada correo lleva `List-Unsubscribe: <…/api/public/v1/unsubscribe/{token}>` y `List-Unsubscribe-Post: List-Unsubscribe=One-Click` (RFC 8058), y al pie una línea en el idioma del correo con el enlace a la página `/unsubscribe/{token}`.
+- La ruta pública: `GET` solo dice si ya se dio de baja (un antivirus que abre los enlaces no da de baja a nadie); `POST` revoca el consentimiento con origen `email_link`, una sola vez aunque se repita. Límite por IP: 60 lecturas y 20 bajas por minuto. Un token desconocido o mal formado responde 404.
+- La baja es del consentimiento de marketing del contacto, el mismo de WhatsApp: quien se da de baja por correo tampoco recibe campañas de WhatsApp. Separar el consentimiento por canal queda para más adelante.

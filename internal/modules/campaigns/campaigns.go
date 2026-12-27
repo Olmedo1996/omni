@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net/netip"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -25,6 +26,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/platform/id"
 	"github.com/Olmedo1996/omni/internal/platform/jobs"
 	"github.com/Olmedo1996/omni/internal/platform/listfilter"
+	"github.com/Olmedo1996/omni/internal/platform/ratelimit"
 	"github.com/Olmedo1996/omni/internal/platform/tx"
 )
 
@@ -40,6 +42,8 @@ type Deps struct {
 	// Jobs queues the advance, the sends and the replies; nil where none are queued.
 	Jobs  Inserter
 	Clock clock.Clock
+	// PublicURL is the address people reach omni at: the unsubscribe links of a mail use it.
+	PublicURL string
 }
 
 // Module wires the use cases and adapters of campaigns.
@@ -64,7 +68,26 @@ func New(d Deps) *Module {
 	return &Module{logger: d.Logger, svc: app.NewService(app.Deps{
 		Auth: authAdapter{}, Tx: tx.NewRunner(d.Pool, d.Logger), Repo: postgres.Repo{}, Contacts: ct, Conversations: conv,
 		Enqueuer: cjobs.Enqueuer{Jobs: d.Jobs}, Clock: d.Clock, IDs: id.Random{}, Logger: d.Logger,
+		PublicURL: d.PublicURL,
 	})}
+}
+
+// Limiter spends one event of a public route under a policy.
+type Limiter = chttp.Limiter
+
+// Public serves the unsubscribe links of campaign mails (spec 0059 PR 2), outside the session.
+func (m *Module) Public(limiter Limiter, trusted []netip.Prefix) func(chi.Router) {
+	p := &chttp.Public{Svc: m.svc, Limiter: limiter, TrustedProxies: trusted, Logger: m.logger}
+	return p.Mount
+}
+
+// RateLimits are the policies of the public routes.
+func RateLimits() map[string]ratelimit.Limit { return chttp.Limits() }
+
+// Unsubscribe uses an unsubscribe link (tests; the public route does it otherwise).
+func (m *Module) Unsubscribe(ctx context.Context, token string) (bool, error) {
+	u, err := m.svc.Unsubscribe(ctx, token)
+	return u.Unsubscribed, err
 }
 
 // Mount registers the routes on r, behind the API middlewares.
@@ -120,8 +143,9 @@ func (a contactsAdapter) Audience(ctx context.Context, f listfilter.Filter, afte
 
 func (a contactsAdapter) CountAudience(ctx context.Context, f listfilter.Filter) (app.AudienceCounts, error) {
 	n, err := a.m.CountAudience(ctx, f)
-	return app.AudienceCounts{Total: n.Total, Blocked: n.Blocked, NoPhone: n.NoPhone, Granted: n.Granted, Unknown: n.Unknown,
-		Revoked: n.Revoked, PhoneGranted: n.PhoneGranted, PhoneNotRevoked: n.PhoneNotRevoked}, err
+	return app.AudienceCounts{Total: n.Total, Blocked: n.Blocked, NoPhone: n.NoPhone, NoEmail: n.NoEmail, Granted: n.Granted,
+		Unknown: n.Unknown, Revoked: n.Revoked, PhoneGranted: n.PhoneGranted, PhoneNotRevoked: n.PhoneNotRevoked,
+		EmailGranted: n.EmailGranted, EmailNotRevoked: n.EmailNotRevoked}, err
 }
 
 func (a contactsAdapter) ContactForCampaign(ctx context.Context, id uuid.UUID) (app.AudienceContact, bool, error) {
@@ -142,6 +166,13 @@ func (a conversationsAdapter) SendTemplate(ctx context.Context, inbox, contact u
 	clientID, campaign string) (app.Sent, string, error) {
 	out, problem, err := a.m.SendCampaign(ctx, conversations.CampaignSend{Inbox: inbox, Contact: contact,
 		Template: conversations.TemplateRequest{Name: name, Language: lang, Variables: vars}, ClientID: clientID, Name: campaign})
+	return app.Sent{ConversationID: out.ConversationID, MessageID: out.MessageID}, problem, err
+}
+
+func (a conversationsAdapter) SendEmail(ctx context.Context, e app.CampaignEmail) (app.Sent, string, error) {
+	out, problem, err := a.m.SendCampaignEmail(ctx, conversations.CampaignEmail{Inbox: e.Inbox, Contact: e.Contact,
+		Subject: e.Subject, Body: e.Body, ListUnsubscribe: e.ListUnsubscribe, UnsubscribePage: e.UnsubscribePage,
+		ClientID: e.ClientID, Name: e.CampaignName})
 	return app.Sent{ConversationID: out.ConversationID, MessageID: out.MessageID}, problem, err
 }
 

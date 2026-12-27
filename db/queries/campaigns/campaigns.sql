@@ -2,10 +2,10 @@
 -- filters by tenant_id even though RLS filters too.
 
 -- name: InsertCampaign :one
-INSERT INTO campaigns (id, tenant_id, name, inbox_id, template_name, template_lang, variables, audience_filter,
-    audience_view_id, consent_mode, rate_per_minute, created_by, created_at, updated_at)
-VALUES (@id, @tenant_id, @name, @inbox_id, @template_name, @template_lang, @variables, @audience_filter,
-    @audience_view_id, @consent_mode, @rate_per_minute, @created_by, @now::timestamptz, @now::timestamptz)
+INSERT INTO campaigns (id, tenant_id, name, inbox_id, channel, template_name, template_lang, email_subject, email_body,
+    variables, audience_filter, audience_view_id, consent_mode, rate_per_minute, created_by, created_at, updated_at)
+VALUES (@id, @tenant_id, @name, @inbox_id, @channel, @template_name, @template_lang, @email_subject, @email_body,
+    @variables, @audience_filter, @audience_view_id, @consent_mode, @rate_per_minute, @created_by, @now::timestamptz, @now::timestamptz)
 RETURNING *;
 
 -- name: GetCampaign :one
@@ -25,8 +25,8 @@ LIMIT @lim;
 -- name: UpdateDraft :one
 -- No row: not a draft any more, or another version.
 UPDATE campaigns
-SET name = @name, inbox_id = @inbox_id, template_name = @template_name, template_lang = @template_lang,
-    variables = @variables, audience_filter = @audience_filter, audience_view_id = @audience_view_id,
+SET name = @name, inbox_id = @inbox_id, channel = @channel, template_name = @template_name, template_lang = @template_lang,
+    email_subject = @email_subject, email_body = @email_body, variables = @variables, audience_filter = @audience_filter, audience_view_id = @audience_view_id,
     consent_mode = @consent_mode, rate_per_minute = @rate_per_minute,
     version = version + 1, updated_at = @now::timestamptz
 WHERE tenant_id = @tenant_id AND id = @id AND status = 'draft' AND version = @expected_version
@@ -197,3 +197,17 @@ WHERE (status = 'scheduled' AND scheduled_at <= @now::timestamptz)
    OR (status = 'running' AND (next_batch_at IS NULL OR next_batch_at <= @now::timestamptz))
 ORDER BY coalesce(next_batch_at, scheduled_at)
 LIMIT @lim;
+
+-- name: UnsubscribeToken :one
+-- The unsubscribe token of an email recipient: the one given now, or the one of an earlier try,
+-- so a retried send writes the same link.
+UPDATE campaign_recipients SET unsubscribe_token = coalesce(unsubscribe_token, @token), updated_at = @now::timestamptz
+WHERE tenant_id = @tenant_id AND id = @id
+RETURNING unsubscribe_token::text;
+
+-- name: RecipientByUnsubscribe :one
+-- The recipient of an unsubscribe link, in the company of the token.
+SELECT r.id, r.campaign_id, r.contact_id, c.name AS campaign_name
+FROM campaign_recipients r
+JOIN campaigns c ON c.tenant_id = r.tenant_id AND c.id = r.campaign_id
+WHERE r.tenant_id = @tenant_id AND r.unsubscribe_token = @token;

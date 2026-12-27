@@ -35,3 +35,11 @@ export class CampaignValidationError extends Error {
     return this.fields.find((f) => f.field === field || f.field.startsWith(`${field}.`))?.code ?? null;
   }
 }
+
+/** The unsubscribe link is not one of a campaign mail (or was mistyped). */
+export class UnsubscribeNotFoundError extends Error {
+  constructor() {
+    super('unsubscribe link not found');
+    this.name = 'UnsubscribeNotFoundError';
+  }
+}

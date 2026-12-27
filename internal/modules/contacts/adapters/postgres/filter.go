@@ -203,7 +203,9 @@ LIMIT $3`
   count(*) FILTER (WHERE ct.blocked_at IS NULL AND ct.marketing_consent = 'unknown'),
   count(*) FILTER (WHERE ct.blocked_at IS NULL AND ct.marketing_consent = 'revoked'),
   count(*) FILTER (WHERE ct.blocked_at IS NULL AND ct.phone IS NOT NULL AND ct.marketing_consent = 'granted'),
-  count(*) FILTER (WHERE ct.blocked_at IS NULL AND ct.phone IS NOT NULL AND ct.marketing_consent <> 'revoked')
+  count(*) FILTER (WHERE ct.blocked_at IS NULL AND ct.phone IS NOT NULL AND ct.marketing_consent <> 'revoked'),
+  count(*) FILTER (WHERE ct.blocked_at IS NULL AND ct.email IS NOT NULL AND ct.marketing_consent = 'granted'),
+  count(*) FILTER (WHERE ct.blocked_at IS NULL AND ct.email IS NOT NULL AND ct.marketing_consent <> 'revoked')
 FROM contacts ct
 WHERE ct.tenant_id = $1 AND ct.deleted_at IS NULL AND ct.merged_into_id IS NULL
   AND (%s)`
@@ -242,7 +244,7 @@ func (Repo) Audience(ctx context.Context, adv *app.AdvancedFilter, after uuid.UU
 }
 
 type countRow struct {
-	Total, Blocked, NoPhone, NoEmail, Granted, Unknown, Revoked, PhoneGranted, PhoneNotRevoked int64
+	Total, Blocked, NoPhone, NoEmail, Granted, Unknown, Revoked, PhoneGranted, PhoneNotRevoked, EmailGranted, EmailNotRevoked int64
 }
 
 // CountAudience implements app.Repository.
@@ -263,5 +265,6 @@ func (Repo) CountAudience(ctx context.Context, adv *app.AdvancedFilter) (app.Aud
 	r := rows[0]
 	return app.AudienceCounts{Total: int(r.Total), Blocked: int(r.Blocked), NoPhone: int(r.NoPhone), NoEmail: int(r.NoEmail),
 		Granted: int(r.Granted), Unknown: int(r.Unknown), Revoked: int(r.Revoked),
-		PhoneGranted: int(r.PhoneGranted), PhoneNotRevoked: int(r.PhoneNotRevoked)}, nil
+		PhoneGranted: int(r.PhoneGranted), PhoneNotRevoked: int(r.PhoneNotRevoked),
+		EmailGranted: int(r.EmailGranted), EmailNotRevoked: int(r.EmailNotRevoked)}, nil
 }

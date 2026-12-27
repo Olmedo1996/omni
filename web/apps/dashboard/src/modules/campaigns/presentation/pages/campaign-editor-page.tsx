@@ -14,6 +14,7 @@ import { loadLazyTexts } from '@/shared/i18n/lazy-texts';
 import { useDocumentTitle } from '@/shared/i18n/use-document-title';
 
 import {
+  type Channel,
   CONTACT_FIELDS,
   type ConsentMode,
   type Draft,
@@ -21,8 +22,10 @@ import {
   emptyDraft,
   fillPreview,
   NAME_MAX,
+  providerOf,
   RATE_MAX,
   RATE_MIN,
+  unknownFields,
   type Variable,
   variablesComplete,
 } from '../../domain/campaign';
@@ -32,6 +35,7 @@ import { ReachCard } from '../components/reach-card';
 import { StepSection } from '../components/step-section';
 import { useCampaign, usePreview, useSaveDraft, useTemplates } from '../hooks/queries';
 import { type EditorErrorKey, fieldText } from '../view-models/labels';
+import { EmailMessageFields } from './email-message-fields';
 
 loadLazyTexts();
 
@@ -63,25 +67,30 @@ function Editor({ campaign }: { campaign?: Awaited<ReturnType<typeof useCampaign
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
 
   const inboxes = useInboxes(false).data;
-  const whatsapp = useMemo(
-    () => (inboxes ?? []).filter((i) => i.connection.provider === 'whatsapp' && !i.archived),
-    [inboxes],
+  const email = draft.channel === 'email';
+  const usable = useMemo(
+    () => (inboxes ?? []).filter((i) => i.connection.provider === providerOf(draft.channel) && !i.archived),
+    [inboxes, draft.channel],
   );
-  // A single WhatsApp inbox is the one.
+  // A single inbox of the channel is the one.
   useEffect(() => {
-    const only = whatsapp.length === 1 ? whatsapp[0] : undefined;
+    const only = usable.length === 1 ? usable[0] : undefined;
     if (only) setDraft((d) => (d.inboxId ? d : { ...d, inboxId: only.id }));
-  }, [whatsapp]);
+  }, [usable]);
+  const setChannel = (channel: Channel) =>
+    setDraft((d) =>
+      d.channel === channel ? d : { ...d, channel, inboxId: '', templateName: '', templateLanguage: '', variables: {} },
+    );
   const choices = useMemo<Choices>(() => {
     const providers = [...new Set((inboxes ?? []).map((i) => i.connection.provider))].sort();
     return { channel: providers.map((p) => ({ value: p, label: p })) };
   }, [inboxes]);
 
-  const templates = useTemplates(draft.inboxId);
+  const templates = useTemplates(email ? '' : draft.inboxId);
   const template = templates.data?.find((x) => x.name === draft.templateName && x.language === draft.templateLanguage);
   const keys = template?.variables ?? Object.keys(draft.variables);
   const filter = address.filter ?? '';
-  const preview = usePreview(filter, draft.consentMode, true);
+  const preview = usePreview(filter, draft.consentMode, draft.channel, true);
 
   const setVariable = (key: string, v: Variable) => set({ variables: { ...draft.variables, [key]: v } });
   const label = (field: string) => fieldText(t, field, (k) => k);
@@ -94,11 +103,13 @@ function Editor({ campaign }: { campaign?: Awaited<ReturnType<typeof useCampaign
       : t(`campaigns.editor.errors.${field}`);
   };
 
-  const ready =
-    draft.name.trim() !== '' &&
-    draft.inboxId !== '' &&
-    draft.templateName !== '' &&
-    variablesComplete(keys, draft.variables);
+  const messageReady = email
+    ? draft.emailSubject.trim() !== '' &&
+      draft.emailBody.trim() !== '' &&
+      unknownFields(draft.emailSubject).length === 0 &&
+      unknownFields(draft.emailBody).length === 0
+    : draft.templateName !== '' && variablesComplete(keys, draft.variables);
+  const ready = draft.name.trim() !== '' && draft.inboxId !== '' && messageReady;
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -109,7 +120,8 @@ function Editor({ campaign }: { campaign?: Awaited<ReturnType<typeof useCampaign
       name: draft.name.trim(),
       audienceFilter: filter,
       // Only the template's variables go.
-      variables: Object.fromEntries(keys.map((k) => [k, draft.variables[k] ?? { text: '' }])),
+      variables: email ? {} : Object.fromEntries(keys.map((k) => [k, draft.variables[k] ?? { text: '' }])),
+      emailSubject: draft.emailSubject.trim(),
     };
     save.mutate(
       { draft: out, campaign },
@@ -131,19 +143,53 @@ function Editor({ campaign }: { campaign?: Awaited<ReturnType<typeof useCampaign
             onChange={(e) => set({ name: e.target.value })}
             error={(tried && !draft.name.trim() ? t('campaigns.editor.required') : undefined) ?? fieldError('name')}
           />
-          {inboxes && whatsapp.length === 0 ? (
-            <FormError message={t('campaigns.editor.noInboxes')} />
+          <ChoiceCards<Channel>
+            name="campaign-channel"
+            legend={t('campaigns.editor.channel')}
+            value={draft.channel}
+            onChange={setChannel}
+            choices={[
+              {
+                value: 'whatsapp',
+                label: t('campaigns.editor.channelWhatsApp'),
+                hint: t('campaigns.editor.channelWhatsAppHint'),
+              },
+              {
+                value: 'email',
+                label: t('campaigns.editor.channelEmail'),
+                hint: t('campaigns.editor.channelEmailHint'),
+              },
+            ]}
+          />
+          {inboxes && usable.length === 0 ? (
+            <FormError message={t(email ? 'campaigns.editor.noEmailInboxes' : 'campaigns.editor.noInboxes')} />
           ) : (
             <SelectField
               id="campaign-inbox"
-              label={t('campaigns.editor.inbox')}
+              label={t(email ? 'campaigns.editor.inboxEmail' : 'campaigns.editor.inbox')}
               value={draft.inboxId}
               onValueChange={(v) => set({ inboxId: v, templateName: '', templateLanguage: '', variables: {} })}
-              options={whatsapp.map((i) => ({ value: i.id, label: i.name }))}
+              options={usable.map((i) => ({ value: i.id, label: i.name }))}
               error={(tried && !draft.inboxId ? t('campaigns.editor.required') : undefined) ?? fieldError('inbox_id')}
             />
           )}
-          {draft.inboxId ? (
+          {email ? (
+            <EmailMessageFields
+              subject={draft.emailSubject}
+              body={draft.emailBody}
+              onChange={set}
+              fieldLabel={label}
+              subjectError={
+                (tried && !draft.emailSubject.trim() ? t('campaigns.editor.required') : undefined) ??
+                fieldError('email_subject')
+              }
+              bodyError={
+                (tried && !draft.emailBody.trim() ? t('campaigns.editor.required') : undefined) ??
+                fieldError('email_body')
+              }
+            />
+          ) : null}
+          {!email && draft.inboxId ? (
             templates.isPending ? (
               <p className="text-sm text-muted-foreground">{t('campaigns.editor.templatesLoading')}</p>
             ) : templates.isError ? (
@@ -174,7 +220,7 @@ function Editor({ campaign }: { campaign?: Awaited<ReturnType<typeof useCampaign
               />
             )
           ) : null}
-          {template && keys.length > 0 ? (
+          {!email && template && keys.length > 0 ? (
             <fieldset className="flex flex-col gap-3">
               <legend className="text-sm font-medium">{t('campaigns.editor.variables')}</legend>
               <p className="text-sm text-muted-foreground">{t('campaigns.editor.variablesHint')}</p>
@@ -208,7 +254,7 @@ function Editor({ campaign }: { campaign?: Awaited<ReturnType<typeof useCampaign
               })}
             </fieldset>
           ) : null}
-          {template ? (
+          {!email && template ? (
             <div className="flex flex-col gap-1">
               <span className="text-sm font-medium">{t('campaigns.editor.preview')}</span>
               <p className="max-w-prose whitespace-pre-wrap rounded-lg bg-muted/60 p-3 text-sm">
@@ -264,7 +310,9 @@ function Editor({ campaign }: { campaign?: Awaited<ReturnType<typeof useCampaign
           <ReachCard preview={preview.data} loading={preview.isFetching} rate={draft.ratePerMinute} />
         </StepSection>
 
-        {tried && !ready ? <FormError message={t('campaigns.editor.incomplete')} /> : null}
+        {tried && !ready ? (
+          <FormError message={t(email ? 'campaigns.editor.incompleteEmail' : 'campaigns.editor.incomplete')} />
+        ) : null}
         {save.error && !verr ? (
           <FormError
             message={

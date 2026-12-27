@@ -165,6 +165,7 @@ func (d emailDeliverer) outgoing(ctx context.Context, r conversations.DeliveryRe
 	out.Cc = without(e.Cc, skip)
 	out.Bcc = without(e.Bcc, skip)
 	out.Subject = e.Subject
+	out.ListUnsubscribe, out.UnsubscribePage = e.ListUnsubscribe, e.UnsubscribePage
 	out.FromName = e.Sender.Name
 	if e.Sender.Locale != "" {
 		out.Locale = e.Sender.Locale

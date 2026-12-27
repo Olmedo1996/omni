@@ -7,6 +7,7 @@ import type {
   CampaignAction,
   CampaignPage,
   CampaignStatus,
+  Channel,
   ConsentEvent,
   ConsentMode,
   Draft,
@@ -24,8 +25,9 @@ import {
   CampaignForbiddenError,
   CampaignStateError,
   CampaignValidationError,
+  UnsubscribeNotFoundError,
 } from '../domain/errors';
-import type { CampaignsApiPort, CampaignTemplate } from '../ports/campaigns-api-port';
+import type { CampaignsApiPort, CampaignTemplate, UnsubscribeState } from '../ports/campaigns-api-port';
 
 interface Res {
   status: number;
@@ -86,9 +88,12 @@ export function toCampaign(d: unknown): Campaign {
     id: str(r.id),
     name: str(r.name),
     inboxId: str(r.inbox_id),
+    channel: r.channel === 'email' ? 'email' : 'whatsapp',
     templateName: str(r.template_name),
     templateLanguage: str(r.template_language),
     variables: toVariables(r.variables),
+    emailSubject: str(r.email_subject),
+    emailBody: str(r.email_body),
     audienceFilter: str(r.audience_filter),
     consentMode: r.consent_mode === 'not_revoked' ? 'not_revoked' : 'granted',
     ratePerMinute: num(r.rate_per_minute),
@@ -103,12 +108,17 @@ export function toCampaign(d: unknown): Campaign {
 }
 
 function draftBody(d: Draft) {
+  const mail = d.channel === 'email';
   return {
     name: d.name,
     inbox_id: d.inboxId,
-    template_name: d.templateName,
-    template_language: d.templateLanguage,
-    variables: d.variables,
+    channel: d.channel,
+    // Each channel sends only its own message: the backend refuses the other's fields.
+    template_name: mail ? '' : d.templateName,
+    template_language: mail ? '' : d.templateLanguage,
+    variables: mail ? {} : d.variables,
+    email_subject: mail ? d.emailSubject : '',
+    email_body: mail ? d.emailBody : '',
     audience_filter: d.audienceFilter,
     consent_mode: d.consentMode,
     rate_per_minute: d.ratePerMinute,
@@ -129,6 +139,13 @@ function toRecipient(d: unknown): Recipient {
     delivery: str(r.delivery),
     replied: r.replied === true,
   };
+}
+
+function toUnsubscribe(res: Res): UnsubscribeState {
+  if (res.status === 404) throw new UnsubscribeNotFoundError();
+  if (res.status !== 200) throw new ApiError(res.status);
+  const r = isRec(res.data) ? res.data : {};
+  return { unsubscribed: r.unsubscribed === true };
 }
 
 function toKeywords(d: unknown): Keywords {
@@ -172,15 +189,18 @@ export class HttpCampaignsApiAdapter implements CampaignsApiPort {
     return toCampaign((await ok(call(`/api/v1/campaigns/${id}/status`, 'POST', body))).data);
   }
 
-  async preview(filter: string, mode: ConsentMode): Promise<Preview> {
+  async preview(filter: string, mode: ConsentMode, channel: Channel): Promise<Preview> {
     const d = (
-      await ok(call('/api/v1/campaigns/audience-preview', 'POST', { audience_filter: filter, consent_mode: mode }))
+      await ok(
+        call('/api/v1/campaigns/audience-preview', 'POST', { audience_filter: filter, consent_mode: mode, channel }),
+      )
     ).data;
     const r = isRec(d) ? d : {};
     return {
       total: num(r.total),
       blocked: num(r.blocked),
       noPhone: num(r.no_phone),
+      noEmail: num(r.no_email),
       granted: num(r.granted),
       unknown: num(r.unknown),
       revoked: num(r.revoked),
@@ -238,6 +258,14 @@ export class HttpCampaignsApiAdapter implements CampaignsApiPort {
       if (!cursor) break;
     }
     return out;
+  }
+
+  async unsubscribeState(token: string): Promise<UnsubscribeState> {
+    return toUnsubscribe(await call(`/api/public/v1/unsubscribe/${encodeURIComponent(token)}`, 'GET'));
+  }
+
+  async unsubscribe(token: string): Promise<UnsubscribeState> {
+    return toUnsubscribe(await call(`/api/public/v1/unsubscribe/${encodeURIComponent(token)}`, 'POST'));
   }
 
   async keywords(): Promise<Keywords> {

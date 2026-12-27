@@ -37,6 +37,24 @@ func (e AppearanceImageKind) Valid() bool {
 	}
 }
 
+// Defines values for CampaignChannel.
+const (
+	Email    CampaignChannel = "email"
+	Whatsapp CampaignChannel = "whatsapp"
+)
+
+// Valid indicates whether the value is a known member of the CampaignChannel enum.
+func (e CampaignChannel) Valid() bool {
+	switch e {
+	case Email:
+		return true
+	case Whatsapp:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CampaignRecipientStatus.
 const (
 	CampaignRecipientStatusFailed  CampaignRecipientStatus = "failed"
@@ -172,10 +190,11 @@ func (e ListCampaignRecipientsParamsState) Valid() bool {
 // AppearanceImageKind defines model for AppearanceImageKind.
 type AppearanceImageKind string
 
-// AudiencePreview How the contacts of the filter stand (spec 0059 §5.2). receivers is how many would receive it in the consent mode asked.
+// AudiencePreview How the contacts of the filter stand (spec 0059 §5.2). receivers is how many would receive it by the channel in the consent mode asked.
 type AudiencePreview struct {
 	Blocked   int `json:"blocked"`
 	Granted   int `json:"granted"`
+	NoEmail   int `json:"no_email"`
 	NoPhone   int `json:"no_phone"`
 	Receivers int `json:"receivers"`
 	Revoked   int `json:"revoked"`
@@ -187,6 +206,9 @@ type AudiencePreview struct {
 type AudiencePreviewRequest struct {
 	AudienceFilter *string `json:"audience_filter,omitempty"`
 
+	// Channel whatsapp sends an approved template (the default); email a subject and a Markdown body (spec 0059 PR 2).
+	Channel *CampaignChannel `json:"channel,omitempty"`
+
 	// ConsentMode granted sends only to those who accepted; not_revoked to every one who did not unsubscribe.
 	ConsentMode *ConsentMode `json:"consent_mode,omitempty"`
 }
@@ -195,10 +217,15 @@ type AudiencePreviewRequest struct {
 type Campaign struct {
 	AudienceFilter string `json:"audience_filter"`
 
+	// Channel whatsapp sends an approved template (the default); email a subject and a Markdown body (spec 0059 PR 2).
+	Channel CampaignChannel `json:"channel"`
+
 	// ConsentMode granted sends only to those who accepted; not_revoked to every one who did not unsubscribe.
 	ConsentMode   ConsentMode         `json:"consent_mode"`
 	CreatedAt     time.Time           `json:"created_at"`
 	CreatedBy     *openapi_types.UUID `json:"created_by"`
+	EmailBody     string              `json:"email_body"`
+	EmailSubject  string              `json:"email_subject"`
 	FailuresInRow int                 `json:"failures_in_row"`
 	FinishedAt    *time.Time          `json:"finished_at"`
 	Id            openapi_types.UUID  `json:"id"`
@@ -218,19 +245,35 @@ type Campaign struct {
 	Version          int                         `json:"version"`
 }
 
+// CampaignChannel whatsapp sends an approved template (the default); email a subject and a Markdown body (spec 0059 PR 2).
+type CampaignChannel string
+
 // CampaignDraft What a person writes of a campaign (spec 0059 §5.1). The audience is a filter of contacts (spec 0038), copied from a saved view or built by hand.
 type CampaignDraft struct {
 	// AudienceFilter The filter of contacts as JSON text, like the filter parameter of GET /contacts. Empty is every contact.
 	AudienceFilter *string `json:"audience_filter,omitempty"`
 
+	// Channel whatsapp sends an approved template (the default); email a subject and a Markdown body (spec 0059 PR 2).
+	Channel *CampaignChannel `json:"channel,omitempty"`
+
 	// ConsentMode granted sends only to those who accepted; not_revoked to every one who did not unsubscribe.
-	ConsentMode      *ConsentMode                 `json:"consent_mode,omitempty"`
-	InboxId          openapi_types.UUID           `json:"inbox_id"`
-	Name             string                       `json:"name"`
-	RatePerMinute    *int                         `json:"rate_per_minute,omitempty"`
-	TemplateLanguage string                       `json:"template_language"`
-	TemplateName     string                       `json:"template_name"`
-	Variables        *map[string]CampaignVariable `json:"variables,omitempty"`
+	ConsentMode *ConsentMode `json:"consent_mode,omitempty"`
+
+	// EmailBody Email only, Markdown, with the contact's data as in email_subject. omni adds the unsubscribe link at its foot.
+	EmailBody *string `json:"email_body,omitempty"`
+
+	// EmailSubject Email only. The contact's data goes in as {{name}}, {{first_name}}, {{email}}, {{phone}} or {{attr.<key>}}.
+	EmailSubject  *string            `json:"email_subject,omitempty"`
+	InboxId       openapi_types.UUID `json:"inbox_id"`
+	Name          string             `json:"name"`
+	RatePerMinute *int               `json:"rate_per_minute,omitempty"`
+
+	// TemplateLanguage WhatsApp only.
+	TemplateLanguage *string `json:"template_language,omitempty"`
+
+	// TemplateName WhatsApp only.
+	TemplateName *string                      `json:"template_name,omitempty"`
+	Variables    *map[string]CampaignVariable `json:"variables,omitempty"`
 }
 
 // CampaignList defines model for CampaignList.
@@ -298,15 +341,28 @@ type CampaignUpdate struct {
 	// AudienceFilter The filter of contacts as JSON text, like the filter parameter of GET /contacts. Empty is every contact.
 	AudienceFilter *string `json:"audience_filter,omitempty"`
 
+	// Channel whatsapp sends an approved template (the default); email a subject and a Markdown body (spec 0059 PR 2).
+	Channel *CampaignChannel `json:"channel,omitempty"`
+
 	// ConsentMode granted sends only to those who accepted; not_revoked to every one who did not unsubscribe.
-	ConsentMode      *ConsentMode                 `json:"consent_mode,omitempty"`
-	InboxId          openapi_types.UUID           `json:"inbox_id"`
-	Name             string                       `json:"name"`
-	RatePerMinute    *int                         `json:"rate_per_minute,omitempty"`
-	TemplateLanguage string                       `json:"template_language"`
-	TemplateName     string                       `json:"template_name"`
-	Variables        *map[string]CampaignVariable `json:"variables,omitempty"`
-	Version          int                          `json:"version"`
+	ConsentMode *ConsentMode `json:"consent_mode,omitempty"`
+
+	// EmailBody Email only, Markdown, with the contact's data as in email_subject. omni adds the unsubscribe link at its foot.
+	EmailBody *string `json:"email_body,omitempty"`
+
+	// EmailSubject Email only. The contact's data goes in as {{name}}, {{first_name}}, {{email}}, {{phone}} or {{attr.<key>}}.
+	EmailSubject  *string            `json:"email_subject,omitempty"`
+	InboxId       openapi_types.UUID `json:"inbox_id"`
+	Name          string             `json:"name"`
+	RatePerMinute *int               `json:"rate_per_minute,omitempty"`
+
+	// TemplateLanguage WhatsApp only.
+	TemplateLanguage *string `json:"template_language,omitempty"`
+
+	// TemplateName WhatsApp only.
+	TemplateName *string                      `json:"template_name,omitempty"`
+	Variables    *map[string]CampaignVariable `json:"variables,omitempty"`
+	Version      int                          `json:"version"`
 }
 
 // CampaignVariable The value of one variable of the template, a fixed text or a field of the contact (name, first_name, email, phone or attr.<key>). One of the two.

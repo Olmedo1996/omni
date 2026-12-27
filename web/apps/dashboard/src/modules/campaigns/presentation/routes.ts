@@ -29,3 +29,13 @@ export function createCampaignsRoutes(parent: AnyRoute) {
   });
   return [list, create, detail, edit, words] as const;
 }
+
+/** The page an unsubscribe link of a campaign mail opens, under the layout without session. */
+export function createCampaignsPublicRoutes({ publicLayout }: { publicLayout: AnyRoute }) {
+  const unsubscribe = createRoute({
+    getParentRoute: () => publicLayout,
+    path: '/unsubscribe/$token',
+    component: lazyRouteComponent(() => import('./pages/unsubscribe-page'), 'UnsubscribePage'),
+  });
+  return { public: [unsubscribe] as const };
+}

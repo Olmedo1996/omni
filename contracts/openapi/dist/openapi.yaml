@@ -19970,6 +19970,12 @@ components:
         next_cursor:
           type: string
           nullable: true
+    CampaignChannel:
+      type: string
+      description: whatsapp sends an approved template (the default); email a subject and a Markdown body (spec 0059 PR 2).
+      enum:
+        - whatsapp
+        - email
     CampaignVariable:
       type: object
       description: The value of one variable of the template, a fixed text or a field of the contact (name, first_name, email, phone or attr.<key>). One of the two.
@@ -20001,8 +20007,11 @@ components:
         - id
         - name
         - inbox_id
+        - channel
         - template_name
         - template_language
+        - email_subject
+        - email_body
         - variables
         - audience_filter
         - consent_mode
@@ -20021,9 +20030,15 @@ components:
         inbox_id:
           type: string
           format: uuid
+        channel:
+          $ref: '#/components/schemas/CampaignChannel'
         template_name:
           type: string
         template_language:
+          type: string
+        email_subject:
+          type: string
+        email_body:
           type: string
         variables:
           type: object
@@ -20085,8 +20100,6 @@ components:
       required:
         - name
         - inbox_id
-        - template_name
-        - template_language
       properties:
         name:
           type: string
@@ -20095,12 +20108,24 @@ components:
         inbox_id:
           type: string
           format: uuid
+        channel:
+          $ref: '#/components/schemas/CampaignChannel'
         template_name:
           type: string
+          description: WhatsApp only.
           maxLength: 512
         template_language:
           type: string
+          description: WhatsApp only.
           maxLength: 10
+        email_subject:
+          type: string
+          description: Email only. The contact's data goes in as {{name}}, {{first_name}}, {{email}}, {{phone}} or {{attr.<key>}}.
+          maxLength: 255
+        email_body:
+          type: string
+          description: Email only, Markdown, with the contact's data as in email_subject. omni adds the unsubscribe link at its foot.
+          maxLength: 20000
         variables:
           type: object
           additionalProperties:
@@ -20118,6 +20143,8 @@ components:
     AudiencePreviewRequest:
       type: object
       properties:
+        channel:
+          $ref: '#/components/schemas/CampaignChannel'
         audience_filter:
           type: string
           maxLength: 8000
@@ -20125,11 +20152,12 @@ components:
           $ref: '#/components/schemas/ConsentMode'
     AudiencePreview:
       type: object
-      description: How the contacts of the filter stand (spec 0059 §5.2). receivers is how many would receive it in the consent mode asked.
+      description: How the contacts of the filter stand (spec 0059 §5.2). receivers is how many would receive it by the channel in the consent mode asked.
       required:
         - total
         - blocked
         - no_phone
+        - no_email
         - granted
         - unknown
         - revoked
@@ -20140,6 +20168,8 @@ components:
         blocked:
           type: integer
         no_phone:
+          type: integer
+        no_email:
           type: integer
         granted:
           type: integer

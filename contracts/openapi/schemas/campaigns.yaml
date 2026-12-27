@@ -11,7 +11,7 @@ CampaignVariable:
 CampaignDraft:
   type: object
   description: What a person writes of a campaign (spec 0059 §5.1). The audience is a filter of contacts (spec 0038), copied from a saved view or built by hand.
-  required: [name, inbox_id, template_name, template_language]
+  required: [name, inbox_id]
   properties:
     name:
       type: string
@@ -20,12 +20,24 @@ CampaignDraft:
     inbox_id:
       type: string
       format: uuid
+    channel:
+      $ref: '#/CampaignChannel'
     template_name:
       type: string
+      description: WhatsApp only.
       maxLength: 512
     template_language:
       type: string
+      description: WhatsApp only.
       maxLength: 10
+    email_subject:
+      type: string
+      description: Email only. The contact's data goes in as {{name}}, {{first_name}}, {{email}}, {{phone}} or {{attr.<key>}}.
+      maxLength: 255
+    email_body:
+      type: string
+      description: Email only, Markdown, with the contact's data as in email_subject. omni adds the unsubscribe link at its foot.
+      maxLength: 20000
     variables:
       type: object
       additionalProperties:
@@ -40,6 +52,10 @@ CampaignDraft:
       type: integer
       minimum: 1
       maximum: 600
+CampaignChannel:
+  type: string
+  description: whatsapp sends an approved template (the default); email a subject and a Markdown body (spec 0059 PR 2).
+  enum: [whatsapp, email]
 ConsentMode:
   type: string
   description: granted sends only to those who accepted; not_revoked to every one who did not unsubscribe.
@@ -57,7 +73,7 @@ CampaignStatus:
   enum: [draft, scheduled, running, paused, completed, cancelled]
 Campaign:
   type: object
-  required: [id, name, inbox_id, template_name, template_language, variables, audience_filter, consent_mode, rate_per_minute, status, failures_in_row, version, created_at, updated_at]
+  required: [id, name, inbox_id, channel, template_name, template_language, email_subject, email_body, variables, audience_filter, consent_mode, rate_per_minute, status, failures_in_row, version, created_at, updated_at]
   properties:
     id:
       type: string
@@ -67,9 +83,15 @@ Campaign:
     inbox_id:
       type: string
       format: uuid
+    channel:
+      $ref: '#/CampaignChannel'
     template_name:
       type: string
     template_language:
+      type: string
+    email_subject:
+      type: string
+    email_body:
       type: string
     variables:
       type: object
@@ -141,6 +163,8 @@ CampaignStatusChange:
 AudiencePreviewRequest:
   type: object
   properties:
+    channel:
+      $ref: '#/CampaignChannel'
     audience_filter:
       type: string
       maxLength: 8000
@@ -148,14 +172,16 @@ AudiencePreviewRequest:
       $ref: '#/ConsentMode'
 AudiencePreview:
   type: object
-  description: How the contacts of the filter stand (spec 0059 §5.2). receivers is how many would receive it in the consent mode asked.
-  required: [total, blocked, no_phone, granted, unknown, revoked, receivers]
+  description: How the contacts of the filter stand (spec 0059 §5.2). receivers is how many would receive it by the channel in the consent mode asked.
+  required: [total, blocked, no_phone, no_email, granted, unknown, revoked, receivers]
   properties:
     total:
       type: integer
     blocked:
       type: integer
     no_phone:
+      type: integer
+    no_email:
       type: integer
     granted:
       type: integer

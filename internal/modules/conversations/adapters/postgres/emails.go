@@ -40,6 +40,7 @@ func (Messages) InsertEmail(ctx context.Context, messageID uuid.UUID, e domain.M
 		HeaderMessageID: strPtr(e.HeaderMessageID), InReplyTo: strPtr(e.InReplyTo), ReferenceIds: nonNil(e.References),
 		SentAt: e.SentAt, AutoReply: e.AutoReply, Bounce: e.Bounce, QuotePrevious: e.QuotePrevious,
 		Html: strPtr(e.HTML), HasRemoteImages: e.HasRemoteImages,
+		ListUnsubscribe: strPtr(e.ListUnsubscribe), UnsubscribePage: strPtr(e.UnsubscribePage),
 	})
 	if err != nil {
 		return fmt.Errorf("conversations: insert message email: %w", err)
@@ -68,6 +69,7 @@ func (Messages) EmailsFor(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]d
 			Subject: r.Subject, FromAddress: r.FromAddress, FromName: r.FromName, To: r.ToAddresses, Cc: r.CcAddresses, Bcc: r.BccAddresses,
 			HeaderMessageID: deref(r.HeaderMessageID), InReplyTo: deref(r.InReplyTo), References: r.ReferenceIds, SentAt: r.SentAt,
 			AutoReply: r.AutoReply, Bounce: r.Bounce, QuotePrevious: r.QuotePrevious, HasHTML: r.HasHtml, HasRemoteImages: r.HasRemoteImages,
+			ListUnsubscribe: deref(r.ListUnsubscribe), UnsubscribePage: deref(r.UnsubscribePage),
 		}
 	}
 	return out, nil

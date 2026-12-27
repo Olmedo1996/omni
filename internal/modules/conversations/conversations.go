@@ -827,6 +827,15 @@ const ConsentSender = app.ConsentSender
 // modules exist.
 func (m *Module) UseConsent(l ConsentListener) { m.svc.UseConsent(l) }
 
+// CampaignEmail is one mail of an email campaign (spec 0059 PR 2).
+type CampaignEmail = app.CampaignEmail
+
+// SendCampaignEmail opens or reuses the contact's conversation in the email inbox and sends the
+// campaign's mail with its unsubscribe addresses.
+func (m *Module) SendCampaignEmail(ctx context.Context, in CampaignEmail) (CampaignSent, string, error) {
+	return m.svc.SendCampaignEmail(ctx, in)
+}
+
 // SendConsentReply answers an opt-out or opt-in word, in its own transaction.
 func (m *Module) SendConsentReply(ctx context.Context, conversation uuid.UUID, text, clientID string) (bool, string, error) {
 	return m.svc.SendConsentReply(ctx, conversation, text, clientID)

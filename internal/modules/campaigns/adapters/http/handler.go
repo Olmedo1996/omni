@@ -69,15 +69,19 @@ func campaignOut(c domain.Campaign) Campaign {
 		}
 		vars[k] = out
 	}
-	return Campaign{Id: c.ID, Name: c.Name, InboxId: c.InboxID, TemplateName: c.TemplateName, TemplateLanguage: c.TemplateLang,
-		Variables: vars, AudienceFilter: c.AudienceFilter, ConsentMode: ConsentMode(c.ConsentMode),
+	return Campaign{Id: c.ID, Name: c.Name, InboxId: c.InboxID, Channel: CampaignChannel(c.Channel), TemplateName: c.TemplateName,
+		TemplateLanguage: c.TemplateLang, EmailSubject: c.EmailSubject, EmailBody: c.EmailBody, Variables: vars, AudienceFilter: c.AudienceFilter, ConsentMode: ConsentMode(c.ConsentMode),
 		RatePerMinute: c.RatePerMinute, Status: CampaignStatus(c.Status), ScheduledAt: c.ScheduledAt, StartedAt: c.StartedAt,
 		FinishedAt: c.FinishedAt, PauseReason: c.PauseReason, FailuresInRow: c.FailuresInRow, CreatedBy: c.CreatedBy,
 		Version: c.Version, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt}
 }
 
 func draftIn(b CampaignDraft) domain.Draft {
-	d := domain.Draft{Name: b.Name, InboxID: b.InboxId, TemplateName: b.TemplateName, TemplateLang: b.TemplateLanguage}
+	d := domain.Draft{Name: b.Name, InboxID: b.InboxId, TemplateName: deref(b.TemplateName), TemplateLang: deref(b.TemplateLanguage),
+		EmailSubject: deref(b.EmailSubject), EmailBody: deref(b.EmailBody)}
+	if b.Channel != nil {
+		d.Channel = domain.Channel(*b.Channel)
+	}
 	if b.AudienceFilter != nil {
 		d.AudienceFilter = *b.AudienceFilter
 	}
@@ -179,8 +183,8 @@ func (s *Server) GetCampaign(ctx context.Context, r GetCampaignRequestObject) (G
 // UpdateCampaign implements StrictServerInterface.
 func (s *Server) UpdateCampaign(ctx context.Context, r UpdateCampaignRequestObject) (UpdateCampaignResponseObject, error) {
 	b := r.Body
-	d := draftIn(CampaignDraft{Name: b.Name, InboxId: b.InboxId, TemplateName: b.TemplateName, TemplateLanguage: b.TemplateLanguage,
-		Variables: b.Variables, AudienceFilter: b.AudienceFilter, ConsentMode: b.ConsentMode,
+	d := draftIn(CampaignDraft{Name: b.Name, InboxId: b.InboxId, Channel: b.Channel, TemplateName: b.TemplateName,
+		TemplateLanguage: b.TemplateLanguage, EmailSubject: b.EmailSubject, EmailBody: b.EmailBody, Variables: b.Variables, AudienceFilter: b.AudienceFilter, ConsentMode: b.ConsentMode,
 		RatePerMinute: b.RatePerMinute})
 	c, err := s.uc.Update(ctx, r.Id, d, b.Version)
 	if err != nil {
@@ -225,8 +229,14 @@ func (s *Server) ChangeCampaignStatus(ctx context.Context, r ChangeCampaignStatu
 // PreviewCampaignAudience implements StrictServerInterface.
 func (s *Server) PreviewCampaignAudience(ctx context.Context, r PreviewCampaignAudienceRequestObject) (PreviewCampaignAudienceResponseObject, error) {
 	var filter string
-	var mode domain.ConsentMode
+	var (
+		mode domain.ConsentMode
+		ch   domain.Channel
+	)
 	if r.Body != nil {
+		if r.Body.Channel != nil {
+			ch = domain.Channel(*r.Body.Channel)
+		}
 		if r.Body.AudienceFilter != nil {
 			filter = *r.Body.AudienceFilter
 		}
@@ -234,13 +244,13 @@ func (s *Server) PreviewCampaignAudience(ctx context.Context, r PreviewCampaignA
 			mode = domain.ConsentMode(*r.Body.ConsentMode)
 		}
 	}
-	p, err := s.uc.AudiencePreview(ctx, filter, mode)
+	p, err := s.uc.AudiencePreview(ctx, filter, ch, mode)
 	if err != nil {
 		return nil, ToHTTP(err)
 	}
 	n := p.Counts
 	return PreviewCampaignAudience200JSONResponse(AudiencePreview{Total: n.Total, Blocked: n.Blocked, NoPhone: n.NoPhone,
-		Granted: n.Granted, Unknown: n.Unknown, Revoked: n.Revoked, Receivers: p.Receivers}), nil
+		NoEmail: n.NoEmail, Granted: n.Granted, Unknown: n.Unknown, Revoked: n.Revoked, Receivers: p.Receivers}), nil
 }
 
 // GetCampaignReport implements StrictServerInterface.
@@ -325,4 +335,11 @@ func (s *Server) SaveMarketingSettings(ctx context.Context, r SaveMarketingSetti
 		return nil, ToHTTP(err)
 	}
 	return SaveMarketingSettings200JSONResponse(marketingOut(k)), nil
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }
