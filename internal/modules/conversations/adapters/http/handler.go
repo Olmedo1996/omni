@@ -237,6 +237,10 @@ func toConversation(v app.View) Conversation {
 			quote := true
 			out.Channel.Quote = &quote
 		}
+		if c.Options {
+			options := true
+			out.Channel.Options = &options
+		}
 		if c.Change.Edit {
 			edit := true
 			out.Channel.Edit = &edit

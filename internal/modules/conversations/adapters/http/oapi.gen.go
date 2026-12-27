@@ -1036,6 +1036,9 @@ type ChannelFeatures struct {
 	// MaxTextLength Most characters of a free text message on this channel; absent when the channel sets none.
 	MaxTextLength *int `json:"max_text_length,omitempty"`
 
+	// Options Spec 0062. The contact sees the options of a message as buttons. Absent on other channels, where they go as a numbered list in the text.
+	Options *bool `json:"options,omitempty"`
+
 	// Quote Spec 0055. The contact sees which message a reply answers. Absent on other channels, where a quote stays in omni and the contact gets the text alone.
 	Quote *bool `json:"quote,omitempty"`
 

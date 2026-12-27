@@ -1610,6 +1610,8 @@ export interface ChannelFeatures {
   delete?: boolean;
   /** Spec 0055. How many hours after sending a message can still be edited or deleted; absent when unlimited. */
   edit_window_hours?: number;
+  /** Spec 0062. The contact sees the options of a message as buttons. Absent on other channels, where they go as a numbered list in the text. */
+  options?: boolean;
 }
 
 /**

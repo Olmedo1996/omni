@@ -196,6 +196,12 @@ ChannelFeatures:
       type: integer
       description: Spec 0055. How many hours after sending a message can still be edited or deleted; absent when unlimited.
       x-omitempty: true
+    options:
+      type: boolean
+      description: >-
+        Spec 0062. The contact sees the options of a message as buttons. Absent on other channels, where they go as a
+        numbered list in the text.
+      x-omitempty: true
 ReplyWindow:
   type: object
   description: >-
