@@ -11,3 +11,17 @@ export function InboxAutoReplies(props: ComponentProps<typeof Replies>) {
     </Suspense>
   );
 }
+
+// The conditions editor of rules for the Condition block of flows (spec 0063): only the builder,
+// itself a lazy page, shows it.
+const Conditions = lazy(() =>
+  import('./components/condition-editor').then((m) => ({ default: m.FlowConditionsEditor })),
+);
+
+export function FlowConditionsEditor(props: ComponentProps<typeof Conditions>) {
+  return (
+    <Suspense fallback={null}>
+      <Conditions {...props} />
+    </Suspense>
+  );
+}

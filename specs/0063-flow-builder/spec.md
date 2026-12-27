@@ -139,3 +139,9 @@ PR 1 (servidor):
 - La nota del traspaso es «Nombre del flujo» seguido de una línea `clave: valor` por respuesta.
 - Si un mensaje del flujo no se puede enviar, la ejecución termina con el motivo `failed` y la conversación queda pendiente para las personas.
 - Un equipo o una persona de otra empresa en un bloque es una referencia desconocida (422), igual que un flujo de otra empresa, sin publicar o archivado en la acción «Iniciar flujo» de una regla.
+
+PR 2 (pantalla):
+- Al tocar un bloque en la paleta con otro bloque elegido, el nuevo va a la derecha de este y queda conectado a su primera salida libre; así se arma un menú sin arrastrar flechas. Arrastrar desde la paleta lo deja donde se suelta, sin conectar.
+- El bloque Condición edita un grupo de condiciones (todas o alguna) con los campos de las reglas que no leen un mensaje; los grupos anidados quedan para después.
+- El guardado es automático, un momento después de cada cambio, con la versión que se leyó; si otra persona cambió el flujo, la pantalla avisa y pide recargar en vez de pisar sus cambios.
+- Los problemas que se muestran son los que devolvió el último guardado; publicar los vuelve a calcular.

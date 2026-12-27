@@ -201,6 +201,20 @@ export function ActionRow({
           options={choices.policies}
         />
       ) : null}
+      {action.type === 'start_flow' ? (
+        (choices.flows ?? []).length === 0 ? (
+          <p className="text-muted-foreground text-xs">{t('flows.rule.none')}</p>
+        ) : (
+          <SelectField
+            id={`${id}-flow`}
+            label={t('flows.rule.flow')}
+            value={action.flowId ?? ''}
+            placeholder={t('flows.rule.choose')}
+            onValueChange={(v) => onChange({ ...action, flowId: v })}
+            options={choices.flows ?? []}
+          />
+        )
+      ) : null}
       {action.type === 'ai_classify' ? (
         <p className="text-muted-foreground text-xs">{t('automations.form.aiClassifyHint')}</p>
       ) : null}

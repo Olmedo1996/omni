@@ -17,6 +17,7 @@ import {
   EVENTS,
   eventWaits,
   fieldsFor,
+  flowConflict,
   LIMITS,
   type RuleFields,
   splitWait,
@@ -149,9 +150,11 @@ export function RuleForm({
     });
 
   const conflict = assistConflict(actions.map((a) => a.value));
+  const flowClash = flowConflict(actions.map((a) => a.value));
+  const flowMissing = actions.some((a) => a.value.type === 'start_flow' && !a.value.flowId);
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (conflict || waitBad) return;
+    if (conflict || flowClash || flowMissing || waitBad) return;
     onSubmit(collect());
   };
 
@@ -311,6 +314,7 @@ export function RuleForm({
         ) : null}
       </section>
       {conflict ? <FormError message={t('automations.form.aiAssistConflict')} /> : null}
+      {flowClash ? <FormError message={t('automations.form.flowConflict')} /> : null}
       {error ? <FormError message={error} /> : null}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="ghost" onClick={onCancel}>

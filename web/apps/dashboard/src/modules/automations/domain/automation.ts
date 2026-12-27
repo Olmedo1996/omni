@@ -189,6 +189,8 @@ export const ACTION_TYPES = [
   'ai_classify',
   // Spec 0048: the AI assistant answers the customer until it hands the conversation over.
   'ai_assist',
+  // Spec 0063: a published flow attends the conversation.
+  'start_flow',
 ] as const;
 export type ActionType = (typeof ACTION_TYPES)[number];
 
@@ -205,6 +207,8 @@ export interface Action {
   until?: 'next_opening';
   /** apply_sla: the policy. */
   policyId?: string | null;
+  /** start_flow: the published flow (spec 0063). */
+  flowId?: string | null;
   /** send_message: choices for the contact (spec 0062); the body then has at most 1024 characters. */
   options?: ActionOptions | null;
 }
@@ -234,6 +238,8 @@ export function blankAction(type: ActionType): Action {
       return { type, hours: 24 };
     case 'apply_sla':
       return { type, policyId: null };
+    case 'start_flow':
+      return { type, flowId: null };
     default:
       return { type };
   }
@@ -245,6 +251,14 @@ const ASSIST_CONFLICTS: readonly ActionType[] = ['resolve', 'snooze', 'assign', 
 /** Whether the actions hand the conversation to the assistant and also give it to someone or close it. */
 export function assistConflict(actions: readonly Action[]): boolean {
   return actions.some((a) => a.type === 'ai_assist') && actions.some((a) => ASSIST_CONFLICTS.includes(a.type));
+}
+
+/** The actions «Iniciar flujo» cannot go with: the flow attends a pending conversation with nobody on it (spec 0063). */
+const FLOW_CONFLICTS: readonly ActionType[] = ['resolve', 'snooze', 'assign', 'auto_assign', 'ai_assist'];
+
+/** Whether the actions start a flow and also give the conversation to someone, close it or hand it to the AI. */
+export function flowConflict(actions: readonly Action[]): boolean {
+  return actions.some((a) => a.type === 'start_flow') && actions.some((a) => FLOW_CONFLICTS.includes(a.type));
 }
 
 export interface RuleFields {

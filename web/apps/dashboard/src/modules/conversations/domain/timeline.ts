@@ -24,7 +24,10 @@ export type ActivityKind =
   | 'assistant_handoff'
   | 'assistant_stopped'
   // The customer's tone raised the priority (spec 0058).
-  | 'tone_priority_raised';
+  | 'tone_priority_raised'
+  // A conversation flow attended it (spec 0063).
+  | 'flow_started'
+  | 'flow_ended';
 
 export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   'created',
@@ -48,6 +51,8 @@ export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   'assistant_handoff',
   'assistant_stopped',
   'tone_priority_raised',
+  'flow_started',
+  'flow_ended',
 ];
 
 /** Why the AI assistant handed a conversation over or stopped (spec 0048). */
@@ -63,6 +68,21 @@ export const ASSISTANT_REASONS = [
 ] as const;
 export type AssistantReason = (typeof ASSISTANT_REASONS)[number];
 
+/** Why a conversation flow stopped attending a conversation (spec 0063). */
+export const FLOW_END_REASONS = [
+  'completed',
+  'handoff',
+  'assistant',
+  'no_answer',
+  'failed',
+  'loop',
+  'agent_replied',
+  'assigned',
+  'closed',
+  'stopped',
+] as const;
+export type FlowEndReason = (typeof FLOW_END_REASONS)[number];
+
 export type ActivityActor = 'contact' | 'user' | 'system' | 'automation' | 'assistant';
 
 export interface Activity {
@@ -76,7 +96,14 @@ export interface Activity {
   /** Who it went to, the new team or the macro, depending on the kind. */
   targetId: string | null;
   /** Why it went back to the queue, or why a survey was not sent (spec 0042). */
-  reason: 'owner_unavailable' | 'access_lost' | 'window_closed' | 'undeliverable' | AssistantReason | null;
+  reason:
+    | 'owner_unavailable'
+    | 'access_lost'
+    | 'window_closed'
+    | 'undeliverable'
+    | AssistantReason
+    | FlowEndReason
+    | null;
   /** For csat_received, the rating from 1 to 5 (spec 0042). */
   rating: number | null;
   /** The custom attributes that changed (their keys, never the values). */

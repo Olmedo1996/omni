@@ -150,6 +150,7 @@ function toAction(res: Res, a: unknown): Action {
   if (num(a.hours)) out.hours = a.hours;
   if (a.until === 'next_opening') out.until = 'next_opening';
   if (a.type === 'apply_sla') out.policyId = str(a.policy_id) ? a.policy_id : null;
+  if (a.type === 'start_flow') out.flowId = str(a.flow_id) ? a.flow_id : null;
   if (a.type === 'send_message') {
     const options = toOptions(a.options);
     if (options) out.options = options;
@@ -231,6 +232,8 @@ export function toActionDto(a: Action): ActionDto {
       return a.until ? { type: a.type, until: a.until } : { type: a.type, hours: a.hours ?? 1 };
     case 'apply_sla':
       return a.policyId ? { type: a.type, policy_id: a.policyId } : { type: a.type };
+    case 'start_flow':
+      return a.flowId ? { type: a.type, flow_id: a.flowId } : { type: a.type };
     default:
       return { type: a.type };
   }
