@@ -105,6 +105,12 @@ function WindowPill({ state, window }: { state: ReplyWindow['state']; window: Re
  * keeps the text. On a channel with a reply window (spec 0020) a closed window leaves only notes and
  * templates.
  */
+
+/** A request to put the person in the reply or the note tab; each new `seq` is a new press. */
+export interface ComposeRequest {
+  kind: MessageKind;
+  seq: number;
+}
 export interface TemplatePickerSlot {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -200,6 +206,7 @@ export function Composer({
   aiMenu,
   unresolved,
   openReplies,
+  compose,
   send,
   onTyping,
   files: filesSlot,
@@ -225,6 +232,8 @@ export function Composer({
   unresolved?: (text: string) => string[];
   /** Changes when the palette asks to insert a reply: opens the menu. */
   openReplies?: number;
+  /** Alt + R or Alt + N (spec 0057): which tab to put the person in, with the editor focused. */
+  compose?: ComposeRequest;
   send: (m: OutgoingMessage) => Promise<unknown>;
   /** Called as the person writes a reply, never a note: the contact may see them typing. */
   onTyping?: () => void;
@@ -290,6 +299,17 @@ export function Composer({
     setProposal(offer.text);
     setSources(offer.sources);
   }, [offer]);
+
+  // Alt + R and Alt + N: the reply or the note tab, ready to write.
+  const composeSeen = useRef(compose?.seq);
+  useEffect(() => {
+    if (!compose || compose.seq === composeSeen.current) return;
+    composeSeen.current = compose.seq;
+    if (disabledHint) return;
+    setKind(compose.kind);
+    setMention(null);
+    area.current?.focus();
+  }, [compose, disabledHint]);
 
   // The palette's "Insert reply…": a `/` on a new line and the menu open.
   const asked = useRef(openReplies);

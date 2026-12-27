@@ -228,7 +228,16 @@ export const conversations = {
   },
   shortcuts: {
     title: 'Atajos de teclado',
-    description: 'Funcionan en la bandeja cuando no estás escribiendo.',
+    description:
+      'Las teclas solas funcionan cuando no estás escribiendo; las que llevan Alt o Ctrl, también mientras escribes.',
+    groups: { move: 'Moverte', conversation: 'Conversación abierta', selection: 'Selección', help: 'Ayuda' },
+    search: 'Ir a la búsqueda',
+    reply: 'Escribir una respuesta',
+    note: 'Escribir una nota privada',
+    resolve: 'Resolver la conversación',
+    reopen: 'Reabrir la conversación',
+    assignMe: 'Asignármela',
+    markOpen: 'Marcar o desmarcar la conversación abierta',
     next: 'Siguiente conversación',
     previous: 'Conversación anterior',
     palette: 'Abrir la paleta de comandos',
