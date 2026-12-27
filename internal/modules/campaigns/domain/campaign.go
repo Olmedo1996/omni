@@ -71,7 +71,8 @@ const (
 // Limits of spec 0059.
 const (
 	MaxName          = 120
-	MinRate, MaxRate = 1, 600
+	MinRate          = 1
+	MaxRate          = 600
 	DefaultRate      = 60
 	MaxVariables     = 10
 	MaxVariableText  = 1024
@@ -308,9 +309,13 @@ func LeftOut(mode ConsentMode, consent string, blocked, hasPhone bool) string {
 	return ""
 }
 
-// CanPause, CanResume and CanCancel are the transitions of spec 0059 §5.4.
-func (s Status) CanPause() bool  { return s == StatusRunning || s == StatusScheduled }
+// CanPause tells whether a campaign in this status can be paused (spec 0059 §5.4).
+func (s Status) CanPause() bool { return s == StatusRunning || s == StatusScheduled }
+
+// CanResume tells whether a campaign in this status can go on sending.
 func (s Status) CanResume() bool { return s == StatusPaused }
+
+// CanCancel tells whether a campaign in this status can be cancelled.
 func (s Status) CanCancel() bool { return !s.Done() && s != StatusDraft }
 
 // ClientID is the client message id of a campaign's message to a contact: a retry finds it.
@@ -433,7 +438,7 @@ func (k Keywords) Match(body string) string {
 // Report are the numbers of a campaign (spec 0059 §5.7).
 type Report struct {
 	Total, Pending, Sending, Sent, Failed, Skipped int
-	Delivered, Read, Replied                     int
+	Delivered, Read, Replied                       int
 	// Reasons counts the recipients left out or failed by reason.
 	Reasons map[string]int
 }

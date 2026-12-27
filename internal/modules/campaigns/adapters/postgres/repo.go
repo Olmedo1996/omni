@@ -100,7 +100,7 @@ func (Repo) Insert(ctx context.Context, c domain.Campaign) (domain.Campaign, err
 	r, err := qs.InsertCampaign(ctx, sqlcgen.InsertCampaignParams{
 		ID: c.ID, TenantID: t, Name: c.Name, InboxID: c.InboxID, TemplateName: c.TemplateName, TemplateLang: c.TemplateLang,
 		Variables: vars, AudienceFilter: []byte(c.AudienceFilter), AudienceViewID: c.AudienceViewID,
-		ConsentMode: string(c.ConsentMode), RatePerMinute: int32(c.RatePerMinute), CreatedBy: c.CreatedBy, Now: c.CreatedAt,
+		ConsentMode: string(c.ConsentMode), RatePerMinute: int32(c.RatePerMinute), CreatedBy: c.CreatedBy, Now: c.CreatedAt, //nolint:gosec // rate is validated to 1..600
 	})
 	if err != nil {
 		return domain.Campaign{}, wrap("insert", err)
@@ -143,7 +143,7 @@ func (Repo) List(ctx context.Context, after *app.Cursor, limit int) ([]domain.Ca
 	if err != nil {
 		return nil, err
 	}
-	p := sqlcgen.ListCampaignsParams{TenantID: t, Lim: int32(limit)}
+	p := sqlcgen.ListCampaignsParams{TenantID: t, Lim: int32(limit)} //nolint:gosec // limit is bounded by the caller
 	if after != nil {
 		p.HasAfter, p.AfterAt, p.AfterID = true, after.CreatedAt, after.ID
 	}
@@ -176,7 +176,7 @@ func (Repo) UpdateDraft(ctx context.Context, id uuid.UUID, d domain.Draft, versi
 	r, err := qs.UpdateDraft(ctx, sqlcgen.UpdateDraftParams{
 		Name: d.Name, InboxID: d.InboxID, TemplateName: d.TemplateName, TemplateLang: d.TemplateLang, Variables: vars,
 		AudienceFilter: []byte(d.AudienceFilter), AudienceViewID: d.AudienceViewID, ConsentMode: string(d.ConsentMode),
-		RatePerMinute: int32(d.RatePerMinute), Now: now, TenantID: t, ID: id, ExpectedVersion: int32(version),
+		RatePerMinute: int32(d.RatePerMinute), Now: now, TenantID: t, ID: id, ExpectedVersion: int32(version), //nolint:gosec // rate is validated to 1..600, version is small
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Campaign{}, domain.ErrVersionConflict

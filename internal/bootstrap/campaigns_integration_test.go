@@ -23,9 +23,9 @@ type campaignOut struct {
 
 type campaignReport struct {
 	Total, Pending, Sending, Sent, Failed, Skipped int
-	Delivered, Read, Replied                     int
-	Reasons                                      map[string]int
-	Campaign                                     campaignOut
+	Delivered, Read, Replied                       int
+	Reasons                                        map[string]int
+	Campaign                                       campaignOut
 }
 
 func (w *waEnv) contact(name, phone string) string {
