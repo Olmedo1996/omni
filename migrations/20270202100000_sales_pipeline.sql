@@ -37,7 +37,7 @@ CREATE TABLE pipeline_stages (
     created_at  timestamptz NOT NULL DEFAULT now(),
     updated_at  timestamptz NOT NULL DEFAULT now(),
     UNIQUE (tenant_id, id),
-    UNIQUE (pipeline_id, id),
+    UNIQUE (tenant_id, pipeline_id, id),
     FOREIGN KEY (tenant_id, pipeline_id) REFERENCES pipelines (tenant_id, id) ON DELETE CASCADE,
     CONSTRAINT pipeline_stages_closed_probability CHECK (
         (kind = 'won' AND probability = 100) OR (kind = 'lost' AND probability = 0) OR kind = 'open')
@@ -74,7 +74,7 @@ CREATE TABLE deals (
     UNIQUE (tenant_id, id),
     FOREIGN KEY (tenant_id, pipeline_id) REFERENCES pipelines (tenant_id, id) ON DELETE CASCADE,
     -- The stage is one of the deal's pipeline.
-    FOREIGN KEY (pipeline_id, stage_id) REFERENCES pipeline_stages (pipeline_id, id),
+    FOREIGN KEY (tenant_id, pipeline_id, stage_id) REFERENCES pipeline_stages (tenant_id, pipeline_id, id),
     FOREIGN KEY (tenant_id, contact_id) REFERENCES contacts (tenant_id, id) ON DELETE CASCADE,
     FOREIGN KEY (tenant_id, conversation_id) REFERENCES conversations (tenant_id, id) ON DELETE SET NULL (conversation_id),
     -- An owner who leaves the company leaves the deal without one.
