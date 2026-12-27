@@ -16,13 +16,13 @@ INSERT INTO messages (id, tenant_id, conversation_id, seq, direction, kind, body
                       client_message_id, connection_id, provider_message_id, delivery_status,
                       content_type, template_name, template_language, template_variables,
                       location_latitude, location_longitude, location_name, location_address, mention_ids, format,
-                      reply_to_message_id, reply_to_provider_id, created_at, updated_at)
+                      reply_to_message_id, reply_to_provider_id, comment_reply, created_at, updated_at)
 VALUES (@id, @tenant_id, @conversation_id, @seq, @direction, @kind, @body, @sender_type, @sender_id, sqlc.narg(sender_label)::text,
         @client_message_id, @connection_id, @provider_message_id, @delivery_status,
         @content_type, @template_name, @template_language, @template_variables,
         sqlc.narg(location_latitude)::double precision, sqlc.narg(location_longitude)::double precision,
         sqlc.narg(location_name)::text, sqlc.narg(location_address)::text, sqlc.narg(mention_ids)::uuid[], @format,
-        sqlc.narg(reply_to_message_id)::uuid, sqlc.narg(reply_to_provider_id)::text, @now, @now)
+        sqlc.narg(reply_to_message_id)::uuid, sqlc.narg(reply_to_provider_id)::text, sqlc.narg(comment_reply)::text, @now, @now)
 RETURNING *;
 
 -- name: MessageByClientID :one
@@ -217,3 +217,30 @@ DELETE FROM message_versions WHERE tenant_id = @tenant_id AND message_id = @mess
 SELECT id, conversation_id, kind, direction, sender_type, sender_id, sender_label, body, content_type
 FROM messages
 WHERE tenant_id = @tenant_id AND id = ANY(@ids::uuid[]);
+
+-- name: InsertMessageComment :exec
+-- The post side of a comment (spec 0061); a webhook replay changes nothing.
+INSERT INTO message_comments (message_id, tenant_id, post_ref, post_url, parent_ref)
+VALUES (@message_id, @tenant_id, @post_ref, sqlc.narg(post_url), sqlc.narg(parent_ref))
+ON CONFLICT (message_id) DO NOTHING;
+
+-- name: MessageComments :many
+SELECT message_id, post_ref, post_url, parent_ref, hidden, private_reply_message_id
+FROM message_comments
+WHERE tenant_id = @tenant_id AND message_id = ANY(@ids::uuid[]);
+
+-- name: LockMessageComment :one
+SELECT message_id, post_ref, post_url, parent_ref, hidden, private_reply_message_id
+FROM message_comments
+WHERE tenant_id = @tenant_id AND message_id = @message_id
+FOR UPDATE;
+
+-- name: ClaimPrivateReply :execrows
+-- One private reply per comment (spec 0061 §6): the first claim wins.
+UPDATE message_comments SET private_reply_message_id = @reply_id
+WHERE tenant_id = @tenant_id AND message_id = @message_id AND private_reply_message_id IS NULL;
+
+-- name: SetCommentHidden :execrows
+UPDATE message_comments SET hidden = @hidden
+WHERE tenant_id = @tenant_id AND message_id = @message_id AND hidden <> @hidden;
+

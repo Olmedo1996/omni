@@ -443,9 +443,28 @@ func (e ConversationToneValue) Valid() bool {
 	}
 }
 
+// Defines values for MessageCommentReply.
+const (
+	Private MessageCommentReply = "private"
+	Public  MessageCommentReply = "public"
+)
+
+// Valid indicates whether the value is a known member of the MessageCommentReply enum.
+func (e MessageCommentReply) Valid() bool {
+	switch e {
+	case Private:
+		return true
+	case Public:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MessageContentType.
 const (
 	MessageContentTypeAudio        MessageContentType = "audio"
+	MessageContentTypeComment      MessageContentType = "comment"
 	MessageContentTypeContacts     MessageContentType = "contacts"
 	MessageContentTypeDeleted      MessageContentType = "deleted"
 	MessageContentTypeDocument     MessageContentType = "document"
@@ -465,6 +484,8 @@ const (
 func (e MessageContentType) Valid() bool {
 	switch e {
 	case MessageContentTypeAudio:
+		return true
+	case MessageContentTypeComment:
 		return true
 	case MessageContentTypeContacts:
 		return true
@@ -1031,6 +1052,20 @@ type ChannelFeatures struct {
 	Typing *bool `json:"typing,omitempty"`
 }
 
+// CommentHiddenRequest defines model for CommentHiddenRequest.
+type CommentHiddenRequest struct {
+	Hidden bool `json:"hidden"`
+}
+
+// CommentReplyRequest defines model for CommentReplyRequest.
+type CommentReplyRequest struct {
+	// Body The answer, plain text; a private one at most 1000 characters.
+	Body string `json:"body"`
+
+	// ClientMessageId Idempotency key; the same one returns the same answer.
+	ClientMessageId string `json:"client_message_id"`
+}
+
 // Conversation A conversation between a contact and a company through one inbox (spec 0011).
 type Conversation struct {
 	// AssigneeId The owner (spec 0014); null while the conversation is in the queue.
@@ -1258,7 +1293,13 @@ type Message struct {
 	Body            string               `json:"body"`
 	ClientMessageId *string              `json:"client_message_id"`
 
-	// ContentType What the message is. For files, body holds the caption, possibly empty (spec 0029).
+	// Comment Spec 0061. Where a public comment was written, and what can still be done with it.
+	Comment *MessageComment `json:"comment,omitempty"`
+
+	// CommentReply Spec 0061. On omni's answer to a comment (reply_to is the comment), how it went out.
+	CommentReply *MessageCommentReply `json:"comment_reply,omitempty"`
+
+	// ContentType What the message is. For files, body holds the caption, possibly empty (spec 0029). comment is a public comment of a post (spec 0061).
 	ContentType    MessageContentType `json:"content_type"`
 	ConversationId openapi_types.UUID `json:"conversation_id"`
 	CreatedAt      time.Time          `json:"created_at"`
@@ -1312,7 +1353,10 @@ type Message struct {
 	TemplateName     *string           `json:"template_name,omitempty"`
 }
 
-// MessageContentType What the message is. For files, body holds the caption, possibly empty (spec 0029).
+// MessageCommentReply Spec 0061. On omni's answer to a comment (reply_to is the comment), how it went out.
+type MessageCommentReply string
+
+// MessageContentType What the message is. For files, body holds the caption, possibly empty (spec 0029). comment is a public comment of a post (spec 0061).
 type MessageContentType string
 
 // MessageDeliveryStatus defines model for Message.DeliveryStatus.
@@ -1350,6 +1394,26 @@ type MessageAttachmentFailureReason string
 
 // MessageAttachmentStatus pending is an incoming file being downloaded; only ready can be opened or sent.
 type MessageAttachmentStatus string
+
+// MessageComment defines model for MessageComment.
+type MessageComment struct {
+	Hidden bool `json:"hidden"`
+
+	// ParentRef Meta's id of the comment this one answers, when it is a reply in a thread of comments.
+	ParentRef *string `json:"parent_ref,omitempty"`
+
+	// PostRef Meta's id of the post.
+	PostRef string `json:"post_ref"`
+
+	// PostUrl Link to the post, when Meta sends one (always https).
+	PostUrl *string `json:"post_url,omitempty"`
+
+	// PrivateReplyId The message that answered it privately; absent while none did.
+	PrivateReplyId *openapi_types.UUID `json:"private_reply_id,omitempty"`
+
+	// PrivateReplyUntil Until when the private reply can go (7 days after the comment).
+	PrivateReplyUntil time.Time `json:"private_reply_until"`
+}
 
 // MessageEmail The mail side of a message of an email inbox (spec 0035). For an incoming mail the values come from the sender; for a reply, from the agent. The HTML is read with GET /conversations/{id}/messages/{messageId}/email.
 type MessageEmail struct {
@@ -1852,6 +1916,15 @@ type SendConversationMessageJSONRequestBody = SendMessageRequest
 // EditConversationMessageJSONRequestBody defines body for EditConversationMessage for application/json ContentType.
 type EditConversationMessageJSONRequestBody = EditMessageRequest
 
+// SetCommentHiddenJSONRequestBody defines body for SetCommentHidden for application/json ContentType.
+type SetCommentHiddenJSONRequestBody = CommentHiddenRequest
+
+// ReplyCommentPrivatelyJSONRequestBody defines body for ReplyCommentPrivately for application/json ContentType.
+type ReplyCommentPrivatelyJSONRequestBody = CommentReplyRequest
+
+// ReplyCommentPubliclyJSONRequestBody defines body for ReplyCommentPublicly for application/json ContentType.
+type ReplyCommentPubliclyJSONRequestBody = CommentReplyRequest
+
 // SetConversationMessageReactionJSONRequestBody defines body for SetConversationMessageReaction for application/json ContentType.
 type SetConversationMessageReactionJSONRequestBody = SetReactionRequest
 
@@ -1926,6 +1999,15 @@ type ServerInterface interface {
 	// GetConversationMessageEmail The HTML of a mail
 	// (GET /api/v1/conversations/{id}/messages/{message_id}/email)
 	GetConversationMessageEmail(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, messageId openapi_types.UUID)
+	// SetCommentHidden Hide or show a comment
+	// (PUT /api/v1/conversations/{id}/messages/{message_id}/hidden)
+	SetCommentHidden(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, messageId openapi_types.UUID)
+	// ReplyCommentPrivately Answer a comment by private message
+	// (POST /api/v1/conversations/{id}/messages/{message_id}/private-reply)
+	ReplyCommentPrivately(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, messageId openapi_types.UUID)
+	// ReplyCommentPublicly Answer a comment in public
+	// (POST /api/v1/conversations/{id}/messages/{message_id}/public-reply)
+	ReplyCommentPublicly(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, messageId openapi_types.UUID)
 	// SetConversationMessageReaction React to a message
 	// (PUT /api/v1/conversations/{id}/messages/{message_id}/reaction)
 	SetConversationMessageReaction(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, messageId openapi_types.UUID)
@@ -2054,6 +2136,24 @@ func (_ Unimplemented) EditConversationMessage(w http.ResponseWriter, r *http.Re
 // GetConversationMessageEmail The HTML of a mail
 // (GET /api/v1/conversations/{id}/messages/{message_id}/email)
 func (_ Unimplemented) GetConversationMessageEmail(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, messageId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetCommentHidden Hide or show a comment
+// (PUT /api/v1/conversations/{id}/messages/{message_id}/hidden)
+func (_ Unimplemented) SetCommentHidden(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, messageId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReplyCommentPrivately Answer a comment by private message
+// (POST /api/v1/conversations/{id}/messages/{message_id}/private-reply)
+func (_ Unimplemented) ReplyCommentPrivately(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, messageId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReplyCommentPublicly Answer a comment in public
+// (POST /api/v1/conversations/{id}/messages/{message_id}/public-reply)
+func (_ Unimplemented) ReplyCommentPublicly(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, messageId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2724,6 +2824,111 @@ func (siw *ServerInterfaceWrapper) GetConversationMessageEmail(w http.ResponseWr
 	handler.ServeHTTP(w, r)
 }
 
+// SetCommentHidden operation middleware
+func (siw *ServerInterfaceWrapper) SetCommentHidden(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "message_id" -------------
+	var messageId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "message_id", chi.URLParam(r, "message_id"), &messageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "message_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetCommentHidden(w, r, id, messageId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReplyCommentPrivately operation middleware
+func (siw *ServerInterfaceWrapper) ReplyCommentPrivately(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "message_id" -------------
+	var messageId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "message_id", chi.URLParam(r, "message_id"), &messageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "message_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReplyCommentPrivately(w, r, id, messageId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReplyCommentPublicly operation middleware
+func (siw *ServerInterfaceWrapper) ReplyCommentPublicly(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "message_id" -------------
+	var messageId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "message_id", chi.URLParam(r, "message_id"), &messageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "message_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReplyCommentPublicly(w, r, id, messageId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SetConversationMessageReaction operation middleware
 func (siw *ServerInterfaceWrapper) SetConversationMessageReaction(w http.ResponseWriter, r *http.Request) {
 
@@ -3286,6 +3491,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/api/v1/conversations/{id}/messages/{message_id}/reaction", wrapper.SetConversationMessageReaction)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/conversations/{id}/messages/{message_id}/public-reply", wrapper.ReplyCommentPublicly)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/conversations/{id}/messages/{message_id}/private-reply", wrapper.ReplyCommentPrivately)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/conversations/{id}/messages/{message_id}/hidden", wrapper.SetCommentHidden)
 	})
 	r.Group(func(r chi.Router) {
 		r.Patch(options.BaseURL+"/api/v1/conversations/{id}/attributes", wrapper.SetConversationAttributes)
@@ -5566,6 +5780,469 @@ func (response GetConversationMessageEmail503ApplicationProblemPlusJSONResponse)
 	return err
 }
 
+type SetCommentHiddenRequestObject struct {
+	Id        openapi_types.UUID `json:"id"`
+	MessageId openapi_types.UUID `json:"message_id"`
+	Body      *SetCommentHiddenJSONRequestBody
+}
+
+type SetCommentHiddenResponseObject interface {
+	VisitSetCommentHiddenResponse(w http.ResponseWriter) error
+}
+
+type SetCommentHidden200JSONResponse Message
+
+func (response SetCommentHidden200JSONResponse) VisitSetCommentHiddenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetCommentHidden401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SetCommentHidden401ApplicationProblemPlusJSONResponse) VisitSetCommentHiddenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetCommentHidden403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response SetCommentHidden403ApplicationProblemPlusJSONResponse) VisitSetCommentHiddenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetCommentHidden404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SetCommentHidden404ApplicationProblemPlusJSONResponse) VisitSetCommentHiddenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetCommentHidden409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response SetCommentHidden409ApplicationProblemPlusJSONResponse) VisitSetCommentHiddenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetCommentHidden422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response SetCommentHidden422ApplicationProblemPlusJSONResponse) VisitSetCommentHiddenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetCommentHidden429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response SetCommentHidden429ApplicationProblemPlusJSONResponse) VisitSetCommentHiddenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetCommentHidden503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response SetCommentHidden503ApplicationProblemPlusJSONResponse) VisitSetCommentHiddenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplyCommentPrivatelyRequestObject struct {
+	Id        openapi_types.UUID `json:"id"`
+	MessageId openapi_types.UUID `json:"message_id"`
+	Body      *ReplyCommentPrivatelyJSONRequestBody
+}
+
+type ReplyCommentPrivatelyResponseObject interface {
+	VisitReplyCommentPrivatelyResponse(w http.ResponseWriter) error
+}
+
+type ReplyCommentPrivately200JSONResponse Message
+
+func (response ReplyCommentPrivately200JSONResponse) VisitReplyCommentPrivatelyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplyCommentPrivately201JSONResponse Message
+
+func (response ReplyCommentPrivately201JSONResponse) VisitReplyCommentPrivatelyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplyCommentPrivately401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ReplyCommentPrivately401ApplicationProblemPlusJSONResponse) VisitReplyCommentPrivatelyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplyCommentPrivately403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ReplyCommentPrivately403ApplicationProblemPlusJSONResponse) VisitReplyCommentPrivatelyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplyCommentPrivately404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ReplyCommentPrivately404ApplicationProblemPlusJSONResponse) VisitReplyCommentPrivatelyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplyCommentPrivately409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ReplyCommentPrivately409ApplicationProblemPlusJSONResponse) VisitReplyCommentPrivatelyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplyCommentPrivately422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ReplyCommentPrivately422ApplicationProblemPlusJSONResponse) VisitReplyCommentPrivatelyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplyCommentPrivately429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ReplyCommentPrivately429ApplicationProblemPlusJSONResponse) VisitReplyCommentPrivatelyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplyCommentPrivately503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response ReplyCommentPrivately503ApplicationProblemPlusJSONResponse) VisitReplyCommentPrivatelyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplyCommentPubliclyRequestObject struct {
+	Id        openapi_types.UUID `json:"id"`
+	MessageId openapi_types.UUID `json:"message_id"`
+	Body      *ReplyCommentPubliclyJSONRequestBody
+}
+
+type ReplyCommentPubliclyResponseObject interface {
+	VisitReplyCommentPubliclyResponse(w http.ResponseWriter) error
+}
+
+type ReplyCommentPublicly200JSONResponse Message
+
+func (response ReplyCommentPublicly200JSONResponse) VisitReplyCommentPubliclyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplyCommentPublicly201JSONResponse Message
+
+func (response ReplyCommentPublicly201JSONResponse) VisitReplyCommentPubliclyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplyCommentPublicly401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ReplyCommentPublicly401ApplicationProblemPlusJSONResponse) VisitReplyCommentPubliclyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplyCommentPublicly403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ReplyCommentPublicly403ApplicationProblemPlusJSONResponse) VisitReplyCommentPubliclyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplyCommentPublicly404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ReplyCommentPublicly404ApplicationProblemPlusJSONResponse) VisitReplyCommentPubliclyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplyCommentPublicly409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ReplyCommentPublicly409ApplicationProblemPlusJSONResponse) VisitReplyCommentPubliclyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplyCommentPublicly422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ReplyCommentPublicly422ApplicationProblemPlusJSONResponse) VisitReplyCommentPubliclyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplyCommentPublicly429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ReplyCommentPublicly429ApplicationProblemPlusJSONResponse) VisitReplyCommentPubliclyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplyCommentPublicly503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response ReplyCommentPublicly503ApplicationProblemPlusJSONResponse) VisitReplyCommentPubliclyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type SetConversationMessageReactionRequestObject struct {
 	Id        openapi_types.UUID `json:"id"`
 	MessageId openapi_types.UUID `json:"message_id"`
@@ -7128,6 +7805,15 @@ type StrictServerInterface interface {
 	// GetConversationMessageEmail The HTML of a mail
 	// (GET /api/v1/conversations/{id}/messages/{message_id}/email)
 	GetConversationMessageEmail(ctx context.Context, request GetConversationMessageEmailRequestObject) (GetConversationMessageEmailResponseObject, error)
+	// SetCommentHidden Hide or show a comment
+	// (PUT /api/v1/conversations/{id}/messages/{message_id}/hidden)
+	SetCommentHidden(ctx context.Context, request SetCommentHiddenRequestObject) (SetCommentHiddenResponseObject, error)
+	// ReplyCommentPrivately Answer a comment by private message
+	// (POST /api/v1/conversations/{id}/messages/{message_id}/private-reply)
+	ReplyCommentPrivately(ctx context.Context, request ReplyCommentPrivatelyRequestObject) (ReplyCommentPrivatelyResponseObject, error)
+	// ReplyCommentPublicly Answer a comment in public
+	// (POST /api/v1/conversations/{id}/messages/{message_id}/public-reply)
+	ReplyCommentPublicly(ctx context.Context, request ReplyCommentPubliclyRequestObject) (ReplyCommentPubliclyResponseObject, error)
 	// SetConversationMessageReaction React to a message
 	// (PUT /api/v1/conversations/{id}/messages/{message_id}/reaction)
 	SetConversationMessageReaction(ctx context.Context, request SetConversationMessageReactionRequestObject) (SetConversationMessageReactionResponseObject, error)
@@ -7650,6 +8336,108 @@ func (sh *strictHandler) GetConversationMessageEmail(w http.ResponseWriter, r *h
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetConversationMessageEmailResponseObject); ok {
 		if err := validResponse.VisitGetConversationMessageEmailResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetCommentHidden operation middleware
+func (sh *strictHandler) SetCommentHidden(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, messageId openapi_types.UUID) {
+	var request SetCommentHiddenRequestObject
+
+	request.Id = id
+	request.MessageId = messageId
+
+	var body SetCommentHiddenJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetCommentHidden(ctx, request.(SetCommentHiddenRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetCommentHidden")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetCommentHiddenResponseObject); ok {
+		if err := validResponse.VisitSetCommentHiddenResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReplyCommentPrivately operation middleware
+func (sh *strictHandler) ReplyCommentPrivately(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, messageId openapi_types.UUID) {
+	var request ReplyCommentPrivatelyRequestObject
+
+	request.Id = id
+	request.MessageId = messageId
+
+	var body ReplyCommentPrivatelyJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReplyCommentPrivately(ctx, request.(ReplyCommentPrivatelyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReplyCommentPrivately")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReplyCommentPrivatelyResponseObject); ok {
+		if err := validResponse.VisitReplyCommentPrivatelyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReplyCommentPublicly operation middleware
+func (sh *strictHandler) ReplyCommentPublicly(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, messageId openapi_types.UUID) {
+	var request ReplyCommentPubliclyRequestObject
+
+	request.Id = id
+	request.MessageId = messageId
+
+	var body ReplyCommentPubliclyJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReplyCommentPublicly(ctx, request.(ReplyCommentPubliclyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReplyCommentPublicly")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReplyCommentPubliclyResponseObject); ok {
+		if err := validResponse.VisitReplyCommentPubliclyResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

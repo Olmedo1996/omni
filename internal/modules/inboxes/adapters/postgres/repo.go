@@ -86,7 +86,9 @@ type inboxRow struct {
 	IncomingFileKinds []string
 	// Spec 0051.
 	HumanAgentTag bool
-	MemberCount   int64
+	// Spec 0061.
+	CommentsEnabled bool
+	MemberCount     int64
 }
 
 func (r inboxRow) inbox() domain.Inbox {
@@ -97,7 +99,7 @@ func (r inboxRow) inbox() domain.Inbox {
 			SenderNameStyle: domain.SenderNameStyle(r.SenderNameStyle), BusinessName: r.BusinessName,
 			SilenceAlertHours: silenceHours(r.SilenceAlertHours),
 			AutoAssign:        r.AutoAssign, AutoAssignMax: silenceHours(r.AutoAssignMaxPerAgent),
-			IncomingFileKinds: r.IncomingFileKinds, HumanAgentTag: r.HumanAgentTag,
+			IncomingFileKinds: r.IncomingFileKinds, HumanAgentTag: r.HumanAgentTag, CommentsEnabled: r.CommentsEnabled,
 		},
 		Version: r.Version, ArchivedAt: r.ArchivedAt, MemberCount: int(r.MemberCount), CreatedAt: r.CreatedAt,
 	}
@@ -131,7 +133,7 @@ func fromInbox(i sqlcgen.Inbox) domain.Inbox {
 		ReopenWindowDays: i.ReopenWindowDays, SenderNameStyle: i.SenderNameStyle, BusinessName: i.BusinessName,
 		Version: i.Version, ArchivedAt: i.ArchivedAt, CreatedAt: i.CreatedAt, SilenceAlertHours: i.SilenceAlertHours,
 		AutoAssign: i.AutoAssign, AutoAssignMaxPerAgent: i.AutoAssignMaxPerAgent, IncomingFileKinds: i.IncomingFileKinds,
-		HumanAgentTag: i.HumanAgentTag,
+		HumanAgentTag: i.HumanAgentTag, CommentsEnabled: i.CommentsEnabled,
 	}.inbox()
 }
 
@@ -216,6 +218,7 @@ func (Repo) Update(ctx context.Context, tenant, id uuid.UUID, version int32, s d
 			SilenceAlertHours: silenceParam(s.SilenceAlertHours), Now: now,
 			AutoAssign: s.AutoAssign, AutoAssignMaxPerAgent: silenceParam(s.AutoAssignMax),
 			IncomingFileKinds: kindsParam(s.IncomingFileKinds), HumanAgentTag: s.HumanAgentTag,
+			CommentsEnabled: s.CommentsEnabled,
 		})
 	})
 	switch {

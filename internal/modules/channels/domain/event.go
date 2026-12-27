@@ -130,7 +130,8 @@ type InboundEvent struct {
 	// ReplyTo is the provider's id of the message the contact quoted (spec 0055), untrusted
 	// text: conversations looks it up within the connection.
 	ReplyTo string `json:"reply_to,omitempty"`
-	// Comment is the post a ContentComment message was written on (spec 0061), nil for a
+	// Comment is the post a ContentComment message was written on (spec 0061), also set on
+	// the edit or deletion of a comment so an inbox without comments ignores them; nil for a
 	// direct message. A comment does not open the reply window of direct messages.
 	Comment *InboundComment `json:"comment,omitempty"`
 }

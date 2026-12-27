@@ -153,8 +153,12 @@ type Message struct {
 	DeletedAt        *time.Time
 	DeletedBy        *uuid.UUID
 	DeletedByContact bool
-	CreatedAt        time.Time
-	UpdatedAt        time.Time
+	// Comment is the post side of a public comment (spec 0061), nil for any other message;
+	// CommentReply is "public" or "private" on omni's answer to one, nil otherwise.
+	Comment      *Comment
+	CommentReply *string
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
 }
 
 // Quote is the message a message quotes, as the quote shows it (spec 0055 §9).
@@ -229,7 +233,8 @@ const EchoPrefix = "omni:"
 func ValidIncomingContent(t string) bool {
 	switch t {
 	case "", ContentText, ContentImage, ContentAudio, ContentVideo, ContentDocument, ContentSticker,
-		ContentLocation, ContentContacts, ContentUnsupported, ContentShare, ContentStoryMention, ContentStoryReply:
+		ContentLocation, ContentContacts, ContentUnsupported, ContentShare, ContentStoryMention, ContentStoryReply,
+		ContentComment:
 		return true
 	}
 	return false

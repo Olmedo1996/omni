@@ -23,7 +23,7 @@ WHERE tenant_id = $4 AND connection_id = $5 AND provider_message_id = $6
       ELSE (CASE delivery_status WHEN 'pending' THEN 0 WHEN 'unknown' THEN 0 WHEN 'sent' THEN 1 WHEN 'delivered' THEN 2 WHEN 'read' THEN 3 ELSE 9 END)
          < (CASE $1::text WHEN 'sent' THEN 1 WHEN 'delivered' THEN 2 WHEN 'read' THEN 3 ELSE 9 END)
   END
-RETURNING id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids, sender_label, format, reply_to_message_id, reply_to_provider_id, edit_version, edited_at, deleted_at, deleted_by, deleted_by_contact
+RETURNING id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids, sender_label, format, reply_to_message_id, reply_to_provider_id, edit_version, edited_at, deleted_at, deleted_by, deleted_by_contact, comment_reply
 `
 
 type AdvanceDeliveryParams struct {
@@ -86,6 +86,7 @@ func (q *Queries) AdvanceDelivery(ctx context.Context, arg AdvanceDeliveryParams
 		&i.DeletedAt,
 		&i.DeletedBy,
 		&i.DeletedByContact,
+		&i.CommentReply,
 	)
 	return i, err
 }
@@ -125,12 +126,32 @@ func (q *Queries) AllocateSeq(ctx context.Context, arg AllocateSeqParams) (int64
 	return last_seq, err
 }
 
+const claimPrivateReply = `-- name: ClaimPrivateReply :execrows
+UPDATE message_comments SET private_reply_message_id = $1
+WHERE tenant_id = $2 AND message_id = $3 AND private_reply_message_id IS NULL
+`
+
+type ClaimPrivateReplyParams struct {
+	ReplyID   *uuid.UUID
+	TenantID  uuid.UUID
+	MessageID uuid.UUID
+}
+
+// One private reply per comment (spec 0061 §6): the first claim wins.
+func (q *Queries) ClaimPrivateReply(ctx context.Context, arg ClaimPrivateReplyParams) (int64, error) {
+	result, err := q.db.Exec(ctx, claimPrivateReply, arg.ReplyID, arg.TenantID, arg.MessageID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteMessageContent = `-- name: DeleteMessageContent :one
 UPDATE messages SET body = '', content_type = 'deleted',
     location_latitude = NULL, location_longitude = NULL, location_name = NULL, location_address = NULL,
     deleted_at = $1::timestamptz, deleted_by = $2::uuid, updated_at = $1::timestamptz
 WHERE tenant_id = $3 AND id = $4 AND deleted_at IS NULL
-RETURNING id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids, sender_label, format, reply_to_message_id, reply_to_provider_id, edit_version, edited_at, deleted_at, deleted_by, deleted_by_contact
+RETURNING id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids, sender_label, format, reply_to_message_id, reply_to_provider_id, edit_version, edited_at, deleted_at, deleted_by, deleted_by_contact, comment_reply
 `
 
 type DeleteMessageContentParams struct {
@@ -187,6 +208,7 @@ func (q *Queries) DeleteMessageContent(ctx context.Context, arg DeleteMessageCon
 		&i.DeletedAt,
 		&i.DeletedBy,
 		&i.DeletedByContact,
+		&i.CommentReply,
 	)
 	return i, err
 }
@@ -208,7 +230,7 @@ func (q *Queries) DeleteMessageVersions(ctx context.Context, arg DeleteMessageVe
 const editMessage = `-- name: EditMessage :one
 UPDATE messages SET body = $1, format = $2, edit_version = edit_version + 1, edited_at = $3::timestamptz, updated_at = $3::timestamptz
 WHERE tenant_id = $4 AND id = $5 AND edit_version = $6 AND deleted_at IS NULL
-RETURNING id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids, sender_label, format, reply_to_message_id, reply_to_provider_id, edit_version, edited_at, deleted_at, deleted_by, deleted_by_contact
+RETURNING id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids, sender_label, format, reply_to_message_id, reply_to_provider_id, edit_version, edited_at, deleted_at, deleted_by, deleted_by_contact, comment_reply
 `
 
 type EditMessageParams struct {
@@ -268,12 +290,13 @@ func (q *Queries) EditMessage(ctx context.Context, arg EditMessageParams) (Messa
 		&i.DeletedAt,
 		&i.DeletedBy,
 		&i.DeletedByContact,
+		&i.CommentReply,
 	)
 	return i, err
 }
 
 const getMessage = `-- name: GetMessage :one
-SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids, sender_label, format, reply_to_message_id, reply_to_provider_id, edit_version, edited_at, deleted_at, deleted_by, deleted_by_contact FROM messages WHERE tenant_id = $1 AND id = $2
+SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids, sender_label, format, reply_to_message_id, reply_to_provider_id, edit_version, edited_at, deleted_at, deleted_by, deleted_by_contact, comment_reply FROM messages WHERE tenant_id = $1 AND id = $2
 `
 
 type GetMessageParams struct {
@@ -321,6 +344,7 @@ func (q *Queries) GetMessage(ctx context.Context, arg GetMessageParams) (Message
 		&i.DeletedAt,
 		&i.DeletedBy,
 		&i.DeletedByContact,
+		&i.CommentReply,
 	)
 	return i, err
 }
@@ -330,14 +354,14 @@ INSERT INTO messages (id, tenant_id, conversation_id, seq, direction, kind, body
                       client_message_id, connection_id, provider_message_id, delivery_status,
                       content_type, template_name, template_language, template_variables,
                       location_latitude, location_longitude, location_name, location_address, mention_ids, format,
-                      reply_to_message_id, reply_to_provider_id, created_at, updated_at)
+                      reply_to_message_id, reply_to_provider_id, comment_reply, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::text,
         $11, $12, $13, $14,
         $15, $16, $17, $18,
         $19::double precision, $20::double precision,
         $21::text, $22::text, $23::uuid[], $24,
-        $25::uuid, $26::text, $27, $27)
-RETURNING id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids, sender_label, format, reply_to_message_id, reply_to_provider_id, edit_version, edited_at, deleted_at, deleted_by, deleted_by_contact
+        $25::uuid, $26::text, $27::text, $28, $28)
+RETURNING id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids, sender_label, format, reply_to_message_id, reply_to_provider_id, edit_version, edited_at, deleted_at, deleted_by, deleted_by_contact, comment_reply
 `
 
 type InsertMessageParams struct {
@@ -367,6 +391,7 @@ type InsertMessageParams struct {
 	Format            string
 	ReplyToMessageID  *uuid.UUID
 	ReplyToProviderID *string
+	CommentReply      *string
 	Now               time.Time
 }
 
@@ -398,6 +423,7 @@ func (q *Queries) InsertMessage(ctx context.Context, arg InsertMessageParams) (M
 		arg.Format,
 		arg.ReplyToMessageID,
 		arg.ReplyToProviderID,
+		arg.CommentReply,
 		arg.Now,
 	)
 	var i Message
@@ -438,8 +464,35 @@ func (q *Queries) InsertMessage(ctx context.Context, arg InsertMessageParams) (M
 		&i.DeletedAt,
 		&i.DeletedBy,
 		&i.DeletedByContact,
+		&i.CommentReply,
 	)
 	return i, err
+}
+
+const insertMessageComment = `-- name: InsertMessageComment :exec
+INSERT INTO message_comments (message_id, tenant_id, post_ref, post_url, parent_ref)
+VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (message_id) DO NOTHING
+`
+
+type InsertMessageCommentParams struct {
+	MessageID uuid.UUID
+	TenantID  uuid.UUID
+	PostRef   string
+	PostUrl   *string
+	ParentRef *string
+}
+
+// The post side of a comment (spec 0061); a webhook replay changes nothing.
+func (q *Queries) InsertMessageComment(ctx context.Context, arg InsertMessageCommentParams) error {
+	_, err := q.db.Exec(ctx, insertMessageComment,
+		arg.MessageID,
+		arg.TenantID,
+		arg.PostRef,
+		arg.PostUrl,
+		arg.ParentRef,
+	)
+	return err
 }
 
 const insertMessageEmail = `-- name: InsertMessageEmail :exec
@@ -574,7 +627,7 @@ func (q *Queries) LastIncomingEmail(ctx context.Context, arg LastIncomingEmailPa
 }
 
 const lastIncomingMessage = `-- name: LastIncomingMessage :one
-SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids, sender_label, format, reply_to_message_id, reply_to_provider_id, edit_version, edited_at, deleted_at, deleted_by, deleted_by_contact FROM messages
+SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids, sender_label, format, reply_to_message_id, reply_to_provider_id, edit_version, edited_at, deleted_at, deleted_by, deleted_by_contact, comment_reply FROM messages
 WHERE tenant_id = $1 AND conversation_id = $2 AND sender_type = 'contact' AND kind = 'message'
 ORDER BY seq DESC
 LIMIT 1
@@ -626,6 +679,7 @@ func (q *Queries) LastIncomingMessage(ctx context.Context, arg LastIncomingMessa
 		&i.DeletedAt,
 		&i.DeletedBy,
 		&i.DeletedByContact,
+		&i.CommentReply,
 	)
 	return i, err
 }
@@ -652,7 +706,7 @@ func (q *Queries) LastTeamMessageAt(ctx context.Context, arg LastTeamMessageAtPa
 }
 
 const listMessages = `-- name: ListMessages :many
-SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids, sender_label, format, reply_to_message_id, reply_to_provider_id, edit_version, edited_at, deleted_at, deleted_by, deleted_by_contact FROM messages
+SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids, sender_label, format, reply_to_message_id, reply_to_provider_id, edit_version, edited_at, deleted_at, deleted_by, deleted_by_contact, comment_reply FROM messages
 WHERE tenant_id = $1 AND conversation_id = $2
   AND ($3::bigint = 0 OR seq < $3::bigint)
 ORDER BY seq DESC
@@ -718,6 +772,7 @@ func (q *Queries) ListMessages(ctx context.Context, arg ListMessagesParams) ([]M
 			&i.DeletedAt,
 			&i.DeletedBy,
 			&i.DeletedByContact,
+			&i.CommentReply,
 		); err != nil {
 			return nil, err
 		}
@@ -730,7 +785,7 @@ func (q *Queries) ListMessages(ctx context.Context, arg ListMessagesParams) ([]M
 }
 
 const lockMessage = `-- name: LockMessage :one
-SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids, sender_label, format, reply_to_message_id, reply_to_provider_id, edit_version, edited_at, deleted_at, deleted_by, deleted_by_contact FROM messages WHERE tenant_id = $1 AND id = $2 FOR UPDATE
+SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids, sender_label, format, reply_to_message_id, reply_to_provider_id, edit_version, edited_at, deleted_at, deleted_by, deleted_by_contact, comment_reply FROM messages WHERE tenant_id = $1 AND id = $2 FOR UPDATE
 `
 
 type LockMessageParams struct {
@@ -778,6 +833,42 @@ func (q *Queries) LockMessage(ctx context.Context, arg LockMessageParams) (Messa
 		&i.DeletedAt,
 		&i.DeletedBy,
 		&i.DeletedByContact,
+		&i.CommentReply,
+	)
+	return i, err
+}
+
+const lockMessageComment = `-- name: LockMessageComment :one
+SELECT message_id, post_ref, post_url, parent_ref, hidden, private_reply_message_id
+FROM message_comments
+WHERE tenant_id = $1 AND message_id = $2
+FOR UPDATE
+`
+
+type LockMessageCommentParams struct {
+	TenantID  uuid.UUID
+	MessageID uuid.UUID
+}
+
+type LockMessageCommentRow struct {
+	MessageID             uuid.UUID
+	PostRef               string
+	PostUrl               *string
+	ParentRef             *string
+	Hidden                bool
+	PrivateReplyMessageID *uuid.UUID
+}
+
+func (q *Queries) LockMessageComment(ctx context.Context, arg LockMessageCommentParams) (LockMessageCommentRow, error) {
+	row := q.db.QueryRow(ctx, lockMessageComment, arg.TenantID, arg.MessageID)
+	var i LockMessageCommentRow
+	err := row.Scan(
+		&i.MessageID,
+		&i.PostRef,
+		&i.PostUrl,
+		&i.ParentRef,
+		&i.Hidden,
+		&i.PrivateReplyMessageID,
 	)
 	return i, err
 }
@@ -787,7 +878,7 @@ UPDATE messages SET body = '', content_type = 'deleted',
     location_latitude = NULL, location_longitude = NULL, location_name = NULL, location_address = NULL,
     deleted_at = $1::timestamptz, deleted_by_contact = true, updated_at = $1::timestamptz
 WHERE tenant_id = $2 AND id = $3 AND direction = 'incoming' AND deleted_at IS NULL
-RETURNING id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids, sender_label, format, reply_to_message_id, reply_to_provider_id, edit_version, edited_at, deleted_at, deleted_by, deleted_by_contact
+RETURNING id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids, sender_label, format, reply_to_message_id, reply_to_provider_id, edit_version, edited_at, deleted_at, deleted_by, deleted_by_contact, comment_reply
 `
 
 type MarkDeletedParams struct {
@@ -839,6 +930,7 @@ func (q *Queries) MarkDeleted(ctx context.Context, arg MarkDeletedParams) (Messa
 		&i.DeletedAt,
 		&i.DeletedBy,
 		&i.DeletedByContact,
+		&i.CommentReply,
 	)
 	return i, err
 }
@@ -849,7 +941,7 @@ SET provider_message_id = $1, connection_id = $2,
     delivery_status = CASE WHEN delivery_status = 'pending' THEN 'sent' ELSE delivery_status END,
     updated_at = $3
 WHERE tenant_id = $4 AND id = $5
-RETURNING id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids, sender_label, format, reply_to_message_id, reply_to_provider_id, edit_version, edited_at, deleted_at, deleted_by, deleted_by_contact
+RETURNING id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids, sender_label, format, reply_to_message_id, reply_to_provider_id, edit_version, edited_at, deleted_at, deleted_by, deleted_by_contact, comment_reply
 `
 
 type MarkDispatchedParams struct {
@@ -907,6 +999,7 @@ func (q *Queries) MarkDispatched(ctx context.Context, arg MarkDispatchedParams) 
 		&i.DeletedAt,
 		&i.DeletedBy,
 		&i.DeletedByContact,
+		&i.CommentReply,
 	)
 	return i, err
 }
@@ -952,7 +1045,7 @@ func (q *Queries) MarkUnknown(ctx context.Context, arg MarkUnknownParams) error 
 }
 
 const messageByClientID = `-- name: MessageByClientID :one
-SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids, sender_label, format, reply_to_message_id, reply_to_provider_id, edit_version, edited_at, deleted_at, deleted_by, deleted_by_contact FROM messages WHERE tenant_id = $1 AND conversation_id = $2 AND client_message_id = $3
+SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids, sender_label, format, reply_to_message_id, reply_to_provider_id, edit_version, edited_at, deleted_at, deleted_by, deleted_by_contact, comment_reply FROM messages WHERE tenant_id = $1 AND conversation_id = $2 AND client_message_id = $3
 `
 
 type MessageByClientIDParams struct {
@@ -1001,12 +1094,13 @@ func (q *Queries) MessageByClientID(ctx context.Context, arg MessageByClientIDPa
 		&i.DeletedAt,
 		&i.DeletedBy,
 		&i.DeletedByContact,
+		&i.CommentReply,
 	)
 	return i, err
 }
 
 const messageByProviderID = `-- name: MessageByProviderID :one
-SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids, sender_label, format, reply_to_message_id, reply_to_provider_id, edit_version, edited_at, deleted_at, deleted_by, deleted_by_contact FROM messages WHERE tenant_id = $1 AND connection_id = $2 AND provider_message_id = $3
+SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids, sender_label, format, reply_to_message_id, reply_to_provider_id, edit_version, edited_at, deleted_at, deleted_by, deleted_by_contact, comment_reply FROM messages WHERE tenant_id = $1 AND connection_id = $2 AND provider_message_id = $3
 `
 
 type MessageByProviderIDParams struct {
@@ -1055,8 +1149,56 @@ func (q *Queries) MessageByProviderID(ctx context.Context, arg MessageByProvider
 		&i.DeletedAt,
 		&i.DeletedBy,
 		&i.DeletedByContact,
+		&i.CommentReply,
 	)
 	return i, err
+}
+
+const messageComments = `-- name: MessageComments :many
+SELECT message_id, post_ref, post_url, parent_ref, hidden, private_reply_message_id
+FROM message_comments
+WHERE tenant_id = $1 AND message_id = ANY($2::uuid[])
+`
+
+type MessageCommentsParams struct {
+	TenantID uuid.UUID
+	Ids      []uuid.UUID
+}
+
+type MessageCommentsRow struct {
+	MessageID             uuid.UUID
+	PostRef               string
+	PostUrl               *string
+	ParentRef             *string
+	Hidden                bool
+	PrivateReplyMessageID *uuid.UUID
+}
+
+func (q *Queries) MessageComments(ctx context.Context, arg MessageCommentsParams) ([]MessageCommentsRow, error) {
+	rows, err := q.db.Query(ctx, messageComments, arg.TenantID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []MessageCommentsRow
+	for rows.Next() {
+		var i MessageCommentsRow
+		if err := rows.Scan(
+			&i.MessageID,
+			&i.PostRef,
+			&i.PostUrl,
+			&i.ParentRef,
+			&i.Hidden,
+			&i.PrivateReplyMessageID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const messageEmailHTML = `-- name: MessageEmailHTML :one
@@ -1268,7 +1410,7 @@ UPDATE messages SET body = $1, content_type = $2,
     location_name = $5::text, location_address = $6::text,
     updated_at = $7
 WHERE tenant_id = $8 AND id = $9 AND content_type = 'unsupported'
-RETURNING id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids, sender_label, format, reply_to_message_id, reply_to_provider_id, edit_version, edited_at, deleted_at, deleted_by, deleted_by_contact
+RETURNING id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids, sender_label, format, reply_to_message_id, reply_to_provider_id, edit_version, edited_at, deleted_at, deleted_by, deleted_by_contact, comment_reply
 `
 
 type ReplaceUnsupportedParams struct {
@@ -1335,8 +1477,28 @@ func (q *Queries) ReplaceUnsupported(ctx context.Context, arg ReplaceUnsupported
 		&i.DeletedAt,
 		&i.DeletedBy,
 		&i.DeletedByContact,
+		&i.CommentReply,
 	)
 	return i, err
+}
+
+const setCommentHidden = `-- name: SetCommentHidden :execrows
+UPDATE message_comments SET hidden = $1
+WHERE tenant_id = $2 AND message_id = $3 AND hidden <> $1
+`
+
+type SetCommentHiddenParams struct {
+	Hidden    bool
+	TenantID  uuid.UUID
+	MessageID uuid.UUID
+}
+
+func (q *Queries) SetCommentHidden(ctx context.Context, arg SetCommentHiddenParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setCommentHidden, arg.Hidden, arg.TenantID, arg.MessageID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const setMessageContentType = `-- name: SetMessageContentType :exec

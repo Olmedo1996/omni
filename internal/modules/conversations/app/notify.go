@@ -100,7 +100,9 @@ func (r notifyingMessages) Insert(ctx context.Context, m domain.Message) (domain
 			return out, err
 		}
 	}
-	if out.SenderType == domain.ActorContact && out.Kind == domain.KindMessage {
+	if out.SenderType == domain.ActorContact && out.Kind == domain.KindMessage && out.ContentType != domain.ContentComment {
+		// A public comment is answered by people alone (spec 0061 §5): no rule, tone,
+		// consent word or assistant acts on it.
 		mid := out.ID
 		if err := r.s.automate(ctx, AutomationEvent{
 			Kind: TriggerMessageReceived, ConversationID: out.ConversationID, EventID: out.ID, MessageID: &mid, At: out.CreatedAt,

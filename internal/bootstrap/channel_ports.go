@@ -186,6 +186,18 @@ func (c conversationContacts) Writable(ctx context.Context, contact uuid.UUID) (
 	return ct.BlockedAt == nil && ct.DeletedAt == nil && ct.ErasedAt == nil, nil
 }
 
+var _ conversations.IdentityLinker = conversationContacts{}
+
+// LinkIdentity gives the contact the identity a private reply reached (spec 0061); one that
+// belongs to another contact stays theirs. An id that is not valid is ignored.
+func (c conversationContacts) LinkIdentity(ctx context.Context, contact, connection uuid.UUID, ref string) error {
+	_, err := c.contacts.LinkIdentity(ctx, contact, connection, ref)
+	if errors.Is(err, contacts.ErrInvalidExternalID) {
+		return nil
+	}
+	return err
+}
+
 // ReplyTarget is the identity a reply goes to: the one the contact wrote from last on the
 // connection (spec 0020 §5.4), with when it last wrote.
 func (c conversationContacts) ReplyTarget(ctx context.Context, contact, connection uuid.UUID) (string, *time.Time, error) {
@@ -281,6 +293,9 @@ func (s conversationSink) Accept(ctx context.Context, a channels.Accepted) error
 		if l := a.Event.Location; l != nil {
 			in.Location = &conversations.Location{Latitude: l.Latitude, Longitude: l.Longitude, Name: l.Name, Address: l.Address}
 		}
+		if c := a.Event.Comment; c != nil && a.Event.ContentType == channels.ContentComment {
+			in.Comment = &conversations.Comment{PostRef: c.PostRef, PostURL: c.PostURL, ParentRef: c.ParentRef}
+		}
 		if e := a.Event.Email; e != nil {
 			in.Email = &conversations.MessageEmail{
 				Subject: e.Subject, FromAddress: e.From, FromName: e.FromName, To: e.To, Cc: e.Cc,
@@ -327,6 +342,20 @@ func (s conversationSink) Accept(ctx context.Context, a channels.Accepted) error
 		return err
 	}
 	return nil
+}
+
+// TakesComments implements channels.CommentFilter: an inbox takes the public comments of
+// the posts only when an administrator turned them on (spec 0061). A connection without an
+// inbox takes none.
+func (s conversationSink) TakesComments(ctx context.Context, connection uuid.UUID) (bool, error) {
+	in, err := s.inboxes.ByConnection(ctx, connection)
+	if errors.Is(err, inboxes.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return in.CommentsEnabled && !in.Archived(), nil
 }
 
 // acceptEcho stores what the company sent from the provider's own app (spec 0051 §5.4).
@@ -406,6 +435,29 @@ func (d providerDeliverer) Deliver(ctx context.Context, r conversations.Delivery
 		return "", fmt.Errorf("provider %q cannot send: %w", r.Provider, &conversations.PermanentError{Code: "provider_unavailable"})
 	}
 	return dl.Deliver(ctx, r)
+}
+
+var (
+	_ conversations.CommentDeliverer = providerDeliverer{}
+	_ conversations.CommentModerator = providerDeliverer{}
+)
+
+// DeliverComment routes an answer to a comment (spec 0061) to a provider that answers them.
+func (d providerDeliverer) DeliverComment(ctx context.Context, r conversations.DeliveryRequest) (string, string, error) {
+	dl, ok := d[r.Provider].(conversations.CommentDeliverer)
+	if !ok {
+		return "", "", &conversations.PermanentError{Code: "comment_unavailable"}
+	}
+	return dl.DeliverComment(ctx, r)
+}
+
+// HideComment routes hiding or showing a comment to a provider that can.
+func (d providerDeliverer) HideComment(ctx context.Context, connection uuid.UUID, provider, ref string, hidden bool) error {
+	m, ok := d[provider].(conversations.CommentModerator)
+	if !ok {
+		return &conversations.PermanentError{Code: "comment_unavailable"}
+	}
+	return m.HideComment(ctx, connection, provider, ref, hidden)
 }
 
 // simulatorDeliverer is the outbound side of the simulator provider: it accepts every

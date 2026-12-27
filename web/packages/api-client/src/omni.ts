@@ -85,6 +85,8 @@ import type {
   CannedReplyList,
   ChangePasswordRequest,
   CloneAutomationRequest,
+  CommentHiddenRequest,
+  CommentReplyRequest,
   ConflictResponse,
   ConsentEventList,
   Contact,
@@ -10712,6 +10714,247 @@ export const setConversationMessageReaction = async (id: string,
     method: 'PUT',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(setReactionRequest)
+  }
+);}
+
+
+
+export type replyCommentPubliclyResponse200 = {
+  data: Message
+  status: 200
+}
+
+export type replyCommentPubliclyResponse201 = {
+  data: Message
+  status: 201
+}
+
+export type replyCommentPubliclyResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type replyCommentPubliclyResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type replyCommentPubliclyResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type replyCommentPubliclyResponse409 = {
+  data: ConflictResponse
+  status: 409
+}
+
+export type replyCommentPubliclyResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type replyCommentPubliclyResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type replyCommentPubliclyResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type replyCommentPubliclyResponseSuccess = (replyCommentPubliclyResponse200 | replyCommentPubliclyResponse201) & {
+  headers: Headers;
+};
+export type replyCommentPubliclyResponseError = (replyCommentPubliclyResponse401 | replyCommentPubliclyResponse403 | replyCommentPubliclyResponse404 | replyCommentPubliclyResponse409 | replyCommentPubliclyResponse422 | replyCommentPubliclyResponse429 | replyCommentPubliclyResponse503) & {
+  headers: Headers;
+};
+
+export type replyCommentPubliclyResponse = (replyCommentPubliclyResponseSuccess | replyCommentPubliclyResponseError)
+
+export const getReplyCommentPubliclyUrl = (id: string,
+    messageId: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/messages/${messageId}/public-reply`
+}
+
+/**
+ * Spec 0061. Permission conversations.write. Answers a public comment of a post on the post itself. It does not depend on the reply window of direct messages. 422 not_a_comment when the message is not a comment of the contact; 409 conversation_resolved, contact_blocked or not_assignee as for any answer.
+ * @summary Answer a comment in public
+ */
+export const replyCommentPublicly = async (id: string,
+    messageId: string,
+    commentReplyRequest: CommentReplyRequest, options?: Parameters<typeof customFetch>[1]): Promise<replyCommentPubliclyResponse> => {
+
+  return customFetch<replyCommentPubliclyResponse>(getReplyCommentPubliclyUrl(id,messageId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(commentReplyRequest)
+  }
+);}
+
+
+
+export type replyCommentPrivatelyResponse200 = {
+  data: Message
+  status: 200
+}
+
+export type replyCommentPrivatelyResponse201 = {
+  data: Message
+  status: 201
+}
+
+export type replyCommentPrivatelyResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type replyCommentPrivatelyResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type replyCommentPrivatelyResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type replyCommentPrivatelyResponse409 = {
+  data: ConflictResponse
+  status: 409
+}
+
+export type replyCommentPrivatelyResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type replyCommentPrivatelyResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type replyCommentPrivatelyResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type replyCommentPrivatelyResponseSuccess = (replyCommentPrivatelyResponse200 | replyCommentPrivatelyResponse201) & {
+  headers: Headers;
+};
+export type replyCommentPrivatelyResponseError = (replyCommentPrivatelyResponse401 | replyCommentPrivatelyResponse403 | replyCommentPrivatelyResponse404 | replyCommentPrivatelyResponse409 | replyCommentPrivatelyResponse422 | replyCommentPrivatelyResponse429 | replyCommentPrivatelyResponse503) & {
+  headers: Headers;
+};
+
+export type replyCommentPrivatelyResponse = (replyCommentPrivatelyResponseSuccess | replyCommentPrivatelyResponseError)
+
+export const getReplyCommentPrivatelyUrl = (id: string,
+    messageId: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/messages/${messageId}/private-reply`
+}
+
+/**
+ * Spec 0061. Permission conversations.write. Sends the author of a public comment one direct message; Meta allows one per comment, within 7 days of it. 409 private_reply_used or private_reply_expired; 422 not_a_comment.
+ * @summary Answer a comment by private message
+ */
+export const replyCommentPrivately = async (id: string,
+    messageId: string,
+    commentReplyRequest: CommentReplyRequest, options?: Parameters<typeof customFetch>[1]): Promise<replyCommentPrivatelyResponse> => {
+
+  return customFetch<replyCommentPrivatelyResponse>(getReplyCommentPrivatelyUrl(id,messageId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(commentReplyRequest)
+  }
+);}
+
+
+
+export type setCommentHiddenResponse200 = {
+  data: Message
+  status: 200
+}
+
+export type setCommentHiddenResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type setCommentHiddenResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type setCommentHiddenResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type setCommentHiddenResponse409 = {
+  data: ConflictResponse
+  status: 409
+}
+
+export type setCommentHiddenResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type setCommentHiddenResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type setCommentHiddenResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type setCommentHiddenResponseSuccess = (setCommentHiddenResponse200) & {
+  headers: Headers;
+};
+export type setCommentHiddenResponseError = (setCommentHiddenResponse401 | setCommentHiddenResponse403 | setCommentHiddenResponse404 | setCommentHiddenResponse409 | setCommentHiddenResponse422 | setCommentHiddenResponse429 | setCommentHiddenResponse503) & {
+  headers: Headers;
+};
+
+export type setCommentHiddenResponse = (setCommentHiddenResponseSuccess | setCommentHiddenResponseError)
+
+export const getSetCommentHiddenUrl = (id: string,
+    messageId: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/messages/${messageId}/hidden`
+}
+
+/**
+ * Spec 0061. Permission conversations.write. Hides the comment on the post, or shows it again. Repeating the state it already has changes nothing. 422 not_a_comment.
+ * @summary Hide or show a comment
+ */
+export const setCommentHidden = async (id: string,
+    messageId: string,
+    commentHiddenRequest: CommentHiddenRequest, options?: Parameters<typeof customFetch>[1]): Promise<setCommentHiddenResponse> => {
+
+  return customFetch<setCommentHiddenResponse>(getSetCommentHiddenUrl(id,messageId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(commentHiddenRequest)
   }
 );}
 

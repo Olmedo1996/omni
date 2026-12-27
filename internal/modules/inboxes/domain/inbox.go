@@ -62,6 +62,8 @@ type Settings struct {
 	// HumanAgentTag lets people answer a Messenger or Instagram customer up to 7 days after
 	// their last message, with Meta's HUMAN_AGENT tag (spec 0051 §5.2).
 	HumanAgentTag bool
+	// CommentsEnabled brings the public comments of the posts into the conversations (spec 0061).
+	CommentsEnabled bool
 }
 
 // FileKinds are the kinds of file an inbox can accept, in display order (spec 0029 §5.14).
@@ -155,6 +157,8 @@ type Patch struct {
 	IncomingFileKinds *[]string
 	// Spec 0051: only for a channel with a human agent window.
 	HumanAgentTag *bool
+	// Spec 0061: only for a channel that brings comments.
+	CommentsEnabled *bool
 }
 
 // Apply returns s with p applied and the names of the fields that actually changed (for
@@ -180,6 +184,9 @@ func (s Settings) Apply(p Patch) (Settings, []string, error) {
 	}
 	if p.HumanAgentTag != nil {
 		out.HumanAgentTag = *p.HumanAgentTag
+	}
+	if p.CommentsEnabled != nil {
+		out.CommentsEnabled = *p.CommentsEnabled
 	}
 	if m := p.AutoAssignMax; m != nil {
 		switch {
@@ -208,6 +215,9 @@ func (s Settings) Apply(p Patch) (Settings, []string, error) {
 	}
 	if out.HumanAgentTag != s.HumanAgentTag {
 		changed = append(changed, "human_agent_tag")
+	}
+	if out.CommentsEnabled != s.CommentsEnabled {
+		changed = append(changed, "comments_enabled")
 	}
 	if !sameInt(out.AutoAssignMax, s.AutoAssignMax) {
 		changed = append(changed, "auto_assign_max_per_agent")

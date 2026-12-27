@@ -54,6 +54,10 @@ ProviderCapabilities:
       description: >-
         Spec 0051. Hours after the contact's last message during which a person may still answer with the human
         agent tag, when the inbox turns it on (human_agent_tag); absent when the channel has none.
+    comments:
+      type: boolean
+      x-omitempty: true
+      description: Spec 0061. The channel can bring in the public comments of the account's posts (comments_enabled).
 Provider:
   type: object
   description: A channel that can be connected and the fields it needs.
@@ -206,6 +210,11 @@ Inbox:
       description: >-
         Spec 0051. People may answer a Messenger or Instagram customer up to 7 days after their last message, with
         Meta's HUMAN_AGENT tag (the Meta app needs that permission).
+    comments_enabled:
+      type: boolean
+      description: >-
+        Spec 0061. The public comments of the page's or account's posts come into the conversations (Meta needs the
+        comments permissions). Off by default.
     auto_assign_max_per_agent:
       type: integer
       minimum: 1
@@ -295,6 +304,9 @@ UpdateInboxRequest:
       description: >-
         Spec 0051. Turns the human agent tag on or off; only for a channel with human_agent_window_hours
         (409 capability_unsupported otherwise).
+    comments_enabled:
+      type: boolean
+      description: Spec 0061. Turns comments on or off; only for a channel with the comments capability (409 capability_unsupported otherwise).
     auto_assign_max_per_agent:
       type: integer
       minimum: 0

@@ -432,9 +432,11 @@ func parseComment(channel, account string, entryTime int64, c change) ([]channel
 		return valid(ev, "comment")
 	case "edited", "edit":
 		ev.Kind, ev.EventID, ev.Text = channels.KindEdit, id+":edit:"+strconv.FormatInt(at, 10), clip(text, MaxText)
+		ev.Comment = &channels.InboundComment{PostRef: post, ParentRef: parent}
 		return valid(ev, "comment_edit")
 	case "remove", "delete":
 		ev.Kind, ev.EventID, ev.ContentType = channels.KindMessage, id+":deleted", channels.ContentDeleted
+		ev.Comment = &channels.InboundComment{PostRef: post, ParentRef: parent}
 		return valid(ev, "comment_removed")
 	}
 	return nil, "ignored"

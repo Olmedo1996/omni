@@ -113,6 +113,89 @@ func (d metaDeliverer) Deliver(ctx context.Context, r conversations.DeliveryRequ
 	return "", &conversations.PermanentError{Code: e.CodeString()}
 }
 
+var (
+	_ conversations.CommentDeliverer = metaDeliverer{}
+	_ conversations.CommentModerator = metaDeliverer{}
+)
+
+// sender is the Meta sender of the connection, with its credentials read in a short
+// transaction of their own.
+func (d metaDeliverer) sender(ctx context.Context, connection, message uuid.UUID) (meta.Sender, integrations.Sending, error) {
+	s, err := d.integrations.SendingCredentials(ctx, connection)
+	switch {
+	case errors.Is(err, integrations.ErrNotFound):
+		return meta.Sender{}, s, &conversations.PermanentError{Code: "connection_inactive"}
+	case err != nil:
+		return meta.Sender{}, s, err
+	case s.Connection.CredentialsState == integrations.CredentialsInvalid:
+		return meta.Sender{}, s, &conversations.PermanentError{Code: "credentials_invalid"}
+	}
+	sender := meta.Sender{Client: d.client, Channel: d.channel, AccountID: s.Connection.ExternalID, Token: s.Credentials[meta.FieldAccessToken]}
+	if message != uuid.Nil {
+		sender.Metadata = conversations.EchoPrefix + message.String()
+	}
+	return sender, s, nil
+}
+
+// DeliverComment answers a public comment (spec 0061): on the post, or by the one private
+// message Meta allows, which returns its author's id in direct messages.
+func (d metaDeliverer) DeliverComment(ctx context.Context, r conversations.DeliveryRequest) (string, string, error) {
+	sender, s, err := d.sender(ctx, r.ConnectionID, r.MessageID)
+	if err != nil {
+		return "", "", err
+	}
+	r, _ = converted(ctx, d.channel, r, richtext.Plain)
+	var id, recipient string
+	if r.Comment.Private {
+		id, recipient, err = sender.PrivateReply(ctx, r.Comment.Ref, r.Body)
+	} else {
+		id, err = sender.ReplyComment(ctx, r.Comment.Ref, r.Body)
+	}
+	if err == nil {
+		return id, recipient, nil
+	}
+	return "", "", d.failure(ctx, r.ConnectionID, s, err)
+}
+
+// HideComment hides a comment on its post, or shows it again.
+func (d metaDeliverer) HideComment(ctx context.Context, connection uuid.UUID, _, ref string, hidden bool) error {
+	sender, s, err := d.sender(ctx, connection, uuid.Nil)
+	if err != nil {
+		return err
+	}
+	if err := sender.HideComment(ctx, ref, hidden); err != nil {
+		return d.failure(ctx, connection, s, err)
+	}
+	return nil
+}
+
+// failure turns an error of Meta into what conversations understands.
+func (d metaDeliverer) failure(ctx context.Context, connection uuid.UUID, s integrations.Sending, err error) error {
+	switch {
+	case errors.Is(err, conversations.ErrPermanentDelivery):
+		return err
+	case errors.Is(err, meta.ErrBadComment):
+		return &conversations.PermanentError{Code: "invalid_comment"}
+	case errors.Is(err, meta.ErrBadText):
+		return &conversations.PermanentError{Code: "invalid_text"}
+	}
+	e, ok := meta.AsError(err)
+	if !ok {
+		return err
+	}
+	switch e.Class {
+	case meta.ClassRetry:
+		return err
+	case meta.ClassUnknown:
+		return fmt.Errorf("%s: %w", d.channel, conversations.ErrDeliveryUnknown)
+	case meta.ClassToken:
+		if _, merr := d.integrations.MarkCredentialsInvalid(ctx, connection, s.Connection.CredentialsVersion); merr != nil {
+			return merr
+		}
+	}
+	return &conversations.PermanentError{Code: e.CodeString()}
+}
+
 // metaFiles sends files to Messenger, one message each; the text goes after them.
 type metaFiles struct {
 	sender meta.Sender

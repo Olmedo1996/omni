@@ -31,7 +31,7 @@ func toMessage(m sqlcgen.Message) domain.Message {
 		PricingCategory: m.PricingCategory, MentionIDs: m.MentionIds, SenderLabel: m.SenderLabel,
 		ReplyToID: m.ReplyToMessageID, ReplyToProviderID: m.ReplyToProviderID,
 		EditVersion: m.EditVersion, EditedAt: m.EditedAt, DeletedAt: m.DeletedAt, DeletedBy: m.DeletedBy,
-		DeletedByContact: m.DeletedByContact,
+		DeletedByContact: m.DeletedByContact, CommentReply: m.CommentReply,
 	}
 	if m.Billable.Valid {
 		b := m.Billable.Bool
@@ -92,7 +92,7 @@ func (Messages) Insert(ctx context.Context, m domain.Message) (domain.Message, e
 		TemplateLanguage: m.TemplateLanguage, TemplateVariables: vars, Now: m.CreatedAt,
 		LocationLatitude: lat, LocationLongitude: lng, LocationName: name, LocationAddress: addr,
 		MentionIds: m.MentionIDs, SenderLabel: m.SenderLabel, Format: string(m.Format.OrText()),
-		ReplyToMessageID: m.ReplyToID, ReplyToProviderID: m.ReplyToProviderID,
+		ReplyToMessageID: m.ReplyToID, ReplyToProviderID: m.ReplyToProviderID, CommentReply: m.CommentReply,
 	})
 	if err != nil {
 		return domain.Message{}, fmt.Errorf("conversations: insert message: %w", err)

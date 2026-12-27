@@ -40,6 +40,8 @@ type UseCases interface {
 	Send(ctx context.Context, conversation uuid.UUID, in app.SendInput) (domain.Message, bool, error)
 	EmailHTML(ctx context.Context, conversation, message uuid.UUID) (string, bool, error)
 	React(ctx context.Context, conversation, message uuid.UUID, emoji string) ([]domain.Reaction, error)
+	ReplyComment(ctx context.Context, conversation, comment uuid.UUID, in app.CommentReplyInput) (domain.Message, bool, error)
+	SetCommentHidden(ctx context.Context, conversation, comment uuid.UUID, hidden bool) (domain.Message, error)
 	EditMessage(ctx context.Context, conversation, message uuid.UUID, in app.EditInput) (domain.Message, error)
 	DeleteMessage(ctx context.Context, conversation, message uuid.UUID) error
 	Versions(ctx context.Context, conversation, message uuid.UUID) ([]domain.Version, error)
@@ -129,6 +131,10 @@ func ToHTTP(err error) error {
 		{domain.ErrDeleteUnsupported, http.StatusUnprocessableEntity, "delete_unsupported", "This message cannot be deleted here."},
 		{domain.ErrDeleteExpired, http.StatusUnprocessableEntity, "delete_expired", "The channel no longer lets you delete this message."},
 		{domain.ErrMessagePending, http.StatusUnprocessableEntity, "message_pending", "The message is still being sent. Try again in a moment."},
+		{domain.ErrNotAComment, http.StatusUnprocessableEntity, "not_a_comment", "This message is not a comment of a post."},
+		{domain.ErrPrivateReplyUsed, http.StatusConflict, "private_reply_used", "This comment already got its private reply."},
+		{domain.ErrPrivateReplyExpired, http.StatusConflict, "private_reply_expired", "More than 7 days passed since the comment: Meta no longer allows a private reply."},
+		{app.ErrCommentRejected, http.StatusConflict, "comment_rejected", "The network refused the change. The comment may have been deleted."},
 	} {
 		if errors.Is(err, m.err) {
 			e := httpx.NewError(m.status, m.code, m.detail)
@@ -474,8 +480,35 @@ func toMessage(m domain.Message) Message {
 		MentionIds: toMentions(m.MentionIDs), SenderLabel: m.SenderLabel, Email: toMessageEmail(m.Email),
 		Reactions: toReactions(m.Reactions), ReplyTo: toQuote(m.Quote),
 		EditVersion: max(m.EditVersion, 1), EditedAt: m.EditedAt, DeletedAt: m.DeletedAt, DeletedBy: m.DeletedBy,
-		DeletedByContact: trueOrNil(m.DeletedByContact),
+		DeletedByContact: trueOrNil(m.DeletedByContact), Comment: toComment(m), CommentReply: toCommentReply(m.CommentReply),
 	}
+}
+
+// toComment is the post side of a comment (spec 0061), nil for any other message.
+func toComment(m domain.Message) *MessageComment {
+	c := m.Comment
+	if c == nil {
+		return nil
+	}
+	out := &MessageComment{PostRef: c.PostRef, Hidden: c.Hidden, PrivateReplyId: c.PrivateReplyID,
+		PrivateReplyUntil: domain.PrivateReplyUntil(m.CreatedAt)}
+	if c.PostURL != "" {
+		u := c.PostURL
+		out.PostUrl = &u
+	}
+	if c.ParentRef != "" {
+		p := c.ParentRef
+		out.ParentRef = &p
+	}
+	return out
+}
+
+func toCommentReply(k *string) *MessageCommentReply {
+	if k == nil {
+		return nil
+	}
+	v := MessageCommentReply(*k)
+	return &v
 }
 
 func trueOrNil(b bool) *bool {
@@ -671,6 +704,50 @@ func (s *Server) SetConversationMessageReaction(ctx context.Context, req SetConv
 		return nil, ToHTTP(err)
 	}
 	return SetConversationMessageReaction200JSONResponse{Reactions: ReactionsOut(rs)}, nil
+}
+
+// ReplyCommentPublicly implements POST .../messages/{message_id}/public-reply (spec 0061).
+func (s *Server) ReplyCommentPublicly(ctx context.Context, req ReplyCommentPubliclyRequestObject) (ReplyCommentPubliclyResponseObject, error) {
+	if req.Body == nil {
+		return nil, httpx.BadRequest("A JSON body is required.")
+	}
+	m, created, err := s.uc.ReplyComment(ctx, req.Id, req.MessageId, app.CommentReplyInput{
+		Kind: domain.CommentReplyPublic, Body: req.Body.Body, ClientMessageID: req.Body.ClientMessageId})
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	if created {
+		return ReplyCommentPublicly201JSONResponse(toMessage(m)), nil
+	}
+	return ReplyCommentPublicly200JSONResponse(toMessage(m)), nil
+}
+
+// ReplyCommentPrivately implements POST .../messages/{message_id}/private-reply (spec 0061).
+func (s *Server) ReplyCommentPrivately(ctx context.Context, req ReplyCommentPrivatelyRequestObject) (ReplyCommentPrivatelyResponseObject, error) {
+	if req.Body == nil {
+		return nil, httpx.BadRequest("A JSON body is required.")
+	}
+	m, created, err := s.uc.ReplyComment(ctx, req.Id, req.MessageId, app.CommentReplyInput{
+		Kind: domain.CommentReplyPrivate, Body: req.Body.Body, ClientMessageID: req.Body.ClientMessageId})
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	if created {
+		return ReplyCommentPrivately201JSONResponse(toMessage(m)), nil
+	}
+	return ReplyCommentPrivately200JSONResponse(toMessage(m)), nil
+}
+
+// SetCommentHidden implements PUT .../messages/{message_id}/hidden (spec 0061).
+func (s *Server) SetCommentHidden(ctx context.Context, req SetCommentHiddenRequestObject) (SetCommentHiddenResponseObject, error) {
+	if req.Body == nil {
+		return nil, httpx.BadRequest("A JSON body is required.")
+	}
+	m, err := s.uc.SetCommentHidden(ctx, req.Id, req.MessageId, req.Body.Hidden)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return SetCommentHidden200JSONResponse(toMessage(m)), nil
 }
 
 // EditConversationMessage implements PATCH /api/v1/conversations/{id}/messages/{message_id} (spec 0055).

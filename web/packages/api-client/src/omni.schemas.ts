@@ -955,6 +955,8 @@ export interface ProviderCapabilities {
      * @minimum 0
      */
   human_agent_window_hours?: number;
+  /** Spec 0061. The channel can bring in the public comments of the account's posts (comments_enabled). */
+  comments?: boolean;
 }
 
 /**
@@ -1122,6 +1124,8 @@ export interface Inbox {
   auto_assign: boolean;
   /** Spec 0051. People may answer a Messenger or Instagram customer up to 7 days after their last message, with Meta's HUMAN_AGENT tag (the Meta app needs that permission). */
   human_agent_tag?: boolean;
+  /** Spec 0061. The public comments of the page's or account's posts come into the conversations (Meta needs the comments permissions). Off by default. */
+  comments_enabled?: boolean;
   /**
      * Spec 0027. Most open or pending conversations of this inbox one person receives automatically. Absent when there is no limit.
      * @minimum 1
@@ -1178,6 +1182,8 @@ export interface UpdateInboxRequest {
   auto_assign?: boolean;
   /** Spec 0051. Turns the human agent tag on or off; only for a channel with human_agent_window_hours (409 capability_unsupported otherwise). */
   human_agent_tag?: boolean;
+  /** Spec 0061. Turns comments on or off; only for a channel with the comments capability (409 capability_unsupported otherwise). */
+  comments_enabled?: boolean;
   /**
      * Spec 0027. 1 to 100 sets the limit per person; 0 removes it.
      * @minimum 0
@@ -2512,7 +2518,7 @@ export const MessageDeliveryStatus = {
 } as const;
 
 /**
- * What the message is. For files, body holds the caption, possibly empty (spec 0029).
+ * What the message is. For files, body holds the caption, possibly empty (spec 0029). comment is a public comment of a post (spec 0061).
  */
 export type MessageContentType = typeof MessageContentType[keyof typeof MessageContentType];
 
@@ -2532,6 +2538,19 @@ export const MessageContentType = {
   story_mention: 'story_mention',
   story_reply: 'story_reply',
   deleted: 'deleted',
+  comment: 'comment',
+} as const;
+
+/**
+ * Spec 0061. On omni's answer to a comment (reply_to is the comment), how it went out.
+ * @nullable
+ */
+export type MessageCommentReply = typeof MessageCommentReply[keyof typeof MessageCommentReply] | null;
+
+
+export const MessageCommentReply = {
+  public: 'public',
+  private: 'private',
 } as const;
 
 /**
@@ -2640,6 +2659,23 @@ export interface MessageQuote {
   excerpt?: string;
 }
 
+export interface MessageComment {
+  /** Meta's id of the post. */
+  post_ref: string;
+  /** Link to the post, when Meta sends one (always https). */
+  post_url?: string;
+  /** Meta's id of the comment this one answers, when it is a reply in a thread of comments. */
+  parent_ref?: string;
+  hidden: boolean;
+  /**
+     * The message that answered it privately; absent while none did.
+     * @nullable
+     */
+  private_reply_id?: string | null;
+  /** Until when the private reply can go (7 days after the comment). */
+  private_reply_until: string;
+}
+
 export interface Message {
   format: BodyFormat;
   id: string;
@@ -2664,7 +2700,7 @@ export interface Message {
   delivery_status: MessageDeliveryStatus;
   /** @nullable */
   failure_code?: string | null;
-  /** What the message is. For files, body holds the caption, possibly empty (spec 0029). */
+  /** What the message is. For files, body holds the caption, possibly empty (spec 0029). comment is a public comment of a post (spec 0061). */
   content_type: MessageContentType;
   /** The files of the message, in order (spec 0029). */
   attachments?: MessageAttachment[];
@@ -2702,6 +2738,13 @@ export interface Message {
   deleted_by?: string | null;
   /** Spec 0055. The contact deleted it at the channel; an administrator can still read what it said. */
   deleted_by_contact?: boolean;
+  /** Spec 0061. Where a public comment was written, and what can still be done with it. */
+  comment?: MessageComment | null;
+  /**
+     * Spec 0061. On omni's answer to a comment (reply_to is the comment), how it went out.
+     * @nullable
+     */
+  comment_reply?: MessageCommentReply;
   created_at: string;
 }
 
@@ -5062,6 +5105,25 @@ export interface SetReactionRequest {
 
 export interface MessageReactions {
   reactions: MessageReaction[];
+}
+
+export interface CommentReplyRequest {
+  /**
+     * The answer, plain text; a private one at most 1000 characters.
+     * @minLength 1
+     * @maxLength 2000
+     */
+  body: string;
+  /**
+     * Idempotency key; the same one returns the same answer.
+     * @minLength 1
+     * @maxLength 100
+     */
+  client_message_id: string;
+}
+
+export interface CommentHiddenRequest {
+  hidden: boolean;
 }
 
 export interface NotificationPage {
