@@ -641,6 +641,39 @@ type CustomRole struct {
 	UpdatedAt         time.Time
 }
 
+type Deal struct {
+	ID              uuid.UUID
+	TenantID        uuid.UUID
+	PipelineID      uuid.UUID
+	StageID         uuid.UUID
+	Title           string
+	ContactID       uuid.UUID
+	ConversationID  *uuid.UUID
+	OwnerID         *uuid.UUID
+	AmountCents     int64
+	ExpectedCloseOn pgtype.Date
+	Notes           string
+	Status          string
+	LostReason      pgtype.Text
+	Position        float64
+	ClosedAt        *time.Time
+	Version         int32
+	CreatedBy       *uuid.UUID
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+}
+
+type DealEvent struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	DealID    uuid.UUID
+	Kind      string
+	FromStage *uuid.UUID
+	ToStage   *uuid.UUID
+	ActorID   *uuid.UUID
+	At        time.Time
+}
+
 type EmailMailbox struct {
 	ConnectionID  uuid.UUID
 	TenantID      uuid.UUID
@@ -1013,6 +1046,32 @@ type OpsStatus struct {
 	Key       string
 	Value     []byte
 	UpdatedAt time.Time
+}
+
+type Pipeline struct {
+	ID         uuid.UUID
+	TenantID   uuid.UUID
+	Name       string
+	Currency   string
+	IsDefault  bool
+	Position   int32
+	ArchivedAt *time.Time
+	Version    int32
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+}
+
+type PipelineStage struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	PipelineID  uuid.UUID
+	Name        string
+	Kind        string
+	Probability int32
+	Position    int32
+	ArchivedAt  *time.Time
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 }
 
 type PushSubscription struct {

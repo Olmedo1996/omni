@@ -22,6 +22,8 @@ const (
 	TargetBulk       = "bulk_operation"
 	TargetMessage    = "message"
 	TargetRole       = "role"
+	TargetPipeline   = "pipeline"
+	TargetDeal       = "deal"
 )
 
 // Actions are every action the log knows (spec 0050 §8), with the type of their target. The
@@ -39,6 +41,14 @@ var Actions = map[string]string{
 	"role.created": TargetRole,
 	"role.updated": TargetRole,
 	"role.deleted": TargetRole,
+
+	"pipeline.created":  TargetPipeline,
+	"pipeline.updated":  TargetPipeline,
+	"pipeline.archived": TargetPipeline,
+	"deal.created":      TargetDeal,
+	"deal.won":          TargetDeal,
+	"deal.lost":         TargetDeal,
+	"deal.deleted":      TargetDeal,
 
 	"auth.settings_changed": TargetCompany,
 	"auth.provider_created": TargetProvider,

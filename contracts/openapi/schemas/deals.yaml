@@ -1,0 +1,361 @@
+StageKind:
+  type: string
+  enum: [open, won, lost]
+  description: open is a step of the sale; won and lost close it (spec 0060 §5).
+Stage:
+  type: object
+  required: [id, name, kind, probability, position]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    kind:
+      $ref: '#/StageKind'
+    probability:
+      type: integer
+      minimum: 0
+      maximum: 100
+    position:
+      type: integer
+StageNew:
+  type: object
+  required: [name, kind]
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 60
+    kind:
+      $ref: '#/StageKind'
+    probability:
+      type: integer
+      minimum: 0
+      maximum: 100
+      description: Of an open stage. Won is 100 and lost 0 whatever is sent.
+StageInput:
+  type: object
+  required: [name, kind]
+  properties:
+    id:
+      type: string
+      format: uuid
+      description: An existing stage keeps its id; without one the stage is new.
+    name:
+      type: string
+      minLength: 1
+      maxLength: 60
+    kind:
+      $ref: '#/StageKind'
+    probability:
+      type: integer
+      minimum: 0
+      maximum: 100
+      description: Of an open stage. Won is 100 and lost 0 whatever is sent.
+Pipeline:
+  type: object
+  required: [id, name, currency, is_default, archived, version, stages]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    currency:
+      type: string
+      description: ISO 4217, the currency of every deal of the pipeline.
+    is_default:
+      type: boolean
+    archived:
+      type: boolean
+    version:
+      type: integer
+    stages:
+      type: array
+      items:
+        $ref: '#/Stage'
+PipelineList:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/Pipeline'
+PipelineCreate:
+  type: object
+  required: [name, currency]
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 80
+    currency:
+      type: string
+      pattern: '^[A-Z]{3}$'
+    stages:
+      type: array
+      maxItems: 20
+      description: Without stages the pipeline takes the default ones.
+      items:
+        $ref: '#/StageNew'
+PipelineUpdate:
+  type: object
+  required: [name, currency, archived, version]
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 80
+    currency:
+      type: string
+      pattern: '^[A-Z]{3}$'
+    archived:
+      type: boolean
+    version:
+      type: integer
+StagesUpdate:
+  type: object
+  required: [stages, version]
+  properties:
+    stages:
+      type: array
+      minItems: 2
+      maxItems: 20
+      items:
+        $ref: '#/StageInput'
+    version:
+      type: integer
+      description: The version of the pipeline read.
+Deal:
+  type: object
+  required: [id, pipeline_id, stage_id, title, contact_id, contact_name, conversation_id, owner_id, owner_name, amount_cents,
+    expected_close_on, notes, status, lost_reason, closed_at, version, created_at, updated_at]
+  properties:
+    id:
+      type: string
+      format: uuid
+    pipeline_id:
+      type: string
+      format: uuid
+    stage_id:
+      type: string
+      format: uuid
+    title:
+      type: string
+    contact_id:
+      type: string
+      format: uuid
+    contact_name:
+      type: string
+    conversation_id:
+      type: string
+      format: uuid
+      nullable: true
+    owner_id:
+      type: string
+      format: uuid
+      nullable: true
+    owner_name:
+      type: string
+    amount_cents:
+      type: integer
+      format: int64
+    expected_close_on:
+      type: string
+      format: date
+      nullable: true
+    notes:
+      type: string
+    status:
+      $ref: '#/StageKind'
+    lost_reason:
+      type: string
+      nullable: true
+    closed_at:
+      type: string
+      format: date-time
+      nullable: true
+    version:
+      type: integer
+    created_at:
+      type: string
+      format: date-time
+    updated_at:
+      type: string
+      format: date-time
+DealList:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/Deal'
+DealPage:
+  type: object
+  required: [items, next_cursor]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/Deal'
+    next_cursor:
+      type: string
+      nullable: true
+DealCreate:
+  type: object
+  required: [title]
+  properties:
+    title:
+      type: string
+      minLength: 1
+      maxLength: 200
+    pipeline_id:
+      type: string
+      format: uuid
+      description: Without it, the default pipeline.
+    stage_id:
+      type: string
+      format: uuid
+      description: Without it, the first stage. A lost stage needs a move with its reason.
+    contact_id:
+      type: string
+      format: uuid
+      description: Required unless conversation_id is sent; then it must be the conversation's contact.
+    conversation_id:
+      type: string
+      format: uuid
+    owner_id:
+      type: string
+      format: uuid
+      nullable: true
+      description: A member of the company. Left out or null, the creator.
+    amount_cents:
+      type: integer
+      format: int64
+      minimum: 0
+      maximum: 10000000000000
+    expected_close_on:
+      type: string
+      format: date
+      nullable: true
+    notes:
+      type: string
+      maxLength: 5000
+DealUpdate:
+  type: object
+  required: [title, amount_cents, expected_close_on, notes, owner_id, version]
+  properties:
+    title:
+      type: string
+      minLength: 1
+      maxLength: 200
+    amount_cents:
+      type: integer
+      format: int64
+      minimum: 0
+      maximum: 10000000000000
+    expected_close_on:
+      type: string
+      format: date
+      nullable: true
+    notes:
+      type: string
+      maxLength: 5000
+    owner_id:
+      type: string
+      format: uuid
+      nullable: true
+    version:
+      type: integer
+DealMove:
+  type: object
+  required: [stage_id, version]
+  properties:
+    stage_id:
+      type: string
+      format: uuid
+    before_id:
+      type: string
+      format: uuid
+      description: The card that ends up above it in the column.
+    after_id:
+      type: string
+      format: uuid
+      description: The card that ends up below it in the column.
+    lost_reason:
+      type: string
+      maxLength: 200
+      description: Required to move to a lost stage (lost_reason_required).
+    version:
+      type: integer
+BoardColumn:
+  type: object
+  required: [stage, count, amount_cents, weighted_cents, deals, more]
+  properties:
+    stage:
+      $ref: '#/Stage'
+    count:
+      type: integer
+      format: int64
+    amount_cents:
+      type: integer
+      format: int64
+    weighted_cents:
+      type: integer
+      format: int64
+      description: The amount times the probability of the stage.
+    deals:
+      type: array
+      items:
+        $ref: '#/Deal'
+    more:
+      type: boolean
+      description: The column has more cards; read them with the stage's deals.
+Board:
+  type: object
+  required: [pipeline, columns]
+  properties:
+    pipeline:
+      $ref: '#/Pipeline'
+    columns:
+      type: array
+      items:
+        $ref: '#/BoardColumn'
+DealEvent:
+  type: object
+  required: [id, kind, from_stage, to_stage, actor_id, actor_name, at]
+  properties:
+    id:
+      type: string
+      format: uuid
+    kind:
+      type: string
+      enum: [created, moved, won, lost, reopened]
+    from_stage:
+      type: string
+      format: uuid
+      nullable: true
+    to_stage:
+      type: string
+      format: uuid
+      nullable: true
+    actor_id:
+      type: string
+      format: uuid
+      nullable: true
+    actor_name:
+      type: string
+    at:
+      type: string
+      format: date-time
+DealEventList:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/DealEvent'

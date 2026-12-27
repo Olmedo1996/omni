@@ -114,6 +114,14 @@ const PermCampaignsManage Permission = "campaigns.manage"
 // Administrators and supervisors.
 const PermCampaignsRead Permission = "campaigns.read"
 
+// Permissions of spec 0060 (sales pipeline). Everybody who attends sees and moves deals;
+// administrators change the pipelines and their stages.
+const (
+	PermDealsRead   Permission = "deals.read"
+	PermDealsWrite  Permission = "deals.write"
+	PermDealsManage Permission = "deals.manage"
+)
+
 var permissions = map[Role]map[Permission]bool{
 	RoleAdmin: {
 		PermTenantRead: true, PermMembersRead: true, PermTenantUpdate: true,
@@ -127,6 +135,7 @@ var permissions = map[Role]map[Permission]bool{
 		PermSLAManage: true, PermSLAApply: true, PermAttributesManage: true, PermAIManage: true, PermKnowledgeManage: true, PermIntegrationsManage: true, PermAuditRead: true,
 		PermRepliesRead: true, PermRepliesWriteOwn: true, PermRepliesManage: true,
 		PermCampaignsManage: true, PermCampaignsRead: true,
+		PermDealsRead: true, PermDealsWrite: true, PermDealsManage: true,
 	},
 	RoleSupervisor: {
 		PermTenantRead: true, PermMembersRead: true, PermInboxesRead: true,
@@ -136,6 +145,7 @@ var permissions = map[Role]map[Permission]bool{
 		PermRepliesRead: true, PermRepliesWriteOwn: true, PermRepliesManage: true,
 		PermReportsRead: true, PermSLAApply: true, PermKnowledgeManage: true,
 		PermCampaignsRead: true,
+		PermDealsRead:     true, PermDealsWrite: true,
 	},
 	RoleAgent: {
 		PermTenantRead: true, PermMembersRead: true, PermInboxesRead: true,
@@ -143,6 +153,7 @@ var permissions = map[Role]map[Permission]bool{
 		PermConversationsRead: true, PermConversationsWrite: true,
 		PermTeamsRead:   true,
 		PermRepliesRead: true, PermRepliesWriteOwn: true,
+		PermDealsRead: true, PermDealsWrite: true,
 	},
 }
 

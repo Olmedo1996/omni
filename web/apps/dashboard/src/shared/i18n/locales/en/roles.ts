@@ -58,6 +58,7 @@ export const roles = {
     'knowledge.manage': 'Write in the knowledge base',
     'campaigns.read': 'See campaigns and their reports',
     'campaigns.manage': 'Create, schedule and cancel campaigns',
+    'deals.manage': 'Create and change sales pipelines and their stages',
   },
   scopes: {
     all: 'All of their inboxes',
