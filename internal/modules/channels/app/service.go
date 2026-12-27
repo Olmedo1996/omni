@@ -131,6 +131,13 @@ type Sink interface {
 	Accept(ctx context.Context, a Accepted) error
 }
 
+// CommentFilter is an optional part of a Sink: whether the inbox of a connection takes the
+// public comments of its posts (spec 0061). A comment it does not take is dropped before its
+// contact is looked up, so it leaves nothing behind.
+type CommentFilter interface {
+	TakesComments(ctx context.Context, connectionID uuid.UUID) (bool, error)
+}
+
 // Limiter spends one event of a policy for a value.
 type Limiter interface {
 	Allow(ctx context.Context, policy, value string) (bool, time.Duration)

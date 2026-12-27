@@ -47,6 +47,8 @@ type (
 	InboundMedia = domain.InboundMedia
 	// InboundLocation is a place a contact shared.
 	InboundLocation = domain.InboundLocation
+	// InboundComment is where a public comment was written (spec 0061).
+	InboundComment = domain.InboundComment
 	// Kind is what happened at the provider.
 	Kind = domain.Kind
 )
@@ -70,6 +72,7 @@ const (
 
 	MaxLocationField = domain.MaxLocationField
 	MaxMediaRefLen   = domain.MaxMediaRefLen
+	MaxPostURLLen    = domain.MaxPostURLLen
 
 	ContentText        = domain.ContentText
 	ContentImage       = domain.ContentImage
@@ -84,6 +87,7 @@ const (
 	ContentShare        = domain.ContentShare
 	ContentStoryMention = domain.ContentStoryMention
 	ContentStoryReply   = domain.ContentStoryReply
+	ContentComment      = domain.ContentComment
 	ContentDeleted      = domain.ContentDeleted
 )
 

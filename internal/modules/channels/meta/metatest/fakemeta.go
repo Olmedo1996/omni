@@ -61,15 +61,31 @@ type Reaction struct {
 	Love    bool
 }
 
+// CommentAction is what omni did on a comment (spec 0061): a public reply, a private
+// reply or hiding it.
+type CommentAction struct {
+	// Kind is "reply", "private" or "hide".
+	Kind    string
+	Comment string
+	Text    string
+	Hidden  bool
+	// ID is the id the fake gave the reply (a comment id or a message id).
+	ID string
+}
+
 // Meta is the fake. Create it with New and serve it with httptest.NewServer(m).
 type Meta struct {
-	mu         sync.Mutex
-	accounts   map[string]Account // by id
-	byToken    map[string]string  // token → account id
-	refused    map[string]bool    // tokens answered with 190
-	people     map[string]Person
-	sent       []Sent
-	reactions  []Reaction
+	mu        sync.Mutex
+	accounts  map[string]Account // by id
+	byToken   map[string]string  // token → account id
+	refused   map[string]bool    // tokens answered with 190
+	people    map[string]Person
+	sent      []Sent
+	reactions []Reaction
+	comments  []CommentAction
+	// privates are the comments that already had their private reply (Meta allows one).
+	privates   map[string]bool
+	commenters map[string]string // comment id → its author's id in direct messages
 	subscribed map[string][]string
 	files      map[string][]byte
 	next       int
@@ -80,7 +96,7 @@ type Meta struct {
 // New returns a fake with the given accounts.
 func New(accounts ...Account) *Meta {
 	m := &Meta{accounts: map[string]Account{}, byToken: map[string]string{}, refused: map[string]bool{},
-		people: map[string]Person{}, subscribed: map[string][]string{}, files: map[string][]byte{}}
+		people: map[string]Person{}, privates: map[string]bool{}, commenters: map[string]string{}, subscribed: map[string][]string{}, files: map[string][]byte{}}
 	for _, a := range accounts {
 		m.accounts[a.ID] = a
 		m.byToken[a.Token] = a.ID
@@ -128,6 +144,13 @@ func (m *Meta) Reactions() []Reaction {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return append([]Reaction(nil), m.reactions...)
+}
+
+// CommentActions returns what omni did on comments, in order.
+func (m *Meta) CommentActions() []CommentAction {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]CommentAction(nil), m.comments...)
 }
 
 // Subscribed returns the webhook fields an account was subscribed to.
@@ -202,6 +225,10 @@ func (m *Meta) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]any{"success": true})
 	case len(parts) == 2 && parts[1] == "messages" && r.Method == http.MethodPost && target == acc.ID:
 		m.send(w, r, acc)
+	case len(parts) == 2 && (parts[1] == "comments" || parts[1] == "replies") && r.Method == http.MethodPost:
+		m.replyComment(w, r, target)
+	case len(parts) == 1 && r.Method == http.MethodPost:
+		m.hideComment(w, r, target)
 	default:
 		writeError(w, http.StatusBadRequest, 100)
 	}
@@ -241,6 +268,63 @@ func (m *Meta) refresh(w http.ResponseWriter, token, id string) {
 	writeJSON(w, map[string]any{"access_token": fresh, "token_type": "bearer", "expires_in": 60 * 24 * 3600})
 }
 
+func (m *Meta) replyComment(w http.ResponseWriter, r *http.Request, comment string) {
+	var in struct {
+		Message string `json:"message"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil || in.Message == "" {
+		writeError(w, http.StatusBadRequest, 100)
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if code := m.failNext; code != 0 {
+		m.failNext = 0
+		writeError(w, http.StatusBadRequest, code)
+		return
+	}
+	m.next++
+	id := fmt.Sprintf("%d%06d", 900000, m.next)
+	m.comments = append(m.comments, CommentAction{Kind: "reply", Comment: comment, Text: in.Message, ID: id})
+	writeJSON(w, map[string]any{"id": id})
+}
+
+func (m *Meta) hideComment(w http.ResponseWriter, r *http.Request, comment string) {
+	hidden := r.URL.Query().Get("hide") == "true"
+	if r.URL.Query().Get("hide") == "" {
+		var in struct {
+			IsHidden bool `json:"is_hidden"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+			writeError(w, http.StatusBadRequest, 100)
+			return
+		}
+		hidden = in.IsHidden
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.comments = append(m.comments, CommentAction{Kind: "hide", Comment: comment, Hidden: hidden})
+	writeJSON(w, map[string]any{"success": true})
+}
+
+// privateReply answers a private reply to a comment: one per comment, from the person who
+// wrote it (PrivateTo maps a comment to that person's id in direct messages).
+func (m *Meta) privateReply(w http.ResponseWriter, acc Account, comment, text, metadata string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.privates[comment] {
+		writeError(w, http.StatusBadRequest, 10900) // already replied privately
+		return
+	}
+	m.privates[comment] = true
+	m.next++
+	id := fmt.Sprintf("m_fake_%d", m.next)
+	to := m.commenters[comment]
+	m.comments = append(m.comments, CommentAction{Kind: "private", Comment: comment, Text: text, ID: id})
+	m.sent = append(m.sent, Sent{ID: id, AccountID: acc.ID, To: to, Text: text, Metadata: metadata})
+	writeJSON(w, map[string]any{"recipient_id": to, "message_id": id})
+}
+
 func (m *Meta) send(w http.ResponseWriter, r *http.Request, acc Account) {
 	s := Sent{AccountID: acc.ID}
 	if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/") {
@@ -271,7 +355,8 @@ func (m *Meta) send(w http.ResponseWriter, r *http.Request, acc Account) {
 	} else {
 		var in struct {
 			Recipient struct {
-				ID string `json:"id"`
+				ID        string `json:"id"`
+				CommentID string `json:"comment_id"`
 			} `json:"recipient"`
 			MessagingType string `json:"messaging_type"`
 			Tag           string `json:"tag"`
@@ -285,8 +370,12 @@ func (m *Meta) send(w http.ResponseWriter, r *http.Request, acc Account) {
 				Metadata string `json:"metadata"`
 			} `json:"message"`
 		}
-		if err := json.NewDecoder(r.Body).Decode(&in); err != nil || in.Recipient.ID == "" {
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil || (in.Recipient.ID == "" && in.Recipient.CommentID == "") {
 			writeError(w, http.StatusBadRequest, 100)
+			return
+		}
+		if in.Recipient.CommentID != "" {
+			m.privateReply(w, acc, in.Recipient.CommentID, in.Message.Text, in.Message.Metadata)
 			return
 		}
 		if in.SenderAction == "react" || in.SenderAction == "unreact" {
@@ -393,6 +482,65 @@ func Delivered(acc Account, to string, mids ...string) []byte {
 		"sender": map[string]any{"id": to}, "recipient": map[string]any{"id": acc.ID}, "timestamp": time.Now().UnixMilli(),
 		"delivery": map[string]any{"mids": mids, "watermark": time.Now().UnixMilli()},
 	}}}}})
+	return b
+}
+
+// Comment is a public comment of a person on a post, for a webhook body (spec 0061).
+type Comment struct {
+	ID       string
+	PostID   string
+	From     string
+	Name     string
+	Text     string
+	ParentID string
+	// DMID is the person's id in direct messages (what a private reply answers); empty is From.
+	DMID string
+	At   time.Time
+}
+
+// CommentInbound returns the webhook body Meta sends for a new comment, and remembers who
+// wrote it for its private reply.
+func (m *Meta) CommentInbound(acc Account, c Comment) []byte {
+	m.mu.Lock()
+	to := c.DMID
+	if to == "" {
+		to = c.From
+	}
+	m.commenters[c.ID] = to
+	m.mu.Unlock()
+	return CommentBody(acc, c, "add")
+}
+
+// CommentBody returns a comment webhook body with the verb (add, edited, remove; Instagram
+// sends only additions).
+func CommentBody(acc Account, c Comment, verb string) []byte {
+	at := c.At
+	if at.IsZero() {
+		at = time.Now()
+	}
+	var entry map[string]any
+	if acc.Instagram {
+		value := map[string]any{"id": c.ID, "text": c.Text, "from": map[string]any{"id": c.From, "username": c.Name},
+			"media": map[string]any{"id": c.PostID, "media_product_type": "FEED"}}
+		if c.ParentID != "" {
+			value["parent_id"] = c.ParentID
+		}
+		entry = map[string]any{"id": acc.ID, "time": at.Unix(), "changes": []map[string]any{{"field": "comments", "value": value}}}
+	} else {
+		parent := c.ParentID
+		if parent == "" {
+			parent = c.PostID
+		}
+		value := map[string]any{"item": "comment", "verb": verb, "comment_id": c.ID, "post_id": c.PostID, "parent_id": parent,
+			"message": c.Text, "created_time": at.Unix(), "from": map[string]any{"id": c.From, "name": c.Name},
+			"post": map[string]any{"permalink_url": "https://www.facebook.com/" + c.PostID}}
+		entry = map[string]any{"id": acc.ID, "time": at.Unix(), "changes": []map[string]any{{"field": "feed", "value": value}}}
+	}
+	object := "page"
+	if acc.Instagram {
+		object = "instagram"
+	}
+	b, _ := json.Marshal(map[string]any{"object": object, "entry": []map[string]any{entry}})
 	return b
 }
 

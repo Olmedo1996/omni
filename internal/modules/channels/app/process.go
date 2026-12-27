@@ -59,12 +59,24 @@ func (s *Service) decide(ctx context.Context, r Receipt) (status, outcome string
 	default:
 		return domain.ReceiptDiscarded, domain.OutcomeUnsupported, nil
 	}
+	if r.Event.Comment != nil {
+		if f, ok := s.d.Sink.(CommentFilter); ok {
+			takes, err := f.TakesComments(ctx, r.ConnectionID)
+			if err != nil {
+				return "", "", fmt.Errorf("channels: comments of the inbox: %w", err)
+			}
+			if !takes {
+				return domain.ReceiptDiscarded, domain.OutcomeCommentsOff, nil
+			}
+		}
+	}
 	in := ResolveInput{ConnectionID: r.ConnectionID, ExternalID: r.Event.ContactRef, ProfileName: r.Event.ContactName,
 		MatchPhone: r.Event.ContactPhone}
 	if r.Event.Email != nil {
 		in.MatchEmail = r.Event.Email.From
 	}
-	if r.Kind == domain.KindMessage {
+	// A comment is public: it does not open the window of direct messages (spec 0061 §5).
+	if r.Kind == domain.KindMessage && r.Event.Comment == nil {
 		in.InboundAt = r.Event.OccurredAt
 	}
 	res, err := s.d.Contacts.ResolveByIdentity(ctx, in)

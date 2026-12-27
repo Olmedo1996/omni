@@ -99,8 +99,41 @@ type payload struct {
 	Object string `json:"object"`
 	Entry  []struct {
 		ID        string      `json:"id"`
+		Time      int64       `json:"time"`
 		Messaging []messaging `json:"messaging"`
+		// Changes carry the public comments of the posts (spec 0061): field feed on a page,
+		// comments on Instagram.
+		Changes []change `json:"changes"`
 	} `json:"entry"`
+}
+
+type change struct {
+	Field string `json:"field"`
+	Value struct {
+		// Facebook (field feed).
+		Item        string `json:"item"`
+		Verb        string `json:"verb"`
+		CommentID   string `json:"comment_id"`
+		PostID      string `json:"post_id"`
+		Message     string `json:"message"`
+		CreatedTime int64  `json:"created_time"`
+		Post        struct {
+			PermalinkURL string `json:"permalink_url"`
+		} `json:"post"`
+		// Instagram (field comments).
+		ID    string `json:"id"`
+		Text  string `json:"text"`
+		Media struct {
+			ID string `json:"id"`
+		} `json:"media"`
+		// Both.
+		ParentID string `json:"parent_id"`
+		From     struct {
+			ID       string `json:"id"`
+			Name     string `json:"name"`
+			Username string `json:"username"`
+		} `json:"from"`
+	} `json:"value"`
 }
 
 type party struct {
@@ -171,6 +204,11 @@ func Parse(channel string, body []byte) ([]channels.InboundEvent, error) {
 	for _, e := range p.Entry {
 		for _, m := range e.Messaging {
 			evs, kind := parseItem(e.ID, m)
+			count(channel, kind)
+			out = append(out, evs...)
+		}
+		for _, c := range e.Changes {
+			evs, kind := parseComment(channel, e.ID, e.Time, c)
 			count(channel, kind)
 			out = append(out, evs...)
 		}
@@ -338,4 +376,66 @@ func valid(ev channels.InboundEvent, kind string) ([]channels.InboundEvent, stri
 		return nil, "dropped"
 	}
 	return []channels.InboundEvent{ev}, kind
+}
+
+// parseComment turns a public comment of a post into an event (spec 0061): a new comment is
+// a message with ContentComment, an edited one an edit, a removed one a deletion. A comment
+// the page or account wrote itself is left out: omni already has its own public replies. Anything else in the change feed (posts, likes, shares) is ignored.
+func parseComment(channel, account string, entryTime int64, c change) ([]channels.InboundEvent, string) {
+	v := c.Value
+	var id, post, text, verb string
+	var at int64
+	switch {
+	case channel == Messenger && c.Field == "feed" && v.Item == "comment":
+		id, post, text, verb, at = v.CommentID, v.PostID, v.Message, v.Verb, v.CreatedTime
+	case channel == Instagram && c.Field == "comments":
+		id, post, text, verb, at = v.ID, v.Media.ID, v.Text, "add", entryTime
+	default:
+		return nil, "ignored"
+	}
+	if at <= 0 {
+		at = entryTime
+	}
+	if id == "" || post == "" || v.From.ID == "" || at <= 0 {
+		return nil, "dropped"
+	}
+	// Facebook sends seconds; some test bodies send milliseconds.
+	when := time.Unix(at, 0).UTC()
+	if at > 1e12 {
+		when = time.UnixMilli(at).UTC()
+	}
+	parent := v.ParentID
+	if parent == post {
+		parent = "" // a comment on the post itself
+	}
+	ev := channels.InboundEvent{ContactRef: v.From.ID, OccurredAt: when, AccountRef: account, MessageID: id}
+	if channel == Instagram {
+		ev.ContactName = clip(strings.TrimPrefix(v.From.Username, "@"), 64)
+	} else {
+		ev.ContactName = clip(v.From.Name, 200)
+	}
+	if v.From.ID == account {
+		// The page or account itself: omni's own public reply, or one written in Meta's app.
+		// The webhook does not say whose comment it answers, so it is not stored (§5).
+		return nil, "comment_own"
+	}
+	switch verb {
+	case "add":
+		ev.Kind, ev.EventID, ev.ContentType, ev.Text = channels.KindMessage, id, channels.ContentComment, clip(text, MaxText)
+		ev.Comment = &channels.InboundComment{PostRef: post, ParentRef: parent}
+		if u := strings.TrimSpace(v.Post.PermalinkURL); strings.HasPrefix(u, "https://") && len(u) <= channels.MaxPostURLLen {
+			ev.Comment.PostURL = u
+		}
+		if strings.TrimSpace(ev.Text) == "" {
+			return nil, "dropped" // a sticker or photo alone: nothing to answer yet
+		}
+		return valid(ev, "comment")
+	case "edited", "edit":
+		ev.Kind, ev.EventID, ev.Text = channels.KindEdit, id+":edit:"+strconv.FormatInt(at, 10), clip(text, MaxText)
+		return valid(ev, "comment_edit")
+	case "remove", "delete":
+		ev.Kind, ev.EventID, ev.ContentType = channels.KindMessage, id+":deleted", channels.ContentDeleted
+		return valid(ev, "comment_removed")
+	}
+	return nil, "ignored"
 }
