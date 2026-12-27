@@ -48,6 +48,9 @@ export const inboxes = {
     businessNameHint: 'Opcional. Se muestra con el nombre profesional.',
     humanAgent_one: 'Responder hasta {{count}} día después del último mensaje (agente humano)',
     humanAgent_other: 'Responder hasta {{count}} días después del último mensaje (agente humano)',
+    comments: 'Recibir comentarios de las publicaciones',
+    commentsHint:
+      'Los comentarios entran en la conversación de cada cliente y se responden en público o con un mensaje privado. Tu app de Meta necesita los permisos de comentarios.',
     humanAgentHint:
       'Pasadas 24 horas solo una persona puede responder, con la etiqueta de agente humano de Meta. Tu app de Meta necesita ese permiso; las reglas y el asistente siguen limitados a 24 horas.',
     save: 'Guardar',

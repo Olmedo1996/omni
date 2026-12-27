@@ -35,6 +35,8 @@ export interface GeneralFormProps {
   onReload: () => void;
   /** Days a person may answer with Meta's human agent tag (spec 0051); 0 when the channel has none. */
   humanAgentDays?: number;
+  /** The channel can bring the public comments of the posts (spec 0061). */
+  comments?: boolean;
 }
 
 /** Name and settings of the inbox, with the explanation of the reopen window. */
@@ -55,11 +57,13 @@ function GeneralFormBody(props: GeneralFormProps) {
     onSubmit,
     onReload,
     humanAgentDays = 0,
+    comments = false,
   } = props;
   const { t } = useTranslation();
   const translate = useTranslateMessage();
   const [kinds, setKinds] = useState<FileKind[]>(inbox.incomingFileKinds);
   const [humanAgent, setHumanAgent] = useState(inbox.humanAgentTag);
+  const [takesComments, setTakesComments] = useState(inbox.commentsEnabled);
   const toggle = (kind: FileKind, on: boolean) =>
     setKinds((now) => FILE_KINDS.filter((k) => (k === kind ? on : now.includes(k))));
   const submit = (e: FormEvent<HTMLFormElement>) => {
@@ -73,6 +77,7 @@ function GeneralFormBody(props: GeneralFormProps) {
       businessName: String(f.get('business_name') ?? ''),
       incomingFileKinds: kinds,
       ...(humanAgentDays > 0 ? { humanAgentTag: humanAgent } : {}),
+      ...(comments ? { commentsEnabled: takesComments } : {}),
     });
   };
   return (
@@ -151,6 +156,18 @@ function GeneralFormBody(props: GeneralFormProps) {
                 disabled={!canEdit || pending}
               />
               <p className="text-muted-foreground text-sm">{t('inboxes.general.humanAgentHint')}</p>
+            </div>
+          ) : null}
+          {comments ? (
+            <div className="flex flex-col gap-1">
+              <CheckboxField
+                id="inbox-comments"
+                label={t('inboxes.general.comments')}
+                checked={takesComments}
+                onCheckedChange={setTakesComments}
+                disabled={!canEdit || pending}
+              />
+              <p className="text-muted-foreground text-sm">{t('inboxes.general.commentsHint')}</p>
             </div>
           ) : null}
         </FieldSet>

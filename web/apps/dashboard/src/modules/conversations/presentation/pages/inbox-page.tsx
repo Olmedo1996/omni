@@ -59,7 +59,9 @@ import {
   useDeleteMessage,
   useEditMessage,
   useMarkRead,
+  useReplyComment,
   useSendMessage,
+  useSetCommentHidden,
   useSetReaction,
   useUploadFile,
 } from '../hooks/mutations';
@@ -191,6 +193,8 @@ function OpenConversation({
   const { mutate: setReaction } = useSetReaction(id);
   const editMessage = useEditMessage(id);
   const { mutate: deleteMessage } = useDeleteMessage(id);
+  const replyComment = useReplyComment(id);
+  const { mutate: setCommentHidden } = useSetCommentHidden(id);
   const admin = useActiveTenant().data?.role === 'admin';
   const newest = thread.messages.at(-1)?.seq ?? 0;
   const unread = conv.data?.unread ?? false;
@@ -284,6 +288,25 @@ function OpenConversation({
             }),
           versions: (m) => <MessageVersions conversationId={c.id} messageId={m.id} />,
           seesRetracted: admin,
+        }}
+        comments={{
+          onReply: async (m, kind, body, clientId) => {
+            try {
+              await replyComment.mutateAsync({ messageId: m.id, kind, body, clientId });
+              setNotice(t('comments.sent'));
+            } catch (err) {
+              setNotice(errorMessage(t, err));
+              throw err;
+            }
+          },
+          onHide: (m, hidden) =>
+            setCommentHidden(
+              { messageId: m.id, hidden },
+              {
+                onSuccess: () => setNotice(hidden ? t('comments.hiddenDone') : t('comments.shownDone')),
+                onError: (err) => setNotice(errorMessage(t, err)),
+              },
+            ),
         }}
         reactions={{
           mode: (m) =>

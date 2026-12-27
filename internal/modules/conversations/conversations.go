@@ -101,6 +101,16 @@ type (
 	TemplateRequest = domain.TemplateRequest
 	// DeliveryRequest is what a provider needs to send one message.
 	DeliveryRequest = app.DeliveryRequest
+	// CommentDelivery is the comment an answer goes to (spec 0061).
+	CommentDelivery = app.CommentDelivery
+	// CommentDeliverer is a Deliverer that answers comments.
+	CommentDeliverer = app.CommentDeliverer
+	// CommentModerator hides or shows comments.
+	CommentModerator = app.CommentModerator
+	// IdentityLinker is the optional side of Contacts that links a private reply's author.
+	IdentityLinker = app.IdentityLinker
+	// Comment is the post side of a public comment.
+	Comment = domain.Comment
 	// TemplateRef is a provider template to send with its variables.
 	TemplateRef = app.TemplateRef
 	// DeliveryReport is a delivery state a provider reported.

@@ -20,6 +20,8 @@ var (
 		metric.WithDescription("Conversations per bulk operation by action."))
 	messageChanges, _ = meter.Int64Counter("omni.message_changes",
 		metric.WithDescription("Edits and deletions of messages by action (edit|delete|incoming_edit), channel and result."))
+	metaComments, _ = meter.Int64Counter("omni.meta.comments",
+		metric.WithDescription("What people did with public comments of posts (spec 0061), by result (reply_public|reply_private|hidden|shown)."))
 	resolveBlockedTotal, _ = meter.Int64Counter("omni.resolve_blocked",
 		metric.WithDescription("Resolves refused because a required attribute is empty, by who tried (person|rule)."))
 )
@@ -60,4 +62,9 @@ func observeChange(ctx context.Context, action, channel string, err error) {
 	}
 	messageChanges.Add(ctx, 1, metric.WithAttributes(attribute.String("action", action),
 		attribute.String("channel", channel), attribute.String("result", result)))
+}
+
+// observeComment counts an answer to a comment, or a hide or show (spec 0061 §10).
+func observeComment(ctx context.Context, result string) {
+	metaComments.Add(ctx, 1, metric.WithAttributes(attribute.String("result", result)))
 }

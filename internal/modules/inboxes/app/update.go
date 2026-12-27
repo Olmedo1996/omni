@@ -42,6 +42,16 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, version int32, p dom
 				return domain.ErrCapabilityUnsupported
 			}
 		}
+		if next.CommentsEnabled && !cur.CommentsEnabled {
+			// Only Messenger and Instagram bring comments (spec 0061 §7).
+			c, err := s.d.Connections.Get(ctx, cur.ConnectionID)
+			if err != nil {
+				return translate(err)
+			}
+			if !s.d.Connections.Capabilities(c.Provider).Comments {
+				return domain.ErrCapabilityUnsupported
+			}
+		}
 		if len(changed) > 0 {
 			_, ok, err := s.d.Repo.Update(ctx, a.TenantID, id, version, next, s.now())
 			if err != nil {

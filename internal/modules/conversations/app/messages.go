@@ -61,6 +61,17 @@ type MessageRepository interface {
 	Versions(ctx context.Context, message uuid.UUID, admin bool) ([]domain.Version, error)
 	// SetContentType changes what a message holds (an outgoing message takes the kind of its first file).
 	SetContentType(ctx context.Context, id uuid.UUID, contentType string, now time.Time) error
+	// InsertComment stores the post side of a comment (spec 0061); a repeat changes nothing.
+	InsertComment(ctx context.Context, messageID uuid.UUID, c domain.Comment) error
+	// CommentsFor returns the post side of the messages that are comments.
+	CommentsFor(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]domain.Comment, error)
+	// LockComment reads the post side of a comment for update; domain.ErrNotFound when the
+	// message is not one.
+	LockComment(ctx context.Context, messageID uuid.UUID) (domain.Comment, error)
+	// ClaimPrivateReply ties the private reply to the comment; false when it already had one.
+	ClaimPrivateReply(ctx context.Context, comment, reply uuid.UUID) (bool, error)
+	// SetCommentHidden records whether the comment is hidden; false when it already was so.
+	SetCommentHidden(ctx context.Context, comment uuid.UUID, hidden bool) (bool, error)
 	// InsertEmail stores the mail side of a message (spec 0035); a repeat changes nothing.
 	InsertEmail(ctx context.Context, messageID uuid.UUID, e domain.MessageEmail) error
 	// EmailsFor returns the mail side, without HTML, of the messages that have one.
@@ -99,6 +110,9 @@ type DeliveryRequest struct {
 	// HumanAgent: a person answers past the channel's window, with the human agent tag
 	// (spec 0051 §5.2).
 	HumanAgent bool
+	// Comment is set on an answer to a public comment (spec 0061); it goes to the comment,
+	// not to ContactRef, and the deliverer must be a CommentDeliverer.
+	Comment *CommentDelivery
 }
 
 // TemplateRef is a provider template with the values of its body variables.
@@ -481,6 +495,9 @@ type IncomingMessage struct {
 	// id (a web widget visitor).
 	ReplyToProviderID string
 	ReplyTo           *uuid.UUID
+	// Comment is where a public comment was written (spec 0061), with ContentType
+	// domain.ContentComment; nil for any other message.
+	Comment *domain.Comment
 }
 
 // RecordIncoming stores a message of the contact in its conversation (found, reopened or
@@ -498,7 +515,10 @@ func (s *Service) RecordIncoming(ctx context.Context, in IncomingMessage) (domai
 		return domain.Message{}, false, domain.ErrInvalidMessage
 	}
 	// A file, a place or a card without text keeps an empty body: what it holds is its content.
-	if in.ContentType == domain.ContentText && len(in.Uploads) == 0 {
+	if (in.ContentType == domain.ContentComment) != (in.Comment != nil) {
+		return domain.Message{}, false, domain.ErrInvalidMessage
+	}
+	if (in.ContentType == domain.ContentText && len(in.Uploads) == 0) || in.ContentType == domain.ContentComment {
 		if domain.ValidateBody(in.Body) != nil {
 			return domain.Message{}, false, domain.ErrInvalidMessage
 		}
@@ -527,7 +547,8 @@ func (s *Service) RecordIncoming(ctx context.Context, in IncomingMessage) (domai
 	} else if !errors.Is(err, domain.ErrNotFound) {
 		return domain.Message{}, false, err
 	}
-	if in.Email != nil && (in.Email.AutoReply || in.Email.Bounce) {
+	if (in.Email != nil && (in.Email.AutoReply || in.Email.Bounce)) || in.Comment != nil {
+		// A public comment triggers no rule either: rules answer direct messages (spec 0061 §5).
 		ctx = withoutAutomation(ctx)
 	}
 	o, err := s.FindOrCreate(ctx, in.Inbox, in.Contact, domain.ActorContact, nil)
@@ -561,6 +582,13 @@ func (s *Service) RecordIncoming(ctx context.Context, in IncomingMessage) (domai
 		e := *in.Email
 		e.HasHTML, e.HTML = e.HTML != "", ""
 		m.Email = &e
+	}
+	if in.Comment != nil {
+		c := domain.Comment{PostRef: in.Comment.PostRef, PostURL: in.Comment.PostURL, ParentRef: in.Comment.ParentRef}
+		if err := s.d.Messages.InsertComment(ctx, m.ID, c); err != nil {
+			return domain.Message{}, false, err
+		}
+		m.Comment = &c
 	}
 	if err := s.recordFiles(ctx, m, in); err != nil {
 		return domain.Message{}, false, err
@@ -698,6 +726,14 @@ func (s *Service) Deliver(ctx context.Context, tenantID, messageID uuid.UUID) er
 			return err
 		}
 		req.ContactRef = ref
+		if req.Comment, err = s.commentDelivery(ctx, m); err != nil {
+			return err
+		}
+		if req.Comment != nil {
+			// An answer to a comment goes to the comment: no window, quote or files.
+			noTarget = false
+			return nil
+		}
 		if s.d.Channels != nil && m.SenderType == domain.ActorUser {
 			caps := s.caps(provider)
 			if w := domain.WindowAt(caps.ReplyWindow, last, s.d.Clock.Now()); w.State == domain.WindowClosed {
@@ -745,13 +781,26 @@ func (s *Service) Deliver(ctx context.Context, tenantID, messageID uuid.UUID) er
 			return s.announceStored(ctx, messageID)
 		})
 	}
-	providerID, derr := s.d.Deliverer.Deliver(ctx, req) // network: no transaction open
+	var providerID, recipient string
+	var derr error
+	if req.Comment != nil {
+		providerID, recipient, derr = s.deliverComment(ctx, req) // network: no transaction open
+	} else {
+		providerID, derr = s.d.Deliverer.Deliver(ctx, req) // network: no transaction open
+	}
 	return s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
 		now := s.d.Clock.Now()
 		switch {
 		case derr == nil:
 			if err := s.d.Messages.MarkDispatched(ctx, messageID, req.ConnectionID, providerID, now); err != nil {
 				return err
+			}
+			if l, ok := s.d.Contacts.(IdentityLinker); ok && recipient != "" {
+				// The author of a comment answered by private message is reached at this id
+				// in direct messages; their answer finds the same contact (spec 0061 §5).
+				if err := l.LinkIdentity(ctx, req.ContactID, req.ConnectionID, recipient); err != nil {
+					return err
+				}
 			}
 			return s.announceStored(ctx, messageID)
 		case errors.Is(derr, domain.ErrDeliveryUnknown):
@@ -772,6 +821,15 @@ func (s *Service) Deliver(ctx context.Context, tenantID, messageID uuid.UUID) er
 		}
 		return fmt.Errorf("conversations: deliver: %w", derr)
 	})
+}
+
+// deliverComment sends an answer to a comment through a deliverer that answers comments.
+func (s *Service) deliverComment(ctx context.Context, req DeliveryRequest) (string, string, error) {
+	cd, ok := s.d.Deliverer.(CommentDeliverer)
+	if !ok || req.Comment.Ref == "" {
+		return "", "", &domain.PermanentError{Code: "comment_unavailable"}
+	}
+	return cd.DeliverComment(ctx, req)
 }
 
 // GiveUp marks the message failed once River stops retrying it.

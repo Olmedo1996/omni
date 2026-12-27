@@ -11,7 +11,9 @@
 //	curl -X POST localhost:9094/_fake/inbound -d '{"channel":"instagram","from":"7200000001","file":"image"}'
 //	curl -X POST localhost:9094/_fake/echo -d '{"channel":"messenger","to":"7100000001","text":"Desde el celular"}'
 //	curl -X POST localhost:9094/_fake/delete -d '{"channel":"messenger","from":"7100000001","mid":"<mid>"}'
+//	curl -X POST localhost:9094/_fake/comment -d '{"channel":"messenger","from":"7100000001","text":"¿Precio?"}'
 //	curl localhost:9094/_fake/sent
+//	curl localhost:9094/_fake/comments
 //
 // Every message omni sends is echoed back, and in Messenger answered with a delivery webhook. Never point a
 // production omni at it: the config refuses these base URLs in production.
@@ -61,6 +63,8 @@ func main() {
 	mux.HandleFunc("POST /_fake/echo", f.echo)
 	mux.HandleFunc("POST /_fake/delete", f.remove)
 	mux.HandleFunc("GET /_fake/sent", f.sent)
+	mux.HandleFunc("POST /_fake/comment", f.comment)
+	mux.HandleFunc("GET /_fake/comments", f.commentActions)
 	mux.Handle("/", f.meta)
 	srv := &http.Server{Addr: *addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 
@@ -206,6 +210,52 @@ func (f *fake) remove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, map[string]any{"omni_status": code})
+}
+
+// comment posts the webhook of a public comment on a post of the page or account (spec 0061).
+func (f *fake) comment(w http.ResponseWriter, r *http.Request) {
+	var b struct {
+		Channel string `json:"channel"`
+		From    string `json:"from"`
+		Text    string `json:"text"`
+		Post    string `json:"post"`
+		// Parent is the comment this one answers, if any.
+		Parent string `json:"parent"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&b); err != nil || b.From == "" || b.Text == "" || f.accounts[b.Channel].ID == "" {
+		http.Error(w, `send {"channel": "messenger", "from": "7100000001", "text": "¿Precio?"}`, http.StatusBadRequest)
+		return
+	}
+	acc := f.accounts[b.Channel]
+	n := strconv.FormatInt(f.seq.Add(1)+100000, 10)
+	post := b.Post
+	if post == "" {
+		post = acc.ID + "_" + "200000000001"
+		if acc.Instagram {
+			post = "180000000000001"
+		}
+	}
+	id := n + strconv.FormatInt(time.Now().Unix()%100000, 10)
+	if !acc.Instagram {
+		id = acc.ID + "_" + id
+	}
+	name := map[string]string{"7100000001": "Ana Ruiz", "7200000001": "luis.paz"}[b.From]
+	c := metatest.Comment{ID: id, PostID: post, From: b.From, Name: name, Text: b.Text, ParentID: b.Parent}
+	code, err := f.post(r.Context(), b.Channel, f.meta.CommentInbound(acc, c))
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+	writeJSON(w, map[string]any{"comment_id": id, "omni_status": code})
+}
+
+// commentActions lists the public replies, private replies and hides omni made.
+func (f *fake) commentActions(w http.ResponseWriter, _ *http.Request) {
+	a := f.meta.CommentActions()
+	if a == nil {
+		a = []metatest.CommentAction{}
+	}
+	writeJSON(w, a)
 }
 
 // sent lists what omni sent, as [] while nothing was sent yet.

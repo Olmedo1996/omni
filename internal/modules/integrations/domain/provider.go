@@ -275,6 +275,9 @@ type Capabilities struct {
 	Edit, Delete bool
 	EditWindow   time.Duration
 	ChangesLocal bool
+	// Comments: the channel can bring in the public comments of the account's posts and
+	// answer them (spec 0061), when the inbox turns them on.
+	Comments bool
 }
 
 // WebhookRegistrar is implemented by a provider whose webhook omni registers through the

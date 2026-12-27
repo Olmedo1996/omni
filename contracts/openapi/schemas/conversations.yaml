@@ -470,8 +470,10 @@ Message:
       nullable: true
     content_type:
       type: string
-      enum: [text, image, audio, video, document, sticker, location, contacts, unsupported, template, share, story_mention, story_reply, deleted]
-      description: What the message is. For files, body holds the caption, possibly empty (spec 0029).
+      enum: [text, image, audio, video, document, sticker, location, contacts, unsupported, template, share, story_mention, story_reply, deleted, comment]
+      description: >-
+        What the message is. For files, body holds the caption, possibly empty (spec 0029). comment is a public comment
+        of a post (spec 0061).
     attachments:
       type: array
       x-omitempty: true
@@ -543,6 +545,18 @@ Message:
       type: boolean
       x-omitempty: true
       description: Spec 0055. The contact deleted it at the channel; an administrator can still read what it said.
+    comment:
+      allOf:
+      - $ref: '#/MessageComment'
+      nullable: true
+      x-omitempty: true
+      description: Spec 0061. Where a public comment was written, and what can still be done with it.
+    comment_reply:
+      type: string
+      enum: [public, private]
+      nullable: true
+      x-omitempty: true
+      description: Spec 0061. On omni's answer to a comment (reply_to is the comment), how it went out.
     created_at:
       type: string
       format: date-time
@@ -930,3 +944,52 @@ ConversationTone:
     at:
       type: string
       format: date-time
+MessageComment:
+  type: object
+  required: [post_ref, hidden, private_reply_until]
+  properties:
+    post_ref:
+      type: string
+      description: Meta's id of the post.
+    post_url:
+      type: string
+      x-omitempty: true
+      description: Link to the post, when Meta sends one (always https).
+    parent_ref:
+      type: string
+      x-omitempty: true
+      description: Meta's id of the comment this one answers, when it is a reply in a thread of comments.
+    hidden:
+      type: boolean
+    private_reply_id:
+      type: string
+      format: uuid
+      nullable: true
+      x-omitempty: true
+      description: The message that answered it privately; absent while none did.
+    private_reply_until:
+      type: string
+      format: date-time
+      description: Until when the private reply can go (7 days after the comment).
+CommentReplyRequest:
+  type: object
+  additionalProperties: false
+  required: [body, client_message_id]
+  properties:
+    body:
+      type: string
+      minLength: 1
+      maxLength: 2000
+      description: The answer, plain text; a private one at most 1000 characters.
+    client_message_id:
+      type: string
+      minLength: 1
+      maxLength: 100
+      description: Idempotency key; the same one returns the same answer.
+CommentHiddenRequest:
+  type: object
+  additionalProperties: false
+  required: [hidden]
+  properties:
+    hidden:
+      type: boolean

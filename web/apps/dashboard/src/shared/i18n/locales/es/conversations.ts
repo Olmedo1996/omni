@@ -320,6 +320,7 @@ export const conversations = {
     share: 'Publicación compartida',
     story_mention: 'Te mencionó en una historia',
     story_reply: 'Respondió a tu historia',
+    comment: 'Comentario',
     deleted: 'El contacto borró este mensaje',
     unsupportedHelp:
       'Omni todavía no puede mostrar este tipo de mensaje. Míralo en el teléfono del contacto o en WhatsApp.',

@@ -1239,3 +1239,159 @@ conversationAttributes:
         $ref: ../responses/errors.yaml#/TooManyRequests
       '503':
         $ref: ../responses/errors.yaml#/ServiceUnavailable
+conversationMessagePublicReply:
+  post:
+    operationId: replyCommentPublicly
+    summary: Answer a comment in public
+    description: >-
+      Spec 0061. Permission conversations.write. Answers a public comment of a post on the post itself. It does not depend on the reply window of direct messages. 422 not_a_comment when the message is not a comment of the contact; 409 conversation_resolved, contact_blocked or not_assignee as for any answer.
+    tags:
+    - conversations
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: message_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/conversations.yaml#/CommentReplyRequest
+    responses:
+      '200':
+        description: The same client_message_id was used before; the first answer.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/conversations.yaml#/Message
+      '201':
+        description: The answer, queued to go out.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/conversations.yaml#/Message
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/Conflict
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+conversationMessagePrivateReply:
+  post:
+    operationId: replyCommentPrivately
+    summary: Answer a comment by private message
+    description: >-
+      Spec 0061. Permission conversations.write. Sends the author of a public comment one direct message; Meta allows one per comment, within 7 days of it. 409 private_reply_used or private_reply_expired; 422 not_a_comment.
+    tags:
+    - conversations
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: message_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/conversations.yaml#/CommentReplyRequest
+    responses:
+      '200':
+        description: The same client_message_id was used before; the first answer.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/conversations.yaml#/Message
+      '201':
+        description: The answer, queued to go out.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/conversations.yaml#/Message
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/Conflict
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+conversationMessageHidden:
+  put:
+    operationId: setCommentHidden
+    summary: Hide or show a comment
+    description: >-
+      Spec 0061. Permission conversations.write. Hides the comment on the post, or shows it again. Repeating the state it already has changes nothing. 422 not_a_comment.
+    tags:
+    - conversations
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: message_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/conversations.yaml#/CommentHiddenRequest
+    responses:
+      '200':
+        description: The comment as it is now.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/conversations.yaml#/Message
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/Conflict
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable

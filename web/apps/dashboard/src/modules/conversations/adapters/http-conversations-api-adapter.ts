@@ -30,6 +30,7 @@ import {
   ATTACHMENT_KINDS,
   type Attachment,
   CONTENT_TYPES,
+  type CommentReply,
   type Conversation,
   type ConversationCounts,
   type ConversationFilter,
@@ -42,6 +43,7 @@ import {
   filterParams,
   type Location,
   type Message,
+  type MessageComment,
   type MessageEdit,
   type MessageEmail,
   type MessagePage,
@@ -71,6 +73,7 @@ import {
   AttachmentTypeNotAllowedError,
   BulkKeyReusedError,
   ChannelError,
+  CommentError,
   ForbiddenError,
   InvalidMessageError,
   InvalidTagsError,
@@ -130,6 +133,10 @@ const CODES: Record<string, () => Error> = {
   delete_expired: () => new MessageChangeError('delete_expired'),
   message_pending: () => new MessageChangeError('message_pending'),
   change_rejected: () => new MessageChangeError('change_rejected'),
+  private_reply_used: () => new CommentError('private_reply_used'),
+  private_reply_expired: () => new CommentError('private_reply_expired'),
+  not_a_comment: () => new CommentError('not_a_comment'),
+  comment_rejected: () => new CommentError('comment_rejected'),
   template_not_found: () => new TemplateNotFoundError(),
   template_variables: () => new TemplateVariablesError(),
   invalid_message: () => new InvalidMessageError(),
@@ -388,6 +395,21 @@ function toMessage(res: Res, m: unknown): Message {
     deletedAt: str(m.deleted_at) ? new Date(m.deleted_at) : null,
     deletedBy: nullableStr(m.deleted_by),
     deletedByContact: m.deleted_by_contact === true,
+    comment: toComment(m.comment),
+    commentReply: m.comment_reply === 'public' || m.comment_reply === 'private' ? m.comment_reply : null,
+  };
+}
+
+function toComment(c: unknown): MessageComment | null {
+  if (!isRec(c) || !str(c.post_ref) || !str(c.private_reply_until)) return null;
+  return {
+    postRef: c.post_ref,
+    // Only an https link is ever opened from the thread.
+    postUrl: str(c.post_url) && c.post_url.startsWith('https://') ? c.post_url : null,
+    parentRef: nullableStr(c.parent_ref),
+    hidden: c.hidden === true,
+    privateReplyId: nullableStr(c.private_reply_id),
+    privateReplyUntil: new Date(c.private_reply_until),
   };
 }
 
@@ -736,6 +758,33 @@ export class HttpConversationsApiAdapter implements ConversationsApiPort {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ body: edit.body, format: edit.format, edit_version: edit.editVersion }),
+    });
+    ensure(res, 200);
+    return toMessage(res, res.data);
+  }
+
+  async replyComment(
+    id: string,
+    messageId: string,
+    kind: CommentReply,
+    body: string,
+    clientMessageId: string,
+  ): Promise<Message> {
+    // customFetch keeps these calls out of the initial bundle (ADR-0023).
+    const res = await customFetch<Res>(`/api/v1/conversations/${id}/messages/${messageId}/${kind}-reply`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ body, client_message_id: clientMessageId }),
+    });
+    if (res.status !== 200) ensure(res, 201);
+    return toMessage(res, res.data);
+  }
+
+  async setCommentHidden(id: string, messageId: string, hidden: boolean): Promise<Message> {
+    const res = await customFetch<Res>(`/api/v1/conversations/${id}/messages/${messageId}/hidden`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ hidden }),
     });
     ensure(res, 200);
     return toMessage(res, res.data);

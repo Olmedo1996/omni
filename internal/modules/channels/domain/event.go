@@ -130,7 +130,25 @@ type InboundEvent struct {
 	// ReplyTo is the provider's id of the message the contact quoted (spec 0055), untrusted
 	// text: conversations looks it up within the connection.
 	ReplyTo string `json:"reply_to,omitempty"`
+	// Comment is the post a ContentComment message was written on (spec 0061), also set on
+	// the edit or deletion of a comment so an inbox without comments ignores them; nil for a
+	// direct message. A comment does not open the reply window of direct messages.
+	Comment *InboundComment `json:"comment,omitempty"`
 }
+
+// InboundComment is where a public comment was written (spec 0061). Every value comes
+// from the provider's signed webhook and is untrusted text.
+type InboundComment struct {
+	// PostRef is the provider's id of the post or media.
+	PostRef string `json:"post_ref"`
+	// PostURL is the link to the post, when the provider gives one (https only).
+	PostURL string `json:"post_url,omitempty"`
+	// ParentRef is the comment this one answers, empty for a comment on the post itself.
+	ParentRef string `json:"parent_ref,omitempty"`
+}
+
+// MaxPostURLLen is the longest post link an InboundComment keeps.
+const MaxPostURLLen = 1024
 
 // InboundEmail is the part of an email omni keeps besides its text and files. Every value
 // comes from the sender and is untrusted; HTML is already sanitized.
@@ -234,13 +252,15 @@ const (
 	ContentStoryMention = "story_mention"
 	ContentStoryReply   = "story_reply"
 	ContentDeleted      = "deleted"
+	// ContentComment is a public comment on a post (spec 0061): Comment says which.
+	ContentComment = "comment"
 )
 
 // ValidContentType reports whether t is a content type of an inbound message ("" is text).
 func ValidContentType(t string) bool {
 	switch t {
 	case "", ContentText, ContentImage, ContentAudio, ContentVideo, ContentDocument, ContentSticker,
-		ContentLocation, ContentContacts, ContentUnsupported, ContentShare, ContentStoryMention, ContentStoryReply, ContentDeleted:
+		ContentLocation, ContentContacts, ContentUnsupported, ContentShare, ContentStoryMention, ContentStoryReply, ContentDeleted, ContentComment:
 		return true
 	}
 	return false
@@ -280,6 +300,14 @@ func (e InboundEvent) Validate() error {
 		if err := e.Email.validate(); err != nil {
 			return err
 		}
+	}
+	if c := e.Comment; c != nil {
+		if c.PostRef == "" || len(c.PostRef) > MaxIDLen || len(c.ParentRef) > MaxIDLen || len(c.PostURL) > MaxPostURLLen ||
+			(c.PostURL != "" && !strings.HasPrefix(c.PostURL, "https://")) {
+			return bad("comment")
+		}
+	} else if e.ContentType == ContentComment {
+		return bad("comment")
 	}
 	for _, m := range e.Media {
 		if m.Ref == "" || len(m.Ref) > MaxMediaRefLen || len(m.Filename) > MaxMediaNameLen || len(m.MimeType) > MaxCodeLen ||

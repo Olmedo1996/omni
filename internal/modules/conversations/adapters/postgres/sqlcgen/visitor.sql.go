@@ -111,7 +111,7 @@ func (q *Queries) LatestForPair(ctx context.Context, arg LatestForPairParams) (C
 }
 
 const listContactMessages = `-- name: ListContactMessages :many
-SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids, sender_label, format, reply_to_message_id, reply_to_provider_id, edit_version, edited_at, deleted_at, deleted_by, deleted_by_contact FROM messages
+SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids, sender_label, format, reply_to_message_id, reply_to_provider_id, edit_version, edited_at, deleted_at, deleted_by, deleted_by_contact, comment_reply FROM messages
 WHERE tenant_id = $1 AND conversation_id = $2 AND kind = 'message'
   AND ($3::bigint = 0 OR seq < $3::bigint)
   AND seq > $4::bigint
@@ -181,6 +181,7 @@ func (q *Queries) ListContactMessages(ctx context.Context, arg ListContactMessag
 			&i.DeletedAt,
 			&i.DeletedBy,
 			&i.DeletedByContact,
+			&i.CommentReply,
 		); err != nil {
 			return nil, err
 		}

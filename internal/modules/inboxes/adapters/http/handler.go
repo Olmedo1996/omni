@@ -174,7 +174,7 @@ func toInbox(v app.InboxView) Inbox {
 		Archived: v.Archived(), MemberCount: v.MemberCount, MyAccess: InboxMyAccess(v.MyAccess),
 		Connection: toConnection(v.Connection), CreatedAt: v.CreatedAt,
 		AutoAssign: v.AutoAssign, AutoAssignMaxPerAgent: v.AutoAssignMax,
-		IncomingFileKinds: fileKinds(v.IncomingFileKinds), HumanAgentTag: &v.HumanAgentTag,
+		IncomingFileKinds: fileKinds(v.IncomingFileKinds), HumanAgentTag: &v.HumanAgentTag, CommentsEnabled: &v.CommentsEnabled,
 	}
 }
 
@@ -246,6 +246,9 @@ func (s *Server) ListProviders(ctx context.Context, _ ListProvidersRequestObject
 		if h := int(c.HumanAgentWindow.Hours()); h > 0 {
 			out.Items[i].Capabilities.HumanAgentWindowHours = &h
 		}
+		if c.Comments {
+			out.Items[i].Capabilities.Comments = &c.Comments
+		}
 	}
 	return out, nil
 }
@@ -308,7 +311,7 @@ func (s *Server) UpdateInbox(ctx context.Context, req UpdateInboxRequestObject) 
 		SenderNameStyle: stylePtr(b.SenderNameStyle), BusinessName: b.BusinessName,
 		SilenceAlertHours: b.SilenceAlertHours,
 		AutoAssign:        b.AutoAssign, AutoAssignMax: b.AutoAssignMaxPerAgent,
-		IncomingFileKinds: b.IncomingFileKinds, HumanAgentTag: b.HumanAgentTag,
+		IncomingFileKinds: b.IncomingFileKinds, HumanAgentTag: b.HumanAgentTag, CommentsEnabled: b.CommentsEnabled,
 	})
 	if err != nil {
 		return nil, ToHTTP(err)

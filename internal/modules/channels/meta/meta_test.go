@@ -68,12 +68,14 @@ func TestDescribeSubscribes(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "Tienda Sol", out[meta.ConfigPageName])
 	assert.Contains(t, fake.Subscribed(page.ID), "message_echoes")
+	assert.Contains(t, fake.Subscribed(page.ID), "feed")
 
 	ip := meta.Provider{Channel: meta.Instagram, Client: c}
 	out, err = ip.Describe(ctx, integrations.Account{ExternalID: ig.ID, Credentials: map[string]string{"access_token": igToken}})
 	require.NoError(t, err)
 	assert.Equal(t, "tiendasol", out[meta.ConfigUsername])
 	assert.Contains(t, fake.Subscribed(ig.ID), "messaging_seen")
+	assert.Contains(t, fake.Subscribed(ig.ID), "comments")
 
 	// A token of another account, and a refused token.
 	_, err = ip.Describe(ctx, integrations.Account{ExternalID: "999999999", Credentials: map[string]string{"access_token": igToken}})

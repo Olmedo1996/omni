@@ -72,8 +72,10 @@ const (
 
 // Webhook fields omni subscribes the app to, per channel.
 var (
-	messengerFields = []string{"messages", "message_echoes", "message_deliveries", "message_reads", "message_reactions", "messaging_postbacks"}
-	instagramFields = []string{"messages", "message_reactions", "messaging_seen", "messaging_postbacks"}
+	// feed and comments bring the public comments of the posts (spec 0061); omni keeps them
+	// only for inboxes that take them.
+	messengerFields = []string{"messages", "message_echoes", "message_deliveries", "message_reads", "message_reactions", "messaging_postbacks", "feed"}
+	instagramFields = []string{"messages", "message_reactions", "messaging_seen", "messaging_postbacks", "comments"}
 )
 
 // Provider is Messenger or Instagram as an integrations.Provider.
@@ -107,7 +109,8 @@ func (p Provider) idField() string {
 // Capabilities implements integrations.Capable.
 func (p Provider) Capabilities() integrations.Capabilities {
 	c := integrations.Capabilities{ReplyWindow: ReplyWindow, WebhookVerification: true, MaxTextLength: MaxMessengerText,
-		FileFits: MessengerFileFits, MaxDownloadBytes: MaxDownloadBytes, HumanAgentWindow: HumanAgentWindow}
+		FileFits: MessengerFileFits, MaxDownloadBytes: MaxDownloadBytes, HumanAgentWindow: HumanAgentWindow,
+		Comments: true}
 	if p.Channel == Instagram {
 		// Instagram takes files only by a public link, which omni does not give yet. Its
 		// contacts see the company's reactions; Messenger's Send API has none (§5.5).

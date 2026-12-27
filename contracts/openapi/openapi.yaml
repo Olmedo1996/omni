@@ -369,6 +369,12 @@ paths:
     $ref: "./paths/conversations.yaml#/conversationMessageVersions"
   /api/v1/conversations/{id}/messages/{message_id}/reaction:
     $ref: "./paths/conversations.yaml#/conversationMessageReaction"
+  /api/v1/conversations/{id}/messages/{message_id}/public-reply:
+    $ref: "./paths/conversations.yaml#/conversationMessagePublicReply"
+  /api/v1/conversations/{id}/messages/{message_id}/private-reply:
+    $ref: "./paths/conversations.yaml#/conversationMessagePrivateReply"
+  /api/v1/conversations/{id}/messages/{message_id}/hidden:
+    $ref: "./paths/conversations.yaml#/conversationMessageHidden"
   /api/v1/conversations/{id}/uploads:
     $ref: "./paths/attachments.yaml#/conversationUploads"
   /api/v1/attachments/settings:

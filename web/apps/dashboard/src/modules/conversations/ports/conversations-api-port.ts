@@ -1,5 +1,6 @@
 import type { BulkRequest, BulkResult } from '../domain/bulk';
 import type {
+  CommentReply,
   Conversation,
   ConversationCounts,
   ConversationFilter,
@@ -63,6 +64,16 @@ export interface ConversationsApiPort {
   setReaction(id: string, messageId: string, emoji: string): Promise<Reaction[]>;
   /** Spec 0055. A new text for a message or note; the message as it is now. */
   editMessage(id: string, messageId: string, edit: MessageEdit): Promise<Message>;
+  /** Spec 0061. Answers a comment in public or by its one private message; the same client id returns the first answer. */
+  replyComment(
+    id: string,
+    messageId: string,
+    kind: CommentReply,
+    body: string,
+    clientMessageId: string,
+  ): Promise<Message>;
+  /** Spec 0061. Hides the comment on its post, or shows it again. */
+  setCommentHidden(id: string, messageId: string, hidden: boolean): Promise<Message>;
   /** Spec 0055. Takes a message or note back; deleting it again changes nothing. */
   deleteMessage(id: string, messageId: string): Promise<void>;
   /** Spec 0055. The earlier texts of a message, oldest first. */

@@ -70,6 +70,47 @@ La instalación las activa con `MESSENGER_ENABLED=true` e `INSTAGRAM_ENABLED=tru
 10. Ventana de 24 h: pasado un día desde el último mensaje del cliente, el composer avisa que la
    ventana está cerrada y omni no deja enviar texto.
 
+## Comentarios de las publicaciones (spec 0061)
+
+Los comentarios que dejan los clientes en las publicaciones de la página de Facebook o de la
+cuenta de Instagram pueden entrar a omni, en la conversación de siempre de esa persona.
+
+1. En **Ajustes → Bandejas → (la bandeja) → General**, marca «Recibir comentarios de las
+   publicaciones» y guarda. Viene apagado: sin esto, omni descarta los comentarios sin guardar nada.
+2. Con el Meta falso levantado, comenta como cliente:
+
+   ```
+   curl -X POST localhost:9094/_fake/comment -d '{"channel":"messenger","from":"7100000001","text":"¿Cuánto sale?"}'
+   ```
+
+   En la conversación de Ana aparece el comentario con «Comentó en una publicación» y el enlace
+   «Ver publicación». Un comentario no abre la ventana de 24 h: el composer sigue cerrado si Ana
+   nunca escribió por mensaje directo.
+3. Debajo del comentario:
+   - **Responder en público**: la respuesta sale en la publicación y queda en omni como
+     «Respuesta pública».
+   - **Responder por privado**: le llega a Ana un mensaje directo. Meta permite uno solo por
+     comentario y dentro de los 7 días; omni muestra «Queda 1 respuesta privada, hasta el …» y,
+     después de usarla, ya no ofrece el botón. Si Ana contesta ese mensaje, su respuesta entra en
+     la misma conversación.
+   - **Ocultar** / **Mostrar**: el comentario se oculta en la red social; en omni queda marcado.
+4. `curl localhost:9094/_fake/comments` muestra lo que omni hizo (respuestas y ocultados) y
+   `curl localhost:9094/_fake/sent` el mensaje privado.
+5. Repite con `"channel":"instagram"` y el contacto `7200000001`.
+
+Qué no hace, a propósito:
+
+- Las reglas automáticas, el asistente de IA y la encuesta de satisfacción no actúan sobre
+  comentarios: los responde una persona.
+- Los comentarios que escribe la propia página (desde la app de Meta) no se guardan en omni, porque
+  Meta no dice a qué comentario responden. Los que manda omni ya quedan en la conversación.
+- Un comentario que llegó mientras la opción estaba apagada no se recupera al encenderla.
+
+Con una app de Meta real hacen falta los permisos `pages_manage_engagement`,
+`pages_read_user_content` (Facebook) e `instagram_manage_comments` (Instagram), y omni suscribe los
+campos `feed` y `comments` al conectar la bandeja. Las bandejas que ya estaban conectadas se
+suscriben de nuevo al reconectarlas.
+
 ## Con una app de Meta real
 
 1. En [developers.facebook.com](https://developers.facebook.com) crea una app de tipo Empresa y

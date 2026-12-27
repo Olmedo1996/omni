@@ -63,6 +63,22 @@ func conversationsModule() Module {
 				"id": conv, "message_id": Ref(func(c Company) uuid.UUID { return c.ReactedNoteID })}},
 			{ID: "listConversationMessageVersions", Class: Tenant, PathIDs: map[string]Ref{
 				"id": conv, "message_id": Ref(func(c Company) uuid.UUID { return c.ReactedNoteID })}},
+			// Spec 0061: answering or hiding a comment of another company is a 404. Hiding
+			// it in the state it already has calls no network, so the control stays local.
+			{ID: "replyCommentPublicly", Class: Tenant, PathIDs: map[string]Ref{
+				"id": conv, "message_id": Ref(func(c Company) uuid.UUID { return c.CommentID })},
+				Body: func(Company) map[string]any {
+					return map[string]any{"body": "gracias", "client_message_id": "iso-public"}
+				}},
+			{ID: "replyCommentPrivately", Class: Tenant, PathIDs: map[string]Ref{
+				"id": conv, "message_id": Ref(func(c Company) uuid.UUID { return c.CommentID })},
+				Body: func(Company) map[string]any {
+					return map[string]any{"body": "te escribo", "client_message_id": "iso-private"}
+				}},
+			{ID: "setCommentHidden", Class: Tenant, PathIDs: map[string]Ref{
+				"id": conv, "message_id": Ref(func(c Company) uuid.UUID { return c.CommentID })},
+				Body:     func(Company) map[string]any { return map[string]any{"hidden": false} },
+				ReadOnly: "the control asks for the state the comment already has, which changes nothing and calls no network (spec 0061 §6)"},
 			{ID: "resolveConversation", Class: Tenant, PathIDs: map[string]Ref{"id": conv}, Headers: ifMatch,
 				Body: func(c Company) map[string]any {
 					return map[string]any{"attributes": map[string]any{"seed_order": c.Mark}}
@@ -147,7 +163,14 @@ func seedConversations(e *testkit.Env, c *Company) {
 	// An earlier text of the note (spec 0055): what listConversationMessageVersions returns.
 	e.Exec(`INSERT INTO message_versions (id, tenant_id, message_id, body, format, created_at) VALUES ($1, $2, $3, $4, 'text', now())`,
 		id.New(), c.ID, c.ReactedNoteID, c.Mark+" earlier note")
-	e.Exec(`UPDATE conversations SET last_seq = 2 WHERE id = $1`, c.ConversationID)
+	c.CommentID = id.New()
+	e.Exec(`INSERT INTO messages (id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, connection_id,
+		provider_message_id, delivery_status, content_type)
+		VALUES ($1, $2, $3, 3, 'incoming', 'message', 'precio?', 'contact', $4, $5, $6, 'none', 'comment')`,
+		c.CommentID, c.ID, c.ConversationID, c.ContactID, c.ConnectionID, "cmt-"+c.Mark)
+	e.Exec(`INSERT INTO message_comments (message_id, tenant_id, post_ref, post_url) VALUES ($1, $2, $3, 'https://example.com/p')`,
+		c.CommentID, c.ID, c.Mark+" post")
+	e.Exec(`UPDATE conversations SET last_seq = 3 WHERE id = $1`, c.ConversationID)
 	e.Exec(`INSERT INTO conversation_events (id, tenant_id, conversation_id, kind, actor_type) VALUES ($1, $2, $3, 'created', 'contact')`,
 		id.New(), c.ID, c.ConversationID)
 	e.Exec(`INSERT INTO conversation_tags (tenant_id, conversation_id, tag) VALUES ($1, $2, 'seed')`, c.ID, c.ConversationID)

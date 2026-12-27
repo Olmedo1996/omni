@@ -469,6 +469,9 @@ type Inbox struct {
 	AutoAssignMaxPerAgent *int    `json:"auto_assign_max_per_agent,omitempty"`
 	BusinessName          *string `json:"business_name"`
 
+	// CommentsEnabled Spec 0061. The public comments of the page's or account's posts come into the conversations (Meta needs the comments permissions). Off by default.
+	CommentsEnabled *bool `json:"comments_enabled,omitempty"`
+
 	// Connection The account an inbox listens on. Everybody who sees the inbox gets provider and status.
 	// Only people with inboxes.manage also get the other fields. webhook_url is only in
 	// GET /inboxes/{id}, in the creation and in the reconnection response, never in lists;
@@ -640,6 +643,9 @@ type Provider struct {
 
 // ProviderCapabilities What the channel supports (spec 0020). The interface adapts to these, never to the provider key.
 type ProviderCapabilities struct {
+	// Comments Spec 0061. The channel can bring in the public comments of the account's posts (comments_enabled).
+	Comments *bool `json:"comments,omitempty"`
+
 	// Email Messages are mails (spec 0035): replies carry a subject, CC, BCC and the thread headers.
 	Email *bool `json:"email,omitempty"`
 
@@ -724,6 +730,9 @@ type UpdateInboxRequest struct {
 	// AutoAssignMaxPerAgent Spec 0027. 1 to 100 sets the limit per person; 0 removes it.
 	AutoAssignMaxPerAgent *int    `json:"auto_assign_max_per_agent,omitempty"`
 	BusinessName          *string `json:"business_name"`
+
+	// CommentsEnabled Spec 0061. Turns comments on or off; only for a channel with the comments capability (409 capability_unsupported otherwise).
+	CommentsEnabled *bool `json:"comments_enabled,omitempty"`
 
 	// HumanAgentTag Spec 0051. Turns the human agent tag on or off; only for a channel with human_agent_window_hours (409 capability_unsupported otherwise).
 	HumanAgentTag *bool `json:"human_agent_tag,omitempty"`

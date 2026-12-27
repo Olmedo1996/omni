@@ -44,6 +44,8 @@ const (
 	// OutcomeUnknownMessage: a delivery state of a message omni never stored as sent,
 	// after waiting NotYetWindow for it (spec 0020 §4).
 	OutcomeUnknownMessage = "unknown_message"
+	// OutcomeCommentsOff: a public comment for an inbox that does not take them (spec 0061).
+	OutcomeCommentsOff = "comments_off"
 )
 
 // ErrNotYet is what a Sink returns when an event refers to something that is not stored

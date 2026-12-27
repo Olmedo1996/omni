@@ -741,6 +741,7 @@ type Inbox struct {
 	AutoAssignMaxPerAgent pgtype.Int2
 	IncomingFileKinds     []string
 	HumanAgentTag         bool
+	CommentsEnabled       bool
 }
 
 type InboxAutoReply struct {
@@ -924,6 +925,18 @@ type Message struct {
 	DeletedAt         *time.Time
 	DeletedBy         *uuid.UUID
 	DeletedByContact  bool
+	CommentReply      pgtype.Text
+}
+
+type MessageComment struct {
+	MessageID             uuid.UUID
+	TenantID              uuid.UUID
+	PostRef               string
+	PostUrl               pgtype.Text
+	ParentRef             pgtype.Text
+	Hidden                bool
+	PrivateReplyMessageID *uuid.UUID
+	CreatedAt             time.Time
 }
 
 type MessageEmail struct {

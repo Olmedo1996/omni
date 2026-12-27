@@ -65,6 +65,8 @@ export interface Inbox {
   incomingFileKinds: FileKind[];
   /** People may answer up to 7 days after the customer's last message (Meta's human agent tag, spec 0051). */
   humanAgentTag: boolean;
+  /** The public comments of the posts come into the conversations (spec 0061). */
+  commentsEnabled: boolean;
 }
 
 /** One field a channel asks for, from GET /providers. */
@@ -91,6 +93,8 @@ export interface ProviderCapabilities {
   email?: boolean;
   /** Hours a person may answer with the human agent tag when the inbox turns it on (spec 0051); 0 = none. */
   humanAgentWindowHours?: number;
+  /** The channel can bring the public comments of the account's posts (spec 0061). */
+  comments?: boolean;
 }
 
 export interface Provider {
@@ -144,6 +148,8 @@ export interface InboxChanges {
   incomingFileKinds?: FileKind[];
   /** Turns Meta's human agent tag on or off (spec 0051). */
   humanAgentTag?: boolean;
+  /** Takes the public comments of the posts, or stops (spec 0061). */
+  commentsEnabled?: boolean;
 }
 
 export interface Reconnection {
