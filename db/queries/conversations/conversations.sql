@@ -47,8 +47,11 @@ SET status = @status, version = version + 1, updated_at = @now,
     waiting_reason = CASE WHEN @status::text = status THEN waiting_reason ELSE NULL END,
     -- Spec 0031: snoozing goes through Snooze; any other status forgets the time.
     snoozed_until = NULL,
-    -- Spec 0048: the assistant attends only a pending conversation.
-    assistant_since = CASE WHEN @status::text = 'pending' THEN assistant_since END
+    -- Spec 0048: the assistant attends only a pending conversation; so does a flow (0063).
+    assistant_since = CASE WHEN @status::text = 'pending' THEN assistant_since END,
+    flow_run_id = CASE WHEN @status::text = 'pending' THEN flow_run_id END,
+    flow_name = CASE WHEN @status::text = 'pending' THEN flow_name END,
+    flow_since = CASE WHEN @status::text = 'pending' THEN flow_since END
 WHERE tenant_id = @tenant_id AND id = @id AND (@expected_version::int = 0 OR version = @expected_version::int)
 RETURNING *;
 
@@ -56,7 +59,7 @@ RETURNING *;
 -- Spec 0031: an active conversation snoozed until a time. The caller holds the row lock.
 UPDATE conversations
 SET status = 'snoozed', snoozed_until = @until, version = version + 1, updated_at = @now,
-    waiting_reason = NULL, assistant_since = NULL
+    waiting_reason = NULL, assistant_since = NULL, flow_run_id = NULL, flow_name = NULL, flow_since = NULL
 WHERE tenant_id = @tenant_id AND id = @id
 RETURNING *;
 
@@ -184,9 +187,14 @@ SET assignee_id = NULLIF(@assignee_id::uuid, '00000000-0000-0000-0000-0000000000
     waiting_reason = NULL,
     -- Spec 0048: an owner ends the assistant's attention; a conversation it left pending
     -- is open for that person.
-    status = CASE WHEN assistant_since IS NOT NULL AND @assignee_id::uuid <> '00000000-0000-0000-0000-000000000000'::uuid
+    status = CASE WHEN (assistant_since IS NOT NULL OR flow_since IS NOT NULL)
+                       AND @assignee_id::uuid <> '00000000-0000-0000-0000-000000000000'::uuid
                   THEN 'open' ELSE status END,
     assistant_since = CASE WHEN @assignee_id::uuid = '00000000-0000-0000-0000-000000000000'::uuid THEN assistant_since END,
+    -- Spec 0063: an owner ends a flow's attention too.
+    flow_run_id = CASE WHEN @assignee_id::uuid = '00000000-0000-0000-0000-000000000000'::uuid THEN flow_run_id END,
+    flow_name = CASE WHEN @assignee_id::uuid = '00000000-0000-0000-0000-000000000000'::uuid THEN flow_name END,
+    flow_since = CASE WHEN @assignee_id::uuid = '00000000-0000-0000-0000-000000000000'::uuid THEN flow_since END,
     version = version + 1, updated_at = @now
 WHERE tenant_id = @tenant_id AND id = @id
 RETURNING *;
@@ -198,6 +206,26 @@ UPDATE conversations
 SET status = 'pending', assistant_since = @now::timestamptz, assistant_replies = 0, assistant_seq = 0,
     snoozed_until = NULL, waiting_reason = NULL, version = version + 1, updated_at = @now
 WHERE tenant_id = @tenant_id AND id = @id AND assignee_id IS NULL AND status IN ('open', 'pending')
+  AND flow_since IS NULL
+RETURNING *;
+
+-- name: StartFlow :one
+-- Spec 0063: a flow attends an active conversation without an owner nor the assistant,
+-- which waits as pending. The caller holds the row lock.
+UPDATE conversations
+SET status = 'pending', flow_run_id = @run_id::uuid, flow_name = @flow_name::text, flow_since = @now::timestamptz,
+    snoozed_until = NULL, waiting_reason = NULL, version = version + 1, updated_at = @now
+WHERE tenant_id = @tenant_id AND id = @id AND assignee_id IS NULL AND status IN ('open', 'pending')
+  AND assistant_since IS NULL AND flow_since IS NULL
+RETURNING *;
+
+-- name: EndFlow :one
+-- Spec 0063: the flow ends; the conversation is open in the queue (a last block that resolves
+-- resolves it after, through the use case). The caller holds the row lock.
+UPDATE conversations
+SET status = 'open', flow_run_id = NULL, flow_name = NULL, flow_since = NULL,
+    waiting_since = @now::timestamptz, waiting_reason = NULL, version = version + 1, updated_at = @now
+WHERE tenant_id = @tenant_id AND id = @id AND flow_run_id = @run_id::uuid
 RETURNING *;
 
 -- name: AssistantReplied :one

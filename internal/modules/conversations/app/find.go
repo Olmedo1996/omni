@@ -55,8 +55,9 @@ func (s *Service) findOrCreate(ctx context.Context, inbox, contact uuid.UUID, ac
 	c, err := s.d.Repo.ActiveForPair(ctx, inbox, contact)
 	switch {
 	case err == nil:
-		// The assistant attends it (spec 0048): it stays pending, and the assistant answers.
-		if c.Status == domain.StatusOpen || c.AssistantSince != nil {
+		// The assistant (spec 0048) or a flow (spec 0063) attends it: it stays pending, and
+		// they answer.
+		if c.Status == domain.StatusOpen || c.AssistantSince != nil || c.FlowRunID != nil {
 			if err := s.d.Repo.Touch(ctx, c.ID, now); err != nil {
 				return Outcome{}, err
 			}

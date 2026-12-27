@@ -188,7 +188,7 @@ const raiseTonePriority = `-- name: RaiseTonePriority :one
 UPDATE conversations
 SET priority = $1, tone_raised_to = $1, version = version + 1, updated_at = $2
 WHERE tenant_id = $3 AND id = $4 AND priority = $5 AND version = $6
-RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes, assistant_since, assistant_replies, assistant_seq, tone, tone_urgent, tone_reason, tone_seq, tone_at, tone_raised_to
+RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes, assistant_since, assistant_replies, assistant_seq, tone, tone_urgent, tone_reason, tone_seq, tone_at, tone_raised_to, flow_run_id, flow_name, flow_since
 `
 
 type RaiseTonePriorityParams struct {
@@ -249,6 +249,9 @@ func (q *Queries) RaiseTonePriority(ctx context.Context, arg RaiseTonePriorityPa
 		&i.ToneSeq,
 		&i.ToneAt,
 		&i.ToneRaisedTo,
+		&i.FlowRunID,
+		&i.FlowName,
+		&i.FlowSince,
 	)
 	return i, err
 }
@@ -257,7 +260,7 @@ const setConversationAttributes = `-- name: SetConversationAttributes :one
 UPDATE conversations
 SET custom_attributes = (custom_attributes || $1::jsonb) - $2::text[], updated_at = $3
 WHERE tenant_id = $4 AND id = $5
-RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes, assistant_since, assistant_replies, assistant_seq, tone, tone_urgent, tone_reason, tone_seq, tone_at, tone_raised_to
+RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes, assistant_since, assistant_replies, assistant_seq, tone, tone_urgent, tone_reason, tone_seq, tone_at, tone_raised_to, flow_run_id, flow_name, flow_since
 `
 
 type SetConversationAttributesParams struct {
@@ -315,6 +318,9 @@ func (q *Queries) SetConversationAttributes(ctx context.Context, arg SetConversa
 		&i.ToneSeq,
 		&i.ToneAt,
 		&i.ToneRaisedTo,
+		&i.FlowRunID,
+		&i.FlowName,
+		&i.FlowSince,
 	)
 	return i, err
 }
@@ -354,7 +360,7 @@ const setPriority = `-- name: SetPriority :one
 UPDATE conversations
 SET priority = $1, version = version + 1, updated_at = $2
 WHERE tenant_id = $3 AND id = $4 AND ($5::int = 0 OR version = $5::int)
-RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes, assistant_since, assistant_replies, assistant_seq, tone, tone_urgent, tone_reason, tone_seq, tone_at, tone_raised_to
+RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes, assistant_since, assistant_replies, assistant_seq, tone, tone_urgent, tone_reason, tone_seq, tone_at, tone_raised_to, flow_run_id, flow_name, flow_since
 `
 
 type SetPriorityParams struct {
@@ -413,6 +419,9 @@ func (q *Queries) SetPriority(ctx context.Context, arg SetPriorityParams) (Conve
 		&i.ToneSeq,
 		&i.ToneAt,
 		&i.ToneRaisedTo,
+		&i.FlowRunID,
+		&i.FlowName,
+		&i.FlowSince,
 	)
 	return i, err
 }
@@ -421,7 +430,7 @@ const setTone = `-- name: SetTone :one
 UPDATE conversations
 SET tone = $1, tone_urgent = $2, tone_reason = $3::text, tone_seq = $4, tone_at = $5
 WHERE tenant_id = $6 AND id = $7 AND tone_seq < $4
-RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes, assistant_since, assistant_replies, assistant_seq, tone, tone_urgent, tone_reason, tone_seq, tone_at, tone_raised_to
+RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes, assistant_since, assistant_replies, assistant_seq, tone, tone_urgent, tone_reason, tone_seq, tone_at, tone_raised_to, flow_run_id, flow_name, flow_since
 `
 
 type SetToneParams struct {
@@ -484,6 +493,9 @@ func (q *Queries) SetTone(ctx context.Context, arg SetToneParams) (Conversation,
 		&i.ToneSeq,
 		&i.ToneAt,
 		&i.ToneRaisedTo,
+		&i.FlowRunID,
+		&i.FlowName,
+		&i.FlowSince,
 	)
 	return i, err
 }

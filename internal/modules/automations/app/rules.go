@@ -361,6 +361,11 @@ func (s *Service) checkRefs(ctx context.Context, f domain.Fields) error {
 			return &domain.ValidationError{Fields: []domain.FieldError{{Field: "actions", Code: "unknown_policy"}}}
 		}
 	}
+	for _, id := range r.Flows {
+		if missing[id] {
+			return &domain.ValidationError{Fields: []domain.FieldError{{Field: "actions", Code: "unknown_flow"}}}
+		}
+	}
 	if len(missing) > 0 {
 		return &domain.ValidationError{Fields: []domain.FieldError{{Field: "conditions", Code: "unknown_reference"}}}
 	}
@@ -373,7 +378,7 @@ func (s *Service) missing(ctx context.Context, rules ...domain.Rule) (map[uuid.U
 	for _, rule := range rules {
 		r = mergeRefs(r, mergeRefs(rule.Conditions.Refs(), domain.ActionRefs(rule.Actions)))
 	}
-	if len(r.Inboxes)+len(r.Users)+len(r.Teams)+len(r.Policies) == 0 {
+	if len(r.Inboxes)+len(r.Users)+len(r.Teams)+len(r.Policies)+len(r.Flows) == 0 {
 		return nil, nil
 	}
 	return s.d.References.Missing(ctx, r)
@@ -401,7 +406,7 @@ func mergeRefs(a, b domain.References) domain.References {
 		return into
 	}
 	return domain.References{Inboxes: add(a.Inboxes, b.Inboxes), Users: add(a.Users, b.Users), Teams: add(a.Teams, b.Teams),
-		Policies: add(a.Policies, b.Policies)}
+		Policies: add(a.Policies, b.Policies), Flows: add(a.Flows, b.Flows)}
 }
 
 // audit logs a change of a rule (§10): ids, never texts.

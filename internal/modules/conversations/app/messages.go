@@ -328,6 +328,12 @@ func (s *Service) Send(ctx context.Context, conversation uuid.UUID, in SendInput
 					return err
 				}
 			}
+			// Spec 0063: so does a person answering a conversation a flow attends.
+			if c.FlowRunID != nil && who.Type == domain.ActorUser {
+				if err := s.takeFromFlow(ctx, a, c); err != nil {
+					return err
+				}
+			}
 		}
 		if err := s.announce(ctx, NoticeMessageCreated, c, &m); err != nil {
 			return err

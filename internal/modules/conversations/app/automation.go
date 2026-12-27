@@ -292,6 +292,9 @@ func (s *Service) snooze(ctx context.Context, a Actor, id uuid.UUID, until time.
 	if c.Status == domain.StatusSnoozed && c.SnoozedUntil != nil && c.SnoozedUntil.Equal(until) {
 		return false, nil
 	}
+	if c, err = s.leaveFlow(ctx, a, c, domain.FlowClosed); err != nil {
+		return false, err
+	}
 	if c, err = s.d.Repo.Snooze(ctx, id, &until, now); err != nil {
 		return false, err
 	}

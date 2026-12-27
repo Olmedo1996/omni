@@ -59,6 +59,7 @@ func toDomain(c sqlcgen.Conversation) domain.Conversation {
 		TeamID: c.TeamID, WaitingSince: c.WaitingSince, WaitingReason: deref(c.WaitingReason),
 		SnoozedUntil: c.SnoozedUntil, CustomAttributes: attrs(c.CustomAttributes), AwaitingReplySince: c.AwaitingReplySince,
 		AssistantSince: c.AssistantSince, AssistantReplies: int(c.AssistantReplies), AssistantSeq: c.AssistantSeq,
+		FlowRunID: c.FlowRunID, FlowName: deref(c.FlowName), FlowSince: c.FlowSince,
 		Tone: c.Tone, ToneUrgent: c.ToneUrgent, ToneReason: deref(c.ToneReason), ToneSeq: c.ToneSeq, ToneAt: c.ToneAt,
 		ToneRaisedTo: domain.Priority(deref(c.ToneRaisedTo)),
 	}

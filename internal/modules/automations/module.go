@@ -53,6 +53,7 @@ type referencesAdapter struct {
 	teams   *teams.Module
 	tenancy *tenancy.Module
 	sla     *slaHolder
+	flows   *flowsHolder
 }
 
 var _ app.References = referencesAdapter{}
@@ -84,6 +85,18 @@ func (a referencesAdapter) Missing(ctx context.Context, r domain.References) (ma
 		if a.sla != nil && a.sla.s != nil {
 			var err error
 			if ok, err = a.sla.s.PolicyExists(ctx, id); err != nil {
+				return nil, err
+			}
+		}
+		if !ok {
+			out[id] = true
+		}
+	}
+	for _, id := range r.Flows {
+		ok := false
+		if a.flows != nil && a.flows.f != nil {
+			var err error
+			if ok, err = a.flows.f.PublishedFlow(ctx, id); err != nil {
 				return nil, err
 			}
 		}
@@ -223,7 +236,7 @@ func (a conversationsAdapter) Apply(ctx context.Context, r app.Run, id uuid.UUID
 	for i, s := range steps {
 		in[i] = conversations.MacroStep{
 			Kind: s.Kind, Body: s.Body, ClientMessageID: s.ClientMessageID, Tags: s.Tags,
-			Priority: s.Priority, Team: s.Team, User: s.User, Until: s.Until,
+			Priority: s.Priority, Team: s.Team, User: s.User, Until: s.Until, Flow: s.Flow,
 		}
 		if o := s.Options; o != nil {
 			in[i].Options = &conversations.OptionsInput{ListButton: o.ListButton, Items: make([]conversations.OptionInput, len(o.Items))}

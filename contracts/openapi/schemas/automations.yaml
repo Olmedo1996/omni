@@ -58,7 +58,7 @@ AutomationConditions:
         $ref: "#/AutomationSubgroup"
 AutomationActionType:
   type: string
-  enum: [send_message, add_note, add_tags, remove_tags, set_priority, set_team, assign, unassign, auto_assign, resolve, snooze, apply_sla, ai_classify, ai_assist]
+  enum: [send_message, add_note, add_tags, remove_tags, set_priority, set_team, assign, unassign, auto_assign, resolve, snooze, apply_sla, ai_classify, ai_assist, start_flow]
 AutomationAction:
   type: object
   description: >-
@@ -71,6 +71,8 @@ AutomationAction:
     the AI assistant answers the customer until it hands the conversation to people (spec
     0048); it cannot go with resolve, snooze, assign or auto_assign. options (spec 0062) make the
     message of send_message a message with options; its body is then at most 1024 characters.
+    start_flow (spec 0063) takes flow_id: a published flow attends the conversation; like
+    ai_assist, it cannot go with resolve, snooze, assign or auto_assign, nor with ai_assist.
   required: [type]
   properties:
     type:
@@ -103,6 +105,9 @@ AutomationAction:
       type: string
       enum: [next_opening]
     policy_id:
+      type: string
+      format: uuid
+    flow_id:
       type: string
       format: uuid
     options:

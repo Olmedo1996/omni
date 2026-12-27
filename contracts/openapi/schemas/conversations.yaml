@@ -30,6 +30,8 @@ Conversation:
     assistant:
       type: boolean
       description: Spec 0048. The AI assistant attends the conversation (it is pending, without an owner).
+    flow:
+      $ref: "#/ConversationFlow"
     tone:
       $ref: "#/ConversationTone"
     assignee_id:
@@ -303,7 +305,7 @@ ConversationEvent:
       format: uuid
     kind:
       type: string
-      enum: [created, reopened, resolved, claimed, assigned, transferred, unassigned, team_changed, macro_applied, auto_assigned, returned_to_queue, snoozed, automation_applied, attributes_changed, csat_sent, csat_not_sent, csat_received, assistant_started, assistant_handoff, assistant_stopped, tone_priority_raised]
+      enum: [created, reopened, resolved, claimed, assigned, transferred, unassigned, team_changed, macro_applied, auto_assigned, returned_to_queue, snoozed, automation_applied, attributes_changed, csat_sent, csat_not_sent, csat_received, assistant_started, assistant_handoff, assistant_stopped, tone_priority_raised, flow_started, flow_ended]
     actor_type:
       type: string
       enum: [contact, user, system, automation, assistant, channel]
@@ -323,19 +325,21 @@ ConversationEvent:
       nullable: true
       description: >-
         Who it was assigned or transferred to; for team_changed, the new team (null = taken out of its team); for macro_applied,
-        the macro; for auto_assigned, who received it; for returned_to_queue, the previous owner; for automation_applied, the rule.
+        the macro; for auto_assigned, who received it; for returned_to_queue, the previous owner; for automation_applied, the rule; for flow_started, the flow.
     reason:
       type: string
-      enum: [owner_unavailable, access_lost, window_closed, undeliverable, '1', '2', '3', '4', '5', no_answer, asked_human, reply_limit, ai_unavailable, no_text, agent_replied, stopped]
+      enum: [owner_unavailable, access_lost, window_closed, undeliverable, '1', '2', '3', '4', '5', no_answer, asked_human, reply_limit, ai_unavailable, no_text, agent_replied, stopped, completed, handoff, assistant, failed, loop, closed, assigned]
       x-omitempty: true
       description: >-
         Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable),
         and for csat_received the rating from 1 to 5. Spec 0048: why the assistant handed over (no_answer, asked_human,
-        reply_limit, ai_unavailable, window_closed, no_text) or who stopped it (agent_replied, stopped).
+        reply_limit, ai_unavailable, window_closed, no_text) or who stopped it (agent_replied, stopped). Spec 0063: why a
+        flow_ended happened (completed, handoff, assistant, no_answer, failed, loop, agent_replied, assigned, closed,
+        stopped).
     fields:
       type: array
       x-omitempty: true
-      description: Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values). Spec 0058. For tone_priority_raised, the priority before and after.
+      description: Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values). Spec 0058. For tone_priority_raised, the priority before and after. Spec 0063. For flow_started, the name of the flow.
       items:
         type: string
     active_count:
@@ -1088,3 +1092,18 @@ CommentHiddenRequest:
   properties:
     hidden:
       type: boolean
+ConversationFlow:
+  type: object
+  nullable: true
+  x-omitempty: true
+  description: Spec 0063. The flow that attends the conversation (it is pending, without an owner); null when none does.
+  required: [run_id, name, since]
+  properties:
+    run_id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    since:
+      type: string
+      format: date-time

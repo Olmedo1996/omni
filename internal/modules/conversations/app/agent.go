@@ -366,6 +366,9 @@ func (s *Service) transition(ctx context.Context, id uuid.UUID, version int32, t
 				return err
 			}
 		}
+		if c, err = s.leaveFlow(ctx, a, c, domain.FlowClosed); err != nil {
+			return err
+		}
 		now := s.d.Clock.Now()
 		owner := c.AssigneeID
 		c, err = s.d.Repo.SetStatus(ctx, id, to, 0, to == domain.StatusOpen, now)
@@ -436,6 +439,9 @@ func (s *Service) SnoozeAs(ctx context.Context, id uuid.UUID, until *time.Time) 
 		same := c.Status == domain.StatusSnoozed &&
 			((until == nil && c.SnoozedUntil == nil) || (until != nil && c.SnoozedUntil != nil && c.SnoozedUntil.Equal(*until)))
 		if !same {
+			if c, err = s.leaveFlow(ctx, a, c, domain.FlowClosed); err != nil {
+				return err
+			}
 			if c, err = s.d.Repo.Snooze(ctx, id, until, now); err != nil {
 				return err
 			}

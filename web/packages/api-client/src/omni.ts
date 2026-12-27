@@ -106,6 +106,7 @@ import type {
   CreateAttributeRequest,
   CreateAuthProviderRequest,
   CreateContactRequest,
+  CreateFlowRequest,
   CreateInboxRequest,
   CreateInvitationRequest,
   CreateKnowledgeCategoryRequest,
@@ -141,6 +142,10 @@ import type {
   EraseContactRequest,
   ExportAuditEventsParams,
   FinishEmailOAuthParams,
+  Flow,
+  FlowList,
+  FlowTestRequest,
+  FlowTestResponse,
   ForbiddenResponse,
   GetAIUsageParams,
   GetMyCsatParams,
@@ -188,6 +193,7 @@ import type {
   ListConversationMessagesParams,
   ListConversationsParams,
   ListCsatResponsesParams,
+  ListFlowsParams,
   ListInboxTemplatesParams,
   ListInboxesParams,
   ListKnowledgeSourcesParams,
@@ -247,6 +253,8 @@ import type {
   PreviewContactMergeParams,
   Problem,
   ProviderList,
+  PublishFlowRequest,
+  PublishFlowResponse,
   PushConfig,
   PushSubscriptionRequest,
   PushUnsubscribeRequest,
@@ -329,6 +337,7 @@ import type {
   UpdateAuthProviderRequest,
   UpdateAutomationRuleRequest,
   UpdateContactRequest,
+  UpdateFlowRequest,
   UpdateInboxMemberRequest,
   UpdateInboxRequest,
   UpdateKnowledgeCategoryRequest,
@@ -8616,6 +8625,75 @@ export const getStopConversationAssistantUrl = (id: string,) => {
 export const stopConversationAssistant = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<stopConversationAssistantResponse> => {
 
   return customFetch<stopConversationAssistantResponse>(getStopConversationAssistantUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type stopConversationFlowResponse200 = {
+  data: Conversation
+  status: 200
+}
+
+export type stopConversationFlowResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type stopConversationFlowResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type stopConversationFlowResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type stopConversationFlowResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type stopConversationFlowResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type stopConversationFlowResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type stopConversationFlowResponseSuccess = (stopConversationFlowResponse200) & {
+  headers: Headers;
+};
+export type stopConversationFlowResponseError = (stopConversationFlowResponse401 | stopConversationFlowResponse403 | stopConversationFlowResponse404 | stopConversationFlowResponse409 | stopConversationFlowResponse429 | stopConversationFlowResponse503) & {
+  headers: Headers;
+};
+
+export type stopConversationFlowResponse = (stopConversationFlowResponseSuccess | stopConversationFlowResponseError)
+
+export const getStopConversationFlowUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/flow/stop`
+}
+
+/**
+ * Spec 0063. Permission conversations.write. Requires X-CSRF-Token. Ends the flow that attends the conversation without answering: the conversation opens in the queue, where automatic assignment hands it out. 409 flow_not_attended when no flow attends it.
+ * @summary Stop the flow that attends a conversation ("Detener")
+ */
+export const stopConversationFlow = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<stopConversationFlowResponse> => {
+
+  return customFetch<stopConversationFlowResponse>(getStopConversationFlowUrl(id),
   {
     ...options,
     method: 'POST'
@@ -19009,6 +19087,641 @@ export const createAutomation = async (automationRuleFields: AutomationRuleField
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(automationRuleFields)
+  }
+);}
+
+
+
+export type listFlowsResponse200 = {
+  data: FlowList
+  status: 200
+}
+
+export type listFlowsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listFlowsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listFlowsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listFlowsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listFlowsResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type listFlowsResponseSuccess = (listFlowsResponse200) & {
+  headers: Headers;
+};
+export type listFlowsResponseError = (listFlowsResponse401 | listFlowsResponse403 | listFlowsResponse409 | listFlowsResponse429 | listFlowsResponse503) & {
+  headers: Headers;
+};
+
+export type listFlowsResponse = (listFlowsResponseSuccess | listFlowsResponseError)
+
+export const getListFlowsUrl = (params?: ListFlowsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/flows?${stringifiedParams}` : `/api/v1/flows`
+}
+
+/**
+ * Spec 0063. The flows of the company, archived ones too with archived=true. Permission automations.manage.
+ * @summary Flows
+ */
+export const listFlows = async (params?: ListFlowsParams, options?: Parameters<typeof customFetch>[1]): Promise<listFlowsResponse> => {
+
+  return customFetch<listFlowsResponse>(getListFlowsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createFlowResponse201 = {
+  data: Flow
+  status: 201
+}
+
+export type createFlowResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type createFlowResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type createFlowResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type createFlowResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type createFlowResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type createFlowResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type createFlowResponseSuccess = (createFlowResponse201) & {
+  headers: Headers;
+};
+export type createFlowResponseError = (createFlowResponse401 | createFlowResponse403 | createFlowResponse409 | createFlowResponse422 | createFlowResponse429 | createFlowResponse503) & {
+  headers: Headers;
+};
+
+export type createFlowResponse = (createFlowResponseSuccess | createFlowResponseError)
+
+export const getCreateFlowUrl = () => {
+
+
+
+
+  return `/api/v1/flows`
+}
+
+/**
+ * Spec 0063. A draft with the Start block (or the graph sent). Permission automations.manage. Requires X-CSRF-Token.
+ * @summary Create a flow
+ */
+export const createFlow = async (createFlowRequest: CreateFlowRequest, options?: Parameters<typeof customFetch>[1]): Promise<createFlowResponse> => {
+
+  return customFetch<createFlowResponse>(getCreateFlowUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createFlowRequest)
+  }
+);}
+
+
+
+export type testFlowResponse200 = {
+  data: FlowTestResponse
+  status: 200
+}
+
+export type testFlowResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type testFlowResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type testFlowResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type testFlowResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type testFlowResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type testFlowResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type testFlowResponseSuccess = (testFlowResponse200) & {
+  headers: Headers;
+};
+export type testFlowResponseError = (testFlowResponse401 | testFlowResponse403 | testFlowResponse409 | testFlowResponse422 | testFlowResponse429 | testFlowResponse503) & {
+  headers: Headers;
+};
+
+export type testFlowResponse = (testFlowResponseSuccess | testFlowResponseError)
+
+export const getTestFlowUrl = () => {
+
+
+
+
+  return `/api/v1/flows/test`
+}
+
+/**
+ * Spec 0063. Runs the graph sent (the draft) one step without a conversation or a channel: nothing is sent or stored. Permission automations.manage. Requires X-CSRF-Token.
+ * @summary Test one step of a flow ("Probar")
+ */
+export const testFlow = async (flowTestRequest: FlowTestRequest, options?: Parameters<typeof customFetch>[1]): Promise<testFlowResponse> => {
+
+  return customFetch<testFlowResponse>(getTestFlowUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(flowTestRequest)
+  }
+);}
+
+
+
+export type getFlowResponse200 = {
+  data: Flow
+  status: 200
+}
+
+export type getFlowResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getFlowResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getFlowResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type getFlowResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getFlowResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getFlowResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getFlowResponseSuccess = (getFlowResponse200) & {
+  headers: Headers;
+};
+export type getFlowResponseError = (getFlowResponse401 | getFlowResponse403 | getFlowResponse404 | getFlowResponse409 | getFlowResponse429 | getFlowResponse503) & {
+  headers: Headers;
+};
+
+export type getFlowResponse = (getFlowResponseSuccess | getFlowResponseError)
+
+export const getGetFlowUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/flows/${id}`
+}
+
+/**
+ * Spec 0063. With the problems that keep its draft from being published. Permission automations.manage.
+ * @summary A flow
+ */
+export const getFlow = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<getFlowResponse> => {
+
+  return customFetch<getFlowResponse>(getGetFlowUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type updateFlowResponse200 = {
+  data: Flow
+  status: 200
+}
+
+export type updateFlowResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type updateFlowResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type updateFlowResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type updateFlowResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type updateFlowResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type updateFlowResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type updateFlowResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type updateFlowResponseSuccess = (updateFlowResponse200) & {
+  headers: Headers;
+};
+export type updateFlowResponseError = (updateFlowResponse401 | updateFlowResponse403 | updateFlowResponse404 | updateFlowResponse409 | updateFlowResponse422 | updateFlowResponse429 | updateFlowResponse503) & {
+  headers: Headers;
+};
+
+export type updateFlowResponse = (updateFlowResponseSuccess | updateFlowResponseError)
+
+export const getUpdateFlowUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/flows/${id}`
+}
+
+/**
+ * Spec 0063. At the version the builder read (409 version_conflict otherwise). Archived flows are not edited (409 flow_archived). Permission automations.manage. Requires X-CSRF-Token.
+ * @summary Save the draft of a flow
+ */
+export const updateFlow = async (id: string,
+    updateFlowRequest: UpdateFlowRequest, options?: Parameters<typeof customFetch>[1]): Promise<updateFlowResponse> => {
+
+  return customFetch<updateFlowResponse>(getUpdateFlowUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateFlowRequest)
+  }
+);}
+
+
+
+export type deleteFlowResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteFlowResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type deleteFlowResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type deleteFlowResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type deleteFlowResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type deleteFlowResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type deleteFlowResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type deleteFlowResponseSuccess = (deleteFlowResponse204) & {
+  headers: Headers;
+};
+export type deleteFlowResponseError = (deleteFlowResponse401 | deleteFlowResponse403 | deleteFlowResponse404 | deleteFlowResponse409 | deleteFlowResponse429 | deleteFlowResponse503) & {
+  headers: Headers;
+};
+
+export type deleteFlowResponse = (deleteFlowResponseSuccess | deleteFlowResponseError)
+
+export const getDeleteFlowUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/flows/${id}`
+}
+
+/**
+ * Spec 0063. Only one that never ran in a conversation (409 flow_has_runs: archive it). Permission automations.manage. Requires X-CSRF-Token.
+ * @summary Delete a flow
+ */
+export const deleteFlow = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<deleteFlowResponse> => {
+
+  return customFetch<deleteFlowResponse>(getDeleteFlowUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type publishFlowResponse200 = {
+  data: PublishFlowResponse
+  status: 200
+}
+
+export type publishFlowResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type publishFlowResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type publishFlowResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type publishFlowResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type publishFlowResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type publishFlowResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type publishFlowResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type publishFlowResponseSuccess = (publishFlowResponse200) & {
+  headers: Headers;
+};
+export type publishFlowResponseError = (publishFlowResponse401 | publishFlowResponse403 | publishFlowResponse404 | publishFlowResponse409 | publishFlowResponse422 | publishFlowResponse429 | publishFlowResponse503) & {
+  headers: Headers;
+};
+
+export type publishFlowResponse = (publishFlowResponseSuccess | publishFlowResponseError)
+
+export const getPublishFlowUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/flows/${id}/publish`
+}
+
+/**
+ * Spec 0063. The draft becomes the next version, which new runs follow; runs under way keep theirs. 422 flow_not_publishable with one error per problem (field nodes.<id> or nodes.<id>.<exit>, or graph). Permission automations.manage. Requires X-CSRF-Token.
+ * @summary Publish a flow
+ */
+export const publishFlow = async (id: string,
+    publishFlowRequest: PublishFlowRequest, options?: Parameters<typeof customFetch>[1]): Promise<publishFlowResponse> => {
+
+  return customFetch<publishFlowResponse>(getPublishFlowUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(publishFlowRequest)
+  }
+);}
+
+
+
+export type archiveFlowResponse200 = {
+  data: Flow
+  status: 200
+}
+
+export type archiveFlowResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type archiveFlowResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type archiveFlowResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type archiveFlowResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type archiveFlowResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type archiveFlowResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type archiveFlowResponseSuccess = (archiveFlowResponse200) & {
+  headers: Headers;
+};
+export type archiveFlowResponseError = (archiveFlowResponse401 | archiveFlowResponse403 | archiveFlowResponse404 | archiveFlowResponse409 | archiveFlowResponse429 | archiveFlowResponse503) & {
+  headers: Headers;
+};
+
+export type archiveFlowResponse = (archiveFlowResponseSuccess | archiveFlowResponseError)
+
+export const getArchiveFlowUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/flows/${id}/archive`
+}
+
+/**
+ * Spec 0063. It leaves the lists and the choices of rules; conversations under way finish with it. Permission automations.manage. Requires X-CSRF-Token.
+ * @summary Archive a flow
+ */
+export const archiveFlow = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<archiveFlowResponse> => {
+
+  return customFetch<archiveFlowResponse>(getArchiveFlowUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type restoreFlowResponse200 = {
+  data: Flow
+  status: 200
+}
+
+export type restoreFlowResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type restoreFlowResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type restoreFlowResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type restoreFlowResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type restoreFlowResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type restoreFlowResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type restoreFlowResponseSuccess = (restoreFlowResponse200) & {
+  headers: Headers;
+};
+export type restoreFlowResponseError = (restoreFlowResponse401 | restoreFlowResponse403 | restoreFlowResponse404 | restoreFlowResponse409 | restoreFlowResponse429 | restoreFlowResponse503) & {
+  headers: Headers;
+};
+
+export type restoreFlowResponse = (restoreFlowResponseSuccess | restoreFlowResponseError)
+
+export const getRestoreFlowUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/flows/${id}/restore`
+}
+
+/**
+ * Spec 0063. Permission automations.manage. Requires X-CSRF-Token.
+ * @summary Restore an archived flow
+ */
+export const restoreFlow = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<restoreFlowResponse> => {
+
+  return customFetch<restoreFlowResponse>(getRestoreFlowUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
   }
 );}
 

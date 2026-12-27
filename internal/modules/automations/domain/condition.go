@@ -247,6 +247,9 @@ type References struct {
 	Inboxes, Users, Teams []uuid.UUID
 	// Policies are the SLA policies of apply_sla actions (spec 0034); missing also when archived.
 	Policies []uuid.UUID
+	// Flows are the flows of start_flow actions (spec 0063); missing also when not published
+	// or archived.
+	Flows []uuid.UUID
 }
 
 // Refs collects the references of g.
@@ -479,4 +482,10 @@ func Fold(s string) string {
 		out = s
 	}
 	return strings.ToLower(out)
+}
+
+// NormalizeFlowGroup validates the group of a Condition block of a flow (spec 0063): the
+// conditions of rules that do not read the message of an event.
+func NormalizeFlowGroup(g Group) (Group, error) {
+	return g.normalize(EventConversationCreated, 0, new(int), "conditions")
 }

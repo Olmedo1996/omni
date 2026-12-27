@@ -34,6 +34,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/conversations"
 	"github.com/Olmedo1996/omni/internal/modules/csat"
 	"github.com/Olmedo1996/omni/internal/modules/deals"
+	"github.com/Olmedo1996/omni/internal/modules/flows"
 	"github.com/Olmedo1996/omni/internal/modules/identity"
 	"github.com/Olmedo1996/omni/internal/modules/inboxes"
 	"github.com/Olmedo1996/omni/internal/modules/integrations"
@@ -183,6 +184,11 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 	cmp := campaigns.New(campaigns.Deps{Pool: pool, Logger: logger, Contacts: con, Conversations: conv, Jobs: campaignJobs(infra.Jobs),
 		PublicURL: cfg.Auth.PublicOrigin()})
 	conv.UseConsent(cmp.Consent())
+	// Flows (spec 0063): a rule starts one in a conversation, which then waits for it.
+	flw := flows.New(flows.Deps{Pool: pool, Logger: logger, Conversations: conv, Contacts: con, Automations: aut, Teams: tms, Tenancy: ten,
+		Jobs: flowJobs(infra.Jobs)})
+	conv.UseFlows(flw.Attention())
+	aut.UseFlows(flw.Directory())
 	// Sales pipeline (spec 0060): pipelines, stages and deals of the contacts.
 	dls := deals.New(deals.Deps{Pool: pool, Logger: logger})
 	// Outgoing webhooks (spec 0043): conversations, contacts and ratings publish their events
@@ -269,7 +275,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 			kb.Public(knowledge.PublicOptions{
 				Limiter: limiter, TrustedProxies: cfg.TrustedProxies, PublicURL: cfg.Auth.PublicOrigin(), WidgetOrigin: cfg.Widget.Origin(),
 			})},
-	}, ident.Mount, ten.Mount, keys.Mount, adt.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, tms.Mount, rep.Mount, attr.Mount, vws.Mount, aim.Mount, kb.Mount, aut.Mount, srch.Mount, rpt.Mount, slas.Mount, csm.Mount, cmp.Mount, dls.Mount, whk.Mount, asg.Mount, wc.Panel(cfg.Widget.Origin()), sign.Mount, rt.Mount, ntf.Mount,
+	}, ident.Mount, ten.Mount, keys.Mount, adt.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, tms.Mount, rep.Mount, attr.Mount, vws.Mount, aim.Mount, kb.Mount, aut.Mount, flw.Mount, srch.Mount, rpt.Mount, slas.Mount, csm.Mount, cmp.Mount, dls.Mount, whk.Mount, asg.Mount, wc.Panel(cfg.Widget.Origin()), sign.Mount, rt.Mount, ntf.Mount,
 		att.Routes(attachmentAccess{conversations: conv}, limiter, cfg.Storage.MapTilesURL)), nil
 }
 
@@ -543,6 +549,13 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 		PublicURL: cfg.Auth.PublicOrigin()})
 	conv.UseConsent(cmw.Consent())
 	cmw.AddWorkers(ws)
+	// Flows (spec 0063): the advance of each run, the sweep of runs whose time came and the
+	// purge; rules evaluated here start flows too.
+	flww := flows.New(flows.Deps{Pool: pool, Logger: logger, Conversations: conv, Contacts: con, Automations: aut, Teams: tms, Tenancy: ten,
+		Jobs: flowJobs(inserter)})
+	conv.UseFlows(flww.Attention())
+	aut.UseFlows(flww.Directory())
+	flww.AddWorkers(ws)
 	// Outgoing webhooks (spec 0043): changes processed here publish events too, and the jobs
 	// send the deliveries, retry them and purge the old ones.
 	whw := newWebhooks(cfg, pool, logger, inserter, ten, inb)
@@ -582,7 +595,7 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	periodic := slices.Concat(identity.PeriodicJobs(), channels.PeriodicJobs(), sso.PeriodicJobs(), replies.PeriodicJobs(), contacts.PeriodicJobs(),
 		conversations.PeriodicJobs(), assignments.PeriodicJobs(), webchat.PeriodicJobs(), attachments.PeriodicJobs(),
 		notifications.PeriodicJobs(), automations.PeriodicJobs(), analytics.PeriodicJobs(), sla.PeriodicJobs(), ai.PeriodicJobs(),
-		knowledge.PeriodicJobs(), csat.PeriodicJobs(), campaigns.PeriodicJobs(), audit.PeriodicJobs(), outhooks.PeriodicJobs(), inboxes.PeriodicJobs(), ops.PeriodicJobs())
+		knowledge.PeriodicJobs(), csat.PeriodicJobs(), campaigns.PeriodicJobs(), flows.PeriodicJobs(), audit.PeriodicJobs(), outhooks.PeriodicJobs(), inboxes.PeriodicJobs(), ops.PeriodicJobs())
 	if cfg.HealthChecksEnabled {
 		periodic = slices.Concat(periodic, integrations.PeriodicJobs())
 	}
@@ -716,6 +729,14 @@ func csatJobs(c *jobs.Client) csat.Inserter {
 
 // campaignJobs is jobsInserter for the campaigns module (spec 0059).
 func campaignJobs(c *jobs.Client) campaigns.Inserter {
+	if c == nil {
+		return nil
+	}
+	return c
+}
+
+// flowJobs is jobsInserter for the flows module (spec 0063).
+func flowJobs(c *jobs.Client) flows.Inserter {
 	if c == nil {
 		return nil
 	}

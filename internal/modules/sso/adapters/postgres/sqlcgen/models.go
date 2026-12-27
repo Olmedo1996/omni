@@ -531,6 +531,9 @@ type Conversation struct {
 	ToneSeq              int64
 	ToneAt               *time.Time
 	ToneRaisedTo         *string
+	FlowRunID            *uuid.UUID
+	FlowName             *string
+	FlowSince            *time.Time
 }
 
 type ConversationCounter struct {
@@ -698,6 +701,50 @@ type EmailOauthAttempt struct {
 	Verifier  string
 	ExpiresAt time.Time
 	CreatedAt time.Time
+}
+
+type Flow struct {
+	ID                 uuid.UUID
+	TenantID           uuid.UUID
+	Name               string
+	Description        string
+	Draft              []byte
+	Version            int32
+	PublishedVersionID *uuid.UUID
+	ArchivedAt         *time.Time
+	CreatedBy          *uuid.UUID
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
+}
+
+type FlowRun struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	FlowID         uuid.UUID
+	VersionID      uuid.UUID
+	ConversationID uuid.UUID
+	State          string
+	NodeID         string
+	Waiting        bool
+	Retries        int16
+	WaitUntil      *time.Time
+	ReadSeq        int64
+	Steps          int32
+	Answers        []byte
+	Reason         *string
+	StartedAt      time.Time
+	EndedAt        *time.Time
+}
+
+type FlowVersion struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	FlowID      uuid.UUID
+	Number      int32
+	Name        string
+	Graph       []byte
+	PublishedBy *uuid.UUID
+	PublishedAt time.Time
 }
 
 type HelpCenter struct {

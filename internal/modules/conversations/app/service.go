@@ -270,6 +270,11 @@ type Repository interface {
 	StartAssistant(ctx context.Context, id uuid.UUID, now time.Time) (domain.Conversation, error)
 	AssistantReplied(ctx context.Context, id uuid.UUID, seq int64, now time.Time) (domain.Conversation, error)
 	EndAssistant(ctx context.Context, id uuid.UUID, now time.Time) (domain.Conversation, error)
+	// Spec 0063. The caller holds the row lock. StartFlow makes an active conversation without
+	// an owner nor the assistant pending for the run; EndFlow opens it in the queue
+	// (domain.ErrNotFound when that run does not attend it).
+	StartFlow(ctx context.Context, id, run uuid.UUID, name string, now time.Time) (domain.Conversation, error)
+	EndFlow(ctx context.Context, id, run uuid.UUID, now time.Time) (domain.Conversation, error)
 	// LastOwnershipKind is the kind of the last event that changed the owner ("" = none).
 	LastOwnershipKind(ctx context.Context, id uuid.UUID) (string, error)
 }
@@ -356,6 +361,8 @@ type Deps struct {
 	// Assistant is the AI assistant (spec 0048), set late with UseAssistant; nil until then
 	// (then the ai_assist step is skipped).
 	Assistant Assistant
+	// Flows runs the flows (spec 0063), set with UseFlows; nil until then.
+	Flows Flows
 	// Tone reads the customer's tone (spec 0058, module ai); nil reads nothing.
 	Tone ToneReader
 	// Consent hears the contact's opt-out and opt-in words (spec 0059, module campaigns);

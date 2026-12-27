@@ -1531,6 +1531,16 @@ export const ConversationLastMessageDirection = {
   outgoing: 'outgoing',
 } as const;
 
+/**
+ * Spec 0063. The flow that attends the conversation (it is pending, without an owner); null when none does.
+ * @nullable
+ */
+export type ConversationFlow = {
+  run_id: string;
+  name: string;
+  since: string;
+} | null;
+
 export type ConversationToneValue = typeof ConversationToneValue[keyof typeof ConversationToneValue];
 
 
@@ -1693,6 +1703,7 @@ export interface Conversation {
   snoozed_until?: string | null;
   /** Spec 0048. The AI assistant attends the conversation (it is pending, without an owner). */
   assistant?: boolean;
+  flow?: ConversationFlow | null;
   tone?: ConversationTone | null;
   /**
      * The owner (spec 0014); null while the conversation is in the queue.
@@ -1878,6 +1889,8 @@ export const ConversationEventKind = {
   assistant_handoff: 'assistant_handoff',
   assistant_stopped: 'assistant_stopped',
   tone_priority_raised: 'tone_priority_raised',
+  flow_started: 'flow_started',
+  flow_ended: 'flow_ended',
 } as const;
 
 export type ConversationEventActorType = typeof ConversationEventActorType[keyof typeof ConversationEventActorType];
@@ -1893,7 +1906,7 @@ export const ConversationEventActorType = {
 } as const;
 
 /**
- * Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5. Spec 0048: why the assistant handed over (no_answer, asked_human, reply_limit, ai_unavailable, window_closed, no_text) or who stopped it (agent_replied, stopped).
+ * Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5. Spec 0048: why the assistant handed over (no_answer, asked_human, reply_limit, ai_unavailable, window_closed, no_text) or who stopped it (agent_replied, stopped). Spec 0063: why a flow_ended happened (completed, handoff, assistant, no_answer, failed, loop, agent_replied, assigned, closed, stopped).
  */
 export type ConversationEventReason = typeof ConversationEventReason[keyof typeof ConversationEventReason];
 
@@ -1915,6 +1928,13 @@ export const ConversationEventReason = {
   no_text: 'no_text',
   agent_replied: 'agent_replied',
   stopped: 'stopped',
+  completed: 'completed',
+  handoff: 'handoff',
+  assistant: 'assistant',
+  failed: 'failed',
+  loop: 'loop',
+  closed: 'closed',
+  assigned: 'assigned',
 } as const;
 
 export interface ConversationEvent {
@@ -1932,13 +1952,13 @@ export interface ConversationEvent {
      */
   actor_label?: string | null;
   /**
-     * Who it was assigned or transferred to; for team_changed, the new team (null = taken out of its team); for macro_applied, the macro; for auto_assigned, who received it; for returned_to_queue, the previous owner; for automation_applied, the rule.
+     * Who it was assigned or transferred to; for team_changed, the new team (null = taken out of its team); for macro_applied, the macro; for auto_assigned, who received it; for returned_to_queue, the previous owner; for automation_applied, the rule; for flow_started, the flow.
      * @nullable
      */
   target_id?: string | null;
-  /** Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5. Spec 0048: why the assistant handed over (no_answer, asked_human, reply_limit, ai_unavailable, window_closed, no_text) or who stopped it (agent_replied, stopped). */
+  /** Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5. Spec 0048: why the assistant handed over (no_answer, asked_human, reply_limit, ai_unavailable, window_closed, no_text) or who stopped it (agent_replied, stopped). Spec 0063: why a flow_ended happened (completed, handoff, assistant, no_answer, failed, loop, agent_replied, assigned, closed, stopped). */
   reason?: ConversationEventReason;
-  /** Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values). Spec 0058. For tone_priority_raised, the priority before and after. */
+  /** Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values). Spec 0058. For tone_priority_raised, the priority before and after. Spec 0063. For flow_started, the name of the flow. */
   fields?: string[];
   /**
      * Spec 0027. For auto_assigned, how many open or pending conversations the person had when receiving it.
@@ -4195,6 +4215,7 @@ export const AutomationActionType = {
   apply_sla: 'apply_sla',
   ai_classify: 'ai_classify',
   ai_assist: 'ai_assist',
+  start_flow: 'start_flow',
 } as const;
 
 export type AutomationActionPriority = typeof AutomationActionPriority[keyof typeof AutomationActionPriority];
@@ -4216,7 +4237,7 @@ export const AutomationActionUntil = {
 } as const;
 
 /**
- * One step of a rule (spec 0031 §5.3). Only the fields of its type count: body for send_message and add_note (with the variables of canned replies); tags for add_tags and remove_tags; priority for set_priority; team_id for set_team (null = out of its team); user_id for assign; hours (1 to 720) or until next_opening for snooze; policy_id for apply_sla (spec 0034). ai_classify takes nothing: the AI adds at most 3 of the company's tags and sets a priority, in a job after the rule (spec 0040). ai_assist takes nothing: the AI assistant answers the customer until it hands the conversation to people (spec 0048); it cannot go with resolve, snooze, assign or auto_assign. options (spec 0062) make the message of send_message a message with options; its body is then at most 1024 characters.
+ * One step of a rule (spec 0031 §5.3). Only the fields of its type count: body for send_message and add_note (with the variables of canned replies); tags for add_tags and remove_tags; priority for set_priority; team_id for set_team (null = out of its team); user_id for assign; hours (1 to 720) or until next_opening for snooze; policy_id for apply_sla (spec 0034). ai_classify takes nothing: the AI adds at most 3 of the company's tags and sets a priority, in a job after the rule (spec 0040). ai_assist takes nothing: the AI assistant answers the customer until it hands the conversation to people (spec 0048); it cannot go with resolve, snooze, assign or auto_assign. options (spec 0062) make the message of send_message a message with options; its body is then at most 1024 characters. start_flow (spec 0063) takes flow_id: a published flow attends the conversation; like ai_assist, it cannot go with resolve, snooze, assign or auto_assign, nor with ai_assist.
  */
 export interface AutomationAction {
   type: AutomationActionType;
@@ -4239,6 +4260,7 @@ export interface AutomationAction {
   hours?: number;
   until?: AutomationActionUntil;
   policy_id?: string;
+  flow_id?: string;
   options?: OptionsToSend;
 }
 
@@ -5490,6 +5512,350 @@ export interface AIReadingList {
 
 export interface AIReadingRequest {
   kind: AIReadingKind;
+}
+
+export type FlowStatus = typeof FlowStatus[keyof typeof FlowStatus];
+
+
+export const FlowStatus = {
+  draft: 'draft',
+  published: 'published',
+  archived: 'archived',
+} as const;
+
+export interface FlowSummary {
+  id: string;
+  name: string;
+  description: string;
+  status: FlowStatus;
+  /** The number of the version that runs; 0 when never published. */
+  published_version: number;
+  /** Conversations the flow attends now. */
+  active_runs: number;
+  /** The version of the draft, for If-Match. */
+  version: number;
+  updated_at: string;
+}
+
+export interface FlowList {
+  items: FlowSummary[];
+}
+
+/**
+ * The kind of a block (spec 0063 §2).
+ */
+export type FlowNodeType = typeof FlowNodeType[keyof typeof FlowNodeType];
+
+
+export const FlowNodeType = {
+  start: 'start',
+  message: 'message',
+  question: 'question',
+  ask: 'ask',
+  condition: 'condition',
+  action: 'action',
+  wait: 'wait',
+  handoff: 'handoff',
+  assistant: 'assistant',
+  end: 'end',
+} as const;
+
+/**
+ * One choice of a question block. id is its exit and never changes when the option moves.
+ */
+export interface FlowOption {
+  /** @maxLength 64 */
+  id: string;
+  /** @maxLength 20 */
+  title: string;
+  /** @maxLength 72 */
+  description?: string;
+}
+
+export type FlowActionType = typeof FlowActionType[keyof typeof FlowActionType];
+
+
+export const FlowActionType = {
+  add_tags: 'add_tags',
+  remove_tags: 'remove_tags',
+  set_priority: 'set_priority',
+  set_team: 'set_team',
+  assign: 'assign',
+} as const;
+
+export type FlowActionPriority = typeof FlowActionPriority[keyof typeof FlowActionPriority];
+
+
+export const FlowActionPriority = {
+  none: 'none',
+  low: 'low',
+  medium: 'medium',
+  high: 'high',
+  urgent: 'urgent',
+} as const;
+
+/**
+ * One step of an action block. tags for add_tags and remove_tags, priority for set_priority, team_id for set_team (null = out of its team), user_id for assign.
+ */
+export interface FlowAction {
+  type: FlowActionType;
+  /**
+     * @maxItems 10
+     * @items.maxLength 32
+     */
+  tags?: string[];
+  priority?: FlowActionPriority;
+  /** @nullable */
+  team_id?: string | null;
+  /** @nullable */
+  user_id?: string | null;
+}
+
+export type FlowNodeDataValidate = typeof FlowNodeDataValidate[keyof typeof FlowNodeDataValidate];
+
+
+export const FlowNodeDataValidate = {
+  text: 'text',
+  email: 'email',
+  phone: 'phone',
+  number: 'number',
+} as const;
+
+export type FlowNodeDataSaveTo = typeof FlowNodeDataSaveTo[keyof typeof FlowNodeDataSaveTo];
+
+
+export const FlowNodeDataSaveTo = {
+  '': '',
+  contactname: 'contact.name',
+  contactemail: 'contact.email',
+  contactphone: 'contact.phone',
+  attribute: 'attribute',
+} as const;
+
+/**
+ * What a block is set to; only the fields of its kind count. text for message, question, ask and handoff (optional there), with the variables of canned replies and {{answers.key}}; options and list_button for question; timeout_minutes (5 to 10080, 0 = 24 h) for question and ask; key names the answer (ask, and optionally question); validate, save_to, attribute and retry for ask; conditions for condition (the conditions of rules that do not read a message); actions for action; minutes (1 to 10080) for wait; team_id for handoff; resolve for end.
+ */
+export interface FlowNodeData {
+  /** @maxLength 1024 */
+  text?: string;
+  /** @maxItems 10 */
+  options?: FlowOption[];
+  /** @maxLength 20 */
+  list_button?: string;
+  /**
+     * @minimum 0
+     * @maximum 10080
+     */
+  timeout_minutes?: number;
+  /** @maxLength 40 */
+  key?: string;
+  validate?: FlowNodeDataValidate;
+  save_to?: FlowNodeDataSaveTo;
+  /** @maxLength 40 */
+  attribute?: string;
+  /** @maxLength 1024 */
+  retry?: string;
+  conditions?: AutomationConditions;
+  /** @maxItems 10 */
+  actions?: FlowAction[];
+  /**
+     * @minimum 0
+     * @maximum 10080
+     */
+  minutes?: number;
+  /** @nullable */
+  team_id?: string | null;
+  resolve?: boolean;
+}
+
+export type FlowNodePosition = {
+  x: number;
+  y: number;
+};
+
+export interface FlowNode {
+  /** @maxLength 64 */
+  id: string;
+  type: FlowNodeType;
+  position: FlowNodePosition;
+  data: FlowNodeData;
+}
+
+/**
+ * An arrow from an exit of a block (source_handle) to another block.
+ */
+export interface FlowEdge {
+  /** @maxLength 64 */
+  id: string;
+  /** @maxLength 64 */
+  source: string;
+  /** @maxLength 64 */
+  source_handle: string;
+  /** @maxLength 64 */
+  target: string;
+}
+
+/**
+ * What the builder draws, at most 100 blocks and 200 arrows.
+ */
+export interface FlowGraph {
+  /** @maxItems 100 */
+  nodes: FlowNode[];
+  /** @maxItems 200 */
+  edges: FlowEdge[];
+}
+
+export interface CreateFlowRequest {
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  name: string;
+  /** @maxLength 500 */
+  description?: string;
+  graph?: FlowGraph;
+}
+
+/**
+ * Something that keeps the draft from being published, on a block (node_id) or one of its exits (handle), or on the whole flow. Codes: no_start, many_starts, duplicate_id, unknown_type, text_required, text_too_long, options_count, option_id, option_title, option_description, option_duplicate, list_button, timeout_range, key_required, key_invalid, validate_invalid, save_to_invalid, save_to_mismatch, attribute_required, conditions_invalid, actions_count, action_invalid, minutes_range, unknown_block, to_start, unknown_exit, exit_twice, exit_missing. As a warning: unreachable.
+ */
+export interface FlowProblem {
+  node_id?: string;
+  handle?: string;
+  code: string;
+}
+
+export interface Flow {
+  id: string;
+  name: string;
+  description: string;
+  status: FlowStatus;
+  published_version: number;
+  version: number;
+  graph: FlowGraph;
+  problems: FlowProblem[];
+  warnings: FlowProblem[];
+  created_at: string;
+  updated_at: string;
+}
+
+export type FlowTestRunAnswers = {[key: string]: string};
+
+export type FlowTestRunState = typeof FlowTestRunState[keyof typeof FlowTestRunState];
+
+
+export const FlowTestRunState = {
+  active: 'active',
+  completed: 'completed',
+  handed_off: 'handed_off',
+  stopped: 'stopped',
+  failed: 'failed',
+} as const;
+
+/**
+ * Where a test run stands; send back what the previous step returned (empty to start).
+ */
+export interface FlowTestRun {
+  node_id?: string;
+  waiting?: boolean;
+  /** @nullable */
+  wait_until?: string | null;
+  retries?: number;
+  steps?: number;
+  answers?: FlowTestRunAnswers;
+  state?: FlowTestRunState;
+  reason?: string;
+}
+
+export type FlowTestRequestInputKind = typeof FlowTestRequestInputKind[keyof typeof FlowTestRequestInputKind];
+
+
+export const FlowTestRequestInputKind = {
+  start: 'start',
+  answer: 'answer',
+  timeout: 'timeout',
+  resume: 'resume',
+} as const;
+
+export type FlowTestRequestInput = {
+  kind: FlowTestRequestInputKind;
+  /** @maxLength 1024 */
+  text?: string;
+  /**
+     * @minimum 1
+     * @maximum 10
+     */
+  option?: number;
+};
+
+/**
+ * One step of Probar on a graph (the draft as it stands): start, the contact's answer (text, or the position of an option from 1), its time coming (timeout), or resume after a condition the person answered with condition.
+ */
+export interface FlowTestRequest {
+  graph: FlowGraph;
+  run?: FlowTestRun;
+  input: FlowTestRequestInput;
+  condition?: boolean;
+}
+
+export interface FlowTestMessage {
+  text: string;
+  options?: FlowOption[];
+  list_button?: string;
+}
+
+export type FlowTestEffectKind = typeof FlowTestEffectKind[keyof typeof FlowTestEffectKind];
+
+
+export const FlowTestEffectKind = {
+  actions: 'actions',
+  saved: 'saved',
+  handoff: 'handoff',
+  assistant: 'assistant',
+  end: 'end',
+} as const;
+
+export interface FlowTestEffect {
+  kind: FlowTestEffectKind;
+  detail?: string;
+  /** @nullable */
+  team_id?: string | null;
+  actions?: FlowAction[];
+}
+
+export interface FlowTestResponse {
+  run: FlowTestRun;
+  visited: string[];
+  messages: FlowTestMessage[];
+  effects: FlowTestEffect[];
+  /** The run paused at the condition block run.node_id; resume with condition true or false. */
+  ask_condition: boolean;
+}
+
+/**
+ * The fields sent change; the others stay.
+ */
+export interface UpdateFlowRequest {
+  version: number;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  name?: string;
+  /** @maxLength 500 */
+  description?: string;
+  graph?: FlowGraph;
+}
+
+export interface PublishFlowRequest {
+  /** The version of the draft the person saw. */
+  version: number;
+}
+
+export interface PublishFlowResponse {
+  flow: Flow;
+  /** The number of the version just published. */
+  number: number;
 }
 
 export type APIKeyState = typeof APIKeyState[keyof typeof APIKeyState];
@@ -6993,6 +7359,10 @@ export type ListViewsParams = {
 };
 
 export type ListSLAPoliciesParams = {
+  archived?: boolean;
+};
+
+export type ListFlowsParams = {
   archived?: boolean;
 };
 

@@ -129,3 +129,13 @@ Decisiones propias aprobadas según la regla de Diego de 2026-12-24 («Continúa
 Ninguna.
 
 ## 16. Correcciones durante la implementación
+
+PR 1 (servidor):
+- Los mensajes que envía un flujo quedan con el actor de automatización y el nombre del flujo como etiqueta (`sender_type` automation, `sender_label` = nombre), en lugar de un remitente `flow` nuevo: el hilo y los reportes ya saben mostrarlo.
+- El bloque Acción tiene su propia lista de acciones (etiquetas, equipo, asignar, prioridad, atributo, nota). No acepta resolver, posponer, iniciar otro flujo ni el asistente de IA: el flujo termina con sus propios bloques.
+- Preguntar guarda la respuesta en el nombre, el correo o el teléfono del contacto, o en un atributo de la conversación. Guardar en atributos del contacto queda para después.
+- La condición sobre respuestas del flujo (`answers.<clave>`) queda para después; la condición evalúa los mismos campos que las reglas.
+- Las salidas de una pregunta con opciones usan el id estable de cada opción (más `other` y `timeout`), así renombrar una opción no rompe sus conexiones. Responder con el número "1".."10" elige la opción en esa posición.
+- La nota del traspaso es «Nombre del flujo» seguido de una línea `clave: valor` por respuesta.
+- Si un mensaje del flujo no se puede enviar, la ejecución termina con el motivo `failed` y la conversación queda pendiente para las personas.
+- Un equipo o una persona de otra empresa en un bloque es una referencia desconocida (422), igual que un flujo de otra empresa, sin publicar o archivado en la acción «Iniciar flujo» de una regla.

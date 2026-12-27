@@ -24,8 +24,11 @@ func automationsModule() Module {
 		"actions[].user_id": Ref(func(c Company) uuid.UUID { return c.AgentID }),
 		// spec 0034: a policy of another company is unknown too.
 		"actions[].policy_id": Ref(func(c Company) uuid.UUID { return c.SLAPolicyID }),
+		// spec 0063: a flow of another company is unknown too.
+		"actions[].flow_id": Ref(func(c Company) uuid.UUID { return c.FlowID }),
 	}
-	actionRejections := map[string]Rejection{"actions[].team_id": unknown, "actions[].user_id": unknown, "actions[].policy_id": unknown}
+	actionRejections := map[string]Rejection{"actions[].team_id": unknown, "actions[].user_id": unknown, "actions[].policy_id": unknown,
+		"actions[].flow_id": unknown}
 	// The ids of an action are read only for its type: one body per attacked property.
 	body := func(version bool, action string) func(Company) map[string]any {
 		return func(c Company) map[string]any {
@@ -46,6 +49,7 @@ func automationsModule() Module {
 			"actions[].user_id":   body(version, "assign"),
 			"actions[].team_id":   body(version, "set_team"),
 			"actions[].policy_id": body(version, "apply_sla"),
+			"actions[].flow_id":   body(version, "start_flow"),
 		}
 	}
 	return Module{

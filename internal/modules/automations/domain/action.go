@@ -33,6 +33,8 @@ const (
 	// ActionAIAssist hands the conversation to the AI assistant, which answers the customer
 	// until it hands it to people (spec 0048).
 	ActionAIAssist ActionType = "ai_assist"
+	// ActionStartFlow hands the conversation to a published flow (spec 0063).
+	ActionStartFlow ActionType = "start_flow"
 )
 
 // SnoozeNextOpening snoozes until the next opening of the inbox's business hours.
@@ -49,6 +51,7 @@ type Action struct {
 	Hours    int        `json:"hours,omitempty"`     // snooze, unless Until
 	Until    string     `json:"until,omitempty"`     // snooze: next_opening
 	PolicyID *uuid.UUID `json:"policy_id,omitempty"` // apply_sla
+	FlowID   *uuid.UUID `json:"flow_id,omitempty"`   // start_flow
 	// Options make the message of send_message a message with options (spec 0062).
 	Options *Options `json:"options,omitempty"`
 }
@@ -123,13 +126,16 @@ func NormalizeActions(in []Action) ([]Action, error) {
 	}
 	switch {
 	case counts[ActionSendMessage] > 1 || counts[ActionAddNote] > 1 || counts[ActionResolve] > 1 || counts[ActionSnooze] > 1 ||
-		counts[ActionApplySLA] > 1 || counts[ActionAIClassify] > 1 || counts[ActionAIAssist] > 1:
+		counts[ActionApplySLA] > 1 || counts[ActionAIClassify] > 1 || counts[ActionAIAssist] > 1 || counts[ActionStartFlow] > 1:
 		return nil, invalid("actions", "repeated")
 	case counts[ActionResolve] > 0 && counts[ActionSnooze] > 0:
 		return nil, invalid("actions", "resolve_and_snooze")
 	case counts[ActionAIAssist] > 0 && counts[ActionResolve]+counts[ActionSnooze]+counts[ActionAssign]+counts[ActionAutoAssign] > 0:
 		// The assistant attends a pending conversation with nobody on it.
 		return nil, invalid("actions", "ai_assist_conflict")
+	case counts[ActionStartFlow] > 0 && counts[ActionResolve]+counts[ActionSnooze]+counts[ActionAssign]+counts[ActionAutoAssign]+counts[ActionAIAssist] > 0:
+		// A flow, like the assistant, attends a pending conversation with nobody on it.
+		return nil, invalid("actions", "start_flow_conflict")
 	}
 	return out, nil
 }
@@ -192,6 +198,11 @@ func normalizeAction(a Action) (Action, string) {
 			return Action{}, "required"
 		}
 		return Action{Type: a.Type, PolicyID: a.PolicyID}, ""
+	case ActionStartFlow:
+		if a.FlowID == nil || *a.FlowID == uuid.Nil {
+			return Action{}, "required"
+		}
+		return Action{Type: a.Type, FlowID: a.FlowID}, ""
 	case ActionUnassign, ActionAutoAssign, ActionResolve, ActionAIClassify, ActionAIAssist:
 		return Action{Type: a.Type}, ""
 	case ActionSnooze:
@@ -218,6 +229,9 @@ func ActionRefs(actions []Action) References {
 		}
 		if a.PolicyID != nil {
 			r.Policies = append(r.Policies, *a.PolicyID)
+		}
+		if a.FlowID != nil {
+			r.Flows = append(r.Flows, *a.FlowID)
 		}
 	}
 	return r

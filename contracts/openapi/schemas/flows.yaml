@@ -1,0 +1,387 @@
+FlowNodeType:
+  type: string
+  description: The kind of a block (spec 0063 §2).
+  enum: [start, message, question, ask, condition, action, wait, handoff, assistant, end]
+FlowOption:
+  type: object
+  description: One choice of a question block. id is its exit and never changes when the option moves.
+  required: [id, title]
+  properties:
+    id:
+      type: string
+      maxLength: 64
+    title:
+      type: string
+      maxLength: 20
+    description:
+      type: string
+      maxLength: 72
+FlowAction:
+  type: object
+  description: One step of an action block. tags for add_tags and remove_tags, priority for set_priority, team_id for set_team (null = out of its team), user_id for assign.
+  required: [type]
+  properties:
+    type:
+      type: string
+      enum: [add_tags, remove_tags, set_priority, set_team, assign]
+    tags:
+      type: array
+      maxItems: 10
+      items:
+        type: string
+        maxLength: 32
+    priority:
+      type: string
+      enum: [none, low, medium, high, urgent]
+    team_id:
+      type: string
+      format: uuid
+      nullable: true
+    user_id:
+      type: string
+      format: uuid
+      nullable: true
+FlowNodeData:
+  type: object
+  description: >-
+    What a block is set to; only the fields of its kind count. text for message, question, ask and
+    handoff (optional there), with the variables of canned replies and {{answers.key}}; options and
+    list_button for question; timeout_minutes (5 to 10080, 0 = 24 h) for question and ask; key names
+    the answer (ask, and optionally question); validate, save_to, attribute and retry for ask;
+    conditions for condition (the conditions of rules that do not read a message); actions for action;
+    minutes (1 to 10080) for wait; team_id for handoff; resolve for end.
+  properties:
+    text:
+      type: string
+      maxLength: 1024
+    options:
+      type: array
+      maxItems: 10
+      items:
+        $ref: "#/FlowOption"
+    list_button:
+      type: string
+      maxLength: 20
+    timeout_minutes:
+      type: integer
+      minimum: 0
+      maximum: 10080
+    key:
+      type: string
+      maxLength: 40
+    validate:
+      type: string
+      enum: [text, email, phone, number]
+    save_to:
+      type: string
+      enum: ['', contact.name, contact.email, contact.phone, attribute]
+    attribute:
+      type: string
+      maxLength: 40
+    retry:
+      type: string
+      maxLength: 1024
+    conditions:
+      $ref: "./automations.yaml#/AutomationConditions"
+    actions:
+      type: array
+      maxItems: 10
+      items:
+        $ref: "#/FlowAction"
+    minutes:
+      type: integer
+      minimum: 0
+      maximum: 10080
+    team_id:
+      type: string
+      format: uuid
+      nullable: true
+    resolve:
+      type: boolean
+FlowNode:
+  type: object
+  required: [id, type, position, data]
+  properties:
+    id:
+      type: string
+      maxLength: 64
+    type:
+      $ref: "#/FlowNodeType"
+    position:
+      type: object
+      required: [x, y]
+      properties:
+        x:
+          type: number
+        y:
+          type: number
+    data:
+      $ref: "#/FlowNodeData"
+FlowEdge:
+  type: object
+  description: An arrow from an exit of a block (source_handle) to another block.
+  required: [id, source, source_handle, target]
+  properties:
+    id:
+      type: string
+      maxLength: 64
+    source:
+      type: string
+      maxLength: 64
+    source_handle:
+      type: string
+      maxLength: 64
+    target:
+      type: string
+      maxLength: 64
+FlowGraph:
+  type: object
+  description: What the builder draws, at most 100 blocks and 200 arrows.
+  required: [nodes, edges]
+  properties:
+    nodes:
+      type: array
+      maxItems: 100
+      items:
+        $ref: "#/FlowNode"
+    edges:
+      type: array
+      maxItems: 200
+      items:
+        $ref: "#/FlowEdge"
+FlowProblem:
+  type: object
+  description: >-
+    Something that keeps the draft from being published, on a block (node_id) or one of its exits
+    (handle), or on the whole flow. Codes: no_start, many_starts, duplicate_id, unknown_type,
+    text_required, text_too_long, options_count, option_id, option_title, option_description,
+    option_duplicate, list_button, timeout_range, key_required, key_invalid, validate_invalid,
+    save_to_invalid, save_to_mismatch, attribute_required, conditions_invalid, actions_count,
+    action_invalid, minutes_range, unknown_block, to_start, unknown_exit, exit_twice, exit_missing.
+    As a warning: unreachable.
+  required: [code]
+  properties:
+    node_id:
+      type: string
+    handle:
+      type: string
+    code:
+      type: string
+FlowStatus:
+  type: string
+  enum: [draft, published, archived]
+FlowSummary:
+  type: object
+  required: [id, name, description, status, published_version, active_runs, version, updated_at]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    description:
+      type: string
+    status:
+      $ref: "#/FlowStatus"
+    published_version:
+      type: integer
+      description: The number of the version that runs; 0 when never published.
+    active_runs:
+      type: integer
+      format: int64
+      description: Conversations the flow attends now.
+    version:
+      type: integer
+      description: The version of the draft, for If-Match.
+    updated_at:
+      type: string
+      format: date-time
+FlowList:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: "#/FlowSummary"
+Flow:
+  type: object
+  required: [id, name, description, status, published_version, version, graph, problems, warnings, created_at, updated_at]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    description:
+      type: string
+    status:
+      $ref: "#/FlowStatus"
+    published_version:
+      type: integer
+    version:
+      type: integer
+    graph:
+      $ref: "#/FlowGraph"
+    problems:
+      type: array
+      items:
+        $ref: "#/FlowProblem"
+    warnings:
+      type: array
+      items:
+        $ref: "#/FlowProblem"
+    created_at:
+      type: string
+      format: date-time
+    updated_at:
+      type: string
+      format: date-time
+CreateFlowRequest:
+  type: object
+  required: [name]
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 80
+    description:
+      type: string
+      maxLength: 500
+    graph:
+      $ref: "#/FlowGraph"
+UpdateFlowRequest:
+  type: object
+  description: The fields sent change; the others stay.
+  required: [version]
+  properties:
+    version:
+      type: integer
+    name:
+      type: string
+      minLength: 1
+      maxLength: 80
+    description:
+      type: string
+      maxLength: 500
+    graph:
+      $ref: "#/FlowGraph"
+PublishFlowRequest:
+  type: object
+  required: [version]
+  properties:
+    version:
+      type: integer
+      description: The version of the draft the person saw.
+PublishFlowResponse:
+  type: object
+  required: [flow, number]
+  properties:
+    flow:
+      $ref: "#/Flow"
+    number:
+      type: integer
+      description: The number of the version just published.
+FlowTestRun:
+  type: object
+  description: Where a test run stands; send back what the previous step returned (empty to start).
+  properties:
+    node_id:
+      type: string
+    waiting:
+      type: boolean
+    wait_until:
+      type: string
+      format: date-time
+      nullable: true
+    retries:
+      type: integer
+    steps:
+      type: integer
+    answers:
+      type: object
+      additionalProperties:
+        type: string
+    state:
+      type: string
+      enum: [active, completed, handed_off, stopped, failed]
+    reason:
+      type: string
+FlowTestRequest:
+  type: object
+  description: >-
+    One step of Probar on a graph (the draft as it stands): start, the contact's answer (text, or the
+    position of an option from 1), its time coming (timeout), or resume after a condition the person
+    answered with condition.
+  required: [graph, input]
+  properties:
+    graph:
+      $ref: "#/FlowGraph"
+    run:
+      $ref: "#/FlowTestRun"
+    input:
+      type: object
+      required: [kind]
+      properties:
+        kind:
+          type: string
+          enum: [start, answer, timeout, resume]
+        text:
+          type: string
+          maxLength: 1024
+        option:
+          type: integer
+          minimum: 1
+          maximum: 10
+    condition:
+      type: boolean
+FlowTestMessage:
+  type: object
+  required: [text]
+  properties:
+    text:
+      type: string
+    options:
+      type: array
+      items:
+        $ref: "#/FlowOption"
+    list_button:
+      type: string
+FlowTestEffect:
+  type: object
+  required: [kind]
+  properties:
+    kind:
+      type: string
+      enum: [actions, saved, handoff, assistant, end]
+    detail:
+      type: string
+    team_id:
+      type: string
+      format: uuid
+      nullable: true
+    actions:
+      type: array
+      items:
+        $ref: "#/FlowAction"
+FlowTestResponse:
+  type: object
+  required: [run, visited, messages, effects, ask_condition]
+  properties:
+    run:
+      $ref: "#/FlowTestRun"
+    visited:
+      type: array
+      items:
+        type: string
+    messages:
+      type: array
+      items:
+        $ref: "#/FlowTestMessage"
+    effects:
+      type: array
+      items:
+        $ref: "#/FlowTestEffect"
+    ask_condition:
+      type: boolean
+      description: The run paused at the condition block run.node_id; resume with condition true or false.

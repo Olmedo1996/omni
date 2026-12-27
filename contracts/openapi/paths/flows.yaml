@@ -1,0 +1,338 @@
+flows:
+  get:
+    operationId: listFlows
+    summary: Flows
+    description: >-
+      Spec 0063. The flows of the company, archived ones too with archived=true. Permission automations.manage.
+    tags:
+    - flows
+    parameters:
+    - name: archived
+      in: query
+      required: false
+      schema:
+        type: boolean
+    responses:
+      '200':
+        description: The flows.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/flows.yaml#/FlowList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+  post:
+    operationId: createFlow
+    summary: Create a flow
+    description: >-
+      Spec 0063. A draft with the Start block (or the graph sent). Permission automations.manage. Requires X-CSRF-Token.
+    tags:
+    - flows
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/flows.yaml#/CreateFlowRequest
+    responses:
+      '201':
+        description: The flow.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/flows.yaml#/Flow
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        description: 'Invalid name or graph (validation_failed).'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+flow:
+  get:
+    operationId: getFlow
+    summary: A flow
+    description: >-
+      Spec 0063. With the problems that keep its draft from being published. Permission automations.manage.
+    tags:
+    - flows
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: The flow.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/flows.yaml#/Flow
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+  patch:
+    operationId: updateFlow
+    summary: Save the draft of a flow
+    description: >-
+      Spec 0063. At the version the builder read (409 version_conflict otherwise). Archived flows are not edited (409 flow_archived). Permission automations.manage. Requires X-CSRF-Token.
+    tags:
+    - flows
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/flows.yaml#/UpdateFlowRequest
+    responses:
+      '200':
+        description: The flow.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/flows.yaml#/Flow
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        description: 'Codes: version_conflict, flow_archived. Also active_tenant_changed.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        description: 'Invalid name or graph (validation_failed).'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+  delete:
+    operationId: deleteFlow
+    summary: Delete a flow
+    description: >-
+      Spec 0063. Only one that never ran in a conversation (409 flow_has_runs: archive it). Permission automations.manage. Requires X-CSRF-Token.
+    tags:
+    - flows
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '204':
+        description: Deleted.
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        description: 'Codes: flow_has_runs. Also active_tenant_changed.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+flowPublish:
+  post:
+    operationId: publishFlow
+    summary: Publish a flow
+    description: >-
+      Spec 0063. The draft becomes the next version, which new runs follow; runs under way keep theirs. 422 flow_not_publishable with one error per problem (field nodes.<id> or nodes.<id>.<exit>, or graph). Permission automations.manage. Requires X-CSRF-Token.
+    tags:
+    - flows
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/flows.yaml#/PublishFlowRequest
+    responses:
+      '200':
+        description: The flow and the number of the version.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/flows.yaml#/PublishFlowResponse
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        description: 'Codes: version_conflict, flow_archived. Also active_tenant_changed.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        description: 'flow_not_publishable.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+flowArchive:
+  post:
+    operationId: archiveFlow
+    summary: Archive a flow
+    description: >-
+      Spec 0063. It leaves the lists and the choices of rules; conversations under way finish with it. Permission automations.manage. Requires X-CSRF-Token.
+    tags:
+    - flows
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: The flow.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/flows.yaml#/Flow
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+flowRestore:
+  post:
+    operationId: restoreFlow
+    summary: Restore an archived flow
+    description: >-
+      Spec 0063. Permission automations.manage. Requires X-CSRF-Token.
+    tags:
+    - flows
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: The flow.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/flows.yaml#/Flow
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+flowTest:
+  post:
+    operationId: testFlow
+    summary: Test one step of a flow ("Probar")
+    description: >-
+      Spec 0063. Runs the graph sent (the draft) one step without a conversation or a channel: nothing is sent or stored. Permission automations.manage. Requires X-CSRF-Token.
+    tags:
+    - flows
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/flows.yaml#/FlowTestRequest
+    responses:
+      '200':
+        description: What the step did.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/flows.yaml#/FlowTestResponse
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        description: 'Invalid graph (validation_failed) or flow_not_publishable when it has no Start block.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable

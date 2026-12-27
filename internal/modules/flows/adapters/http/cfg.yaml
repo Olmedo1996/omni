@@ -1,0 +1,9 @@
+# oapi-codegen config: flows of spec 0063 (tag "flows"). Run `make gen`.
+package: http
+output: oapi.gen.go
+generate:
+  chi-server: true
+  strict-server: true
+  models: true
+output-options:
+  include-tags: [flows]

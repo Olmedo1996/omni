@@ -133,6 +133,18 @@ func (r notifyingMessages) Insert(ctx context.Context, m domain.Message) (domain
 				}
 			}
 		}
+		// Spec 0063: the flow reads what the contact writes while it attends.
+		if f := r.s.d.Flows; f != nil {
+			c, err := r.s.d.Repo.Get(ctx, out.ConversationID)
+			if err != nil {
+				return out, err
+			}
+			if c.FlowRunID != nil {
+				if err := f.Heard(ctx, *c.FlowRunID, out.Seq); err != nil {
+					return out, err
+				}
+			}
+		}
 	}
 	n := r.s.d.Notifier
 	if n == nil || out.SenderType == domain.ActorSystem || out.SenderType == domain.ActorAutomation || out.SenderType == domain.ActorAssistant {

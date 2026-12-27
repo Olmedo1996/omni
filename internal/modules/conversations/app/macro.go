@@ -29,6 +29,8 @@ const (
 	StepAutoAssign = "auto_assign"
 	// Spec 0048, rules only: the AI assistant attends the conversation.
 	StepAIAssist = "ai_assist"
+	// Spec 0063, rules only: a flow attends the conversation.
+	StepStartFlow = "start_flow"
 )
 
 // Step is one action of a macro with its text already rendered.
@@ -41,6 +43,7 @@ type Step struct {
 	Team            uuid.UUID // set_team; uuid.Nil = out of its team
 	User            uuid.UUID // assign_user
 	Until           time.Time // snooze
+	Flow            uuid.UUID // start_flow
 	// Options make the message of send_message a message with options (spec 0062).
 	Options *domain.OptionsInput
 }
@@ -201,6 +204,11 @@ func (s *Service) step(ctx context.Context, a Actor, id uuid.UUID, st Step) (boo
 			return false, domain.ErrForbidden
 		}
 		return s.startAssistant(ctx, a, c)
+	case StepStartFlow:
+		if a.Rule == nil {
+			return false, domain.ErrForbidden
+		}
+		return s.startFlow(ctx, a, id, st.Flow)
 	case StepAutoAssign:
 		// Back to the queue, where automatic assignment hands it out (spec 0027); one that
 		// already waits is asked about again.
@@ -244,6 +252,10 @@ func stepProblem(err error) string {
 	var ue *AssistantUnavailableError
 	if errors.As(err, &ue) {
 		return ue.Reason
+	}
+	var fe *FlowUnavailableError
+	if errors.As(err, &fe) {
+		return fe.Reason
 	}
 	var me *customattrs.MissingError
 	if errors.As(err, &me) {
