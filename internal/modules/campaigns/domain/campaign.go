@@ -70,12 +70,12 @@ const (
 
 // Limits of spec 0059.
 const (
-	MaxName          = 120
-	MinRate          = 1
-	MaxRate          = 600
-	DefaultRate      = 60
-	MaxVariables     = 10
-	MaxVariableText  = 1024
+	MaxName         = 120
+	MinRate         = 1
+	MaxRate         = 600
+	DefaultRate     = 60
+	MaxVariables    = 10
+	MaxVariableText = 1024
 	// FailuresToPause in a row pause a campaign.
 	FailuresToPause = 10
 	// ReplyWindow is how long after the send a message of the customer counts as a reply.

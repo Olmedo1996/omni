@@ -194,7 +194,7 @@ func (Repo) DeleteDraft(ctx context.Context, id uuid.UUID, version int) (bool, e
 	if err != nil {
 		return false, err
 	}
-	n, err := qs.DeleteDraft(ctx, sqlcgen.DeleteDraftParams{TenantID: t, ID: id, ExpectedVersion: int32(version)})
+	n, err := qs.DeleteDraft(ctx, sqlcgen.DeleteDraftParams{TenantID: t, ID: id, ExpectedVersion: int32(version)}) //nolint:gosec // bounded: small versions, rates and page sizes
 	if err != nil {
 		return false, wrap("delete", err)
 	}
@@ -210,7 +210,7 @@ func (Repo) SetStatus(ctx context.Context, c domain.Campaign, version int, now t
 	}
 	r, err := qs.SetCampaignStatus(ctx, sqlcgen.SetCampaignStatusParams{
 		Status: string(c.Status), ScheduledAt: c.ScheduledAt, PauseReason: c.PauseReason, NextBatchAt: c.NextBatchAt,
-		FinishedAt: c.FinishedAt, Now: now, TenantID: t, ID: c.ID, ExpectedVersion: int32(version),
+		FinishedAt: c.FinishedAt, Now: now, TenantID: t, ID: c.ID, ExpectedVersion: int32(version), //nolint:gosec // bounded: small versions, rates and page sizes
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Campaign{}, domain.ErrVersionConflict
@@ -336,7 +336,7 @@ func (Repo) TakePending(ctx context.Context, campaign uuid.UUID, limit int, now 
 	if err != nil {
 		return nil, err
 	}
-	rows, err := qs.TakePending(ctx, sqlcgen.TakePendingParams{Now: now, TenantID: t, CampaignID: campaign, Lim: int32(limit)})
+	rows, err := qs.TakePending(ctx, sqlcgen.TakePendingParams{Now: now, TenantID: t, CampaignID: campaign, Lim: int32(limit)}) //nolint:gosec // bounded: small versions, rates and page sizes
 	if err != nil {
 		return nil, wrap("take", err)
 	}
@@ -452,7 +452,7 @@ func (Repo) Recipients(ctx context.Context, campaign, after uuid.UUID, state str
 		return nil, err
 	}
 	rows, err := qs.ListRecipients(ctx, sqlcgen.ListRecipientsParams{TenantID: t, CampaignID: campaign, After: after,
-		State: state, Lim: int32(limit)})
+		State: state, Lim: int32(limit)}) //nolint:gosec // bounded: small versions, rates and page sizes
 	if err != nil {
 		return nil, wrap("recipients", err)
 	}
@@ -511,7 +511,7 @@ func (Repo) SaveKeywords(ctx context.Context, k domain.Keywords, version int, no
 		return domain.Keywords{}, err
 	}
 	r, err := qs.SaveKeywords(ctx, sqlcgen.SaveKeywordsParams{TenantID: t, OptOutWords: nonNil(k.OptOut), OptOutReply: k.OptOutReply,
-		OptInWords: nonNil(k.OptIn), OptInReply: k.OptInReply, Now: now, ExpectedVersion: int32(version)})
+		OptInWords: nonNil(k.OptIn), OptInReply: k.OptInReply, Now: now, ExpectedVersion: int32(version)}) //nolint:gosec // bounded: small versions, rates and page sizes
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Keywords{}, domain.ErrVersionConflict
 	}
@@ -542,7 +542,7 @@ func (Repo) Due(ctx context.Context, now time.Time, limit int) ([]app.Due, error
 	if err != nil {
 		return nil, err
 	}
-	rows, err := qs.DueCampaigns(ctx, sqlcgen.DueCampaignsParams{Now: now, Lim: int32(limit)})
+	rows, err := qs.DueCampaigns(ctx, sqlcgen.DueCampaignsParams{Now: now, Lim: int32(limit)}) //nolint:gosec // bounded: small versions, rates and page sizes
 	if err != nil {
 		return nil, wrap("due", err)
 	}
