@@ -50,6 +50,15 @@ describe('menu (spec 0057 §4)', () => {
     expect(keys(settingsGroups({ ...base, canManageCampaigns: true })).channels).toEqual(['inboxes', 'consent']);
   });
 
+  it('shows the pipeline to who may read it and its settings to who manages it (spec 0060)', () => {
+    const base = { isAdmin: false, canReadReports: false };
+    expect(railEntries(base).map((e) => e.key)).not.toContain('pipeline');
+    expect(railEntries({ ...base, canReadDeals: true }).map((e) => e.key)).toContain('pipeline');
+    expect(sectionOf('/pipeline/x')).toBe('pipeline');
+    expect(keys(settingsGroups(base)).sales).toBeUndefined();
+    expect(keys(settingsGroups({ ...base, canManageDeals: true })).sales).toEqual(['pipelines']);
+  });
+
   it('without a company leaves home and the profile', () => {
     expect(railEntries(null).map((e) => e.to)).toEqual(['/welcome', '/settings/profile']);
     expect(keys(settingsGroups(null))).toEqual({ account: ['profile'] });

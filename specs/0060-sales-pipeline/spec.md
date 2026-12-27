@@ -23,7 +23,7 @@ No objetivos (por ahora):
 - `deals.read`: ver embudos y oportunidades. Administradores, supervisores y agentes.
 - `deals.write`: crear, editar, mover, ganar, perder, reabrir y borrar oportunidades. Administradores, supervisores y agentes.
 - `deals.manage`: crear, renombrar, ordenar y archivar embudos y etapas. Administradores.
-- Los tres se pueden dar a un rol personalizado (spec 0056). Sin permiso: 403 y la sección no aparece en el menú.
+- `deals.manage` se puede dar a un rol personalizado (spec 0056); `deals.read` y `deals.write` ya los tiene el agente, base de todo rol personalizado. Sin permiso: 403 y la sección no aparece en el menú.
 - Todo vive en la empresa de la sesión (RLS). Un contacto, una conversación o un responsable de otra empresa no existe: 422 con el campo.
 
 ## 4. Flujos
@@ -57,12 +57,12 @@ No objetivos (por ahora):
 
 ## 7. Contratos
 API bajo `/api/v1`:
-- `GET/POST /pipelines`, `GET/PATCH/DELETE /pipelines/{id}` (DELETE archiva), `PUT /pipelines/{id}/stages` (lista completa: crear, renombrar, ordenar, archivar).
-- `GET /pipelines/{id}/board?owner=me&q=…`: etapas con `count`, `amount`, `weighted_amount` y las primeras 50 tarjetas abiertas de cada una; `GET /pipelines/{id}/stages/{stage}/deals?cursor=…` para el resto.
-- `GET/POST /deals`, `GET/PATCH/DELETE /deals/{id}`, `POST /deals/{id}/move` (`stage_id`, `before_id`, `after_id`, `lost_reason`, `version`), `GET /deals/{id}/events`.
+- `GET/POST /pipelines`, `GET/PUT /pipelines/{id}` (`archived: true` archiva), `PUT /pipelines/{id}/stages` (lista completa: crear, renombrar, ordenar, archivar).
+- `GET /pipelines/{id}/board?mine=true&q=…`: etapas con `count`, `amount_cents`, `weighted_cents` y las primeras 50 tarjetas de cada una (en Ganada y Perdida, las del mes); `GET /stages/{stage}/deals?cursor=…` para el resto.
+- `POST /deals`, `GET/PUT/DELETE /deals/{id}`, `POST /deals/{id}/move` (`stage_id`, `before_id`, `after_id`, `lost_reason`, `version`), `GET /deals/{id}/events`.
 - `GET /contacts/{id}/deals`, `GET /conversations/{id}/deals`.
 - Errores: 409 `version_conflict`, 409 `stage_not_empty`, 422 con campos (`lost_reason_required`, `stage_not_in_pipeline`, …).
-- Realtime: `deal.changed` a la empresa (id y versión, sin datos), para recargar el tablero abierto.
+- Realtime: `deals.changed` a la empresa (sin datos), para recargar el tablero abierto.
 - Auditoría: crear, borrar, ganar y perder oportunidades; cambios de embudos y etapas.
 
 ## 8. Datos
@@ -113,5 +113,14 @@ Migración nueva, sin cambios en datos existentes. Sin flag: la sección aparece
 - P: ¿Quién puede mover tarjetas? → R: todos los que atienden (agentes incluidos); solo los admins cambian embudos y etapas.
 - P: ¿Las cerradas siguen en el tablero? → R: no en las columnas abiertas; Ganada y Perdida se muestran plegadas con lo del mes.
 
+- P: ¿Quién queda de responsable si no se elige? → R: quien crea la oportunidad (`owner_id` ausente o nulo).
+- P: ¿Qué ve la ficha del contacto que quedó de una fusión? → R: también las oportunidades de los contactos fusionados con él.
+- P: ¿Y si el tablero estaba viejo y la vecina de la tarjeta ya no está en la columna? → R: 422 en `before_id`/`after_id` y el tablero se recarga.
+
 ## 15. Preguntas abiertas
 Ninguna.
+
+## 16. Implementación
+- Orden dentro de la columna con números de punto flotante (hueco 1024); se renumera la columna bajo el bloqueo de la etapa.
+- Arrastrar y soltar con la API nativa del navegador, sin dependencias nuevas; el teclado hace lo mismo.
+- Guía: `docs/guides/deals/README.md`.

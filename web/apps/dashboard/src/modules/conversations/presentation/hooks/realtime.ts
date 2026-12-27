@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 
 import { AI_KEY } from '@/modules/ai';
 import { ATTRIBUTES_KEY, VIEWS_KEY } from '@/modules/attributes';
+import { DEALS_QUERY_KEY as DEALS_KEY } from '@/modules/deals';
 import { KNOWLEDGE_KEY } from '@/modules/knowledge';
 import { NOTIFICATIONS_QUERY_KEY as NOTIFICATIONS_KEY } from '@/modules/notifications';
 import { REMINDERS_QUERY_KEY as REMINDERS_KEY } from '@/modules/reminders';
@@ -30,7 +31,8 @@ export function staleKeys(raw: string): (readonly unknown[])[] {
     return [];
   }
   if (f.v !== 1 || typeof f.type !== 'string') return [];
-  if (f.type === 'resync') return [CONVERSATIONS_KEY, NOTIFICATIONS_KEY, REMINDERS_KEY, ATTRIBUTES_KEY, VIEWS_KEY];
+  if (f.type === 'resync')
+    return [CONVERSATIONS_KEY, NOTIFICATIONS_KEY, REMINDERS_KEY, ATTRIBUTES_KEY, VIEWS_KEY, DEALS_KEY];
   // The company's attributes or views changed (spec 0038): the panels, the filter and the menu refetch.
   if (f.type === 'attributes.changed') return [ATTRIBUTES_KEY];
   if (f.type === 'views.changed') return [VIEWS_KEY];
@@ -38,6 +40,8 @@ export function staleKeys(raw: string): (readonly unknown[])[] {
   if (f.type === 'ai.usage.changed') return [AI_KEY];
   // A source of the knowledge base changed, or its embeddings (spec 0041): its page refetches.
   if (f.type === 'knowledge.changed') return [KNOWLEDGE_KEY];
+  // A deal or a pipeline of the company changed (spec 0060): the open board and sections refetch.
+  if (f.type === 'deals.changed') return [DEALS_KEY];
   // The person's notices or reminders changed (specs 0030, 0052): the bell, the center and the
   // reminders refetch.
   if (f.type === 'notification.changed') return [NOTIFICATIONS_KEY, REMINDERS_KEY];

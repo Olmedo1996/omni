@@ -43,6 +43,7 @@ import {
 import type { ContactsApiPort } from '@/modules/contacts/ports/contacts-api-port';
 import type { ConversationsApiPort } from '@/modules/conversations/ports/conversations-api-port';
 import type { CsatApiPort } from '@/modules/csat/ports/csat-api-port';
+import type { DealsApiPort } from '@/modules/deals/ports/deals-api-port';
 import { HttpIdentityApiAdapter } from '@/modules/identity/adapters/http-identity-api-adapter';
 import { installMfaRequiredRedirect } from '@/modules/identity/adapters/mfa-required';
 import { type ChangePassword, createChangePassword } from '@/modules/identity/application/use-cases/change-password';
@@ -218,6 +219,8 @@ export interface Container {
   audit: AuditApiPort;
   /** Campaigns, their report, opt-out words and the consent of contacts (spec 0059). */
   campaigns: CampaignsApiPort;
+  /** Pipelines, their board and the deals (spec 0060). */
+  deals: DealsApiPort;
   /** Outgoing webhooks of the company (spec 0043): plain calls. */
   outgoingWebhooks: OutgoingWebhooksApiPort;
   csat: CsatApiPort;
@@ -344,6 +347,7 @@ export interface ContainerPorts {
   apiKeysApi: ApiKeysApiPort;
   auditApi: AuditApiPort;
   campaignsApi: CampaignsApiPort;
+  dealsApi: DealsApiPort;
   outgoingWebhooksApi: OutgoingWebhooksApiPort;
   csatApi: CsatApiPort;
   remindersApi: RemindersApiPort;
@@ -439,6 +443,11 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
       lazyPort(() =>
         import('@/modules/campaigns/adapters/http-campaigns-api-adapter').then((m) => new m.HttpCampaignsApiAdapter()),
       ),
+    dealsApi:
+      overrides.dealsApi ??
+      lazyPort(() =>
+        import('@/modules/deals/adapters/http-deals-api-adapter').then((m) => new m.HttpDealsApiAdapter()),
+      ),
     outgoingWebhooksApi:
       overrides.outgoingWebhooksApi ??
       lazyPort(() =>
@@ -528,6 +537,7 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
     apiKeys: ports.apiKeysApi,
     audit: ports.auditApi,
     campaigns: ports.campaignsApi,
+    deals: ports.dealsApi,
     outgoingWebhooks: ports.outgoingWebhooksApi,
     csat: ports.csatApi,
     reminders: ports.remindersApi,

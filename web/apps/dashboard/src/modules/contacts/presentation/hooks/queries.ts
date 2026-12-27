@@ -48,3 +48,17 @@ export function useHistory(id: string) {
     getNextPageParam: (last) => last.nextCursor,
   });
 }
+
+/**
+ * Contacts whose name, email or phone hold `q`, for a picker in another module (the deals of
+ * spec 0060): the first ones by name, without blocked or deleted contacts. Nothing for an empty q.
+ */
+export function useContactSearch(q: string) {
+  const list = useContactList({ q: q.trim(), sort: 'name', blocked: false, deleted: false }, q.trim() !== '');
+  const items = (list.data?.pages[0]?.items ?? []).slice(0, 8).map((c) => ({
+    id: c.id,
+    name: c.name || c.email || c.phone || '',
+    detail: c.name ? c.email || c.phone || '' : '',
+  }));
+  return { items, isFetching: list.isFetching, isError: list.isError };
+}

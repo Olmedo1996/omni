@@ -12,6 +12,7 @@ import { ConversationCopilot } from '@/modules/ai';
 import { AttributesSection } from '@/modules/attributes';
 import { CONTACTS_KEY, contactDisplayName, useContact } from '@/modules/contacts';
 import { ConversationCsat } from '@/modules/csat';
+import { DealsSection } from '@/modules/deals';
 import { useCurrentUser } from '@/modules/identity';
 import { ConversationReminders } from '@/modules/reminders';
 import { ConversationMacros } from '@/modules/replies';
@@ -43,6 +44,7 @@ export function ContactPanel({ conversation, onResolved }: { conversation: Conve
       <CopilotSection key={conversation.id} c={conversation} user={user} />
       <ActionsSection c={conversation} user={user} />
       <RemindersSection key={`reminders-${conversation.id}`} c={conversation} user={user} />
+      <ConversationDeals key={`deals-${conversation.id}`} c={conversation} user={user} />
       <ConversationCsat key={`csat-${conversation.id}`} conversationId={conversation.id} />
       <ConversationAttributes c={conversation} user={user} />
       <ConversationMacros key={conversation.id} conversationId={conversation.id} onResolved={onResolved} />
@@ -79,6 +81,36 @@ function RemindersSection({ c, user }: { c: Conversation; user: string }) {
       people={people}
       frame={(title, body) => (
         <PanelSection title={title} open={open} onOpenChange={setOpen}>
+          {body}
+        </PanelSection>
+      )}
+    />
+  );
+}
+
+/**
+ * The deals of this conversation (spec 0060 §4): «Nueva oportunidad» creates one for its contact,
+ * linked to it.
+ */
+function ConversationDeals({ c, user }: { c: Conversation; user: string }) {
+  const [open, setOpen] = usePanelSection(user, 'deals');
+  const contact = useContact(c.contactId).data;
+  return (
+    <DealsSection
+      contactId={c.contactId}
+      contactName={contact ? contactDisplayName(contact) : ''}
+      conversationId={c.id}
+      frame={(title, count, body) => (
+        <PanelSection
+          title={title}
+          open={open}
+          onOpenChange={setOpen}
+          aside={
+            count === null ? null : (
+              <span className="text-xs font-normal tabular-nums text-muted-foreground">{count}</span>
+            )
+          }
+        >
           {body}
         </PanelSection>
       )}
