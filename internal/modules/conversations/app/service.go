@@ -370,6 +370,8 @@ type Deps struct {
 	Assistant Assistant
 	// Flows runs the flows (spec 0063), set with UseFlows; nil until then.
 	Flows Flows
+	// Redactor hides sensitive data before texts are stored (spec 0066); nil stores them as they come.
+	Redactor Redactor
 	// Tone reads the customer's tone (spec 0058, module ai); nil reads nothing.
 	Tone ToneReader
 	// Memories hears about resolved conversations so the AI learns about the contact (spec

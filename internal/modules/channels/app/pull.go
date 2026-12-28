@@ -223,7 +223,12 @@ func (s *Service) Pull(ctx context.Context, tenantID, connection uuid.UUID) erro
 		next = now // read the rest at the next poll
 	}
 	err = s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
-		for _, e := range res.Events {
+		for i := range res.Events {
+			e := &res.Events[i]
+			// Spec 0066: the receipt never holds the sensitive data.
+			if err := s.redact(ctx, e); err != nil {
+				return err
+			}
 			raw, err := json.Marshal(e)
 			if err != nil {
 				return err

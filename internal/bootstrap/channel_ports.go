@@ -284,6 +284,7 @@ func (s conversationSink) Accept(ctx context.Context, a channels.Accepted) error
 			Inbox: inbox.ID, Contact: a.ContactID, Connection: a.ConnectionID,
 			ProviderMessageID: providerID, Body: a.Event.Text, ContentType: a.Event.ContentType,
 			Accept: inbox.IncomingFileKinds, ReplyToProviderID: a.Event.ReplyTo, OptionPayload: a.Event.OptionRef,
+			Redactions: a.Event.Redacted,
 		}
 		for _, m := range a.Event.Media {
 			in.Files = append(in.Files, conversations.IncomingFile{
@@ -335,7 +336,7 @@ func (s conversationSink) Accept(ctx context.Context, a channels.Accepted) error
 		return err
 	case channels.KindEdit:
 		// The contact changed a message (spec 0055 §5); one omni does not have is dropped.
-		return s.conversations.ApplyIncomingEdit(ctx, a.ConnectionID, a.Event.MessageID, a.Event.Text)
+		return s.conversations.ApplyIncomingEdit(ctx, a.ConnectionID, a.Event.MessageID, a.Event.Text, a.Event.Redacted)
 	case channels.KindReaction:
 		// A reaction to a message omni does not have is dropped (spec 0045 §4).
 		_, err := s.conversations.ContactReact(ctx, a.ConnectionID, a.ContactID, a.Event.MessageID, a.Event.Text, a.Event.OccurredAt)
@@ -385,6 +386,7 @@ func (s conversationSink) acceptEcho(ctx context.Context, a channels.Accepted) e
 	in := conversations.EchoMessage{
 		Inbox: inbox.ID, Contact: a.ContactID, Connection: a.ConnectionID, ProviderMessageID: a.Event.MessageID,
 		Body: a.Event.Text, ContentType: a.Event.ContentType, Accept: inbox.IncomingFileKinds,
+		Redactions: a.Event.Redacted,
 	}
 	for _, m := range a.Event.Media {
 		in.Files = append(in.Files, conversations.IncomingFile{

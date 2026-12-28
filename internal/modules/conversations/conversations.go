@@ -133,6 +133,8 @@ type (
 	Message = domain.Message
 	// IncomingMessage is a message of a contact accepted by ingestion.
 	IncomingMessage = app.IncomingMessage
+	// Redactor hides sensitive data before a text is stored (spec 0066).
+	Redactor = app.Redactor
 	// Delivery is the state of an outgoing message at the provider.
 	Delivery = domain.Delivery
 	// Publisher announces a change in the transaction of ctx.
@@ -399,8 +401,8 @@ func (m *Module) MarkDeleted(ctx context.Context, connection uuid.UUID, provider
 
 // ApplyIncomingEdit stores the contact's new text of a message (spec 0055), in the
 // transaction of ctx; the earlier text is kept.
-func (m *Module) ApplyIncomingEdit(ctx context.Context, connection uuid.UUID, providerMessageID, body string) error {
-	return m.svc.ApplyIncomingEdit(ctx, connection, providerMessageID, body)
+func (m *Module) ApplyIncomingEdit(ctx context.Context, connection uuid.UUID, providerMessageID, body string, redacted []string) error {
+	return m.svc.ApplyIncomingEdit(ctx, connection, providerMessageID, body, redacted)
 }
 
 // ApplyDelivery records a delivery state the provider reported for an outgoing message;
@@ -961,6 +963,9 @@ var ErrFlowNotAttended = domain.ErrFlowNotAttended
 
 // UseFlows connects the flows module. Bootstrap calls it once both modules exist.
 func (m *Module) UseFlows(f Flows) { m.svc.UseFlows(f) }
+
+// UseRedactor sets the rules that hide sensitive data before a text is stored (spec 0066).
+func (m *Module) UseRedactor(r Redactor) { m.svc.UseRedactor(r) }
 
 // FlowState reads the conversation for a run, in the transaction of ctx: whether the run
 // still attends it and the contact's messages after afterSeq.

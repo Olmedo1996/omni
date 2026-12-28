@@ -2809,6 +2809,8 @@ export interface Message {
      * @minimum 1
      */
   edit_version: number;
+  /** Spec 0066. The kinds of data omni hid in the message before storing it (card, secret, ar_tax_id, ar_bank_account, br_tax_id, custom:<name of the rule>, manual); never the data. */
+  redactions?: string[];
   /**
      * Spec 0055. When the text last changed; GET .../versions has the earlier ones.
      * @nullable
@@ -3755,6 +3757,75 @@ export interface KnowledgeSourceStats {
   /** Share of yes, 0 to 100; absent without votes. */
   helpful?: number;
   days: KnowledgeSourceStatsDaysItem[];
+}
+
+/**
+ * A built-in rule that hides sensitive data (spec 0066).
+ */
+export type PrivacyRule = typeof PrivacyRule[keyof typeof PrivacyRule];
+
+
+export const PrivacyRule = {
+  card: 'card',
+  secret: 'secret',
+  ar_tax_id: 'ar_tax_id',
+  ar_bank_account: 'ar_bank_account',
+  br_tax_id: 'br_tax_id',
+} as const;
+
+/**
+ * A company rule. Every match of the RE2 pattern is hidden with asterisks.
+ */
+export interface PrivacyCustomRule {
+  /**
+     * Given by omni when the rule is saved the first time.
+     * @maxLength 64
+     */
+  id?: string;
+  /**
+     * @minLength 1
+     * @maxLength 60
+     */
+  name: string;
+  /**
+     * @minLength 1
+     * @maxLength 300
+     */
+  pattern: string;
+}
+
+/**
+ * The rules that hide sensitive data before omni stores a text (spec 0066).
+ */
+export interface PrivacySettings {
+  /** @maxItems 5 */
+  rules: PrivacyRule[];
+  /** @maxItems 10 */
+  custom: PrivacyCustomRule[];
+  /**
+     * 0 until the settings were saved once.
+     * @minimum 0
+     */
+  version: number;
+}
+
+export interface PrivacyTestRequest {
+  /**
+     * At most 2000 characters (text_too_long, 422).
+     * @maxLength 8000
+     */
+  text: string;
+  /** @maxItems 5 */
+  rules: PrivacyRule[];
+  /** @maxItems 10 */
+  custom: PrivacyCustomRule[];
+}
+
+export interface PrivacyTestResult {
+  /** The text as omni would store it. */
+  text: string;
+  /** The kinds of data found (card, secret, ar_tax_id, ar_bank_account, br_tax_id, custom:<name>). */
+  found: string[];
 }
 
 /**

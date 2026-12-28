@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"log/slog"
 	"time"
 
@@ -39,6 +40,8 @@ type Deps struct {
 	// AutoMerges queues the merges omni makes on its own (spec 0065); set late with UseJobs.
 	// Without it, pairs only wait in the list.
 	AutoMerges AutoMergeEnqueuer
+	// Redactor hides sensitive data in memories before they are stored (spec 0066).
+	Redactor Redactor
 }
 
 // Service holds the contact use cases, one file each.
@@ -54,5 +57,23 @@ func (s *Service) UseMergeParts(c MergeConversations, v MergeVisitors) {
 
 // UseJobs installs the queue of automatic merges (spec 0065).
 func (s *Service) UseJobs(e AutoMergeEnqueuer) { s.d.AutoMerges = e }
+
+// Redactor hides sensitive data before a text is stored (spec 0066): in place, in the
+// transaction of ctx. An error means the text must not be stored.
+type Redactor interface {
+	Redact(ctx context.Context, plain []*string, html []*string) ([]string, error)
+}
+
+// UseRedactor sets the rules that hide sensitive data in what the contact's memories say.
+func (s *Service) UseRedactor(r Redactor) { s.d.Redactor = r }
+
+// redact hides sensitive data in text, in place, in the transaction of ctx.
+func (s *Service) redact(ctx context.Context, text *string) error {
+	if s.d.Redactor == nil {
+		return nil
+	}
+	_, err := s.d.Redactor.Redact(ctx, []*string{text}, nil)
+	return err
+}
 
 func (s *Service) now() time.Time { return s.d.Clock.Now() }

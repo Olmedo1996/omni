@@ -132,7 +132,7 @@ var permissions = map[Role]map[Permission]bool{
 		PermConversationsRead: true, PermConversationsWrite: true, PermConversationsReassign: true,
 		PermTeamsRead: true, PermTeamsManage: true,
 		PermAuthSettingsManage: true, PermAutomationsManage: true, PermReportsRead: true,
-		PermSLAManage: true, PermSLAApply: true, PermAttributesManage: true, PermAIManage: true, PermKnowledgeManage: true, PermIntegrationsManage: true, PermAuditRead: true,
+		PermSLAManage: true, PermSLAApply: true, PermAttributesManage: true, PermAIManage: true, PermKnowledgeManage: true, PermIntegrationsManage: true, PermAuditRead: true, PermPrivacyManage: true,
 		PermRepliesRead: true, PermRepliesWriteOwn: true, PermRepliesManage: true,
 		PermCampaignsManage: true, PermCampaignsRead: true,
 		PermDealsRead: true, PermDealsWrite: true, PermDealsManage: true,
@@ -170,6 +170,10 @@ func LeavesNoAdmin(current, next Role, admins int64) bool {
 // PermIntegrationsManage is the permission of spec 0043: the company's API keys and outgoing
 // webhooks. Administrators only.
 const PermIntegrationsManage Permission = "integrations.manage"
+
+// PermPrivacyManage is the permission of spec 0066: the rules that hide sensitive data.
+// Administrators only.
+const PermPrivacyManage Permission = "privacy.manage"
 
 // PermAuditRead is the permission of spec 0050: reading and exporting the company's audit
 // log. Administrators only.

@@ -1423,6 +1423,9 @@ type Message struct {
 	// Reactions Spec 0045. The reactions shown on the message, oldest first.
 	Reactions *[]MessageReaction `json:"reactions,omitempty"`
 
+	// Redactions Spec 0066. The kinds of data omni hid in the message before storing it (card, secret, ar_tax_id, ar_bank_account, br_tax_id, custom:<name of the rule>, manual); never the data.
+	Redactions *[]string `json:"redactions,omitempty"`
+
 	// ReplyTo Spec 0055. The message this one quotes; absent when it quotes none.
 	ReplyTo *MessageQuote `json:"reply_to,omitempty"`
 

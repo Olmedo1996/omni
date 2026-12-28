@@ -141,6 +141,9 @@ type Message struct {
 	// does not have the quoted one; ReplyToProviderID is then the provider's id of it.
 	ReplyToID         *uuid.UUID
 	ReplyToProviderID *string
+	// Redactions are the kinds of data omni hid before storing the text (spec 0066), never
+	// the data: card, secret, ar_tax_id, ar_bank_account, br_tax_id, custom:<rule>, manual.
+	Redactions []string
 	// Quote is what the quote shows, filled by the reads that show messages; nil when the
 	// message quotes nothing.
 	Quote *Quote

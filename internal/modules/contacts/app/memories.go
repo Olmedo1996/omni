@@ -84,6 +84,9 @@ func (s *Service) CreateMemory(ctx context.Context, contactID uuid.UUID, text st
 		if err := s.activeContactForNotes(ctx, a, contactID); err != nil {
 			return err
 		}
+		if err := s.redact(ctx, &clean); err != nil {
+			return err
+		}
 		m, err := s.d.Repo.InsertMemory(ctx, NewMemory{
 			ID: s.d.IDs.New(), ContactID: contactID, Text: clean, Source: domain.MemoryPerson, UpdatedBy: &a.UserID, Now: s.now(),
 		})
@@ -118,6 +121,9 @@ func (s *Service) UpdateMemory(ctx context.Context, contactID, id uuid.UUID, ver
 			return err
 		}
 		if _, err := s.d.Repo.GetMemory(ctx, contactID, id); err != nil {
+			return err
+		}
+		if err := s.redact(ctx, &clean); err != nil {
 			return err
 		}
 		m, ok, err := s.d.Repo.UpdateMemory(ctx, contactID, id, version, clean, domain.MemoryPerson, &a.UserID, s.now())
@@ -207,6 +213,9 @@ func (s *Service) ApplyAIMemories(ctx context.Context, contactID uuid.UUID, ch d
 		if err != nil || m.Source != domain.MemoryAI {
 			continue // gone, or a person's: the AI never changes theirs
 		}
+		if err := s.redact(ctx, &text); err != nil {
+			return n, err
+		}
 		_, ok, err := s.d.Repo.UpdateMemory(ctx, contactID, u.ID, u.Version, text, domain.MemoryAI, nil, now)
 		if err != nil {
 			return n, err
@@ -220,6 +229,9 @@ func (s *Service) ApplyAIMemories(ctx context.Context, contactID uuid.UUID, ch d
 		text, err := domain.NormalizeMemoryText(t)
 		if err != nil {
 			continue
+		}
+		if err := s.redact(ctx, &text); err != nil {
+			return n, err
 		}
 		if _, err := s.d.Repo.InsertMemory(ctx, NewMemory{
 			ID: s.d.IDs.New(), ContactID: contactID, Text: text, Source: domain.MemoryAI, ConversationID: &conv, Now: now,

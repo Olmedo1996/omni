@@ -86,6 +86,10 @@ tags:
     description: |
       Saved views (spec 0038): named filters of the inbox and of the contacts list, personal or
       shared with the whole company by an administrator.
+  - name: privacy
+    description: |
+      Sensitive data (spec 0066): the rules that hide card numbers, secrets, tax and bank ids
+      and the company's own patterns before omni stores a text.
   - name: ai
     description: |
       AI (spec 0040): each company's providers with its own keys, models with their prices,
@@ -567,6 +571,10 @@ paths:
     $ref: "./paths/knowledge.yaml#/helpCenter"
   /api/v1/help-center/logo:
     $ref: "./paths/knowledge.yaml#/helpCenterLogo"
+  /api/v1/privacy/settings:
+    $ref: "./paths/privacy.yaml#/settings"
+  /api/v1/privacy/test:
+    $ref: "./paths/privacy.yaml#/test"
   /api/v1/views:
     $ref: "./paths/views.yaml#/views"
   /api/v1/views/{id}:
@@ -1131,6 +1139,16 @@ components:
       $ref: "./schemas/knowledge.yaml#/OrderKnowledgeCategoriesRequest"
     KnowledgeSourceStats:
       $ref: "./schemas/knowledge.yaml#/KnowledgeSourceStats"
+    PrivacyRule:
+      $ref: "./schemas/privacy.yaml#/PrivacyRule"
+    PrivacyCustomRule:
+      $ref: "./schemas/privacy.yaml#/PrivacyCustomRule"
+    PrivacySettings:
+      $ref: "./schemas/privacy.yaml#/PrivacySettings"
+    PrivacyTestRequest:
+      $ref: "./schemas/privacy.yaml#/PrivacyTestRequest"
+    PrivacyTestResult:
+      $ref: "./schemas/privacy.yaml#/PrivacyTestResult"
     ViewType:
       $ref: "./schemas/views.yaml#/ViewType"
     FilterCondition:

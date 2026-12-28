@@ -29,7 +29,7 @@ func toMessage(m sqlcgen.Message) domain.Message {
 		Delivery: domain.Delivery(m.DeliveryStatus), FailureCode: m.FailureCode, CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt,
 		ContentType: m.ContentType, TemplateName: m.TemplateName, TemplateLanguage: m.TemplateLanguage,
 		PricingCategory: m.PricingCategory, MentionIDs: m.MentionIds, SenderLabel: m.SenderLabel,
-		ReplyToID: m.ReplyToMessageID, ReplyToProviderID: m.ReplyToProviderID,
+		ReplyToID: m.ReplyToMessageID, ReplyToProviderID: m.ReplyToProviderID, Redactions: m.Redactions,
 		EditVersion: m.EditVersion, EditedAt: m.EditedAt, DeletedAt: m.DeletedAt, DeletedBy: m.DeletedBy,
 		DeletedByContact: m.DeletedByContact, CommentReply: m.CommentReply,
 	}
@@ -96,6 +96,7 @@ func (Messages) Insert(ctx context.Context, m domain.Message) (domain.Message, e
 		LocationLatitude: lat, LocationLongitude: lng, LocationName: name, LocationAddress: addr,
 		MentionIds: m.MentionIDs, SenderLabel: m.SenderLabel, Format: string(m.Format.OrText()),
 		ReplyToMessageID: m.ReplyToID, ReplyToProviderID: m.ReplyToProviderID, CommentReply: m.CommentReply,
+		Redactions: nonNil(m.Redactions),
 	}
 	if c := m.ChosenOption; c != nil {
 		p.ChosenOptionKey, p.ChosenOptionTitle = &c.Key, &c.Title
@@ -303,7 +304,7 @@ func (Messages) Lock(ctx context.Context, id uuid.UUID) (domain.Message, error) 
 }
 
 // Edit implements app.MessageRepository.
-func (Messages) Edit(ctx context.Context, id uuid.UUID, version int32, body string, format domain.BodyFormat, now time.Time) (domain.Message, error) {
+func (Messages) Edit(ctx context.Context, id uuid.UUID, version int32, body string, format domain.BodyFormat, redactions []string, now time.Time) (domain.Message, error) {
 	q, tenant, ctx, cancel, err := querier(ctx)
 	if err != nil {
 		return domain.Message{}, err
@@ -311,6 +312,7 @@ func (Messages) Edit(ctx context.Context, id uuid.UUID, version int32, body stri
 	defer cancel()
 	row, err := q.EditMessage(ctx, sqlcgen.EditMessageParams{
 		Body: body, Format: string(format.OrText()), Now: now, TenantID: tenant, ID: id, EditVersion: version,
+		Redactions: nonNil(redactions),
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Message{}, domain.ErrVersionConflict

@@ -611,6 +611,14 @@ Message:
       format: int32
       minimum: 1
       description: Spec 0055. Counts the edits (1 when never edited); PATCH names the one it read.
+    redactions:
+      type: array
+      x-omitempty: true
+      description: >-
+        Spec 0066. The kinds of data omni hid in the message before storing it (card, secret,
+        ar_tax_id, ar_bank_account, br_tax_id, custom:<name of the rule>, manual); never the data.
+      items:
+        type: string
     edited_at:
       type: string
       format: date-time

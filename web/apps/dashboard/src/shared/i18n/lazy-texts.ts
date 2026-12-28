@@ -23,7 +23,8 @@
 // saved replies and the rules, and the conversation flows (spec 0063) with Automations, their
 // builder and the inbox (the flow notice), and what the AI remembers of a contact (spec 0064)
 // with the contact page and the conversation panel, and a contact's conversations by channel
-// (spec 0065) with the contact page.
+// (spec 0065) with the contact page, and the sensitive data rules (spec 0066) with their settings
+// page and the inbox (the mark on a message).
 // 0041) with its own page. Satisfaction surveys (spec 0042) load with the inbox settings, the
 // reports, the conversation and the public survey page.
 // The page imports `loadLazyTexts` from this file's module and calls it at module level, so
@@ -55,6 +56,7 @@ import { messageChanges as enMessageChanges } from './locales/en/message-changes
 import { mfa as enMfa } from './locales/en/mfa';
 import { notifications as enNotifications } from './locales/en/notifications';
 import { options as enOptions } from './locales/en/options';
+import { privacy as enPrivacy } from './locales/en/privacy';
 import { pwa as enPwa } from './locales/en/pwa';
 import { reminders as enReminders } from './locales/en/reminders';
 import { replies as enReplies } from './locales/en/replies';
@@ -90,6 +92,7 @@ import { messageChanges as esMessageChanges } from './locales/es/message-changes
 import { mfa as esMfa } from './locales/es/mfa';
 import { notifications as esNotifications } from './locales/es/notifications';
 import { options as esOptions } from './locales/es/options';
+import { privacy as esPrivacy } from './locales/es/privacy';
 import { pwa as esPwa } from './locales/es/pwa';
 import { reminders as esReminders } from './locales/es/reminders';
 import { replies as esReplies } from './locales/es/replies';
@@ -128,6 +131,7 @@ export const lazyTexts = {
     knowledge: esKnowledge,
     apikeys: esApikeys,
     audit: esAudit,
+    privacy: esPrivacy,
     reminders: esReminders,
     // Merged into `conversations`: editing and deleting messages (spec 0055) load with the inbox.
     conversations: { ...esMessageChanges, ...esContactChannels },
@@ -165,6 +169,7 @@ export const lazyTexts = {
     knowledge: enKnowledge,
     apikeys: enApikeys,
     audit: enAudit,
+    privacy: enPrivacy,
     reminders: enReminders,
     conversations: { ...enMessageChanges, ...enContactChannels },
     roles: enRoles,

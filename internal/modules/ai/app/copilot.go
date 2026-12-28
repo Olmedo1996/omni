@@ -46,6 +46,10 @@ func (s *Service) Copilot(ctx context.Context, conversation uuid.UUID, message, 
 		if p, err = s.prepare(ctx, c, nil); err != nil {
 			return err
 		}
+		// Spec 0066: the question reaches the model, and the history, without sensitive data.
+		if err := s.redact(ctx, &message); err != nil {
+			return err
+		}
 		if t, err = s.transcript(ctx, conversation, domain.MaxContextMessages*2); err != nil {
 			return err
 		}

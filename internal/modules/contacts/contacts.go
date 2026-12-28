@@ -224,6 +224,12 @@ func (m *Module) UseJobs(j contactsjobs.Inserter) {
 	m.svc.UseJobs(contactsjobs.AutoMergeEnqueuer{Jobs: j})
 }
 
+// Redactor hides sensitive data before a text is stored (spec 0066).
+type Redactor = app.Redactor
+
+// UseRedactor sets the rules that hide sensitive data in the contact's memories (spec 0066).
+func (m *Module) UseRedactor(r Redactor) { m.svc.UseRedactor(r) }
+
 // ChannelFields are the fields a contact gave through a channel with their source (spec 0065).
 type ChannelFields = app.ChannelFields
 

@@ -38,6 +38,9 @@ import {
 } from 'lucide-react';
 import { lazy, type ReactNode, Suspense, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+
+import { RedactedMark } from '@/modules/privacy';
+
 import { isAnswerableComment } from '../../domain/comments';
 import type { Attachment, ContentType, Message, Quote } from '../../domain/conversation';
 import { type Inline, parseMarkdown } from '../../domain/markdown';
@@ -668,6 +671,7 @@ function Bubble({
           {time}
         </time>
         <EditedMark m={m} render={changes?.versions} />
+        <RedactedMark kinds={m.redactions ?? []} />
         <Delivery m={m} />
       </span>
     </div>

@@ -137,6 +137,9 @@ type InboundEvent struct {
 	// OptionRef is the data of the option the contact picked (spec 0062), as omni gave it
 	// to the provider; untrusted text, conversations looks it up within the conversation.
 	OptionRef string `json:"option_ref,omitempty"`
+	// Redacted are the kinds of sensitive data omni hid in Text and Email before storing the
+	// receipt (spec 0066), never the data.
+	Redacted []string `json:"redacted,omitempty"`
 }
 
 // MaxOptionRefLen is the longest option data an InboundEvent keeps (omni's take 41 bytes).

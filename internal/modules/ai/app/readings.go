@@ -266,6 +266,10 @@ func (s *Service) Read(ctx context.Context, tenant, id uuid.UUID) error {
 		r.Status, r.Reason = status, reason
 		readingOutcome(ctx, r.Kind, string(status))
 		return s.d.Tx.WithTenant(context.WithoutCancel(ctx), func(ctx context.Context) error {
+			// Spec 0066: what the AI read from a file is stored without sensitive data.
+			if err := s.redact(ctx, &r.Text); err != nil {
+				return err
+			}
 			done, err := s.d.Readings.FinishReading(ctx, tenant, r, s.d.Clock.Now())
 			if err != nil || !done {
 				return err

@@ -268,6 +268,9 @@ import type {
   PipelineUpdate,
   PreconditionRequiredResponse,
   PreviewContactMergeParams,
+  PrivacySettings,
+  PrivacyTestRequest,
+  PrivacyTestResult,
   Problem,
   ProviderList,
   PublishFlowRequest,
@@ -19361,6 +19364,173 @@ export const deleteHelpCenterLogo = async ( options?: Parameters<typeof customFe
     method: 'DELETE'
 
 
+  }
+);}
+
+
+
+export type getPrivacySettingsResponse200 = {
+  data: PrivacySettings
+  status: 200
+}
+
+export type getPrivacySettingsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getPrivacySettingsResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type getPrivacySettingsResponseSuccess = (getPrivacySettingsResponse200) & {
+  headers: Headers;
+};
+export type getPrivacySettingsResponseError = (getPrivacySettingsResponse401 | getPrivacySettingsResponse403) & {
+  headers: Headers;
+};
+
+export type getPrivacySettingsResponse = (getPrivacySettingsResponseSuccess | getPrivacySettingsResponseError)
+
+export const getGetPrivacySettingsUrl = () => {
+
+
+
+
+  return `/api/v1/privacy/settings`
+}
+
+/**
+ * Permission privacy.manage (spec 0066). Without saved settings only the card rule is on.
+ * @summary The rules that hide sensitive data
+ */
+export const getPrivacySettings = async ( options?: Parameters<typeof customFetch>[1]): Promise<getPrivacySettingsResponse> => {
+
+  return customFetch<getPrivacySettingsResponse>(getGetPrivacySettingsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type putPrivacySettingsResponse200 = {
+  data: PrivacySettings
+  status: 200
+}
+
+export type putPrivacySettingsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type putPrivacySettingsResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type putPrivacySettingsResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type putPrivacySettingsResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type putPrivacySettingsResponseSuccess = (putPrivacySettingsResponse200) & {
+  headers: Headers;
+};
+export type putPrivacySettingsResponseError = (putPrivacySettingsResponse401 | putPrivacySettingsResponse403 | putPrivacySettingsResponse409 | putPrivacySettingsResponse422) & {
+  headers: Headers;
+};
+
+export type putPrivacySettingsResponse = (putPrivacySettingsResponseSuccess | putPrivacySettingsResponseError)
+
+export const getPutPrivacySettingsUrl = () => {
+
+
+
+
+  return `/api/v1/privacy/settings`
+}
+
+/**
+ * Permission privacy.manage. Requires X-CSRF-Token (spec 0066). Applies to what omni stores from now on. Codes: invalid_pattern and invalid_name (422, with the index of the rule in the field "custom.N.pattern" or "custom.N.name"), too_many_rules (422), version_conflict (409).
+ * @summary Change the rules that hide sensitive data
+ */
+export const putPrivacySettings = async (privacySettings: PrivacySettings, options?: Parameters<typeof customFetch>[1]): Promise<putPrivacySettingsResponse> => {
+
+  return customFetch<putPrivacySettingsResponse>(getPutPrivacySettingsUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(privacySettings)
+  }
+);}
+
+
+
+export type testPrivacyRulesResponse200 = {
+  data: PrivacyTestResult
+  status: 200
+}
+
+export type testPrivacyRulesResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type testPrivacyRulesResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type testPrivacyRulesResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type testPrivacyRulesResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type testPrivacyRulesResponseSuccess = (testPrivacyRulesResponse200) & {
+  headers: Headers;
+};
+export type testPrivacyRulesResponseError = (testPrivacyRulesResponse401 | testPrivacyRulesResponse403 | testPrivacyRulesResponse422 | testPrivacyRulesResponse429) & {
+  headers: Headers;
+};
+
+export type testPrivacyRulesResponse = (testPrivacyRulesResponseSuccess | testPrivacyRulesResponseError)
+
+export const getTestPrivacyRulesUrl = () => {
+
+
+
+
+  return `/api/v1/privacy/test`
+}
+
+/**
+ * Permission privacy.manage. Requires X-CSRF-Token (spec 0066). Stores nothing. 60 per minute and person. Codes: invalid_pattern, invalid_name, text_too_long (422).
+ * @summary Try rules on a text
+ */
+export const testPrivacyRules = async (privacyTestRequest: PrivacyTestRequest, options?: Parameters<typeof customFetch>[1]): Promise<testPrivacyRulesResponse> => {
+
+  return customFetch<testPrivacyRulesResponse>(getTestPrivacyRulesUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(privacyTestRequest)
   }
 );}
 

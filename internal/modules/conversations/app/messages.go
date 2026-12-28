@@ -55,7 +55,8 @@ type MessageRepository interface {
 	// already deleted. InsertVersion keeps an earlier text; Versions lists them, oldest first,
 	// leaving out a text the contact took back unless admin.
 	Lock(ctx context.Context, id uuid.UUID) (domain.Message, error)
-	Edit(ctx context.Context, id uuid.UUID, version int32, body string, format domain.BodyFormat, now time.Time) (domain.Message, error)
+	// Edit sets a new text and the whole list of hidden kinds (spec 0066).
+	Edit(ctx context.Context, id uuid.UUID, version int32, body string, format domain.BodyFormat, redactions []string, now time.Time) (domain.Message, error)
 	DeleteContent(ctx context.Context, id uuid.UUID, by *uuid.UUID, now time.Time) (domain.Message, bool, error)
 	InsertVersion(ctx context.Context, message uuid.UUID, v domain.Version) error
 	Versions(ctx context.Context, message uuid.UUID, admin bool) ([]domain.Version, error)
@@ -289,6 +290,16 @@ func (s *Service) Send(ctx context.Context, conversation uuid.UUID, in SendInput
 		if t := in.Template; t != nil {
 			name, lang := t.Name, t.Language
 			msg.ContentType, msg.TemplateName, msg.TemplateLanguage, msg.TemplateVariables = domain.ContentTemplate, &name, &lang, t.Variables
+		}
+		var subject *domain.MessageEmail
+		if in.Email != nil && in.Email.Subject != nil {
+			subject = &domain.MessageEmail{Subject: *in.Email.Subject}
+		}
+		if err := s.redactMessage(ctx, &msg, subject); err != nil {
+			return err
+		}
+		if subject != nil {
+			in.Email.Subject = &subject.Subject
 		}
 		m, err = s.d.Messages.Insert(ctx, msg)
 		if err != nil {
@@ -533,6 +544,8 @@ type IncomingMessage struct {
 	// OptionPayload is the data of the option the contact picked (spec 0062), as omni gave
 	// it to the provider (domain.OptionPayload); empty for a message typed by the contact.
 	OptionPayload string
+	// Redactions are the kinds of data the channel already hid in Body (spec 0066).
+	Redactions []string
 }
 
 // RecordIncoming stores a message of the contact in its conversation (found, reopened or
@@ -563,6 +576,13 @@ func (s *Service) RecordIncoming(ctx context.Context, in IncomingMessage) (domai
 	if strings.TrimSpace(in.Body) == "" {
 		in.Body = ""
 	}
+	// Spec 0066: what the channel hid already comes in Redactions; a widget visitor's text is
+	// hidden here.
+	kinds, err := s.redact(ctx, &in.Body, in.Email)
+	if err != nil {
+		return domain.Message{}, false, err
+	}
+	in.Redactions = mergeKinds(in.Redactions, kinds)
 	if prev, err := s.d.Messages.ByProviderID(ctx, in.Connection, in.ProviderMessageID); err == nil {
 		if prev.ContentType != domain.ContentUnsupported || in.ContentType == domain.ContentUnsupported {
 			if tenant, ok := ptenancy.TenantID(ctx); ok {
@@ -614,7 +634,7 @@ func (s *Service) RecordIncoming(ctx context.Context, in IncomingMessage) (domai
 		Kind: domain.KindMessage, Body: in.Body, Format: domain.FormatText, SenderType: domain.ActorContact, SenderID: &cid,
 		ConnectionID: &conn, ProviderMessageID: &pid, Delivery: domain.DeliveryNone, ContentType: in.ContentType,
 		Location: in.Location, CreatedAt: now, UpdatedAt: now, ReplyToID: replyTo, ReplyToProviderID: replyRef,
-		ChosenOption: chosen,
+		ChosenOption: chosen, Redactions: in.Redactions,
 	})
 	if err != nil {
 		return domain.Message{}, false, err

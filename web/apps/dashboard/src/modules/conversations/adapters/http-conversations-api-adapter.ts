@@ -411,6 +411,7 @@ function toMessage(res: Res, m: unknown): Message {
     deletedAt: str(m.deleted_at) ? new Date(m.deleted_at) : null,
     deletedBy: nullableStr(m.deleted_by),
     deletedByContact: m.deleted_by_contact === true,
+    redactions: Array.isArray(m.redactions) ? m.redactions.filter(str) : [],
     comment: toComment(m.comment),
     commentReply: m.comment_reply === 'public' || m.comment_reply === 'private' ? m.comment_reply : null,
     options: toOptions(m.options),

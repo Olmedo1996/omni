@@ -136,6 +136,8 @@ var Actions = map[string]string{
 	// Spec 0065: possible duplicates and the setting that merges proved pairs alone.
 	"contact.duplicate_dismissed": TargetContact,
 	"contact.auto_merge_changed":  TargetCompany,
+	// Spec 0066: the rules that hide sensitive data (which ones, never the patterns).
+	"privacy.settings_changed": TargetCompany,
 
 	"bulk.applied": TargetBulk,
 

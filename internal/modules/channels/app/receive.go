@@ -75,7 +75,12 @@ func (s *Service) Receive(ctx context.Context, provider, token string, header ht
 	out.Events = len(events)
 	err = s.d.Tx.WithTenant(ptenancy.WithTenantID(ctx, conn.TenantID), func(ctx context.Context) error {
 		out.Duplicates = 0
-		for _, e := range events {
+		for i := range events {
+			e := &events[i]
+			// Spec 0066: the receipt never holds the sensitive data.
+			if err := s.redact(ctx, e); err != nil {
+				return err
+			}
 			raw, err := json.Marshal(e)
 			if err != nil {
 				return err
