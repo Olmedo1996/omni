@@ -315,6 +315,29 @@ func (Repo) Count(ctx context.Context, inboxes []uuid.UUID, user uuid.UUID, scop
 	return app.Counts{Mine: r.Mine, Unassigned: r.Unassigned, Open: r.Open, Resolved: r.Resolved}, nil
 }
 
+// CountByInbox implements app.Repository (spec 0065).
+func (Repo) CountByInbox(ctx context.Context, contact uuid.UUID, inboxes []uuid.UUID, user uuid.UUID, scope app.Scope) (map[uuid.UUID]int64, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer cancel()
+	if inboxes == nil {
+		inboxes = []uuid.UUID{}
+	}
+	rows, err := q.CountContactConversationsByInbox(ctx, sqlcgen.CountContactConversationsByInboxParams{
+		TenantID: tenant, ContactID: contact, InboxIds: inboxes, Scope: string(scope), ScopeUser: user,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("conversations: count by inbox: %w", err)
+	}
+	out := make(map[uuid.UUID]int64, len(rows))
+	for _, r := range rows {
+		out[r.InboxID] = r.Total
+	}
+	return out, nil
+}
+
 // WroteIn implements app.Repository.
 func (Repo) WroteIn(ctx context.Context, conversation, user uuid.UUID) (bool, error) {
 	q, tenant, ctx, cancel, err := querier(ctx)

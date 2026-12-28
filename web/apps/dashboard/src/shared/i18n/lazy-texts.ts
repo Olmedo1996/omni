@@ -22,7 +22,8 @@
 // (spec 0061) with the inbox, and the messages with options (spec 0062) with the inbox, the
 // saved replies and the rules, and the conversation flows (spec 0063) with Automations, their
 // builder and the inbox (the flow notice), and what the AI remembers of a contact (spec 0064)
-// with the contact page and the conversation panel.
+// with the contact page and the conversation panel, and a contact's conversations by channel
+// (spec 0065) with the contact page.
 // 0041) with its own page. Satisfaction surveys (spec 0042) load with the inbox settings, the
 // reports, the conversation and the public survey page.
 // The page imports `loadLazyTexts` from this file's module and calls it at module level, so
@@ -40,6 +41,7 @@ import { automations as enAutomations } from './locales/en/automations';
 import { bulk as enBulk } from './locales/en/bulk';
 import { campaigns as enCampaigns } from './locales/en/campaigns';
 import { comments as enComments } from './locales/en/comments';
+import { contactChannels as enContactChannels } from './locales/en/contact-channels';
 import { contactMerge as enContactMerge } from './locales/en/contact-merge';
 import { csat as enCsat } from './locales/en/csat';
 import { deals as enDeals } from './locales/en/deals';
@@ -74,6 +76,7 @@ import { automations as esAutomations } from './locales/es/automations';
 import { bulk as esBulk } from './locales/es/bulk';
 import { campaigns as esCampaigns } from './locales/es/campaigns';
 import { comments as esComments } from './locales/es/comments';
+import { contactChannels as esContactChannels } from './locales/es/contact-channels';
 import { contactMerge as esContactMerge } from './locales/es/contact-merge';
 import { csat as esCsat } from './locales/es/csat';
 import { deals as esDeals } from './locales/es/deals';
@@ -127,7 +130,7 @@ export const lazyTexts = {
     audit: esAudit,
     reminders: esReminders,
     // Merged into `conversations`: editing and deleting messages (spec 0055) load with the inbox.
-    conversations: esMessageChanges,
+    conversations: { ...esMessageChanges, ...esContactChannels },
     roles: esRoles,
     appearance: esAppearance,
     campaigns: esCampaigns,
@@ -163,7 +166,7 @@ export const lazyTexts = {
     apikeys: enApikeys,
     audit: enAudit,
     reminders: enReminders,
-    conversations: enMessageChanges,
+    conversations: { ...enMessageChanges, ...enContactChannels },
     roles: enRoles,
     appearance: enAppearance,
     campaigns: enCampaigns,

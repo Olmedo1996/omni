@@ -167,6 +167,62 @@ func (q *Queries) AssistantReplied(ctx context.Context, arg AssistantRepliedPara
 	return i, err
 }
 
+const countContactConversationsByInbox = `-- name: CountContactConversationsByInbox :many
+SELECT inbox_id, count(*)::bigint AS total
+FROM conversations
+WHERE conversations.tenant_id = $1
+  AND contact_id = $2
+  AND inbox_id = ANY($3::uuid[])
+  AND ($4::text IN ('', 'all')
+       OR ($4::text = 'unassigned_and_own' AND (assignee_id IS NULL OR assignee_id = $5::uuid))
+       OR ($4::text = 'participating' AND (assignee_id = $5::uuid OR EXISTS (
+            SELECT 1 FROM messages AS sm
+            WHERE sm.tenant_id = conversations.tenant_id AND sm.sender_id = $5::uuid
+              AND sm.conversation_id = conversations.id AND sm.sender_type = 'user'))))
+GROUP BY inbox_id
+`
+
+type CountContactConversationsByInboxParams struct {
+	TenantID  uuid.UUID
+	ContactID uuid.UUID
+	InboxIds  []uuid.UUID
+	Scope     string
+	ScopeUser uuid.UUID
+}
+
+type CountContactConversationsByInboxRow struct {
+	InboxID uuid.UUID
+	Total   int64
+}
+
+// Spec 0065: how many conversations of a contact each inbox the caller can see holds, with the
+// same conversation scope as the list.
+func (q *Queries) CountContactConversationsByInbox(ctx context.Context, arg CountContactConversationsByInboxParams) ([]CountContactConversationsByInboxRow, error) {
+	rows, err := q.db.Query(ctx, countContactConversationsByInbox,
+		arg.TenantID,
+		arg.ContactID,
+		arg.InboxIds,
+		arg.Scope,
+		arg.ScopeUser,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CountContactConversationsByInboxRow
+	for rows.Next() {
+		var i CountContactConversationsByInboxRow
+		if err := rows.Scan(&i.InboxID, &i.Total); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countConversations = `-- name: CountConversations :one
 SELECT
   count(*) FILTER (WHERE status = 'open' AND assignee_id = $1::uuid)  AS mine,

@@ -4199,6 +4199,14 @@ paths:
           schema:
             type: string
             format: uuid
+        - name: channel
+          in: query
+          required: false
+          description: Spec 0065. Only the conversations of the inboxes of this provider, such as whatsapp or email.
+          schema:
+            type: string
+            maxLength: 32
+            pattern: ^[a-z0-9_]+$
         - name: assignee
           in: query
           required: false
@@ -4384,6 +4392,35 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/conversations/channels:
+    get:
+      operationId: listContactChannels
+      summary: The channels of a contact's conversations
+      description: Permission conversations.read (spec 0065). How many conversations of the contact each channel (the provider of their inbox) holds, over the conversations the person can see; most first.
+      tags:
+        - conversations
+      parameters:
+        - name: contact_id
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The channels.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactChannelList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /api/v1/conversations/counts:
     get:
       operationId: countConversations
@@ -20673,6 +20710,26 @@ components:
           description: One per conversation, at the same position as in conversation_ids.
           items:
             $ref: '#/components/schemas/BulkItem'
+    ContactChannelList:
+      type: object
+      description: The channels of a contact's conversations (spec 0065).
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required:
+              - channel
+              - count
+            properties:
+              channel:
+                type: string
+                description: The provider of the inbox, such as whatsapp, email or webchat.
+              count:
+                type: integer
+                format: int64
     ConversationCounts:
       type: object
       required:

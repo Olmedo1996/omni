@@ -142,3 +142,25 @@ export function useMessageVersions(conversationId: string, messageId: string, en
     retry: false,
   });
 }
+
+/** The channels of a contact's conversations with their counts (spec 0065). */
+export function useContactChannels(contactId: string) {
+  const c = useContainer();
+  return useQuery({
+    queryKey: [...CONVERSATIONS_KEY, 'list', 'contact', contactId, 'channels'],
+    queryFn: () => c.conversations.contactChannels(contactId),
+    enabled: contactId !== '',
+    staleTime: 30_000,
+  });
+}
+
+/** The newest conversations of a contact on one channel, or on all of them (spec 0065). */
+export function useContactConversationsOn(contactId: string, channel: string | null) {
+  const c = useContainer();
+  return useQuery({
+    queryKey: [...CONVERSATIONS_KEY, 'list', 'contact', contactId, 'on', channel ?? ''],
+    queryFn: () => c.conversations.byContact(contactId, channel ?? undefined),
+    enabled: contactId !== '',
+    staleTime: 30_000,
+  });
+}

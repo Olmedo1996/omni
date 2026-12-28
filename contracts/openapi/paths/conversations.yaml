@@ -25,6 +25,14 @@ conversations:
       schema:
         type: string
         format: uuid
+    - name: channel
+      in: query
+      required: false
+      description: Spec 0065. Only the conversations of the inboxes of this provider, such as whatsapp or email.
+      schema:
+        type: string
+        maxLength: 32
+        pattern: '^[a-z0-9_]+$'
     - name: assignee
       in: query
       required: false
@@ -994,6 +1002,38 @@ conversationCounts:
           application/json:
             schema:
               $ref: ../schemas/conversations.yaml#/ConversationCounts
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+
+contactChannels:
+  get:
+    operationId: listContactChannels
+    summary: The channels of a contact's conversations
+    description: >-
+      Permission conversations.read (spec 0065). How many conversations of the contact each channel
+      (the provider of their inbox) holds, over the conversations the person can see; most first.
+    tags:
+    - conversations
+    parameters:
+    - name: contact_id
+      in: query
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: The channels.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/conversations.yaml#/ContactChannelList
       '401':
         $ref: ../responses/errors.yaml#/Unauthorized
       '403':

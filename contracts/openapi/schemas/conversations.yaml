@@ -1109,3 +1109,20 @@ ConversationFlow:
     since:
       type: string
       format: date-time
+ContactChannelList:
+  type: object
+  description: The channels of a contact's conversations (spec 0065).
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        type: object
+        required: [channel, count]
+        properties:
+          channel:
+            type: string
+            description: The provider of the inbox, such as whatsapp, email or webchat.
+          count:
+            type: integer
+            format: int64

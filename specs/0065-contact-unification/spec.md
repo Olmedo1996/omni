@@ -186,3 +186,8 @@ PR 1 (teléfonos equivalentes, valores probados, posibles duplicados y unión au
 - Las marcas de probado pasan al contacto que queda en cualquier unión, también las que hace una persona, si el valor que quedó es el probado.
 - Un contacto nuevo que llega por WhatsApp nace con su teléfono marcado como probado.
 - Deshacer una unión automática marca el par como «No son la misma persona»: no se vuelve a unir solo.
+
+PR 2 (conversaciones por canal en la ficha):
+- El conteo vive en conversaciones, que es dueño de esos datos: `GET /api/v1/conversations/channels?contact_id=` con el permiso `conversations.read`, en lugar de `GET /contacts/{id}/channels` con `contacts.read`. Así cuenta solo lo que la persona puede ver (sus bandejas y el alcance de su rol, spec 0056).
+- El canal es el proveedor de la bandeja (whatsapp, email, webchat…). `GET /conversations?channel=` deja solo las bandejas de ese proveedor.
+- Las pestañas aparecen cuando el contacto tiene conversaciones en dos canales o más; con uno solo, la lista va sin pestañas.

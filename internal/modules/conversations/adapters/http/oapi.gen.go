@@ -1125,6 +1125,15 @@ type CommentReplyRequest struct {
 	ClientMessageId string `json:"client_message_id"`
 }
 
+// ContactChannelList The channels of a contact's conversations (spec 0065).
+type ContactChannelList struct {
+	Items []struct {
+		// Channel The provider of the inbox, such as whatsapp, email or webchat.
+		Channel string `json:"channel"`
+		Count   int64  `json:"count"`
+	} `json:"items"`
+}
+
 // Conversation A conversation between a contact and a company through one inbox (spec 0011).
 type Conversation struct {
 	// AssigneeId The owner (spec 0014); null while the conversation is in the queue.
@@ -1921,6 +1930,9 @@ type ListConversationsParams struct {
 	InboxId   *openapi_types.UUID            `form:"inbox_id,omitempty" json:"inbox_id,omitempty"`
 	ContactId *openapi_types.UUID            `form:"contact_id,omitempty" json:"contact_id,omitempty"`
 
+	// Channel Spec 0065. Only the conversations of the inboxes of this provider, such as whatsapp or email.
+	Channel *string `form:"channel,omitempty" json:"channel,omitempty"`
+
 	// Assignee me = the person who asks; unassigned = the queue.
 	Assignee *ListConversationsParamsAssignee `form:"assignee,omitempty" json:"assignee,omitempty"`
 
@@ -1959,6 +1971,11 @@ type ListConversationsParamsSla string
 
 // ListConversationsParamsTone defines parameters for ListConversations.
 type ListConversationsParamsTone string
+
+// ListContactChannelsParams defines parameters for ListContactChannels.
+type ListContactChannelsParams struct {
+	ContactId openapi_types.UUID `form:"contact_id" json:"contact_id"`
+}
 
 // AssignConversationParams defines parameters for AssignConversation.
 type AssignConversationParams struct {
@@ -2073,6 +2090,9 @@ type ServerInterface interface {
 	// BulkConversations Apply one action to several conversations
 	// (POST /api/v1/conversations/bulk)
 	BulkConversations(w http.ResponseWriter, r *http.Request)
+	// ListContactChannels The channels of a contact's conversations
+	// (GET /api/v1/conversations/channels)
+	ListContactChannels(w http.ResponseWriter, r *http.Request, params ListContactChannelsParams)
 	// CountConversations Counts for the inbox tabs
 	// (GET /api/v1/conversations/counts)
 	CountConversations(w http.ResponseWriter, r *http.Request)
@@ -2174,6 +2194,12 @@ func (_ Unimplemented) StartConversation(w http.ResponseWriter, r *http.Request)
 // BulkConversations Apply one action to several conversations
 // (POST /api/v1/conversations/bulk)
 func (_ Unimplemented) BulkConversations(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListContactChannels The channels of a contact's conversations
+// (GET /api/v1/conversations/channels)
+func (_ Unimplemented) ListContactChannels(w http.ResponseWriter, r *http.Request, params ListContactChannelsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2396,6 +2422,19 @@ func (siw *ServerInterfaceWrapper) ListConversations(w http.ResponseWriter, r *h
 		return
 	}
 
+	// ------------- Optional query parameter "channel" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "channel", r.URL.Query(), &params.Channel, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "channel"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "channel", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "assignee" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "assignee", r.URL.Query(), &params.Assignee, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
@@ -2543,6 +2582,39 @@ func (siw *ServerInterfaceWrapper) BulkConversations(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.BulkConversations(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListContactChannels operation middleware
+func (siw *ServerInterfaceWrapper) ListContactChannels(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListContactChannelsParams
+
+	// ------------- Required query parameter "contact_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "contact_id", r.URL.Query(), &params.ContactId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "contact_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "contact_id", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListContactChannels(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3575,6 +3647,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/api/v1/conversations/bulk", wrapper.BulkConversations)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/conversations/channels", wrapper.ListContactChannels)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/conversations/counts", wrapper.CountConversations)
 	})
 	r.Group(func(r chi.Router) {
@@ -4133,6 +4208,101 @@ func (response BulkConversations503ApplicationProblemPlusJSONResponse) VisitBulk
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListContactChannelsRequestObject struct {
+	Params ListContactChannelsParams
+}
+
+type ListContactChannelsResponseObject interface {
+	VisitListContactChannelsResponse(w http.ResponseWriter) error
+}
+
+type ListContactChannels200JSONResponse ContactChannelList
+
+func (response ListContactChannels200JSONResponse) VisitListContactChannelsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListContactChannels401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListContactChannels401ApplicationProblemPlusJSONResponse) VisitListContactChannelsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListContactChannels403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListContactChannels403ApplicationProblemPlusJSONResponse) VisitListContactChannelsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListContactChannels409ApplicationProblemPlusJSONResponse struct {
+	ActiveTenantChangedApplicationProblemPlusJSONResponse
+}
+
+func (response ListContactChannels409ApplicationProblemPlusJSONResponse) VisitListContactChannelsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ActiveTenantChangedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListContactChannels429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListContactChannels429ApplicationProblemPlusJSONResponse) VisitListContactChannelsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -8060,6 +8230,9 @@ type StrictServerInterface interface {
 	// BulkConversations Apply one action to several conversations
 	// (POST /api/v1/conversations/bulk)
 	BulkConversations(ctx context.Context, request BulkConversationsRequestObject) (BulkConversationsResponseObject, error)
+	// ListContactChannels The channels of a contact's conversations
+	// (GET /api/v1/conversations/channels)
+	ListContactChannels(ctx context.Context, request ListContactChannelsRequestObject) (ListContactChannelsResponseObject, error)
 	// CountConversations Counts for the inbox tabs
 	// (GET /api/v1/conversations/counts)
 	CountConversations(ctx context.Context, request CountConversationsRequestObject) (CountConversationsResponseObject, error)
@@ -8266,6 +8439,32 @@ func (sh *strictHandler) BulkConversations(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(BulkConversationsResponseObject); ok {
 		if err := validResponse.VisitBulkConversationsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListContactChannels operation middleware
+func (sh *strictHandler) ListContactChannels(w http.ResponseWriter, r *http.Request, params ListContactChannelsParams) {
+	var request ListContactChannelsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListContactChannels(ctx, request.(ListContactChannelsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListContactChannels")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListContactChannelsResponseObject); ok {
+		if err := validResponse.VisitListContactChannelsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -25,6 +25,7 @@ const MaxBodyBytes = 64 << 10
 type UseCases interface {
 	List(ctx context.Context, f app.ListFilter) (app.Page, error)
 	Counts(ctx context.Context) (app.Counts, error)
+	ContactChannels(ctx context.Context, contact uuid.UUID) ([]app.ChannelCount, error)
 	Get(ctx context.Context, id uuid.UUID) (app.View, error)
 	Events(ctx context.Context, id uuid.UUID) ([]domain.Event, error)
 	Start(ctx context.Context, inbox, contact uuid.UUID) (app.View, bool, error)
@@ -306,6 +307,9 @@ func (s *Server) ListConversations(ctx context.Context, req ListConversationsReq
 	}
 	if p.ContactId != nil {
 		f.ContactID = *p.ContactId
+	}
+	if p.Channel != nil {
+		f.Channel = *p.Channel
 	}
 	if p.Assignee != nil {
 		f.Mine = *p.Assignee == ListConversationsParamsAssigneeMe
@@ -977,4 +981,26 @@ func (s *Server) ListConversationTags(ctx context.Context, _ ListConversationTag
 		out.Items[i] = TagUse{Tag: u.Tag, Uses: u.Uses}
 	}
 	return ListConversationTags200JSONResponse(out), nil
+}
+
+// ListContactChannels implements GET /api/v1/conversations/channels (spec 0065).
+func (s *Server) ListContactChannels(ctx context.Context, req ListContactChannelsRequestObject) (ListContactChannelsResponseObject, error) {
+	cs, err := s.uc.ContactChannels(ctx, req.Params.ContactId)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	out := ListContactChannels200JSONResponse{}
+	for _, c := range cs {
+		out.Items = append(out.Items, struct {
+			Channel string `json:"channel"`
+			Count   int64  `json:"count"`
+		}{Channel: c.Channel, Count: c.Count})
+	}
+	if out.Items == nil {
+		out.Items = []struct {
+			Channel string `json:"channel"`
+			Count   int64  `json:"count"`
+		}{}
+	}
+	return out, nil
 }

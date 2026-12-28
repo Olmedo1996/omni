@@ -302,3 +302,19 @@ SELECT EXISTS (
           WHERE o.tenant_id = @tenant_id AND o.conversation_id = @conversation_id AND o.kind IN ('created', 'reopened')
       ), '-infinity'::timestamptz)
 )::bool;
+
+-- name: CountContactConversationsByInbox :many
+-- Spec 0065: how many conversations of a contact each inbox the caller can see holds, with the
+-- same conversation scope as the list.
+SELECT inbox_id, count(*)::bigint AS total
+FROM conversations
+WHERE conversations.tenant_id = @tenant_id
+  AND contact_id = @contact_id
+  AND inbox_id = ANY(@inbox_ids::uuid[])
+  AND (@scope::text IN ('', 'all')
+       OR (@scope::text = 'unassigned_and_own' AND (assignee_id IS NULL OR assignee_id = @scope_user::uuid))
+       OR (@scope::text = 'participating' AND (assignee_id = @scope_user::uuid OR EXISTS (
+            SELECT 1 FROM messages AS sm
+            WHERE sm.tenant_id = conversations.tenant_id AND sm.sender_id = @scope_user::uuid
+              AND sm.conversation_id = conversations.id AND sm.sender_type = 'user'))))
+GROUP BY inbox_id;
