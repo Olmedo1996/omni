@@ -66,7 +66,7 @@ func TestCatalogOrders_Telegram(t *testing.T) {
 	require.Equal(t, "sku_taken", testkit.Code(t, w.admin.Do(http.MethodPost, "/api/v1/catalog/products",
 		`{"name":"Otra","sku":"rem-1","price_minor":1}`), http.StatusConflict))
 	require.Equal(t, http.StatusForbidden, agent.Do(http.MethodPost, "/api/v1/catalog/products", `{"name":"Gorra","price_minor":1}`).Code)
-	cap := testkit.Decode[productBody](t, w.admin.Do(http.MethodPost, "/api/v1/catalog/products",
+	hat := testkit.Decode[productBody](t, w.admin.Do(http.MethodPost, "/api/v1/catalog/products",
 		`{"name":"Gorra","price_minor":500000,"active":false}`), http.StatusCreated)
 	page := testkit.Decode[struct {
 		Items []productBody `json:"items"`
@@ -80,7 +80,7 @@ func TestCatalogOrders_Telegram(t *testing.T) {
 	orders := "/api/v1/conversations/" + conv + "/orders"
 	require.Equal(t, "empty_order", testkit.Code(t, w.admin.Do(http.MethodPost, orders, `{"lines":[],"payment":{"method":"none"}}`), http.StatusUnprocessableEntity))
 	require.Equal(t, "product_inactive", testkit.Code(t, w.admin.Do(http.MethodPost, orders,
-		fmt.Sprintf(`{"lines":[{"kind":"product","product_id":%q,"quantity":1}],"payment":{"method":"none"}}`, cap.ID)), http.StatusUnprocessableEntity))
+		fmt.Sprintf(`{"lines":[{"kind":"product","product_id":%q,"quantity":1}],"payment":{"method":"none"}}`, hat.ID)), http.StatusUnprocessableEntity))
 	require.Equal(t, http.StatusUnprocessableEntity, w.admin.Do(http.MethodPost, orders,
 		fmt.Sprintf(`{"lines":[{"kind":"product","product_id":%q,"quantity":1}],"payment":{"method":"link","url":"http://pago.example.com"}}`, shirt.ID)).Code)
 	o := testkit.Decode[orderBody](t, w.admin.Do(http.MethodPost, orders, fmt.Sprintf(`{"lines":[
@@ -177,7 +177,9 @@ func TestCatalogOrders_Concurrent(t *testing.T) {
 
 	codes := make(chan int, 2)
 	for range 2 {
-		go func() { codes <- w.admin.Do(http.MethodPost, "/api/v1/orders/"+last+"/send", `{"text":"Pedido #1","version":1}`).Code }()
+		go func() {
+			codes <- w.admin.Do(http.MethodPost, "/api/v1/orders/"+last+"/send", `{"text":"Pedido #1","version":1}`).Code
+		}()
 	}
 	for range 2 {
 		require.Equal(t, http.StatusOK, <-codes)

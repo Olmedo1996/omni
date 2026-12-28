@@ -56,7 +56,9 @@ type ValidationError struct{ Fields []FieldError }
 
 func (e *ValidationError) Error() string { return "catalog: validation failed" }
 
-func (e *ValidationError) add(field, code string) { e.Fields = append(e.Fields, FieldError{field, code}) }
+func (e *ValidationError) add(field, code string) {
+	e.Fields = append(e.Fields, FieldError{field, code})
+}
 
 func (e *ValidationError) err() error {
 	if len(e.Fields) == 0 {

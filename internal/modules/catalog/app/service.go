@@ -2,7 +2,7 @@ package app
 
 import (
 	"context"
-		"log/slog"
+	"log/slog"
 	"strconv"
 	"strings"
 	"time"
@@ -554,6 +554,3 @@ func (s *Service) publish(ctx context.Context, event string, c Conversation, o d
 		ContactID: o.ContactID, Status: string(o.Status), Currency: o.Currency, TotalMinor: o.TotalMinor,
 		PaymentMethod: string(o.Payment.Method), PaidAt: o.PaidAt})
 }
-
-
-
