@@ -27,3 +27,11 @@ export class PrivacyRateLimitedError extends Error {
     this.name = 'PrivacyRateLimitedError';
   }
 }
+
+/** A review of the history is already running (409 review_running). */
+export class PrivacyReviewRunningError extends Error {
+  constructor() {
+    super('privacy: review running');
+    this.name = 'PrivacyReviewRunningError';
+  }
+}

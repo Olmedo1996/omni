@@ -81,3 +81,48 @@ test:
         $ref: ../responses/errors.yaml#/ValidationFailed
       '429':
         $ref: ../responses/errors.yaml#/TooManyRequests
+history-review:
+  get:
+    operationId: getPrivacyHistoryReview
+    summary: The last review of the history
+    description: Permission privacy.manage (spec 0066 §4.6). Without any review, review is absent.
+    tags:
+    - privacy
+    responses:
+      '200':
+        description: The last review.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/privacy.yaml#/PrivacyHistoryReviewState
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+  post:
+    operationId: startPrivacyHistoryReview
+    summary: Review the history with the rules on
+    description: >-
+      Permission privacy.manage. Requires X-CSRF-Token (spec 0066 §4.6). Hides in the stored
+      messages, their earlier texts, the receipts and the texts read from files what the rules
+      on now find. It cannot be undone. One at a time per company: review_running (409).
+    tags:
+    - privacy
+    responses:
+      '202':
+        description: The review, started.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/privacy.yaml#/PrivacyHistoryReview
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '409':
+        description: >-
+          Codes: review_running. Also active_tenant_changed when X-Omni-Tenant names another company than the session's active one.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem

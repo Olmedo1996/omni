@@ -60,7 +60,7 @@ export function ResolveDialog({
       <DialogContent closeLabel={t('attributes.resolve.close')}>
         <DialogTitle>{t('attributes.resolve.title')}</DialogTitle>
         <DialogDescription>{t('attributes.resolve.description')}</DialogDescription>
-        {error ? <FormError>{error}</FormError> : null}
+        {error ? <FormError message={error} /> : null}
         {defs.isPending ? (
           <div className="flex flex-col gap-2" aria-busy="true">
             <Skeleton className="h-4 w-40" />

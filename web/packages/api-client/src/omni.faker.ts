@@ -205,6 +205,8 @@ import type {
   PasskeyOptions,
   Pipeline,
   PipelineList,
+  PrivacyHistoryReview,
+  PrivacyHistoryReviewState,
   PrivacySettings,
   PrivacyTestResult,
   Product,
@@ -735,6 +737,10 @@ export const getGetPrivacySettingsResponseMock = (overrideResponse: Partial<Extr
 export const getPutPrivacySettingsResponseMock = (overrideResponse: Partial<Extract<PrivacySettings, object>> = {}): PrivacySettings => ({rules: faker.helpers.arrayElements(Object.values(PrivacyRule)), custom: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 64}}), undefined]), name: faker.string.alpha({length: {min: 1, max: 60}}), pattern: faker.string.alpha({length: {min: 1, max: 300}})})), version: faker.number.int({min: 0}), ...overrideResponse})
 
 export const getTestPrivacyRulesResponseMock = (overrideResponse: Partial<Extract<PrivacyTestResult, object>> = {}): PrivacyTestResult => ({text: faker.string.alpha({length: {min: 10, max: 20}}), found: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), ...overrideResponse})
+
+export const getGetPrivacyHistoryReviewResponseMock = (overrideResponse: Partial<Extract<PrivacyHistoryReviewState, object>> = {}): PrivacyHistoryReviewState => ({review: faker.helpers.arrayElement([{id: faker.string.uuid(), status: faker.helpers.arrayElement(['running','done','failed'] as const), stage: faker.helpers.arrayElement(['messages','receipts','readings','done'] as const), scanned: faker.number.int(), changed: faker.number.int(), changed_other: faker.number.int(), created_at: faker.date.past().toISOString().slice(0, 19) + 'Z', updated_at: faker.date.past().toISOString().slice(0, 19) + 'Z', finished_at: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined])}, undefined]), ...overrideResponse})
+
+export const getStartPrivacyHistoryReviewResponseMock = (overrideResponse: Partial<Extract<PrivacyHistoryReview, object>> = {}): PrivacyHistoryReview => ({id: faker.string.uuid(), status: faker.helpers.arrayElement(['running','done','failed'] as const), stage: faker.helpers.arrayElement(['messages','receipts','readings','done'] as const), scanned: faker.number.int(), changed: faker.number.int(), changed_other: faker.number.int(), created_at: faker.date.past().toISOString().slice(0, 19) + 'Z', updated_at: faker.date.past().toISOString().slice(0, 19) + 'Z', finished_at: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined]), ...overrideResponse})
 
 export const getListViewsResponseMock = (overrideResponse: Partial<Extract<SavedViewList, object>> = {}): SavedViewList => ({items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), type: faker.helpers.arrayElement(Object.values(ViewType)), name: faker.string.alpha({length: {min: 10, max: 20}}), filter: {conditions: Array.from({ length: faker.number.int({min: 1, max: 15}) }, (_, i) => i + 1).map(() => ({field: faker.string.alpha({length: {min: 10, max: 60}}), op: faker.helpers.arrayElement(['is','is_not','contains','gt','lt','between','before_days','within_days','set','not_set'] as const), values: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 50}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 500}}))), undefined])}))}, shared: faker.datatype.boolean(), created_at: faker.date.past().toISOString().slice(0, 19) + 'Z', updated_at: faker.date.past().toISOString().slice(0, 19) + 'Z'})), ...overrideResponse})
 

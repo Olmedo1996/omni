@@ -29,3 +29,25 @@ export function useTestPrivacyRules() {
       c.privacy.test(v.text, v.rules, v.custom),
   });
 }
+
+export const REVIEW_KEY = ['privacy', 'history-review'] as const;
+
+/** The last review of the history (spec 0066 §4.6), read again every 2 s while it runs. */
+export function useHistoryReview() {
+  const c = useContainer();
+  return useQuery({
+    queryKey: REVIEW_KEY,
+    queryFn: () => c.privacy.latestReview(),
+    refetchInterval: (q) => (q.state.data?.status === 'running' ? 2000 : false),
+  });
+}
+
+export function useStartHistoryReview() {
+  const c = useContainer();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => c.privacy.startReview(),
+    onSuccess: (r) => qc.setQueryData(REVIEW_KEY, r),
+    onError: () => void qc.invalidateQueries({ queryKey: REVIEW_KEY }),
+  });
+}

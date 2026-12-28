@@ -28,6 +28,7 @@ import {
 } from '../../domain/privacy';
 import { usePrivacySettings, useSavePrivacySettings, useTestPrivacyRules } from '../hooks/queries';
 import { FoundKinds } from './found-kinds';
+import { HistoryReviewSection } from './history-review';
 
 loadLazyTexts();
 
@@ -51,7 +52,10 @@ export function SensitiveDataPage() {
           </Button>
         </div>
       ) : (
-        <RulesForm key={settings.data.version} settings={settings.data} notice={notice} setNotice={setNotice} />
+        <>
+          <RulesForm key={settings.data.version} settings={settings.data} notice={notice} setNotice={setNotice} />
+          <HistoryReviewSection />
+        </>
       )}
     </PageContainer>
   );
@@ -174,7 +178,7 @@ function RulesForm({
         <Button type="submit" disabled={save.isPending}>
           {t('privacy.save')}
         </Button>
-        {saveError ? <FormError>{saveError}</FormError> : null}
+        {saveError ? <FormError message={saveError} /> : null}
         {notice ? <FormStatus>{notice}</FormStatus> : null}
       </div>
     </form>
@@ -204,8 +208,8 @@ function TryRules({ rules, custom }: { rules: BuiltinRule[]; custom: CustomRule[
           {t('privacy.testButton')}
         </Button>
       </div>
-      {test.error instanceof PrivacyRateLimitedError ? <FormError>{t('privacy.rateLimited')}</FormError> : null}
-      {test.error instanceof PrivacyInvalidPatternError ? <FormError>{t('privacy.problems.invalid')}</FormError> : null}
+      {test.error instanceof PrivacyRateLimitedError ? <FormError message={t('privacy.rateLimited')} /> : null}
+      {test.error instanceof PrivacyInvalidPatternError ? <FormError message={t('privacy.problems.invalid')} /> : null}
       {test.data ? (
         <div aria-live="polite" className="flex flex-col gap-1">
           <FieldDescription>{t('privacy.testResult')}</FieldDescription>

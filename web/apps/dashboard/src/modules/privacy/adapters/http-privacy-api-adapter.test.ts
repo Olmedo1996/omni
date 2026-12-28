@@ -2,7 +2,7 @@ import { HttpResponse, http } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
-import { PrivacyInvalidPatternError, PrivacyVersionConflictError } from '../domain/errors';
+import { PrivacyInvalidPatternError, PrivacyReviewRunningError, PrivacyVersionConflictError } from '../domain/errors';
 import { HttpPrivacyApiAdapter } from './http-privacy-api-adapter';
 
 function problem(status: number, code: string, extra: Record<string, unknown> = {}) {
@@ -70,5 +70,30 @@ describe('HttpPrivacyApiAdapter (spec 0066)', () => {
       text: 'CUIT **-********-*',
       found: ['ar_tax_id'],
     });
+  });
+
+  it('reads the last review of the history and maps a running one (spec 0066 §4.6)', async () => {
+    server.use(http.get('*/api/v1/privacy/history-review', () => HttpResponse.json({})));
+    await expect(api.latestReview()).resolves.toBeNull();
+    server.use(
+      http.get('*/api/v1/privacy/history-review', () =>
+        HttpResponse.json({
+          review: {
+            id: 'r1',
+            status: 'done',
+            stage: 'done',
+            scanned: 40,
+            changed: 3,
+            changed_other: 2,
+            created_at: '2026-12-28T10:00:00Z',
+            updated_at: '2026-12-28T10:01:00Z',
+            finished_at: '2026-12-28T10:01:00Z',
+          },
+        }),
+      ),
+      http.post('*/api/v1/privacy/history-review', () => problem(409, 'review_running')),
+    );
+    await expect(api.latestReview()).resolves.toMatchObject({ status: 'done', changed: 3, changedOther: 2 });
+    await expect(api.startReview()).rejects.toBeInstanceOf(PrivacyReviewRunningError);
   });
 });

@@ -6,13 +6,18 @@ import {
   PrivacyForbiddenError,
   PrivacyInvalidPatternError,
   PrivacyRateLimitedError,
+  PrivacyReviewRunningError,
   PrivacyVersionConflictError,
 } from '../domain/errors';
 import {
   BUILTIN_RULES,
   type BuiltinRule,
   type CustomRule,
+  type HistoryReview,
   type PrivacySettings,
+  REVIEW_STAGES,
+  type ReviewStage,
+  type ReviewStatus,
   type TestResult,
 } from '../domain/privacy';
 import type { PrivacyApiPort } from '../ports/privacy-api-port';
@@ -38,7 +43,10 @@ const call = (path: string, method: string, body?: unknown) =>
 function toError(res: Res): Error {
   if (res.status === 401) return new UnauthenticatedError();
   if (res.status === 403) return new PrivacyForbiddenError();
-  if (res.status === 409) return new PrivacyVersionConflictError();
+  if (res.status === 409) {
+    const code = isRec(res.data) ? str(res.data.code) : '';
+    return code === 'review_running' ? new PrivacyReviewRunningError() : new PrivacyVersionConflictError();
+  }
   if (res.status === 429) return new PrivacyRateLimitedError();
   if (res.status === 422 && isRec(res.data) && Array.isArray(res.data.errors)) {
     for (const e of res.data.errors) {
@@ -58,6 +66,24 @@ export function toSettings(d: unknown): PrivacySettings {
     ? r.custom.filter(isRec).map((c) => ({ id: str(c.id), name: str(c.name), pattern: str(c.pattern) }))
     : [];
   return { rules, custom, version: typeof r.version === 'number' ? r.version : 0 };
+}
+
+const num = (v: unknown): number => (typeof v === 'number' ? v : 0);
+
+export function toReview(d: unknown): HistoryReview {
+  const r = isRec(d) ? d : {};
+  const stage = (REVIEW_STAGES as readonly unknown[]).includes(r.stage) ? (r.stage as ReviewStage) : 'messages';
+  const status: ReviewStatus = r.status === 'done' || r.status === 'failed' ? r.status : 'running';
+  return {
+    id: str(r.id),
+    status,
+    stage,
+    scanned: num(r.scanned),
+    changed: num(r.changed),
+    changedOther: num(r.changed_other),
+    createdAt: str(r.created_at),
+    finishedAt: typeof r.finished_at === 'string' ? r.finished_at : null,
+  };
 }
 
 const wireCustom = (custom: CustomRule[]) =>
@@ -85,5 +111,17 @@ export class HttpPrivacyApiAdapter implements PrivacyApiPort {
     if (res.status !== 200) throw toError(res);
     const r = isRec(res.data) ? res.data : {};
     return { text: str(r.text), found: Array.isArray(r.found) ? r.found.map(str) : [] };
+  }
+
+  async latestReview(): Promise<HistoryReview | null> {
+    const res = await call('/api/v1/privacy/history-review', 'GET');
+    if (res.status !== 200) throw toError(res);
+    return isRec(res.data) && isRec(res.data.review) ? toReview(res.data.review) : null;
+  }
+
+  async startReview(): Promise<HistoryReview> {
+    const res = await call('/api/v1/privacy/history-review', 'POST');
+    if (res.status !== 202) throw toError(res);
+    return toReview(res.data);
   }
 }

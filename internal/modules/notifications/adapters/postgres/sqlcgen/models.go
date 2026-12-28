@@ -1278,6 +1278,21 @@ type PipelineStage struct {
 	UpdatedAt   time.Time
 }
 
+type PrivacyReview struct {
+	ID           uuid.UUID
+	TenantID     uuid.UUID
+	Status       string
+	Stage        string
+	CursorID     *uuid.UUID
+	Scanned      int32
+	Changed      int32
+	ChangedOther int32
+	RequestedBy  *uuid.UUID
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	FinishedAt   *time.Time
+}
+
 type PrivacySetting struct {
 	TenantID  uuid.UUID
 	Rules     []string

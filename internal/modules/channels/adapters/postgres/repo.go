@@ -232,3 +232,36 @@ func (Repo) ScrubReceipts(ctx context.Context, connection uuid.UUID, providerMes
 	}
 	return nil
 }
+
+// ReviewReceipts implements app.Repository.
+func (Repo) ReviewReceipts(ctx context.Context, after *uuid.UUID, limit int) ([]app.StoredReceipt, error) {
+	q, tenant, err := querier(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, QueryTimeout)
+	defer cancel()
+	rows, err := q.ReviewReceipts(ctx, sqlcgen.ReviewReceiptsParams{TenantID: tenant, After: after, MaxRows: int32(min(limit, 10000))}) //nolint:gosec // bounded above
+	if err != nil {
+		return nil, fmt.Errorf("channels: review receipts: %w", err)
+	}
+	out := make([]app.StoredReceipt, len(rows))
+	for i, r := range rows {
+		out[i] = app.StoredReceipt{ID: r.ID, Event: r.Event}
+	}
+	return out, nil
+}
+
+// SetReviewedReceipt implements app.Repository.
+func (Repo) SetReviewedReceipt(ctx context.Context, id uuid.UUID, event []byte) error {
+	q, tenant, err := querier(ctx)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, QueryTimeout)
+	defer cancel()
+	if err := q.SetReviewedReceipt(ctx, sqlcgen.SetReviewedReceiptParams{Event: event, TenantID: tenant, ID: id}); err != nil {
+		return fmt.Errorf("channels: set reviewed receipt: %w", err)
+	}
+	return nil
+}

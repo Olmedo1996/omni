@@ -40,3 +40,14 @@ SELECT id, attachment_id, conversation_id, kind, status, reason, text, language,
        requested_by, created_at, updated_at
 FROM ai_readings WHERE tenant_id = @tenant_id AND conversation_id = @conversation_id
 ORDER BY created_at, id;
+
+-- name: ReviewReadings :many
+-- A batch of the history review (spec 0066 §4.6): the next readings with text after a cursor.
+SELECT id, text FROM ai_readings
+WHERE tenant_id = @tenant_id AND (sqlc.narg(after)::uuid IS NULL OR id > sqlc.narg(after)::uuid)
+ORDER BY id
+LIMIT @max_rows
+FOR UPDATE;
+
+-- name: SetReviewedReading :exec
+UPDATE ai_readings SET text = @text WHERE tenant_id = @tenant_id AND id = @id;

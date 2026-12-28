@@ -60,7 +60,7 @@ export function ExternalActionForm({
         onSubmit();
       }}
     >
-      {error ? <FormError>{error}</FormError> : null}
+      {error ? <FormError message={error} /> : null}
       <SectionCard title={t('ai.external.basics')}>
         <div className="flex flex-col gap-4">
           <TextField

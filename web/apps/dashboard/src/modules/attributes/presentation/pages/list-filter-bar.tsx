@@ -190,7 +190,7 @@ function SaveViewForm({
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-      {create.error ? <FormError>{translate(errorMessage(create.error))}</FormError> : null}
+      {create.error ? <FormError message={translate(errorMessage(create.error))} /> : null}
       <TextField
         id="view-name"
         label={t('attributes.views.name')}

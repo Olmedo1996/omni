@@ -365,6 +365,80 @@ func (Messages) Redact(ctx context.Context, id uuid.UUID, body string, redaction
 	return toMessage(row), nil
 }
 
+// ReviewRows implements app.MessageRepository.
+func (Messages) ReviewRows(ctx context.Context, after *uuid.UUID, limit int) (app.ReviewRows, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return app.ReviewRows{}, err
+	}
+	defer cancel()
+	rows, err := q.ReviewMessages(ctx, sqlcgen.ReviewMessagesParams{TenantID: tenant, After: after, MaxRows: int32(min(limit, 10000))}) //nolint:gosec // bounded above
+	if err != nil {
+		return app.ReviewRows{}, fmt.Errorf("conversations: review messages: %w", err)
+	}
+	out := app.ReviewRows{Versions: map[uuid.UUID][]domain.Version{}, Emails: map[uuid.UUID]app.ReviewEmail{}}
+	ids := make([]uuid.UUID, len(rows))
+	for i, r := range rows {
+		out.Messages = append(out.Messages, toMessage(r))
+		ids[i] = r.ID
+	}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	versions, err := q.ReviewVersions(ctx, sqlcgen.ReviewVersionsParams{TenantID: tenant, MessageIds: ids})
+	if err != nil {
+		return app.ReviewRows{}, fmt.Errorf("conversations: review versions: %w", err)
+	}
+	for _, v := range versions {
+		out.Versions[v.MessageID] = append(out.Versions[v.MessageID], domain.Version{ID: v.ID, Body: v.Body})
+	}
+	emails, err := q.ReviewEmails(ctx, sqlcgen.ReviewEmailsParams{TenantID: tenant, MessageIds: ids})
+	if err != nil {
+		return app.ReviewRows{}, fmt.Errorf("conversations: review mails: %w", err)
+	}
+	for _, e := range emails {
+		out.Emails[e.MessageID] = app.ReviewEmail{Subject: e.Subject, HTML: e.Html}
+	}
+	return out, nil
+}
+
+// SetReviewed implements app.MessageRepository.
+func (Messages) SetReviewed(ctx context.Context, id uuid.UUID, body string, redactions []string, now time.Time) (domain.Message, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return domain.Message{}, err
+	}
+	defer cancel()
+	row, err := q.SetReviewedBody(ctx, sqlcgen.SetReviewedBodyParams{Body: body, Redactions: nonNil(redactions), Now: now, TenantID: tenant, ID: id})
+	return one(row, err, "set reviewed message")
+}
+
+// SetReviewedVersion implements app.MessageRepository.
+func (Messages) SetReviewedVersion(ctx context.Context, id uuid.UUID, body string) error {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return err
+	}
+	defer cancel()
+	if err := q.SetReviewedVersion(ctx, sqlcgen.SetReviewedVersionParams{Body: body, TenantID: tenant, ID: id}); err != nil {
+		return fmt.Errorf("conversations: set reviewed version: %w", err)
+	}
+	return nil
+}
+
+// SetReviewedEmail implements app.MessageRepository.
+func (Messages) SetReviewedEmail(ctx context.Context, message uuid.UUID, subject string, html *string) error {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return err
+	}
+	defer cancel()
+	if err := q.SetReviewedEmail(ctx, sqlcgen.SetReviewedEmailParams{Subject: subject, Html: html, TenantID: tenant, MessageID: message}); err != nil {
+		return fmt.Errorf("conversations: set reviewed mail: %w", err)
+	}
+	return nil
+}
+
 // InsertVersion implements app.MessageRepository.
 func (Messages) InsertVersion(ctx context.Context, message uuid.UUID, v domain.Version) error {
 	q, tenant, ctx, cancel, err := querier(ctx)

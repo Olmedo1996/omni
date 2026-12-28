@@ -318,6 +318,46 @@ func (q *Queries) ReplayReceipt(ctx context.Context, arg ReplayReceiptParams) (i
 	return replay_count, err
 }
 
+const reviewReceipts = `-- name: ReviewReceipts :many
+SELECT id, event FROM webhook_receipts
+WHERE tenant_id = $1 AND ($2::uuid IS NULL OR id > $2::uuid)
+ORDER BY id
+LIMIT $3
+FOR UPDATE
+`
+
+type ReviewReceiptsParams struct {
+	TenantID uuid.UUID
+	After    *uuid.UUID
+	MaxRows  int32
+}
+
+type ReviewReceiptsRow struct {
+	ID    uuid.UUID
+	Event []byte
+}
+
+// A batch of the history review (spec 0066 §4.6): the next receipts after a cursor.
+func (q *Queries) ReviewReceipts(ctx context.Context, arg ReviewReceiptsParams) ([]ReviewReceiptsRow, error) {
+	rows, err := q.db.Query(ctx, reviewReceipts, arg.TenantID, arg.After, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ReviewReceiptsRow
+	for rows.Next() {
+		var i ReviewReceiptsRow
+		if err := rows.Scan(&i.ID, &i.Event); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const scrubReceiptText = `-- name: ScrubReceiptText :execrows
 UPDATE webhook_receipts SET event = jsonb_set(event #- '{email,html}', '{text}', to_jsonb($1::text))
 WHERE tenant_id = $2 AND connection_id = $3 AND (event->>'message_id' = $4::text OR event->>'event_id' = $4::text)
@@ -344,4 +384,19 @@ func (q *Queries) ScrubReceiptText(ctx context.Context, arg ScrubReceiptTextPara
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const setReviewedReceipt = `-- name: SetReviewedReceipt :exec
+UPDATE webhook_receipts SET event = $1 WHERE tenant_id = $2 AND id = $3
+`
+
+type SetReviewedReceiptParams struct {
+	Event    []byte
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) SetReviewedReceipt(ctx context.Context, arg SetReviewedReceiptParams) error {
+	_, err := q.db.Exec(ctx, setReviewedReceipt, arg.Event, arg.TenantID, arg.ID)
+	return err
 }

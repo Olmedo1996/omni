@@ -245,7 +245,8 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 	// is stored, and before what a person writes reaches the AI.
 	prv := privacy.New(privacy.Deps{Pool: pool, Logger: logger, Limiter: limiter})
 	useRedactor(prv, chn, conv, aim, con)
-	conv.UseReceipts(chn) // spec 0066 §4.5: a text hidden by hand leaves the receipts too
+	useReview(prv, chn, conv, aim, infra.Jobs) // spec 0066 §4.6: the review of the history
+	conv.UseReceipts(chn)                      // spec 0066 §4.5: a text hidden by hand leaves the receipts too
 	if cfg.SimulatorEnabled {
 		if err := chn.RegisterAdapter(simulator.New()); err != nil {
 			return nil, fmt.Errorf("bootstrap: %w", err)
@@ -600,7 +601,10 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 		Sink: conversationSink{conversations: conv, inboxes: inb, attachments: att, integrations: integ, metaJobs: metaJobs(cfg, inserter)},
 	})
 	// Sensitive data (spec 0066): pulled mail, the messages, memories and readings stored here.
-	useRedactor(privacy.New(privacy.Deps{Pool: pool, Logger: logger}), chn, conv, aiw, con)
+	prvw := privacy.New(privacy.Deps{Pool: pool, Logger: logger})
+	useRedactor(prvw, chn, conv, aiw, con)
+	useReview(prvw, chn, conv, aiw, inserter)
+	prvw.AddWorkers(ws) // spec 0066 §4.6: the review of the history, batch by batch
 	if len(metaChannels(cfg)) > 0 {
 		// Spec 0051: the name of a new Messenger or Instagram contact, read from Meta.
 		metajobs.AddWorkers(ws, newMetaProfiles(pool, logger, integ, con, cfg))
