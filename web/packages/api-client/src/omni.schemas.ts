@@ -3144,7 +3144,7 @@ export const AIProviderKind = {
 } as const;
 
 /**
- * What the AI is used for. test is the Test button of a model; copilot is the copilot of a conversation and the FAQ made from one (spec 0041); assistant is the assistant that answers customers and its test chat (spec 0048); transcription turns audios into text and vision reads images (spec 0054); tone reads the customer tone (spec 0058).
+ * What the AI is used for. test is the Test button of a model; copilot is the copilot of a conversation and the FAQ made from one (spec 0041); assistant is the assistant that answers customers and its test chat (spec 0048); transcription turns audios into text and vision reads images (spec 0054); tone reads the customer tone (spec 0058); memory saves what the AI remembers of a contact (spec 0064).
  */
 export type AIFeature = typeof AIFeature[keyof typeof AIFeature];
 
@@ -3161,6 +3161,7 @@ export const AIFeature = {
   transcription: 'transcription',
   vision: 'vision',
   tone: 'tone',
+  memory: 'memory',
 } as const;
 
 /**
@@ -4944,6 +4945,55 @@ export interface ConsentEventList {
   items: ConsentEvent[];
 }
 
+export type ContactMemorySource = typeof ContactMemorySource[keyof typeof ContactMemorySource];
+
+
+export const ContactMemorySource = {
+  ai: 'ai',
+  person: 'person',
+} as const;
+
+/**
+ * A short fact the AI remembers of the contact (spec 0064): saved by the AI when a conversation was resolved, or written by a person. The assistant and the copilot read them. The AI never changes one a person wrote or edited.
+ */
+export interface ContactMemory {
+  id: string;
+  text: string;
+  source: ContactMemorySource;
+  /** The person who wrote or last edited it; null for the AI's own. */
+  updated_by: UserRef | null;
+  /**
+     * The conversation the AI learned it from, while it exists.
+     * @nullable
+     */
+  conversation_id: string | null;
+  version: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ContactMemoryList {
+  items: ContactMemory[];
+}
+
+export interface MemoryRequest {
+  /**
+     * 1 to 300 characters after joining its lines.
+     * @maxLength 2000
+     */
+  text: string;
+}
+
+export interface MemoryUpdateRequest {
+  /**
+     * 1 to 300 characters after joining its lines.
+     * @maxLength 2000
+     */
+  text: string;
+  /** The version read; another one answers 409 version_conflict. */
+  version: number;
+}
+
 export interface MergeSide {
   contact: Contact;
   conversations: number;
@@ -5312,6 +5362,18 @@ export interface UpdateReminderRequest {
 }
 
 /**
+ * Which resolved conversations the AI learns from about the contact (spec 0064): none, the ones the assistant attended, or all. Left out keeps the stored value.
+ */
+export type AIAssistantMemorySource = typeof AIAssistantMemorySource[keyof typeof AIAssistantMemorySource];
+
+
+export const AIAssistantMemorySource = {
+  none: 'none',
+  assistant: 'assistant',
+  all: 'all',
+} as const;
+
+/**
  * The assistant that answers customers when a rule hands it a conversation (spec 0048).
  */
 export interface AIAssistant {
@@ -5350,6 +5412,19 @@ export interface AIAssistant {
      * @maximum 20
      */
   max_replies: number;
+  /** Which resolved conversations the AI learns from about the contact (spec 0064): none, the ones the assistant attended, or all. Left out keeps the stored value. */
+  memory_source?: AIAssistantMemorySource;
+  /**
+     * What the AI must not remember, on top of what omni never keeps. Left out keeps the stored value.
+     * @maxLength 1000
+     */
+  memory_avoid?: string;
+  /**
+     * Keys of contact attributes the assistant reads (spec 0038). Left out keeps the stored value.
+     * @maxItems 20
+     * @items.maxLength 64
+     */
+  contact_attributes?: string[];
   /** False while the company never saved it. */
   readonly configured: boolean;
   /** 0 while the company never saved it. */
@@ -5383,6 +5458,13 @@ export interface AIAssistantTestRequest {
   turns: AIAssistantTestTurn[];
   /** @maxLength 64 */
   request_id?: string;
+  /**
+     * What the AI would remember of the customer, to try the assistant with it (spec 0064).
+     * @maxItems 30
+     * @items.minLength 1
+     * @items.maxLength 300
+     */
+  memories?: string[];
 }
 
 export type AIAssistantTestAnswerAction = typeof AIAssistantTestAnswerAction[keyof typeof AIAssistantTestAnswerAction];

@@ -217,6 +217,68 @@ NoteRequest:
       type: string
       maxLength: 20000
       description: 1 to 5,000 characters after trimming; line breaks are allowed.
+ContactMemory:
+  type: object
+  description: >-
+    A short fact the AI remembers of the contact (spec 0064): saved by the AI when a conversation was resolved, or written by a person.
+    The assistant and the copilot read them. The AI never changes one a person wrote or edited.
+  required: [id, text, source, updated_by, conversation_id, version, created_at, updated_at]
+  properties:
+    id:
+      type: string
+      format: uuid
+    text:
+      type: string
+    source:
+      type: string
+      enum: [ai, person]
+    updated_by:
+      description: The person who wrote or last edited it; null for the AI's own.
+      allOf:
+      - $ref: "#/UserRef"
+      nullable: true
+    conversation_id:
+      type: string
+      format: uuid
+      nullable: true
+      description: The conversation the AI learned it from, while it exists.
+    version:
+      type: integer
+      format: int32
+    created_at:
+      type: string
+      format: date-time
+    updated_at:
+      type: string
+      format: date-time
+ContactMemoryList:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: "#/ContactMemory"
+MemoryRequest:
+  type: object
+  required: [text]
+  properties:
+    text:
+      type: string
+      maxLength: 2000
+      description: 1 to 300 characters after joining its lines.
+MemoryUpdateRequest:
+  type: object
+  required: [text, version]
+  properties:
+    text:
+      type: string
+      maxLength: 2000
+      description: 1 to 300 characters after joining its lines.
+    version:
+      type: integer
+      format: int32
+      description: The version read; another one answers 409 version_conflict.
 ContactEvent:
   type: object
   description: One entry of the history of a contact. It names the fields that changed, never their values.

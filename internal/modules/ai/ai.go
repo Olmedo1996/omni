@@ -6,6 +6,7 @@ package ai
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
@@ -29,6 +30,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/tenancy"
 	"github.com/Olmedo1996/omni/internal/platform/clock"
 	"github.com/Olmedo1996/omni/internal/platform/credcrypt"
+	"github.com/Olmedo1996/omni/internal/platform/customattrs"
 	"github.com/Olmedo1996/omni/internal/platform/httpx"
 	"github.com/Olmedo1996/omni/internal/platform/id"
 	"github.com/Olmedo1996/omni/internal/platform/jobs"
@@ -98,6 +100,7 @@ func (m *Module) AddWorkers(ws *jobs.Workers) {
 	aijobs.AddAssistantWorker(ws, m.svc)
 	aijobs.AddReadWorker(ws, m.svc)
 	aijobs.AddToneWorker(ws, m.svc)
+	aijobs.AddMemoryWorker(ws, m.svc)
 }
 
 // UseFiles connects the transcription of audios (spec 0054): the attachments module tells it
@@ -169,6 +172,131 @@ func (m *Module) UseTone(conv *conversations.Module, j Inserter) {
 	}
 	m.svc.UseTone(tonedAdapter{conv}, aijobs.ToneEnqueuer{Jobs: j, Clock: m.clock})
 	conv.UseTone(m.svc)
+}
+
+// UseMemories connects what the AI remembers of contacts (spec 0064) both ways: the
+// conversations module tells it when a conversation is resolved, and the contacts module
+// keeps the memories. types names the contact attributes the assistant reads; nil names them
+// by their keys. Without jobs nothing is learned, but what is stored is still read.
+func (m *Module) UseMemories(conv *conversations.Module, ctc *contacts.Module, types customattrs.Types, j Inserter) {
+	if conv == nil || ctc == nil {
+		return
+	}
+	var jobs app.MemoryJobs
+	if j != nil {
+		jobs = aijobs.MemoryEnqueuer{Jobs: j, Clock: m.clock}
+		conv.UseMemories(m.svc)
+	}
+	m.svc.UseMemories(profilesAdapter{conv: conv, contacts: ctc, types: types}, jobs)
+}
+
+// profilesAdapter reads what omni knows of customers with the conversations, contacts and
+// attributes modules.
+type profilesAdapter struct {
+	conv     *conversations.Module
+	contacts *contacts.Module
+	types    customattrs.Types
+}
+
+var _ app.Profiles = profilesAdapter{}
+
+func (a profilesAdapter) ContactOf(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	c, err := a.conv.ContactOf(ctx, id)
+	if errors.Is(err, conversations.ErrNotFound) {
+		return uuid.Nil, domain.ErrNotFound
+	}
+	return c, err
+}
+
+func (a profilesAdapter) Profile(ctx context.Context, id uuid.UUID, keys []string) (domain.Profile, error) {
+	c, err := a.contacts.Get(ctx, id)
+	if errors.Is(err, contacts.ErrNotFound) {
+		return domain.Profile{}, nil
+	}
+	if err != nil {
+		return domain.Profile{}, err
+	}
+	if c.IsDeleted() {
+		return domain.Profile{}, nil
+	}
+	var p domain.Profile
+	if c.Name != nil {
+		p.Name = *c.Name
+	}
+	if len(keys) > 0 && len(c.CustomAttributes) > 0 {
+		var fields map[string]customattrs.Field
+		if a.types != nil {
+			if fields, err = a.types.TypesTx(ctx, customattrs.ModelContact); err != nil {
+				return domain.Profile{}, err
+			}
+		}
+		for _, k := range keys {
+			v, ok := c.CustomAttributes[k]
+			if !ok || v == nil {
+				continue
+			}
+			label := k
+			if f, ok := fields[k]; ok && f.Name != "" {
+				label = f.Name
+			} else if a.types != nil {
+				continue // the attribute was deleted
+			}
+			p.Attributes = append(p.Attributes, domain.ProfileAttribute{Label: label, Value: attributeText(v)})
+		}
+	}
+	ms, err := a.contacts.AIMemories(ctx, id)
+	if err != nil {
+		return domain.Profile{}, err
+	}
+	for _, x := range ms {
+		p.Memories = append(p.Memories, x.Text)
+	}
+	return p, nil
+}
+
+// attributeText is a stored attribute value as text.
+func attributeText(v any) string {
+	switch x := v.(type) {
+	case string:
+		return x
+	case bool:
+		if x {
+			return "yes"
+		}
+		return "no"
+	}
+	b, err := json.Marshal(v)
+	if err != nil {
+		return ""
+	}
+	return string(b)
+}
+
+func (a profilesAdapter) Memories(ctx context.Context, id uuid.UUID) ([]domain.StoredMemory, error) {
+	ms, err := a.contacts.AIMemories(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.StoredMemory, len(ms))
+	for i, x := range ms {
+		out[i] = domain.StoredMemory{ID: x.ID, Version: x.Version, Text: x.Text, ByPerson: x.Source != contacts.MemoryAI}
+	}
+	return out, nil
+}
+
+func (a profilesAdapter) ApplyMemories(ctx context.Context, id, conversation uuid.UUID, ch domain.MemoryChanges) (int, error) {
+	in := contacts.MemoryChange{ConversationID: conversation, Add: ch.Add}
+	for _, u := range ch.Update {
+		in.Update = append(in.Update, contacts.MemoryEdit{ID: u.ID, Version: u.Version, Text: u.Text})
+	}
+	for _, r := range ch.Remove {
+		in.Remove = append(in.Remove, contacts.MemoryEdit{ID: r.ID, Version: r.Version})
+	}
+	return a.contacts.ApplyAIMemories(ctx, id, in)
+}
+
+func (a profilesAdapter) AssistantAttended(ctx context.Context, id uuid.UUID) (bool, error) {
+	return a.conv.AssistantAttended(ctx, id)
 }
 
 // tonedAdapter reads and keeps the tone through the conversations module.

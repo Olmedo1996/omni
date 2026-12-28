@@ -85,3 +85,28 @@ func (s *Service) SetTone(ctx context.Context, id uuid.UUID, in ToneInput, seq i
 	}
 	return s.announce(ctx, NoticeConversationUpdated, c, nil)
 }
+
+// MemoryListener is the AI's memory of contacts (spec 0064, module ai), set late with
+// UseMemories. Resolved runs in the transaction of ctx and queues what it does, which exists
+// only if it commits.
+type MemoryListener interface {
+	Resolved(ctx context.Context, conversation, event uuid.UUID) error
+}
+
+// UseMemories connects the AI's memory of contacts.
+func (s *Service) UseMemories(m MemoryListener) { s.d.Memories = m }
+
+// AssistantAttended reports whether the AI assistant attended the conversation since it was
+// last created or reopened, in the transaction of ctx (spec 0064).
+func (s *Service) AssistantAttended(ctx context.Context, id uuid.UUID) (bool, error) {
+	return s.d.Repo.AssistantAttended(ctx, id)
+}
+
+// ContactOf is the contact of a conversation, in the transaction of ctx (spec 0064).
+func (s *Service) ContactOf(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	c, err := s.d.Repo.Get(ctx, id)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	return c.ContactID, nil
+}

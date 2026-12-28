@@ -14,7 +14,7 @@ import (
 
 const getAssistant = `-- name: GetAssistant :one
 
-SELECT tenant_id, enabled, name, guidelines, guardrails, handoff_message, model_id, max_replies, version, updated_by, updated_at FROM ai_assistants WHERE tenant_id = $1
+SELECT tenant_id, enabled, name, guidelines, guardrails, handoff_message, model_id, max_replies, version, updated_by, updated_at, memory_source, memory_avoid, contact_attributes FROM ai_assistants WHERE tenant_id = $1
 `
 
 // Spec 0048: the AI assistant of a company.
@@ -33,30 +33,38 @@ func (q *Queries) GetAssistant(ctx context.Context, tenantID uuid.UUID) (AiAssis
 		&i.Version,
 		&i.UpdatedBy,
 		&i.UpdatedAt,
+		&i.MemorySource,
+		&i.MemoryAvoid,
+		&i.ContactAttributes,
 	)
 	return i, err
 }
 
 const saveAssistant = `-- name: SaveAssistant :one
-INSERT INTO ai_assistants (tenant_id, enabled, name, guidelines, guardrails, handoff_message, model_id, max_replies, version, updated_by, updated_at)
-SELECT $1, $2, $3, $4, $5, $6, $7::uuid, $8, 1, $9::uuid, $10
-WHERE $11::int = 0
+INSERT INTO ai_assistants (tenant_id, enabled, name, guidelines, guardrails, handoff_message, model_id, max_replies,
+                           memory_source, memory_avoid, contact_attributes, version, updated_by, updated_at)
+SELECT $1, $2, $3, $4, $5, $6, $7::uuid, $8,
+       $9, $10, $11::text[], 1, $12::uuid, $13
+WHERE $14::int = 0
 ON CONFLICT (tenant_id) DO NOTHING
-RETURNING tenant_id, enabled, name, guidelines, guardrails, handoff_message, model_id, max_replies, version, updated_by, updated_at
+RETURNING tenant_id, enabled, name, guidelines, guardrails, handoff_message, model_id, max_replies, version, updated_by, updated_at, memory_source, memory_avoid, contact_attributes
 `
 
 type SaveAssistantParams struct {
-	TenantID        uuid.UUID
-	Enabled         bool
-	Name            string
-	Guidelines      string
-	Guardrails      string
-	HandoffMessage  string
-	ModelID         *uuid.UUID
-	MaxReplies      int16
-	UpdatedBy       *uuid.UUID
-	Now             time.Time
-	ExpectedVersion int32
+	TenantID          uuid.UUID
+	Enabled           bool
+	Name              string
+	Guidelines        string
+	Guardrails        string
+	HandoffMessage    string
+	ModelID           *uuid.UUID
+	MaxReplies        int16
+	MemorySource      string
+	MemoryAvoid       string
+	ContactAttributes []string
+	UpdatedBy         *uuid.UUID
+	Now               time.Time
+	ExpectedVersion   int32
 }
 
 // @expected_version = 0 creates it; otherwise the version must match (409).
@@ -70,6 +78,9 @@ func (q *Queries) SaveAssistant(ctx context.Context, arg SaveAssistantParams) (A
 		arg.HandoffMessage,
 		arg.ModelID,
 		arg.MaxReplies,
+		arg.MemorySource,
+		arg.MemoryAvoid,
+		arg.ContactAttributes,
 		arg.UpdatedBy,
 		arg.Now,
 		arg.ExpectedVersion,
@@ -87,6 +98,9 @@ func (q *Queries) SaveAssistant(ctx context.Context, arg SaveAssistantParams) (A
 		&i.Version,
 		&i.UpdatedBy,
 		&i.UpdatedAt,
+		&i.MemorySource,
+		&i.MemoryAvoid,
+		&i.ContactAttributes,
 	)
 	return i, err
 }
@@ -94,24 +108,28 @@ func (q *Queries) SaveAssistant(ctx context.Context, arg SaveAssistantParams) (A
 const updateAssistant = `-- name: UpdateAssistant :one
 UPDATE ai_assistants
 SET enabled = $1, name = $2, guidelines = $3, guardrails = $4, handoff_message = $5,
-    model_id = $6::uuid, max_replies = $7, version = version + 1,
-    updated_by = $8::uuid, updated_at = $9
-WHERE tenant_id = $10 AND version = $11::int
-RETURNING tenant_id, enabled, name, guidelines, guardrails, handoff_message, model_id, max_replies, version, updated_by, updated_at
+    model_id = $6::uuid, max_replies = $7,
+    memory_source = $8, memory_avoid = $9, contact_attributes = $10::text[], version = version + 1,
+    updated_by = $11::uuid, updated_at = $12
+WHERE tenant_id = $13 AND version = $14::int
+RETURNING tenant_id, enabled, name, guidelines, guardrails, handoff_message, model_id, max_replies, version, updated_by, updated_at, memory_source, memory_avoid, contact_attributes
 `
 
 type UpdateAssistantParams struct {
-	Enabled         bool
-	Name            string
-	Guidelines      string
-	Guardrails      string
-	HandoffMessage  string
-	ModelID         *uuid.UUID
-	MaxReplies      int16
-	UpdatedBy       *uuid.UUID
-	Now             time.Time
-	TenantID        uuid.UUID
-	ExpectedVersion int32
+	Enabled           bool
+	Name              string
+	Guidelines        string
+	Guardrails        string
+	HandoffMessage    string
+	ModelID           *uuid.UUID
+	MaxReplies        int16
+	MemorySource      string
+	MemoryAvoid       string
+	ContactAttributes []string
+	UpdatedBy         *uuid.UUID
+	Now               time.Time
+	TenantID          uuid.UUID
+	ExpectedVersion   int32
 }
 
 func (q *Queries) UpdateAssistant(ctx context.Context, arg UpdateAssistantParams) (AiAssistant, error) {
@@ -123,6 +141,9 @@ func (q *Queries) UpdateAssistant(ctx context.Context, arg UpdateAssistantParams
 		arg.HandoffMessage,
 		arg.ModelID,
 		arg.MaxReplies,
+		arg.MemorySource,
+		arg.MemoryAvoid,
+		arg.ContactAttributes,
 		arg.UpdatedBy,
 		arg.Now,
 		arg.TenantID,
@@ -141,6 +162,9 @@ func (q *Queries) UpdateAssistant(ctx context.Context, arg UpdateAssistantParams
 		&i.Version,
 		&i.UpdatedBy,
 		&i.UpdatedAt,
+		&i.MemorySource,
+		&i.MemoryAvoid,
+		&i.ContactAttributes,
 	)
 	return i, err
 }

@@ -106,6 +106,9 @@ func TestContactMerge_MergeAndUndo(t *testing.T) {
 	w.e.Exec(`UPDATE contacts SET name = 'Ana Pérez', phone = '+34600123456' WHERE id = $1`, bobID)
 	w.e.Exec(`INSERT INTO contact_notes (id, tenant_id, contact_id, author_user_id, body)
 		SELECT gen_random_uuid(), tenant_id, id, $2, 'nota' FROM contacts WHERE id = $1`, bobID, w.admin.UserID)
+	// Spec 0064: what the AI remembers moves with the merge and comes back with the undo.
+	w.e.Exec(`INSERT INTO contact_memories (id, tenant_id, contact_id, text, source)
+		SELECT gen_random_uuid(), tenant_id, id, 'Usa el plan Pro', 'ai' FROM contacts WHERE id = $1`, bobID)
 	ana, bob := w.get(w.admin, anaID), w.get(w.admin, bobID)
 
 	// Agents cannot merge or preview.
@@ -145,6 +148,7 @@ func TestContactMerge_MergeAndUndo(t *testing.T) {
 	require.Equal(t, 2, w.e.Count(`SELECT count(*) FROM conversations WHERE contact_id = $1`, ana.ID))
 	require.Zero(t, w.e.Count(`SELECT count(*) FROM conversations WHERE contact_id = $1`, bob.ID))
 	require.Equal(t, 1, w.e.Count(`SELECT count(*) FROM contact_notes WHERE contact_id = $1`, ana.ID))
+	require.Equal(t, 1, w.e.Count(`SELECT count(*) FROM contact_memories WHERE contact_id = $1`, ana.ID))
 	require.Equal(t, 1, w.e.Count(`SELECT count(*) FROM contact_events WHERE contact_id = $1 AND kind = 'merged'`, ana.ID))
 	require.Equal(t, 1, w.e.Count(`SELECT count(*) FROM contact_events WHERE contact_id = $1 AND kind = 'merged'`, bob.ID))
 
@@ -208,6 +212,7 @@ func TestContactMerge_MergeAndUndo(t *testing.T) {
 	require.Equal(t, 1, w.e.Count(`SELECT count(*) FROM contact_identities WHERE contact_id = $1`, bob.ID))
 	require.Equal(t, 1, w.e.Count(`SELECT count(*) FROM conversations WHERE contact_id = $1`, bob.ID), "its own conversation goes back")
 	require.Equal(t, 1, w.e.Count(`SELECT count(*) FROM contact_notes WHERE contact_id = $1`, bob.ID))
+	require.Equal(t, 1, w.e.Count(`SELECT count(*) FROM contact_memories WHERE contact_id = $1`, bob.ID))
 	require.Equal(t, 1, w.e.Count(`SELECT count(*) FROM contact_events WHERE contact_id = $1 AND kind = 'unmerged'`, ana.ID))
 	require.Equal(t, "merge_not_undoable", testkit.Code(t, w.admin.Do(http.MethodPost, undo, ""), http.StatusConflict))
 }

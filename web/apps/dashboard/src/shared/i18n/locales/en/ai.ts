@@ -203,6 +203,7 @@ export const ai = {
       embedding: 'Embeddings',
       transcription: 'Transcribe',
       vision: 'Read images',
+      memory: 'Contact memories',
       assistant: 'Assistant',
       test: 'Tests',
     },

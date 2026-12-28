@@ -50,6 +50,19 @@ type (
 	ResolveResult = app.ResolveResult
 	// Identity is how a contact is known on a connection.
 	Identity = domain.Identity
+	// Memory is a fact the AI remembers of a contact (spec 0064).
+	Memory = domain.Memory
+	// MemoryChange is what the AI changes in a contact's memories after a conversation.
+	MemoryChange = domain.MemoryChange
+	// MemoryEdit is one of the AI's memories at the version it read.
+	MemoryEdit = domain.MemoryEdit
+)
+
+// Sources of a memory and how many the AI keeps for a contact.
+const (
+	MemoryAI     = domain.MemoryAI
+	MemoryPerson = domain.MemoryPerson
+	MaxMemories  = domain.MaxMemories
 )
 
 // Errors other modules can test for.
@@ -121,6 +134,18 @@ func (m *Module) ReplyIdentity(ctx context.Context, contactID, connectionID uuid
 // write to a contact asks it first.
 func (m *Module) IsBlocked(ctx context.Context, id uuid.UUID) (bool, error) {
 	return m.svc.IsBlocked(ctx, id)
+}
+
+// AIMemories are the memories of a contact for the AI, in the transaction of ctx: none for
+// a deleted or erased contact (spec 0064).
+func (m *Module) AIMemories(ctx context.Context, id uuid.UUID) ([]Memory, error) {
+	return m.svc.AIMemories(ctx, id)
+}
+
+// ApplyAIMemories stores what the AI learned of a contact, in the transaction of ctx: only
+// the AI's own memories change, at the versions it read.
+func (m *Module) ApplyAIMemories(ctx context.Context, id uuid.UUID, ch MemoryChange) (int, error) {
+	return m.svc.ApplyAIMemories(ctx, id, ch)
 }
 
 // Get returns a contact in any state (deleted and erased included).

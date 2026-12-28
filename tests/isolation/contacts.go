@@ -14,6 +14,7 @@ import (
 func contactsModule() Module {
 	contact := Ref(func(c Company) uuid.UUID { return c.ContactID })
 	note := Ref(func(c Company) uuid.UUID { return c.NoteID })
+	memory := Ref(func(c Company) uuid.UUID { return c.MemoryID })
 	blocked := Ref(func(c Company) uuid.UUID { return c.BlockedContactID })
 	deleted := Ref(func(c Company) uuid.UUID { return c.DeletedContactID })
 	mergeable := Ref(func(c Company) uuid.UUID { return c.MergeableContactID })
@@ -41,6 +42,12 @@ func contactsModule() Module {
 			{ID: "updateContactNote", Class: Tenant, PathIDs: map[string]Ref{"id": contact, "note_id": note},
 				Body: func(c Company) map[string]any { return map[string]any{"body": c.Mark + " edited"} }},
 			{ID: "deleteContactNote", Class: Tenant, PathIDs: map[string]Ref{"id": contact, "note_id": note}},
+			{ID: "listContactMemories", Class: Tenant, PathIDs: map[string]Ref{"id": contact}},
+			{ID: "createContactMemory", Class: Tenant, PathIDs: map[string]Ref{"id": contact},
+				Body: func(c Company) map[string]any { return map[string]any{"text": c.Mark + " a new memory"} }},
+			{ID: "updateContactMemory", Class: Tenant, PathIDs: map[string]Ref{"id": contact, "memory_id": memory},
+				Body: func(c Company) map[string]any { return map[string]any{"text": c.Mark + " edited", "version": 1} }},
+			{ID: "deleteContactMemory", Class: Tenant, PathIDs: map[string]Ref{"id": contact, "memory_id": memory}},
 			{ID: "listContactHistory", Class: Tenant, PathIDs: map[string]Ref{"id": contact}, Plain: map[string]string{"cursor": ""}},
 			{ID: "createContact", Class: Tenant,
 				Body: func(c Company) map[string]any {
@@ -77,6 +84,9 @@ func seedContacts(e *testkit.Env, c *Company) {
 		"+346"+fmt.Sprintf("%08d", c.ContactID.ID()%100000000), c.AdminID)
 	e.Exec(`INSERT INTO contact_notes (id, tenant_id, contact_id, author_user_id, body) VALUES ($1, $2, $3, $4, $5)`,
 		c.NoteID, c.ID, c.ContactID, c.AdminID, c.Mark+" note")
+	c.MemoryID = id.New()
+	e.Exec(`INSERT INTO contact_memories (id, tenant_id, contact_id, text, source) VALUES ($1, $2, $3, $4, 'ai')`,
+		c.MemoryID, c.ID, c.ContactID, c.Mark+" memory")
 	c.BlockedContactID, c.DeletedContactID = id.New(), id.New()
 	e.Exec(`INSERT INTO contacts (id, tenant_id, name, blocked_at, blocked_by, block_reason) VALUES ($1, $2, $3, now(), $4, 'spam')`,
 		c.BlockedContactID, c.ID, c.Mark+" blocked contact", c.AdminID)

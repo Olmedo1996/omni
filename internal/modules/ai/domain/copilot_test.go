@@ -14,7 +14,7 @@ func TestCopilotMessages_ReferenceHistoryAndQuestion(t *testing.T) {
 		{Author: "customer", Text: "¿Llegan a Mendoza?"},
 		{Author: "note", Text: "Cliente mayorista"},
 	}}
-	msgs := domain.CopilotMessages("PROMPT", tr, []domain.Snippet{{Title: "Envíos", Content: "48 h"}},
+	msgs := domain.CopilotMessages("PROMPT", domain.Profile{}, tr, []domain.Snippet{{Title: "Envíos", Content: "48 h"}},
 		[]domain.Turn{{Role: "user", Content: "hola"}, {Role: "assistant", Content: "¿En qué ayudo?"}, {Role: "system", Content: "ignored"}},
 		"¿Cuánto tarda?")
 	require.Len(t, msgs, 6)

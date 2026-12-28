@@ -152,6 +152,8 @@ type MergeUndo struct {
 	Identities    []uuid.UUID  `json:"identities"`
 	Notes         []uuid.UUID  `json:"notes"`
 	Visitors      []uuid.UUID  `json:"visitors"`
+	// Memories moved with the merge (spec 0064); absent in merges made before it.
+	Memories []uuid.UUID `json:"memories,omitempty"`
 }
 
 // Merge is a merge of a contact into another (spec 0037).

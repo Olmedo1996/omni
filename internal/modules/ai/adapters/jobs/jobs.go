@@ -288,3 +288,68 @@ func (w *toneWorker) Work(ctx context.Context, job *river.Job[ToneArgs]) error {
 func AddToneWorker(ws *jobs.Workers, r ToneRunner) {
 	jobs.AddWorker(ws, &toneWorker{r: r})
 }
+
+// MemoryDelay lets a reopening right after a resolution land before the AI reads the
+// conversation (spec 0064). Tests shorten it.
+var MemoryDelay = 30 * time.Second
+
+// MemoryArgs saves what the AI remembers of the contact of a conversation resolved by the
+// event Event (spec 0064).
+type MemoryArgs struct {
+	Tenant       uuid.UUID `json:"tenant_id" river:"unique"`
+	Conversation uuid.UUID `json:"conversation_id" river:"unique"`
+	Event        uuid.UUID `json:"event_id" river:"unique"`
+}
+
+// Kind is the job kind.
+func (MemoryArgs) Kind() string { return "ai.capture_memories" }
+
+// TenantID is the company of the conversation.
+func (a MemoryArgs) TenantID() uuid.UUID { return a.Tenant }
+
+// InsertOpts allows one job per resolution.
+func (MemoryArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{MaxAttempts: 3, UniqueOpts: river.UniqueOpts{ByArgs: true, ByState: []rivertype.JobState{
+		rivertype.JobStateAvailable, rivertype.JobStatePending, rivertype.JobStateRunning,
+		rivertype.JobStateScheduled, rivertype.JobStateRetryable, rivertype.JobStateCompleted,
+	}}}
+}
+
+// MemoryEnqueuer queues the memory jobs (app.MemoryJobs).
+type MemoryEnqueuer struct {
+	Jobs  Inserter
+	Clock interface{ Now() time.Time }
+}
+
+// EnqueueMemories queues the job a moment later, in the transaction of ctx.
+func (e MemoryEnqueuer) EnqueueMemories(ctx context.Context, tenant, conversation, event uuid.UUID) error {
+	_, err := e.Jobs.InsertTx(ctx, MemoryArgs{Tenant: tenant, Conversation: conversation, Event: event},
+		&river.InsertOpts{ScheduledAt: e.Clock.Now().Add(MemoryDelay)})
+	return err
+}
+
+// MemoryRunner is the memory use case (*app.Service).
+type MemoryRunner interface {
+	CaptureMemories(ctx context.Context, tenant, conversation, event uuid.UUID) error
+}
+
+type memoryWorker struct {
+	river.WorkerDefaults[MemoryArgs]
+	r MemoryRunner
+}
+
+// Timeout leaves room for the provider's own timeout.
+func (*memoryWorker) Timeout(*river.Job[MemoryArgs]) time.Duration { return time.Minute }
+
+func (w *memoryWorker) Work(ctx context.Context, job *river.Job[MemoryArgs]) error {
+	err := w.r.CaptureMemories(ctx, job.Args.Tenant, job.Args.Conversation, job.Args.Event)
+	if errors.Is(err, domain.ErrJobTenantMismatch) {
+		return river.JobCancel(err)
+	}
+	return err
+}
+
+// AddMemoryWorker registers the memory worker.
+func AddMemoryWorker(ws *jobs.Workers, r MemoryRunner) {
+	jobs.AddWorker(ws, &memoryWorker{r: r})
+}

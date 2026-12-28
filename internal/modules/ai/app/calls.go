@@ -73,7 +73,7 @@ func (s *Service) prepare(ctx context.Context, c call, modelID *uuid.UUID) (plan
 			return plan{}, domain.ErrDisabled
 		}
 		id, ok := p.settings.Models[c.Feature]
-		if !ok && (c.Feature == domain.FeatureCopilot || c.Feature == domain.FeatureAssistant) {
+		if !ok && (c.Feature == domain.FeatureCopilot || c.Feature == domain.FeatureAssistant || c.Feature == domain.FeatureMemory) {
 			id, ok = p.settings.Models[domain.FeatureReply]
 		}
 		if !ok && c.Feature == domain.FeatureTone {

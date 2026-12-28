@@ -146,6 +146,24 @@ func (e ContactEventKind) Valid() bool {
 	}
 }
 
+// Defines values for ContactMemorySource.
+const (
+	Ai     ContactMemorySource = "ai"
+	Person ContactMemorySource = "person"
+)
+
+// Valid indicates whether the value is a known member of the ContactMemorySource enum.
+func (e ContactMemorySource) Valid() bool {
+	switch e {
+	case Ai:
+		return true
+	case Person:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MergePick.
 const (
 	Kept  MergePick = "kept"
@@ -326,6 +344,29 @@ type ContactList struct {
 	NextCursor *string `json:"next_cursor"`
 }
 
+// ContactMemory A short fact the AI remembers of the contact (spec 0064): saved by the AI when a conversation was resolved, or written by a person. The assistant and the copilot read them. The AI never changes one a person wrote or edited.
+type ContactMemory struct {
+	// ConversationId The conversation the AI learned it from, while it exists.
+	ConversationId *openapi_types.UUID `json:"conversation_id"`
+	CreatedAt      time.Time           `json:"created_at"`
+	Id             openapi_types.UUID  `json:"id"`
+	Source         ContactMemorySource `json:"source"`
+	Text           string              `json:"text"`
+	UpdatedAt      time.Time           `json:"updated_at"`
+
+	// UpdatedBy The person who wrote or last edited it; null for the AI's own.
+	UpdatedBy *UserRef `json:"updated_by"`
+	Version   int32    `json:"version"`
+}
+
+// ContactMemorySource defines model for ContactMemory.Source.
+type ContactMemorySource string
+
+// ContactMemoryList defines model for ContactMemoryList.
+type ContactMemoryList struct {
+	Items []ContactMemory `json:"items"`
+}
+
 // ContactMerge A merge into this contact that can still be undone.
 type ContactMerge struct {
 	// Actor A person of the company as shown next to a block, a note or a history entry.
@@ -410,6 +451,21 @@ type FieldError struct {
 type InboxRef struct {
 	Id   openapi_types.UUID `json:"id"`
 	Name string             `json:"name"`
+}
+
+// MemoryRequest defines model for MemoryRequest.
+type MemoryRequest struct {
+	// Text 1 to 300 characters after joining its lines.
+	Text string `json:"text"`
+}
+
+// MemoryUpdateRequest defines model for MemoryUpdateRequest.
+type MemoryUpdateRequest struct {
+	// Text 1 to 300 characters after joining its lines.
+	Text string `json:"text"`
+
+	// Version The version read; another one answers 409 version_conflict.
+	Version int32 `json:"version"`
 }
 
 // MergeInput defines model for MergeInput.
@@ -675,6 +731,12 @@ type SetContactConsentJSONRequestBody = SetConsentRequest
 // EraseContactJSONRequestBody defines body for EraseContact for application/json ContentType.
 type EraseContactJSONRequestBody = EraseContactRequest
 
+// CreateContactMemoryJSONRequestBody defines body for CreateContactMemory for application/json ContentType.
+type CreateContactMemoryJSONRequestBody = MemoryRequest
+
+// UpdateContactMemoryJSONRequestBody defines body for UpdateContactMemory for application/json ContentType.
+type UpdateContactMemoryJSONRequestBody = MemoryUpdateRequest
+
 // MergeContactsJSONRequestBody defines body for MergeContacts for application/json ContentType.
 type MergeContactsJSONRequestBody = MergeInput
 
@@ -719,6 +781,18 @@ type ServerInterface interface {
 	// ListContactHistory History of a contact
 	// (GET /api/v1/contacts/{id}/history)
 	ListContactHistory(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ListContactHistoryParams)
+	// ListContactMemories What the AI remembers of a contact
+	// (GET /api/v1/contacts/{id}/memories)
+	ListContactMemories(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// CreateContactMemory Add a memory to a contact
+	// (POST /api/v1/contacts/{id}/memories)
+	CreateContactMemory(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// DeleteContactMemory Forget a memory
+	// (DELETE /api/v1/contacts/{id}/memories/{memory_id})
+	DeleteContactMemory(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, memoryId openapi_types.UUID)
+	// UpdateContactMemory Change a memory
+	// (PATCH /api/v1/contacts/{id}/memories/{memory_id})
+	UpdateContactMemory(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, memoryId openapi_types.UUID)
 	// MergeContacts Merge another contact into this one
 	// (POST /api/v1/contacts/{id}/merge)
 	MergeContacts(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -817,6 +891,30 @@ func (_ Unimplemented) EraseContact(w http.ResponseWriter, r *http.Request, id o
 // ListContactHistory History of a contact
 // (GET /api/v1/contacts/{id}/history)
 func (_ Unimplemented) ListContactHistory(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ListContactHistoryParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListContactMemories What the AI remembers of a contact
+// (GET /api/v1/contacts/{id}/memories)
+func (_ Unimplemented) ListContactMemories(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateContactMemory Add a memory to a contact
+// (POST /api/v1/contacts/{id}/memories)
+func (_ Unimplemented) CreateContactMemory(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteContactMemory Forget a memory
+// (DELETE /api/v1/contacts/{id}/memories/{memory_id})
+func (_ Unimplemented) DeleteContactMemory(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, memoryId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateContactMemory Change a memory
+// (PATCH /api/v1/contacts/{id}/memories/{memory_id})
+func (_ Unimplemented) UpdateContactMemory(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, memoryId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1279,6 +1377,128 @@ func (siw *ServerInterfaceWrapper) ListContactHistory(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListContactHistory(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListContactMemories operation middleware
+func (siw *ServerInterfaceWrapper) ListContactMemories(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListContactMemories(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateContactMemory operation middleware
+func (siw *ServerInterfaceWrapper) CreateContactMemory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateContactMemory(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteContactMemory operation middleware
+func (siw *ServerInterfaceWrapper) DeleteContactMemory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "memory_id" -------------
+	var memoryId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "memory_id", chi.URLParam(r, "memory_id"), &memoryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "memory_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteContactMemory(w, r, id, memoryId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateContactMemory operation middleware
+func (siw *ServerInterfaceWrapper) UpdateContactMemory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "memory_id" -------------
+	var memoryId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "memory_id", chi.URLParam(r, "memory_id"), &memoryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "memory_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateContactMemory(w, r, id, memoryId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1765,6 +1985,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Patch(options.BaseURL+"/api/v1/contacts/{id}/notes/{note_id}", wrapper.UpdateContactNote)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/contacts/{id}/memories", wrapper.ListContactMemories)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/contacts/{id}/memories", wrapper.CreateContactMemory)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/contacts/{id}/memories/{memory_id}", wrapper.DeleteContactMemory)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/contacts/{id}/memories/{memory_id}", wrapper.UpdateContactMemory)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/contacts/{id}/history", wrapper.ListContactHistory)
@@ -3346,6 +3578,465 @@ func (response ListContactHistory503ApplicationProblemPlusJSONResponse) VisitLis
 	return err
 }
 
+type ListContactMemoriesRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type ListContactMemoriesResponseObject interface {
+	VisitListContactMemoriesResponse(w http.ResponseWriter) error
+}
+
+type ListContactMemories200JSONResponse ContactMemoryList
+
+func (response ListContactMemories200JSONResponse) VisitListContactMemoriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListContactMemories401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListContactMemories401ApplicationProblemPlusJSONResponse) VisitListContactMemoriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListContactMemories403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListContactMemories403ApplicationProblemPlusJSONResponse) VisitListContactMemoriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListContactMemories404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ListContactMemories404ApplicationProblemPlusJSONResponse) VisitListContactMemoriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListContactMemories409ApplicationProblemPlusJSONResponse struct {
+	ActiveTenantChangedApplicationProblemPlusJSONResponse
+}
+
+func (response ListContactMemories409ApplicationProblemPlusJSONResponse) VisitListContactMemoriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ActiveTenantChangedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListContactMemories503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response ListContactMemories503ApplicationProblemPlusJSONResponse) VisitListContactMemoriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateContactMemoryRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *CreateContactMemoryJSONRequestBody
+}
+
+type CreateContactMemoryResponseObject interface {
+	VisitCreateContactMemoryResponse(w http.ResponseWriter) error
+}
+
+type CreateContactMemory201JSONResponse ContactMemory
+
+func (response CreateContactMemory201JSONResponse) VisitCreateContactMemoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateContactMemory401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateContactMemory401ApplicationProblemPlusJSONResponse) VisitCreateContactMemoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateContactMemory403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CreateContactMemory403ApplicationProblemPlusJSONResponse) VisitCreateContactMemoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateContactMemory404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CreateContactMemory404ApplicationProblemPlusJSONResponse) VisitCreateContactMemoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateContactMemory409ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateContactMemory409ApplicationProblemPlusJSONResponse) VisitCreateContactMemoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateContactMemory422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateContactMemory422ApplicationProblemPlusJSONResponse) VisitCreateContactMemoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateContactMemory429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response CreateContactMemory429ApplicationProblemPlusJSONResponse) VisitCreateContactMemoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateContactMemory503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response CreateContactMemory503ApplicationProblemPlusJSONResponse) VisitCreateContactMemoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteContactMemoryRequestObject struct {
+	Id       openapi_types.UUID `json:"id"`
+	MemoryId openapi_types.UUID `json:"memory_id"`
+}
+
+type DeleteContactMemoryResponseObject interface {
+	VisitDeleteContactMemoryResponse(w http.ResponseWriter) error
+}
+
+type DeleteContactMemory204Response struct {
+}
+
+func (response DeleteContactMemory204Response) VisitDeleteContactMemoryResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteContactMemory401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteContactMemory401ApplicationProblemPlusJSONResponse) VisitDeleteContactMemoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteContactMemory403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteContactMemory403ApplicationProblemPlusJSONResponse) VisitDeleteContactMemoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteContactMemory404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteContactMemory404ApplicationProblemPlusJSONResponse) VisitDeleteContactMemoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteContactMemory409ApplicationProblemPlusJSONResponse struct {
+	ActiveTenantChangedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteContactMemory409ApplicationProblemPlusJSONResponse) VisitDeleteContactMemoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ActiveTenantChangedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteContactMemory503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteContactMemory503ApplicationProblemPlusJSONResponse) VisitDeleteContactMemoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateContactMemoryRequestObject struct {
+	Id       openapi_types.UUID `json:"id"`
+	MemoryId openapi_types.UUID `json:"memory_id"`
+	Body     *UpdateContactMemoryJSONRequestBody
+}
+
+type UpdateContactMemoryResponseObject interface {
+	VisitUpdateContactMemoryResponse(w http.ResponseWriter) error
+}
+
+type UpdateContactMemory200JSONResponse ContactMemory
+
+func (response UpdateContactMemory200JSONResponse) VisitUpdateContactMemoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateContactMemory401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateContactMemory401ApplicationProblemPlusJSONResponse) VisitUpdateContactMemoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateContactMemory403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateContactMemory403ApplicationProblemPlusJSONResponse) VisitUpdateContactMemoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateContactMemory404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateContactMemory404ApplicationProblemPlusJSONResponse) VisitUpdateContactMemoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateContactMemory409ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateContactMemory409ApplicationProblemPlusJSONResponse) VisitUpdateContactMemoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateContactMemory422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateContactMemory422ApplicationProblemPlusJSONResponse) VisitUpdateContactMemoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateContactMemory503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateContactMemory503ApplicationProblemPlusJSONResponse) VisitUpdateContactMemoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type MergeContactsRequestObject struct {
 	Id   openapi_types.UUID `json:"id"`
 	Body *MergeContactsJSONRequestBody
@@ -4747,6 +5438,18 @@ type StrictServerInterface interface {
 	// ListContactHistory History of a contact
 	// (GET /api/v1/contacts/{id}/history)
 	ListContactHistory(ctx context.Context, request ListContactHistoryRequestObject) (ListContactHistoryResponseObject, error)
+	// ListContactMemories What the AI remembers of a contact
+	// (GET /api/v1/contacts/{id}/memories)
+	ListContactMemories(ctx context.Context, request ListContactMemoriesRequestObject) (ListContactMemoriesResponseObject, error)
+	// CreateContactMemory Add a memory to a contact
+	// (POST /api/v1/contacts/{id}/memories)
+	CreateContactMemory(ctx context.Context, request CreateContactMemoryRequestObject) (CreateContactMemoryResponseObject, error)
+	// DeleteContactMemory Forget a memory
+	// (DELETE /api/v1/contacts/{id}/memories/{memory_id})
+	DeleteContactMemory(ctx context.Context, request DeleteContactMemoryRequestObject) (DeleteContactMemoryResponseObject, error)
+	// UpdateContactMemory Change a memory
+	// (PATCH /api/v1/contacts/{id}/memories/{memory_id})
+	UpdateContactMemory(ctx context.Context, request UpdateContactMemoryRequestObject) (UpdateContactMemoryResponseObject, error)
 	// MergeContacts Merge another contact into this one
 	// (POST /api/v1/contacts/{id}/merge)
 	MergeContacts(ctx context.Context, request MergeContactsRequestObject) (MergeContactsResponseObject, error)
@@ -5145,6 +5848,126 @@ func (sh *strictHandler) ListContactHistory(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListContactHistoryResponseObject); ok {
 		if err := validResponse.VisitListContactHistoryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListContactMemories operation middleware
+func (sh *strictHandler) ListContactMemories(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request ListContactMemoriesRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListContactMemories(ctx, request.(ListContactMemoriesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListContactMemories")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListContactMemoriesResponseObject); ok {
+		if err := validResponse.VisitListContactMemoriesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateContactMemory operation middleware
+func (sh *strictHandler) CreateContactMemory(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request CreateContactMemoryRequestObject
+
+	request.Id = id
+
+	var body CreateContactMemoryJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateContactMemory(ctx, request.(CreateContactMemoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateContactMemory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateContactMemoryResponseObject); ok {
+		if err := validResponse.VisitCreateContactMemoryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteContactMemory operation middleware
+func (sh *strictHandler) DeleteContactMemory(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, memoryId openapi_types.UUID) {
+	var request DeleteContactMemoryRequestObject
+
+	request.Id = id
+	request.MemoryId = memoryId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteContactMemory(ctx, request.(DeleteContactMemoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteContactMemory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteContactMemoryResponseObject); ok {
+		if err := validResponse.VisitDeleteContactMemoryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateContactMemory operation middleware
+func (sh *strictHandler) UpdateContactMemory(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, memoryId openapi_types.UUID) {
+	var request UpdateContactMemoryRequestObject
+
+	request.Id = id
+	request.MemoryId = memoryId
+
+	var body UpdateContactMemoryJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateContactMemory(ctx, request.(UpdateContactMemoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateContactMemory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateContactMemoryResponseObject); ok {
+		if err := validResponse.VisitUpdateContactMemoryResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

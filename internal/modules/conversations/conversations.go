@@ -790,6 +790,23 @@ type ToneInput = app.ToneInput
 // UseTone connects the tone reader. Bootstrap calls it once both modules exist.
 func (m *Module) UseTone(t ToneReader) { m.svc.UseTone(t) }
 
+// MemoryListener hears about resolved conversations (spec 0064, module ai).
+type MemoryListener = app.MemoryListener
+
+// UseMemories connects the AI's memory of contacts.
+func (m *Module) UseMemories(l MemoryListener) { m.svc.UseMemories(l) }
+
+// ContactOf is the contact of a conversation, in the transaction of ctx (spec 0064).
+func (m *Module) ContactOf(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	return m.svc.ContactOf(ctx, id)
+}
+
+// AssistantAttended reports whether the AI assistant attended the conversation since it was
+// last created or reopened, in the transaction of ctx (spec 0064).
+func (m *Module) AssistantAttended(ctx context.Context, id uuid.UUID) (bool, error) {
+	return m.svc.AssistantAttended(ctx, id)
+}
+
 // ToneState reads a conversation for the tone job, in the transaction of ctx.
 func (m *Module) ToneState(ctx context.Context, id uuid.UUID) (ToneState, error) {
 	return m.svc.ToneState(ctx, id)

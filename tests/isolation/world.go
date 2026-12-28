@@ -53,6 +53,8 @@ type Company struct {
 	OAuthInboxID uuid.UUID
 	// ContactID is a contact with a note and a history entry (spec 0007).
 	ContactID, NoteID uuid.UUID
+	// MemoryID is what the AI remembers of the contact (spec 0064).
+	MemoryID uuid.UUID
 	// BlockedContactID and DeletedContactID are contacts in those states, so unblocking and
 	// restoring change something.
 	BlockedContactID, DeletedContactID uuid.UUID
@@ -151,7 +153,7 @@ type Company struct {
 
 // IDs are the ids that belong to the company only.
 func (c Company) IDs() []uuid.UUID {
-	return []uuid.UUID{c.ID, c.AdminID, c.SecondAdmin, c.AgentID, c.InvitationID, c.ConnectionID, c.InboxID, c.OffConnectionID, c.OffInboxID, c.OAuthInboxID, c.ContactID, c.NoteID, c.BlockedContactID, c.DeletedContactID, c.ReceiptID, c.FailedReceiptID, c.MessageID, c.ReactedNoteID, c.CommentID, c.ConversationID, c.ResolvedConversationID, c.TeamID, c.CustomRoleID, c.SpareRoleID, c.ReplyID, c.MacroID, c.SSOProviderID, c.SSODraftProviderID, c.SSODomainID, c.SSOPendingDomainID, c.WebchatConnectionID, c.WebchatInboxID, c.VisitorID, c.AttachmentID, c.NotificationID, c.ReminderID, c.AutomationID, c.SLAPolicyID, c.ConversationSLAID, c.KnowledgeSourceID, c.KnowledgePageID, c.KnowledgePDFID, c.KnowledgeCategoryID, c.APIKeyID, c.WebhookID, c.WebhookDeliveryID, c.WebhookPendingID, c.AssistantConversationID, c.CampaignInboxID, c.CampaignID, c.CampaignRecipientID, c.CampaignDraftID, c.AIAudioModelID, c.AudioID, c.ReadingID, c.AIVisionModelID, c.PipelineID, c.StageID, c.WonStageID, c.LostStageID, c.DealID, c.SpareDealID, c.FlowID, c.FlowVersionID, c.FlowRunID, c.FlowConversationID, c.SpareFlowID, c.ArchivedFlowID}
+	return []uuid.UUID{c.ID, c.AdminID, c.SecondAdmin, c.AgentID, c.InvitationID, c.ConnectionID, c.InboxID, c.OffConnectionID, c.OffInboxID, c.OAuthInboxID, c.ContactID, c.NoteID, c.MemoryID, c.BlockedContactID, c.DeletedContactID, c.ReceiptID, c.FailedReceiptID, c.MessageID, c.ReactedNoteID, c.CommentID, c.ConversationID, c.ResolvedConversationID, c.TeamID, c.CustomRoleID, c.SpareRoleID, c.ReplyID, c.MacroID, c.SSOProviderID, c.SSODraftProviderID, c.SSODomainID, c.SSOPendingDomainID, c.WebchatConnectionID, c.WebchatInboxID, c.VisitorID, c.AttachmentID, c.NotificationID, c.ReminderID, c.AutomationID, c.SLAPolicyID, c.ConversationSLAID, c.KnowledgeSourceID, c.KnowledgePageID, c.KnowledgePDFID, c.KnowledgeCategoryID, c.APIKeyID, c.WebhookID, c.WebhookDeliveryID, c.WebhookPendingID, c.AssistantConversationID, c.CampaignInboxID, c.CampaignID, c.CampaignRecipientID, c.CampaignDraftID, c.AIAudioModelID, c.AudioID, c.ReadingID, c.AIVisionModelID, c.PipelineID, c.StageID, c.WonStageID, c.LostStageID, c.DealID, c.SpareDealID, c.FlowID, c.FlowVersionID, c.FlowRunID, c.FlowConversationID, c.SpareFlowID, c.ArchivedFlowID}
 }
 
 // World is the environment of the attacks: A attacks, B is attacked. B is seeded once and

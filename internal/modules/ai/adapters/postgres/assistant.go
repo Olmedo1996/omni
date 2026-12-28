@@ -15,6 +15,7 @@ func toAssistant(r sqlcgen.AiAssistant) domain.Assistant {
 	return domain.Assistant{
 		Enabled: r.Enabled, Name: r.Name, Guidelines: r.Guidelines, Guardrails: r.Guardrails,
 		HandoffMessage: r.HandoffMessage, ModelID: r.ModelID, MaxReplies: int(r.MaxReplies),
+		MemorySource: r.MemorySource, MemoryAvoid: r.MemoryAvoid, ContactAttributes: r.ContactAttributes,
 		Version: r.Version, UpdatedBy: r.UpdatedBy, UpdatedAt: r.UpdatedAt, Configured: true,
 	}
 }
@@ -39,6 +40,7 @@ func (Repo) SaveAssistant(ctx context.Context, tenant uuid.UUID, a domain.Assist
 			r, err := q.SaveAssistant(ctx, sqlcgen.SaveAssistantParams{
 				TenantID: tenant, Enabled: a.Enabled, Name: a.Name, Guidelines: a.Guidelines, Guardrails: a.Guardrails,
 				HandoffMessage: a.HandoffMessage, ModelID: a.ModelID, MaxReplies: int16(a.MaxReplies), //nolint:gosec // validated 1..20
+				MemorySource: a.MemorySource, MemoryAvoid: a.MemoryAvoid, ContactAttributes: attrsOrEmpty(a.ContactAttributes),
 				UpdatedBy: &by, Now: now, ExpectedVersion: 0,
 			})
 			return toAssistant(r), err
@@ -46,6 +48,7 @@ func (Repo) SaveAssistant(ctx context.Context, tenant uuid.UUID, a domain.Assist
 		r, err := q.UpdateAssistant(ctx, sqlcgen.UpdateAssistantParams{
 			Enabled: a.Enabled, Name: a.Name, Guidelines: a.Guidelines, Guardrails: a.Guardrails,
 			HandoffMessage: a.HandoffMessage, ModelID: a.ModelID, MaxReplies: int16(a.MaxReplies), //nolint:gosec // validated 1..20
+			MemorySource: a.MemorySource, MemoryAvoid: a.MemoryAvoid, ContactAttributes: attrsOrEmpty(a.ContactAttributes),
 			UpdatedBy: &by, Now: now, TenantID: tenant, ExpectedVersion: version,
 		})
 		return toAssistant(r), err
@@ -54,4 +57,12 @@ func (Repo) SaveAssistant(ctx context.Context, tenant uuid.UUID, a domain.Assist
 		return domain.Assistant{}, domain.ErrVersion
 	}
 	return out, err
+}
+
+// attrsOrEmpty never stores NULL in the NOT NULL array.
+func attrsOrEmpty(keys []string) []string {
+	if keys == nil {
+		return []string{}
+	}
+	return keys
 }

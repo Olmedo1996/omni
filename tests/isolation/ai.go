@@ -121,6 +121,10 @@ func aiModule() Module {
 			{Kind: "ai.tone", Class: TenantJob, NoEmail: true, Args: func(argsTenant uuid.UUID, object Company) river.JobArgs {
 				return aijobs.ToneArgs{Tenant: argsTenant, Conversation: object.AssistantConversationID, Seq: 1}
 			}},
+			// Spec 0064: capturing memories from another company's conversation saves nothing.
+			{Kind: "ai.capture_memories", Class: TenantJob, NoEmail: true, Args: func(argsTenant uuid.UUID, object Company) river.JobArgs {
+				return aijobs.MemoryArgs{Tenant: argsTenant, Conversation: object.ResolvedConversationID, Event: id.New()}
+			}},
 			{Kind: "ai.read_file", Class: TenantJob, NoEmail: true, Args: func(argsTenant uuid.UUID, object Company) river.JobArgs {
 				return aijobs.ReadArgs{Tenant: argsTenant, Reading: object.ReadingID}
 			}},

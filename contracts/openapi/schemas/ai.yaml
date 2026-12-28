@@ -5,8 +5,8 @@ AIProviderKind:
 
 AIFeature:
   type: string
-  description: 'What the AI is used for. test is the Test button of a model; copilot is the copilot of a conversation and the FAQ made from one (spec 0041); assistant is the assistant that answers customers and its test chat (spec 0048); transcription turns audios into text and vision reads images (spec 0054); tone reads the customer tone (spec 0058).'
-  enum: [rewrite, summary, reply, copilot, classify, embedding, test, assistant, transcription, vision, tone]
+  description: 'What the AI is used for. test is the Test button of a model; copilot is the copilot of a conversation and the FAQ made from one (spec 0041); assistant is the assistant that answers customers and its test chat (spec 0048); transcription turns audios into text and vision reads images (spec 0054); tone reads the customer tone (spec 0058); memory saves what the AI remembers of a contact (spec 0064).'
+  enum: [rewrite, summary, reply, copilot, classify, embedding, test, assistant, transcription, vision, tone, memory]
 
 AIModelPurpose:
   type: string
@@ -588,6 +588,21 @@ AIAssistant:
       minimum: 1
       maximum: 20
       description: 'Replies it sends in one conversation before handing it to people.'
+    memory_source:
+      type: string
+      enum: [none, assistant, all]
+      description: 'Which resolved conversations the AI learns from about the contact (spec 0064): none, the ones the assistant attended, or all. Left out keeps the stored value.'
+    memory_avoid:
+      type: string
+      maxLength: 1000
+      description: 'What the AI must not remember, on top of what omni never keeps. Left out keeps the stored value.'
+    contact_attributes:
+      type: array
+      maxItems: 20
+      description: 'Keys of contact attributes the assistant reads (spec 0038). Left out keeps the stored value.'
+      items:
+        type: string
+        maxLength: 64
     configured:
       type: boolean
       readOnly: true
@@ -625,6 +640,14 @@ AIAssistantTestRequest:
     request_id:
       type: string
       maxLength: 64
+    memories:
+      type: array
+      maxItems: 30
+      description: 'What the AI would remember of the customer, to try the assistant with it (spec 0064).'
+      items:
+        type: string
+        minLength: 1
+        maxLength: 300
 
 AIAssistantTestAnswer:
   type: object

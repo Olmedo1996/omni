@@ -166,9 +166,10 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		ReaderKey: cfg.RateLimitKey,
 	})
 	aim.UseKnowledge(kb.ForAI())
-	aim.UseAssistant(conv, aiJobs(infra.Jobs))  // spec 0048: the assistant that answers customers
-	aim.UseTone(conv, aiJobs(infra.Jobs))       // spec 0058: the customer's tone
-	aim.UseFiles(att, conv, aiJobs(infra.Jobs)) // spec 0054: the transcription of audios
+	aim.UseAssistant(conv, aiJobs(infra.Jobs))                   // spec 0048: the assistant that answers customers
+	aim.UseTone(conv, aiJobs(infra.Jobs))                        // spec 0058: the customer's tone
+	aim.UseMemories(conv, con, attr.Types(), aiJobs(infra.Jobs)) // spec 0064: what the AI remembers of contacts
+	aim.UseFiles(att, conv, aiJobs(infra.Jobs))                  // spec 0054: the transcription of audios
 	conv.UseAttributes(attr.Checker(), attr.Types(), limiter)
 	srch := search.New(search.Deps{Pool: pool, Logger: logger, Inboxes: inb, Limiter: limiter, Timeout: cfg.SearchTimeout})
 	rpt := analytics.New(analytics.Deps{Pool: pool, Logger: logger, Limiter: limiter})
@@ -531,6 +532,9 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	})
 	attrw.AddWorkers(ws)
 	conv.UseAttributes(attrw.Checker(), attrw.Types(), nil)
+	// Spec 0064: what the AI remembers of contacts; resolutions processed here queue the
+	// memory job, and the assistant answering here reads the memories.
+	aiw.UseMemories(conv, con, attrw.Types(), aiJobs(inserter))
 	// Automation rules (spec 0031): the evaluation of each event and the purge of the
 	// history; the changes of the conversations processed here queue evaluations too.
 	aut := automations.New(automations.Deps{

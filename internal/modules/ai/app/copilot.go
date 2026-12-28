@@ -33,6 +33,7 @@ func (s *Service) Copilot(ctx context.Context, conversation uuid.UUID, message, 
 	var t domain.Transcript
 	var history []domain.Turn
 	var prompt string
+	var profile domain.Profile
 	var done *CopilotAnswer
 	if err := s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
 		if a, err := s.d.Repo.CopilotAnswer(ctx, c.IdempotencyKey); err == nil {
@@ -55,7 +56,10 @@ func (s *Service) Copilot(ctx context.Context, conversation uuid.UUID, message, 
 		for _, x := range turns {
 			history = append(history, domain.Turn{Role: x.Role, Content: x.Content})
 		}
-		prompt, err = s.prompt(ctx, domain.PromptCopilot)
+		if prompt, err = s.prompt(ctx, domain.PromptCopilot); err != nil {
+			return err
+		}
+		profile, err = s.profile(ctx, tenant, conversation)
 		return err
 	}); err != nil {
 		return CopilotAnswer{}, err
@@ -66,7 +70,7 @@ func (s *Service) Copilot(ctx context.Context, conversation uuid.UUID, message, 
 	asked := s.d.Clock.Now()
 
 	sources, snippets := s.retrieve(ptenancy.WithTenantID(ctx, tenant), domain.CopilotQuery(t, message), c.IdempotencyKey)
-	msgs := domain.CopilotMessages(prompt, t, snippets, history, message)
+	msgs := domain.CopilotMessages(prompt, profile, t, snippets, history, message)
 	ans, err := s.run(ctx, c, p, chatText(msgs), func(ctx context.Context, tg Target) (Answer, error) {
 		return s.d.LLM.Chat(ctx, tg, msgs, MaxAnswerTokens)
 	})

@@ -173,4 +173,11 @@ Sin flag: la memoria empieza apagada, las acciones incluidas apagadas salvo la n
 Ninguna.
 
 ## 16. Notas de implementación
-(se completan en cada PR)
+PR1 (memorias):
+- No hay tiempo real de contactos en omni, así que el panel vuelve a leer las memorias al abrirse en lugar de recibir `contact.updated`.
+- El filtro de lo sensible descarta cualquier propuesta con 7 o más dígitos seguidos, un correo o una palabra de secreto seguida de un valor (contraseña, PIN, CVV, token). Es más estricto que "12+ dígitos" para no guardar teléfonos ni documentos.
+- Los atributos del contacto que el admin elige se muestran al modelo tal como están guardados; en los de lista va el valor de la opción.
+- El trabajo de memorias espera 30 segundos después de resolver, para que un reabrir inmediato no lo dispare dos veces (la clave de idempotencia es conversación + evento).
+- El chat de prueba del asistente recibe las memorias en la petición; no lee ni escribe las de un contacto real.
+- Un `PUT` del asistente sin los campos de memoria conserva lo guardado, así los clientes viejos no la apagan sin querer.
+- Al unir contactos, las memorias pasan al que queda y vuelven al deshacer; al borrar del todo un contacto se borran sus memorias.

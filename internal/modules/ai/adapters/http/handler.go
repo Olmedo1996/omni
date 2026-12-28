@@ -530,18 +530,36 @@ func (s *Server) AiProposeFAQ(ctx context.Context, req AiProposeFAQRequestObject
 
 func toAssistant(a domain.Assistant) AIAssistant {
 	configured := a.Configured
+	attrs := a.ContactAttributes
+	if attrs == nil {
+		attrs = []string{}
+	}
 	return AIAssistant{
 		Enabled: a.Enabled, Name: a.Name, Guidelines: a.Guidelines, Guardrails: a.Guardrails,
 		HandoffMessage: a.HandoffMessage, ModelId: a.ModelID, MaxReplies: int32(min(max(a.MaxReplies, 0), domain.MaxAssistantReplies)), //nolint:gosec // 0 to 20
+		MemorySource: new(AIAssistantMemorySource(a.MemorySource)), MemoryAvoid: &a.MemoryAvoid, ContactAttributes: &attrs,
 		Configured: &configured, Version: a.Version,
 	}
 }
 
-func fromAssistant(b AIAssistant) domain.Assistant {
-	return domain.Assistant{
+// fromAssistant reads the settings of a request; the memory settings it leaves out (spec
+// 0064) are the ones of base.
+func fromAssistant(b AIAssistant, base domain.Assistant) domain.Assistant {
+	out := domain.Assistant{
 		Enabled: b.Enabled, Name: b.Name, Guidelines: b.Guidelines, Guardrails: b.Guardrails,
 		HandoffMessage: b.HandoffMessage, ModelID: b.ModelId, MaxReplies: int(b.MaxReplies),
+		MemorySource: base.MemorySource, MemoryAvoid: base.MemoryAvoid, ContactAttributes: base.ContactAttributes,
 	}
+	if b.MemorySource != nil {
+		out.MemorySource = string(*b.MemorySource)
+	}
+	if b.MemoryAvoid != nil {
+		out.MemoryAvoid = *b.MemoryAvoid
+	}
+	if b.ContactAttributes != nil {
+		out.ContactAttributes = *b.ContactAttributes
+	}
+	return out
 }
 
 // GetAIAssistant implements StrictServerInterface.
@@ -558,7 +576,11 @@ func (s *Server) PutAIAssistant(ctx context.Context, req PutAIAssistantRequestOb
 	if req.Body == nil {
 		return nil, httpx.BadRequest("missing body")
 	}
-	a, err := s.svc.SaveAssistant(ctx, fromAssistant(*req.Body), req.Body.Version)
+	stored, err := s.svc.GetAssistant(ctx)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	a, err := s.svc.SaveAssistant(ctx, fromAssistant(*req.Body, stored), req.Body.Version)
 	if err != nil {
 		return nil, ToHTTP(err)
 	}
@@ -574,7 +596,11 @@ func (s *Server) TestAIAssistant(ctx context.Context, req TestAIAssistantRequest
 	for i, t := range req.Body.Turns {
 		turns[i] = domain.TestTurn{Customer: t.Role == AIAssistantTestTurnRoleCustomer, Text: t.Text}
 	}
-	r, err := s.svc.TestAssistant(ctx, fromAssistant(req.Body.Assistant), turns, requestID(req.Body.RequestId))
+	var memories []string
+	if req.Body.Memories != nil {
+		memories = *req.Body.Memories
+	}
+	r, err := s.svc.TestAssistant(ctx, fromAssistant(req.Body.Assistant, domain.DefaultAssistant()), turns, memories, requestID(req.Body.RequestId))
 	if err != nil {
 		return nil, ToHTTP(err)
 	}
