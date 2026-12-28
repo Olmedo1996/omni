@@ -111,7 +111,7 @@ export function AttributeForm({
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-      {error ? <FormError>{error}</FormError> : null}
+      {error ? <FormError message={error} /> : null}
       <TextField
         id="attribute-name"
         label={t('attributes.form.name')}

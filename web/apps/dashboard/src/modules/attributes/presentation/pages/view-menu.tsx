@@ -93,7 +93,7 @@ export function ViewMenu({
               {view.shared ? t('attributes.views.deleteShared') : t('attributes.views.deleteMine')}
             </AlertDialogDescription>
           </AlertDialogHeader>
-          {remove.error ? <FormError>{translate(errorMessage(remove.error))}</FormError> : null}
+          {remove.error ? <FormError message={translate(errorMessage(remove.error))} /> : null}
           <AlertDialogFooter>
             <AlertDialogCancel>{t('attributes.views.cancel')}</AlertDialogCancel>
             <AlertDialogAction
@@ -123,7 +123,7 @@ function RenameForm({ view, onDone }: { view: SavedView; onDone: () => void }) {
   };
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-      {update.error ? <FormError>{translate(errorMessage(update.error))}</FormError> : null}
+      {update.error ? <FormError message={translate(errorMessage(update.error))} /> : null}
       <TextField
         id="view-rename"
         label={t('attributes.views.name')}

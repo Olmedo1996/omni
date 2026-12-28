@@ -69,7 +69,7 @@ export function FilterBuilder({
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-      {checked && incomplete ? <FormError>{t('attributes.filter.incomplete')}</FormError> : null}
+      {checked && incomplete ? <FormError message={t('attributes.filter.incomplete')} /> : null}
       <ol className="flex flex-col gap-3">
         {rows.map((r, i) => {
           const f = info(r.field) ?? fields[0];
