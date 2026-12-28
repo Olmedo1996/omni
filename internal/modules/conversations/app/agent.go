@@ -1,10 +1,12 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -169,6 +171,11 @@ func (s *Service) List(ctx context.Context, f ListFilter) (Page, error) {
 		if err != nil {
 			return err
 		}
+		if f.Channel != "" {
+			if inboxes, err = s.inboxesOf(ctx, inboxes, f.Channel); err != nil {
+				return err
+			}
+		}
 		if f.MyTeams {
 			if f.Teams, err = s.myTeams(ctx, a.UserID); err != nil {
 				return err
@@ -198,6 +205,66 @@ func (s *Service) List(ctx context.Context, f ListFilter) (Page, error) {
 		return err
 	})
 	return page, err
+}
+
+// inboxesOf keeps the inboxes whose channel is provider (spec 0065).
+func (s *Service) inboxesOf(ctx context.Context, inboxes []uuid.UUID, provider string) ([]uuid.UUID, error) {
+	out := []uuid.UUID{}
+	for _, id := range inboxes {
+		_, p, err := s.d.Inboxes.Channel(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		if p == provider {
+			out = append(out, id)
+		}
+	}
+	return out, nil
+}
+
+// ChannelCount is how many conversations of a contact one channel holds.
+type ChannelCount struct {
+	Channel string
+	Count   int64
+}
+
+// ContactChannels counts the conversations of a contact the person can see, by channel (the
+// provider of their inbox), most first (spec 0065).
+func (s *Service) ContactChannels(ctx context.Context, contact uuid.UUID) ([]ChannelCount, error) {
+	a, err := s.d.Auth.Read(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := []ChannelCount{}
+	err = s.d.Tx.WithTenant(ctxTenant(ctx, a), func(ctx context.Context) error {
+		inboxes, err := s.d.Inboxes.VisibleIDs(ctx, a.UserID, a.Admin)
+		if err != nil {
+			return err
+		}
+		counts, err := s.d.Repo.CountByInbox(ctx, contact, inboxes, a.UserID, a.Scope)
+		if err != nil {
+			return err
+		}
+		by := map[string]int64{}
+		for inbox, n := range counts {
+			_, p, err := s.d.Inboxes.Channel(ctx, inbox)
+			if err != nil {
+				return err
+			}
+			by[p] += n
+		}
+		for p, n := range by {
+			out = append(out, ChannelCount{Channel: p, Count: n})
+		}
+		slices.SortFunc(out, func(x, y ChannelCount) int {
+			if c := cmp.Compare(y.Count, x.Count); c != 0 {
+				return c
+			}
+			return strings.Compare(x.Channel, y.Channel)
+		})
+		return nil
+	})
+	return out, err
 }
 
 // Counts returns the numbers of the inbox tabs over the inboxes the person can see.

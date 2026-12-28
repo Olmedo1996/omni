@@ -5262,6 +5262,19 @@ export interface BulkResult {
   items: BulkItem[];
 }
 
+export type ContactChannelListItemsItem = {
+  /** The provider of the inbox, such as whatsapp, email or webchat. */
+  channel: string;
+  count: number;
+};
+
+/**
+ * The channels of a contact's conversations (spec 0065).
+ */
+export interface ContactChannelList {
+  items: ContactChannelListItemsItem[];
+}
+
 export interface ConversationCounts {
   /** @minimum 0 */
   mine: number;
@@ -7401,6 +7414,12 @@ export type ListConversationsParams = {
   status?: ListConversationsStatus;
   inbox_id?: string;
   contact_id?: string;
+  /**
+   * Spec 0065. Only the conversations of the inboxes of this provider, such as whatsapp or email.
+   * @maxLength 32
+   * @pattern ^[a-z0-9_]+$
+   */
+  channel?: string;
   /** me = the person who asks; unassigned = the queue. */
   assignee?: ListConversationsAssignee;
   /** Only the conversations of this team (spec 0019). */
@@ -7466,6 +7485,10 @@ export type ListConversationsTone = typeof ListConversationsTone[keyof typeof Li
 export const ListConversationsTone = {
   upset: 'upset',
 } as const;
+
+export type ListContactChannelsParams = {
+  contact_id: string;
+};
 
 export type ListRepliesParams = {
   /** @maxLength 100 */

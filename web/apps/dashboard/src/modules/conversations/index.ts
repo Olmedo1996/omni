@@ -11,4 +11,5 @@ export {
 } from './domain/options';
 export { ChannelIcon } from './presentation/components/channel-icon';
 export { OptionsEditor } from './presentation/components/options-editor';
+export { ContactConversationsSection } from './presentation/lazy-parts';
 export { createConversationsRoutes } from './presentation/routes';

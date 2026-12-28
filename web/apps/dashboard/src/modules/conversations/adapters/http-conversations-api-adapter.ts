@@ -25,6 +25,7 @@ import type { BulkAction as ApiBulkAction, OptionsToSend as ApiOptionsToSend } f
 import { isWaitingReason } from '@/modules/assignments';
 import { ApiError, UnauthenticatedError } from '@/shared/http/api-error';
 import { BULK_REASONS, type BulkAction, type BulkItem, type BulkRequest, type BulkResult } from '../domain/bulk';
+import type { ChannelCount } from '../domain/channel-count';
 import {
   ATTACHMENT_FAILURES,
   ATTACHMENT_KINDS,
@@ -585,13 +586,29 @@ export class HttpConversationsApiAdapter implements ConversationsApiPort {
     return { items: d.items.map((c) => toConversation(res, c)), nextCursor: nullableStr(d.next_cursor) };
   }
 
-  async byContact(contactId: string): Promise<Conversation[]> {
+  async byContact(contactId: string, channel?: string): Promise<Conversation[]> {
     // Every status, newest activity first; the server keeps to the inboxes the person sees (spec 0039 §3).
-    const res = await listConversations({ contact_id: contactId, limit: PREVIOUS_LIMIT });
+    const res = await listConversations({
+      contact_id: contactId,
+      limit: PREVIOUS_LIMIT,
+      ...(channel ? { channel } : {}),
+    });
     ensure(res, 200);
     const d = res.data as unknown;
     if (!isRec(d) || !Array.isArray(d.items)) throw bad(res);
     return d.items.map((c) => toConversation(res, c));
+  }
+
+  async contactChannels(contactId: string): Promise<ChannelCount[]> {
+    // customFetch keeps this call out of the initial bundle (ADR-0023).
+    const res = await customFetch<Res>(`/api/v1/conversations/channels?contact_id=${encodeURIComponent(contactId)}`);
+    ensure(res, 200);
+    const d = res.data as unknown;
+    if (!isRec(d) || !Array.isArray(d.items)) throw bad(res);
+    return d.items.map((x: unknown) => {
+      if (!isRec(x) || typeof x.channel !== 'string' || typeof x.count !== 'number') throw bad(res);
+      return { channel: x.channel, count: x.count };
+    });
   }
 
   async counts(): Promise<ConversationCounts> {

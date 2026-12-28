@@ -96,6 +96,7 @@ import type {
   ConflictResponse,
   ConsentEventList,
   Contact,
+  ContactChannelList,
   ContactDuplicateList,
   ContactDuplicatePage,
   ContactEventList,
@@ -199,6 +200,7 @@ import type {
   ListAutomationRunsParams,
   ListCampaignRecipientsParams,
   ListCampaignsParams,
+  ListContactChannelsParams,
   ListContactDuplicatesParams,
   ListContactHistoryParams,
   ListContactNotesParams,
@@ -8346,6 +8348,72 @@ export const bulkConversations = async (bulkRequest: BulkRequest, options?: Para
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(bulkRequest)
+  }
+);}
+
+
+
+export type listContactChannelsResponse200 = {
+  data: ContactChannelList
+  status: 200
+}
+
+export type listContactChannelsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listContactChannelsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listContactChannelsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listContactChannelsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listContactChannelsResponseSuccess = (listContactChannelsResponse200) & {
+  headers: Headers;
+};
+export type listContactChannelsResponseError = (listContactChannelsResponse401 | listContactChannelsResponse403 | listContactChannelsResponse409 | listContactChannelsResponse429) & {
+  headers: Headers;
+};
+
+export type listContactChannelsResponse = (listContactChannelsResponseSuccess | listContactChannelsResponseError)
+
+export const getListContactChannelsUrl = (params: ListContactChannelsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/conversations/channels?${stringifiedParams}` : `/api/v1/conversations/channels`
+}
+
+/**
+ * Permission conversations.read (spec 0065). How many conversations of the contact each channel (the provider of their inbox) holds, over the conversations the person can see; most first.
+ * @summary The channels of a contact's conversations
+ */
+export const listContactChannels = async (params: ListContactChannelsParams, options?: Parameters<typeof customFetch>[1]): Promise<listContactChannelsResponse> => {
+
+  return customFetch<listContactChannelsResponse>(getListContactChannelsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 

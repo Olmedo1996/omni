@@ -155,6 +155,8 @@ type ListFilter struct {
 	Status    domain.Status
 	InboxID   uuid.UUID
 	ContactID uuid.UUID
+	// Channel limits to the inboxes of one provider, such as whatsapp (spec 0065).
+	Channel string
 	// Assignee limits to the conversations of a person; Unassigned to the queue.
 	Assignee   uuid.UUID
 	Unassigned bool
@@ -220,6 +222,8 @@ type Repository interface {
 	List(ctx context.Context, inboxes []uuid.UUID, f ListFilter, after *Cursor, limit int) ([]domain.Conversation, error)
 	// Count counts over the inboxes, narrowed to what the scope of user sees (spec 0056).
 	Count(ctx context.Context, inboxes []uuid.UUID, user uuid.UUID, scope Scope) (Counts, error)
+	// CountByInbox counts the conversations of a contact in each of the inboxes (spec 0065).
+	CountByInbox(ctx context.Context, contact uuid.UUID, inboxes []uuid.UUID, user uuid.UUID, scope Scope) (map[uuid.UUID]int64, error)
 	// WroteIn reports whether the person wrote a message or a note in the conversation (spec 0056).
 	WroteIn(ctx context.Context, conversation, user uuid.UUID) (bool, error)
 	InsertEvent(ctx context.Context, e domain.Event) error

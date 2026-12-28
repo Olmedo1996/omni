@@ -325,6 +325,8 @@ paths:
     $ref: "./paths/conversations.yaml#/conversations"
   /api/v1/conversations/bulk:
     $ref: "./paths/conversations.yaml#/bulkConversations"
+  /api/v1/conversations/channels:
+    $ref: "./paths/conversations.yaml#/contactChannels"
   /api/v1/conversations/counts:
     $ref: "./paths/conversations.yaml#/conversationCounts"
   /api/v1/conversations/{id}:

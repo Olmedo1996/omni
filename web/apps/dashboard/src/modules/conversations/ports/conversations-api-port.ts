@@ -1,4 +1,5 @@
 import type { BulkRequest, BulkResult } from '../domain/bulk';
+import type { ChannelCount } from '../domain/channel-count';
 import type {
   CommentReply,
   Conversation,
@@ -41,7 +42,9 @@ export interface ConversationsApiPort {
   messages(id: string, beforeSeq: number | null): Promise<MessagePage>;
   /** The rules that acted on the conversation, oldest first (spec 0031). */
   /** The newest conversations of a contact, any status (spec 0039 §7). */
-  byContact(contactId: string): Promise<Conversation[]>;
+  byContact(contactId: string, channel?: string): Promise<Conversation[]>;
+  /** How many conversations of a contact each channel holds, most first (spec 0065). */
+  contactChannels(contactId: string): Promise<ChannelCount[]>;
   /** What happened to the conversation (spec 0011), for the thread (spec 0039). */
   activity(id: string): Promise<Activity[]>;
   /** The sanitized HTML of a mail of the conversation (spec 0035). */

@@ -1,6 +1,6 @@
 # Unificación de contactos: cómo probarlo en local
 
-> Estado en omni: spec 0065, parte 1. La unión automática empieza apagada: sin tocar el ajuste, omni solo avisa.
+> Estado en omni: spec 0065. La unión automática empieza apagada: sin tocar el ajuste, omni solo avisa.
 
 Qué trae:
 
@@ -8,6 +8,7 @@ Qué trae:
 - **Datos probados**: el teléfono desde el que escribe alguien por WhatsApp, y el email y teléfono que tu sitio firma en el chat web (`claimsHash`), quedan marcados como probados.
 - **Posibles duplicados** (Contactos → Posibles duplicados, para quien puede unir contactos): pares de contactos con el mismo teléfono o email, con **Revisar y unir** y **No son la misma persona**. Nunca por nombre.
 - **Aviso en la ficha**: «Puede ser la misma persona que …» con los mismos dos botones.
+- **Conversaciones por canal** en la ficha: pestañas **Todas**, **WhatsApp**, **Correo**, **Chat web**… con su cantidad.
 - **Unión automática** (opcional, la activa un admin): une sola dos contactos solo si los dos probaron el mismo dato. Queda el más antiguo; si tienen otro dato distinto (dos nombres, dos emails), espera a una persona. Hasta 50 por hora. Se deshace durante 7 días como cualquier unión.
 
 ## Paso 0 · Preparar
@@ -42,6 +43,12 @@ Qué trae:
 3. Identifica `user-2` con ese email, el teléfono y `claimsHash: '<firma>'`. Como «Ana» probó el teléfono por WhatsApp y tu sitio lo firmó, en unos segundos queda un solo contacto: «Ana», con el email del sitio.
 4. El historial de «Ana» dice «Omni lo unió solo con …: tenían el mismo dato probado». **Deshacer** los separa y el par queda como «No son la misma persona».
 5. Sin `claimsHash` (o con una firma mala) el teléfono no cuenta como probado: solo aparece el par en la lista.
+
+## Paso 4 · Conversaciones por canal
+
+1. Abre la ficha de «Ana» después del paso 3: la sección **Conversaciones** tiene **Todas**, **WhatsApp** y **Chat web**, cada una con su cantidad.
+2. Elige **Chat web**: solo queda la conversación que empezó en tu sitio. Cada una abre la conversación en la bandeja.
+3. Un agente solo cuenta y ve las conversaciones de las bandejas en las que está.
 
 ## Para revisar
 

@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
 	"github.com/Olmedo1996/omni/internal/modules/channels"
@@ -229,4 +230,51 @@ func TestContactUnification_ParallelProofs(t *testing.T) {
 		return u.e.Count(`SELECT count(*) FROM contact_merges WHERE automatic`) == 1
 	})
 	require.Equal(t, 1, u.e.Count(`SELECT count(*) FROM contact_duplicates`))
+}
+
+// Spec 0065: after the merge the contact has a conversation on each channel; the list counts
+// them by channel and filters by one.
+func TestContactUnification_ChannelsOfAContact(t *testing.T) {
+	u := newUnifyEnv(t)
+	u.autoMerge(true)
+	wa := u.whatsapp("5491122334455", "+5491122334455")
+	u.e.Exec(`UPDATE conversations SET status = 'resolved', resolved_at = now() WHERE contact_id = $1`, wa)
+
+	v := u.visitor()
+	user := "user-9"
+	require.Equal(t, http.StatusOK, v.do(http.MethodPost, "/widget/v1/identify", `{"identifier":"`+user+`","identifier_hash":"`+
+		sign(u.install.HMACSecret, user)+`","phone":"+5491122334455","claims_hash":"`+
+		webchatdomain.Sign(u.install.HMACSecret, webchatdomain.ClaimsMessage(user, "", "+5491122334455"))+`"}`).Code)
+	waitFor(t, "merged on its own", func() bool {
+		return u.e.Count(`SELECT count(*) FROM contact_merges WHERE kept_id = $1 AND automatic`, wa) == 1
+	})
+	v.send(uuid.New(), "hola desde la web")
+
+	type channels struct {
+		Items []struct {
+			Channel string `json:"channel"`
+			Count   int64  `json:"count"`
+		} `json:"items"`
+	}
+	got := testkit.Decode[channels](t, u.admin.Do(http.MethodGet, "/api/v1/conversations/channels?contact_id="+wa, ""), http.StatusOK)
+	byChannel := map[string]int64{}
+	for _, c := range got.Items {
+		byChannel[c.Channel] = c.Count
+	}
+	require.Equal(t, map[string]int64{"simulator": 1, "webchat": 1}, byChannel)
+
+	type page struct {
+		Items []struct {
+			InboxID string `json:"inbox_id"`
+		} `json:"items"`
+	}
+	web := testkit.Decode[page](t, u.admin.Do(http.MethodGet, "/api/v1/conversations?contact_id="+wa+"&channel=webchat", ""), http.StatusOK)
+	require.Len(t, web.Items, 1)
+	require.Equal(t, u.inbox, web.Items[0].InboxID)
+	all := testkit.Decode[page](t, u.admin.Do(http.MethodGet, "/api/v1/conversations?contact_id="+wa, ""), http.StatusOK)
+	require.Len(t, all.Items, 2)
+
+	// An agent of no inbox sees no conversation of the contact.
+	none := testkit.Decode[channels](t, u.agent.Do(http.MethodGet, "/api/v1/conversations/channels?contact_id="+wa, ""), http.StatusOK)
+	require.Empty(t, none.Items)
 }

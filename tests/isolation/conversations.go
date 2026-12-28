@@ -29,12 +29,15 @@ func conversationsModule() Module {
 		Operations: []Operation{
 			{ID: "listConversations", Class: Tenant,
 				PathIDs: map[string]Ref{"inbox_id": inbox, "contact_id": contact, "team_id": team},
-				Plain: map[string]string{"status": "open", "assignee": "me", "team": "mine", "sla": "at_risk", "assistant": "true", "tone": "upset", "cursor": "", "limit": "10",
+				Plain: map[string]string{"channel": "simulator", "status": "open", "assignee": "me", "team": "mine", "sla": "at_risk", "assistant": "true", "tone": "upset", "cursor": "", "limit": "10",
 					// Spec 0038: ids in a filter only narrow the person's own list, which is bounded
 					// by the inboxes they see; another company's ids match nothing.
 					"filter": `{"conditions":[{"field":"priority","op":"is","values":["none","high"]}]}`},
 				Rejections: map[string]Rejection{"inbox_id": emptyList, "contact_id": emptyList, "team_id": emptyList}},
 			{ID: "countConversations", Class: Tenant},
+			// Spec 0065: another company's contact has no conversations the person can see.
+			{ID: "listContactChannels", Class: Tenant, PathIDs: map[string]Ref{"contact_id": contact},
+				Rejections: map[string]Rejection{"contact_id": emptyList}},
 			{ID: "stopConversationAssistant", Class: Tenant, PathIDs: map[string]Ref{"id": Ref(func(c Company) uuid.UUID { return c.AssistantConversationID })}},
 			{ID: "listConversationTags", Class: Tenant},
 			{ID: "setConversationPriority", Class: Tenant, PathIDs: map[string]Ref{"id": conv}, Headers: ifMatch,

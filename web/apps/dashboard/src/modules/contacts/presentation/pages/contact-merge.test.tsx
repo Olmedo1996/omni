@@ -297,3 +297,51 @@ describe('possible duplicates (spec 0065)', () => {
     expect(await screen.findByRole('checkbox', { name: 'Unir solos los contactos con datos probados' })).toBeDisabled();
   });
 });
+
+const conv = (id: string, number: number, status: string) => ({
+  id,
+  number,
+  inbox_id: 'i1',
+  contact_id: 'c1',
+  status,
+  assignee_id: null,
+  last_seq: 1,
+  unread: false,
+  version: 1,
+  last_activity_at: '2026-12-10T10:00:00Z',
+  created_at: '2026-12-10T09:00:00Z',
+});
+
+describe('conversations by channel (spec 0065)', () => {
+  it('shows Todas and a tab per channel, and filters by one', async () => {
+    const asked: (string | null)[] = [];
+    server.use(
+      http.get('*/api/v1/conversations/channels', () =>
+        HttpResponse.json({
+          items: [
+            { channel: 'whatsapp', count: 2 },
+            { channel: 'email', count: 1 },
+          ],
+        }),
+      ),
+      http.get('*/api/v1/conversations', ({ request }) => {
+        const channel = new URL(request.url).searchParams.get('channel');
+        asked.push(channel);
+        const items =
+          channel === 'email' ? [conv('k3', 3, 'resolved')] : [conv('k1', 1, 'open'), conv('k2', 2, 'resolved')];
+        return HttpResponse.json({ items, next_cursor: null });
+      }),
+      ...as('agent'),
+      http.get('*/api/v1/contacts/c1', () => HttpResponse.json(contact())),
+    );
+    const user = userEvent.setup();
+    renderApp('/contacts/c1');
+    const tabs = await screen.findByRole('tablist', { name: 'Canales de las conversaciones' });
+    expect(within(tabs).getByRole('tab', { name: 'Todas (3)' })).toHaveAttribute('aria-selected', 'true');
+    expect(await screen.findByText('#1')).toBeInTheDocument();
+    await user.click(within(tabs).getByRole('tab', { name: /Correo \(1\)/ }));
+    expect(await screen.findByText('#3')).toBeInTheDocument();
+    expect(screen.queryByText('#1')).not.toBeInTheDocument();
+    expect(asked).toContain('email');
+  });
+});

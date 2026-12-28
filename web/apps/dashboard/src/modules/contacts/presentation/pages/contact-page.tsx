@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AttributesSection } from '@/modules/attributes';
 import { ConsentSection } from '@/modules/campaigns';
+import { ContactConversationsSection } from '@/modules/conversations';
 import { DealsSection } from '@/modules/deals';
 import { useCurrentUser } from '@/modules/identity';
 import { loadLazyTexts } from '@/shared/i18n/lazy-texts';
@@ -281,6 +282,13 @@ export function ContactPage() {
           consent={c.marketingConsent}
           canEdit={editable}
           onChanged={() => void queryClient.invalidateQueries({ queryKey: [...CONTACTS_KEY, 'detail', c.id] })}
+        />
+      ) : null}
+
+      {!c.erased ? (
+        <ContactConversationsSection
+          contactId={c.id}
+          frame={(title, _count, body) => <SectionCard title={title}>{body}</SectionCard>}
         />
       ) : null}
 
