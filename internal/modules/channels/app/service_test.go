@@ -114,6 +114,12 @@ func (r *fakeRepo) PurgeReceipts(_ context.Context, before time.Time, batch int)
 
 func (r *fakeRepo) ScrubReceipts(context.Context, uuid.UUID, string, string) error { return nil }
 
+func (r *fakeRepo) ReviewReceipts(context.Context, *uuid.UUID, int) ([]app.StoredReceipt, error) {
+	return nil, nil
+}
+
+func (r *fakeRepo) SetReviewedReceipt(context.Context, uuid.UUID, []byte) error { return nil }
+
 func (r *fakeRepo) FinishReceipt(_ context.Context, id uuid.UUID, status, outcome string, _ time.Time) error {
 	r.rows[id].Status = status
 	r.finished[id] = [2]string{status, outcome}

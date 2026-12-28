@@ -62,6 +62,13 @@ type MessageRepository interface {
 	// Redact stores what a person hid by hand (spec 0066 §4.5): the new text, the whole list of
 	// hidden kinds, no earlier texts, and no mail HTML when clearHTML.
 	Redact(ctx context.Context, id uuid.UUID, body string, redactions []string, clearHTML bool, now time.Time) (domain.Message, error)
+	// Spec 0066 §4.6. ReviewRows reads and holds the next limit messages after after (all
+	// from the first when nil), with their earlier texts and mails; the setters store what the
+	// review hid.
+	ReviewRows(ctx context.Context, after *uuid.UUID, limit int) (ReviewRows, error)
+	SetReviewed(ctx context.Context, id uuid.UUID, body string, redactions []string, now time.Time) (domain.Message, error)
+	SetReviewedVersion(ctx context.Context, id uuid.UUID, body string) error
+	SetReviewedEmail(ctx context.Context, message uuid.UUID, subject string, html *string) error
 	Versions(ctx context.Context, message uuid.UUID, admin bool) ([]domain.Version, error)
 	// SetContentType changes what a message holds (an outgoing message takes the kind of its first file).
 	SetContentType(ctx context.Context, id uuid.UUID, contentType string, now time.Time) error

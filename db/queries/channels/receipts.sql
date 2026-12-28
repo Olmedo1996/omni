@@ -76,3 +76,14 @@ SELECT EXISTS (
 UPDATE webhook_receipts SET event = jsonb_set(event #- '{email,html}', '{text}', to_jsonb(@text::text))
 WHERE tenant_id = @tenant_id AND connection_id = @connection_id AND (event->>'message_id' = @message_id::text OR event->>'event_id' = @message_id::text)
   AND (event ? 'text' OR event ? 'email');
+
+-- name: ReviewReceipts :many
+-- A batch of the history review (spec 0066 §4.6): the next receipts after a cursor.
+SELECT id, event FROM webhook_receipts
+WHERE tenant_id = @tenant_id AND (sqlc.narg(after)::uuid IS NULL OR id > sqlc.narg(after)::uuid)
+ORDER BY id
+LIMIT @max_rows
+FOR UPDATE;
+
+-- name: SetReviewedReceipt :exec
+UPDATE webhook_receipts SET event = @event WHERE tenant_id = @tenant_id AND id = @id;

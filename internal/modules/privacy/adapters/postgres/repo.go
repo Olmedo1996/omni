@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/Olmedo1996/omni/internal/modules/privacy/adapters/postgres/sqlcgen"
 	"github.com/Olmedo1996/omni/internal/modules/privacy/app"
@@ -97,4 +98,66 @@ func (Repo) Save(ctx context.Context, builtins []string, custom []domain.CustomR
 	}
 	st, err := toSettings(r)
 	return st, err == nil, err
+}
+
+var _ app.ReviewRepository = Repo{}
+
+func toReview(r sqlcgen.PrivacyReview) app.Review {
+	return app.Review{
+		ID: r.ID, Status: r.Status, Stage: r.Stage, Cursor: r.CursorID, Scanned: int(r.Scanned), Changed: int(r.Changed),
+		ChangedOther: int(r.ChangedOther), RequestedBy: r.RequestedBy, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, FinishedAt: r.FinishedAt,
+	}
+}
+
+// InsertReview implements app.ReviewRepository.
+func (Repo) InsertReview(ctx context.Context, id, by uuid.UUID, now time.Time) (app.Review, error) {
+	r, err := run(ctx, "insert review", func(ctx context.Context, q *sqlcgen.Queries, tenant uuid.UUID) (sqlcgen.PrivacyReview, error) {
+		return q.InsertPrivacyReview(ctx, sqlcgen.InsertPrivacyReviewParams{ID: id, TenantID: tenant, RequestedBy: &by, Now: now})
+	})
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) && pg.Code == "23505" {
+		return app.Review{}, app.ErrReviewRunning
+	}
+	return toReview(r), err
+}
+
+// LatestReview implements app.ReviewRepository.
+func (Repo) LatestReview(ctx context.Context) (app.Review, bool, error) {
+	r, err := run(ctx, "latest review", func(ctx context.Context, q *sqlcgen.Queries, tenant uuid.UUID) (sqlcgen.PrivacyReview, error) {
+		return q.LatestPrivacyReview(ctx, tenant)
+	})
+	if errors.Is(err, errNoRow) {
+		return app.Review{}, false, nil
+	}
+	return toReview(r), err == nil, err
+}
+
+// LockReview implements app.ReviewRepository.
+func (Repo) LockReview(ctx context.Context, id uuid.UUID) (app.Review, bool, error) {
+	r, err := run(ctx, "lock review", func(ctx context.Context, q *sqlcgen.Queries, tenant uuid.UUID) (sqlcgen.PrivacyReview, error) {
+		return q.LockPrivacyReview(ctx, sqlcgen.LockPrivacyReviewParams{TenantID: tenant, ID: id})
+	})
+	if errors.Is(err, errNoRow) {
+		return app.Review{}, false, nil
+	}
+	return toReview(r), err == nil, err
+}
+
+// AdvanceReview implements app.ReviewRepository.
+func (Repo) AdvanceReview(ctx context.Context, id uuid.UUID, stage string, cursor *uuid.UUID, scanned, changed, changedOther int, now time.Time) (app.Review, error) {
+	r, err := run(ctx, "advance review", func(ctx context.Context, q *sqlcgen.Queries, tenant uuid.UUID) (sqlcgen.PrivacyReview, error) {
+		return q.AdvancePrivacyReview(ctx, sqlcgen.AdvancePrivacyReviewParams{
+			Stage: stage, CursorID: cursor, Scanned: int32(scanned), Changed: int32(changed), ChangedOther: int32(changedOther), //nolint:gosec // one batch
+			Now: now, TenantID: tenant, ID: id,
+		})
+	})
+	return toReview(r), err
+}
+
+// FailReview implements app.ReviewRepository.
+func (Repo) FailReview(ctx context.Context, id uuid.UUID, now time.Time) error {
+	_, err := run(ctx, "fail review", func(ctx context.Context, q *sqlcgen.Queries, tenant uuid.UUID) (struct{}, error) {
+		return struct{}{}, q.FailPrivacyReview(ctx, sqlcgen.FailPrivacyReviewParams{Now: now, TenantID: tenant, ID: id})
+	})
+	return err
 }

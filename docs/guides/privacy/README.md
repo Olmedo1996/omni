@@ -47,6 +47,15 @@ Lo que no hace todavía: revisar el historial con las reglas nuevas. Lo que ya e
 4. Si el mensaje estaba editado, **editado** ya no muestra versiones anteriores.
 5. Un agente no ve el ícono; con **Ajustes → Roles** puedes darle el permiso «Ocultar datos de un mensaje a mano».
 
+## Paso 5 · Revisar el historial
+
+1. Con solo **Tarjetas** encendida, escribe desde el simulador `pedido PED-654321 y clave: abc123`. Queda guardado tal cual.
+2. En **Datos sensibles** enciende **Contraseñas y códigos**, agrega la regla `Pedido` (`PED-\d{6}`) y **Guardar**.
+3. Abajo, en **Revisar el historial**, pulsa **Revisar el historial** y confirma con **Revisar**.
+4. La sección muestra la etapa (mensajes, registros de llegada, textos leídos de archivos) y cuántos registros lleva. Al terminar dice en cuántos mensajes ocultó datos.
+5. El mensaje del paso 1 queda `pedido ********** y clave: ********` en la bandeja, en la vista previa de la lista y en la búsqueda.
+6. Mientras una revisión corre, el botón queda desactivado; por API, otra da `409 review_running`.
+
 ## Para revisar
 
 - Un agente o un supervisor no ven **Datos sensibles** y la API les responde `403`.
@@ -55,3 +64,5 @@ Lo que no hace todavía: revisar el historial con las reglas nuevas. Lo que ya e
 - Un número que empieza con `+` (un teléfono) nunca se toma por tarjeta.
 - El registro de auditoría muestra `messages.redacted` con el mensaje y cuántos archivos se borraron.
 - Por API: `POST /api/v1/conversations/{id}/messages/{message_id}/redact` con `{"ranges":[{"start":0,"end":4}]}`, `{"all_text":true}` o `{"attachment_ids":[...]}` (`422 invalid_range`, `422 file_not_in_message`, `403` sin el permiso).
+- El registro de auditoría muestra `privacy.history_review_started` y `privacy.history_review_finished` (con cuántos mensajes y registros cambiaron).
+- Por API: `POST /api/v1/privacy/history-review` (`202`, `409 review_running`) y `GET /api/v1/privacy/history-review` para ver el avance.

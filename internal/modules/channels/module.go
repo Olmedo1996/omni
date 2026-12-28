@@ -133,6 +133,18 @@ func (m *Module) ReceiptSummaryTx(ctx context.Context, connection uuid.UUID) (Re
 // UseRedactor sets the rules that hide sensitive data before a receipt is stored (spec 0066).
 func (m *Module) UseRedactor(r Redactor) { m.svc.UseRedactor(r) }
 
+// RedactFunc is what the history review of spec 0066 §4.6 passes to hide a batch.
+type RedactFunc = app.RedactFunc
+
+// ReviewPage is what one batch of the history review read and changed.
+type ReviewPage = app.ReviewPage
+
+// ReviewReceipts hides what the rules find in the next limit receipts after after, in the
+// transaction of ctx (spec 0066 §4.6).
+func (m *Module) ReviewReceipts(ctx context.Context, after *uuid.UUID, limit int, redact RedactFunc) (ReviewPage, error) {
+	return m.svc.ReviewReceipts(ctx, after, limit, redact)
+}
+
 // ScrubReceipts gives the stored receipts of a provider message a new text and drops their mail
 // HTML (spec 0066 §4.5), in the transaction of ctx.
 func (m *Module) ScrubReceipts(ctx context.Context, connection uuid.UUID, providerMessageID, text string) error {

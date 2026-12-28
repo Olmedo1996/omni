@@ -1714,6 +1714,157 @@ func (q *Queries) ReplaceUnsupported(ctx context.Context, arg ReplaceUnsupported
 	return i, err
 }
 
+const reviewEmails = `-- name: ReviewEmails :many
+SELECT message_id, subject, html FROM message_emails
+WHERE tenant_id = $1 AND message_id = ANY($2::uuid[])
+FOR UPDATE
+`
+
+type ReviewEmailsParams struct {
+	TenantID   uuid.UUID
+	MessageIds []uuid.UUID
+}
+
+type ReviewEmailsRow struct {
+	MessageID uuid.UUID
+	Subject   string
+	Html      *string
+}
+
+func (q *Queries) ReviewEmails(ctx context.Context, arg ReviewEmailsParams) ([]ReviewEmailsRow, error) {
+	rows, err := q.db.Query(ctx, reviewEmails, arg.TenantID, arg.MessageIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ReviewEmailsRow
+	for rows.Next() {
+		var i ReviewEmailsRow
+		if err := rows.Scan(&i.MessageID, &i.Subject, &i.Html); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const reviewMessages = `-- name: ReviewMessages :many
+SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids, sender_label, format, reply_to_message_id, reply_to_provider_id, edit_version, edited_at, deleted_at, deleted_by, deleted_by_contact, comment_reply, chosen_option_key, chosen_option_title, redactions FROM messages
+WHERE tenant_id = $1 AND ($2::uuid IS NULL OR id > $2::uuid)
+ORDER BY id
+LIMIT $3
+FOR UPDATE
+`
+
+type ReviewMessagesParams struct {
+	TenantID uuid.UUID
+	After    *uuid.UUID
+	MaxRows  int32
+}
+
+// A batch of the history review (spec 0066 §4.6): the next messages after a cursor, oldest id
+// first, held until the batch commits.
+func (q *Queries) ReviewMessages(ctx context.Context, arg ReviewMessagesParams) ([]Message, error) {
+	rows, err := q.db.Query(ctx, reviewMessages, arg.TenantID, arg.After, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Message
+	for rows.Next() {
+		var i Message
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.ConversationID,
+			&i.Seq,
+			&i.Direction,
+			&i.Kind,
+			&i.Body,
+			&i.SenderType,
+			&i.SenderID,
+			&i.ClientMessageID,
+			&i.ConnectionID,
+			&i.ProviderMessageID,
+			&i.DeliveryStatus,
+			&i.FailureCode,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.ContentType,
+			&i.TemplateName,
+			&i.TemplateLanguage,
+			&i.TemplateVariables,
+			&i.PricingCategory,
+			&i.Billable,
+			&i.LocationLatitude,
+			&i.LocationLongitude,
+			&i.LocationName,
+			&i.LocationAddress,
+			&i.MentionIds,
+			&i.SenderLabel,
+			&i.Format,
+			&i.ReplyToMessageID,
+			&i.ReplyToProviderID,
+			&i.EditVersion,
+			&i.EditedAt,
+			&i.DeletedAt,
+			&i.DeletedBy,
+			&i.DeletedByContact,
+			&i.CommentReply,
+			&i.ChosenOptionKey,
+			&i.ChosenOptionTitle,
+			&i.Redactions,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const reviewVersions = `-- name: ReviewVersions :many
+SELECT id, message_id, body FROM message_versions
+WHERE tenant_id = $1 AND message_id = ANY($2::uuid[])
+FOR UPDATE
+`
+
+type ReviewVersionsParams struct {
+	TenantID   uuid.UUID
+	MessageIds []uuid.UUID
+}
+
+type ReviewVersionsRow struct {
+	ID        uuid.UUID
+	MessageID uuid.UUID
+	Body      string
+}
+
+func (q *Queries) ReviewVersions(ctx context.Context, arg ReviewVersionsParams) ([]ReviewVersionsRow, error) {
+	rows, err := q.db.Query(ctx, reviewVersions, arg.TenantID, arg.MessageIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ReviewVersionsRow
+	for rows.Next() {
+		var i ReviewVersionsRow
+		if err := rows.Scan(&i.ID, &i.MessageID, &i.Body); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const setCommentHidden = `-- name: SetCommentHidden :execrows
 UPDATE message_comments SET hidden = $1
 WHERE tenant_id = $2 AND message_id = $3 AND hidden <> $1
@@ -1811,6 +1962,111 @@ func (q *Queries) SetOptionsChosen(ctx context.Context, arg SetOptionsChosenPara
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const setReviewedBody = `-- name: SetReviewedBody :one
+UPDATE messages SET body = $1, redactions = $2::text[], updated_at = $3::timestamptz
+WHERE tenant_id = $4 AND id = $5
+RETURNING id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids, sender_label, format, reply_to_message_id, reply_to_provider_id, edit_version, edited_at, deleted_at, deleted_by, deleted_by_contact, comment_reply, chosen_option_key, chosen_option_title, redactions
+`
+
+type SetReviewedBodyParams struct {
+	Body       string
+	Redactions []string
+	Now        time.Time
+	TenantID   uuid.UUID
+	ID         uuid.UUID
+}
+
+func (q *Queries) SetReviewedBody(ctx context.Context, arg SetReviewedBodyParams) (Message, error) {
+	row := q.db.QueryRow(ctx, setReviewedBody,
+		arg.Body,
+		arg.Redactions,
+		arg.Now,
+		arg.TenantID,
+		arg.ID,
+	)
+	var i Message
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.ConversationID,
+		&i.Seq,
+		&i.Direction,
+		&i.Kind,
+		&i.Body,
+		&i.SenderType,
+		&i.SenderID,
+		&i.ClientMessageID,
+		&i.ConnectionID,
+		&i.ProviderMessageID,
+		&i.DeliveryStatus,
+		&i.FailureCode,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.ContentType,
+		&i.TemplateName,
+		&i.TemplateLanguage,
+		&i.TemplateVariables,
+		&i.PricingCategory,
+		&i.Billable,
+		&i.LocationLatitude,
+		&i.LocationLongitude,
+		&i.LocationName,
+		&i.LocationAddress,
+		&i.MentionIds,
+		&i.SenderLabel,
+		&i.Format,
+		&i.ReplyToMessageID,
+		&i.ReplyToProviderID,
+		&i.EditVersion,
+		&i.EditedAt,
+		&i.DeletedAt,
+		&i.DeletedBy,
+		&i.DeletedByContact,
+		&i.CommentReply,
+		&i.ChosenOptionKey,
+		&i.ChosenOptionTitle,
+		&i.Redactions,
+	)
+	return i, err
+}
+
+const setReviewedEmail = `-- name: SetReviewedEmail :exec
+UPDATE message_emails SET subject = $1, html = $2
+WHERE tenant_id = $3 AND message_id = $4
+`
+
+type SetReviewedEmailParams struct {
+	Subject   string
+	Html      *string
+	TenantID  uuid.UUID
+	MessageID uuid.UUID
+}
+
+func (q *Queries) SetReviewedEmail(ctx context.Context, arg SetReviewedEmailParams) error {
+	_, err := q.db.Exec(ctx, setReviewedEmail,
+		arg.Subject,
+		arg.Html,
+		arg.TenantID,
+		arg.MessageID,
+	)
+	return err
+}
+
+const setReviewedVersion = `-- name: SetReviewedVersion :exec
+UPDATE message_versions SET body = $1 WHERE tenant_id = $2 AND id = $3
+`
+
+type SetReviewedVersionParams struct {
+	Body     string
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) SetReviewedVersion(ctx context.Context, arg SetReviewedVersionParams) error {
+	_, err := q.db.Exec(ctx, setReviewedVersion, arg.Body, arg.TenantID, arg.ID)
+	return err
 }
 
 const waitEpisodes = `-- name: WaitEpisodes :one

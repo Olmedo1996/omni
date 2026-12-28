@@ -86,6 +86,10 @@ type Repository interface {
 	// ScrubReceipts gives the receipts of a provider message of the connection a new text and
 	// drops their mail HTML (spec 0066 §4.5), in the transaction of ctx.
 	ScrubReceipts(ctx context.Context, connection uuid.UUID, providerMessageID, text string) error
+	// ReviewReceipts reads and holds the next limit receipts after after (from the first when
+	// nil); SetReviewedReceipt stores the event the review changed (spec 0066 §4.6).
+	ReviewReceipts(ctx context.Context, after *uuid.UUID, limit int) ([]StoredReceipt, error)
+	SetReviewedReceipt(ctx context.Context, id uuid.UUID, event []byte) error
 }
 
 // Enqueuer inserts the job that processes a receipt, in the transaction of ctx.

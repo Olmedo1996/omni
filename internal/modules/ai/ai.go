@@ -700,3 +700,15 @@ func (a attendedAdapter) Record(ctx context.Context, name string, id uuid.UUID, 
 	}
 	return err
 }
+
+// RedactFunc is what the history review of spec 0066 §4.6 passes to hide a batch.
+type RedactFunc = app.RedactFunc
+
+// ReviewPage is what one batch of the history review read and changed.
+type ReviewPage = app.ReviewPage
+
+// ReviewReadings hides what the rules find in the text read from the next limit files after
+// after, in the transaction of ctx (spec 0066 §4.6).
+func (m *Module) ReviewReadings(ctx context.Context, tenant uuid.UUID, after *uuid.UUID, limit int, redact RedactFunc) (ReviewPage, error) {
+	return m.svc.ReviewReadings(ctx, tenant, after, limit, redact)
+}

@@ -193,3 +193,12 @@ PR 2 (ocultar a mano):
 - Ocultar lo que ya estaba oculto no cambia nada ni escribe otra entrada en la auditoría.
 - La pantalla no tiene prueba de pantalla de punta a punta: la cubren la prueba completa del servidor con Telegram falso y una prueba del diálogo en el panel.
 
+
+PR 3 (revisar el historial):
+- La revisión guarda su avance en `privacy_reviews` (etapa y cursor por id), y cada tanda de 500 filas es una transacción propia: si el trabajo se corta, sigue desde la última tanda guardada. Un trabajo corre hasta 30 segundos y luego se vuelve a programar, así nunca choca con el límite de tiempo de los trabajos.
+- Las etapas van en orden: mensajes (con sus versiones anteriores y el asunto y el HTML del correo), recibos de los canales y textos leídos de archivos por la IA.
+- Las filas de cada tanda se bloquean con `FOR UPDATE` (sin `SKIP LOCKED`, que en 0038 dejó filas sin tocar): un mensaje que alguien edita en ese momento espera a la tanda y luego se edita sobre el texto ya oculto.
+- Un mensaje que cambia se publica como una edición (webhook y aviso en tiempo real) y actualiza la vista previa de la conversación si es el último.
+- Una revisión que no avanza en 30 minutos se marca `failed` al pedir otra, así un trabajo perdido no bloquea la empresa para siempre.
+- La auditoría guarda `privacy.history_review_started` y, al terminar, `privacy.history_review_finished` con cuántos mensajes y cuántos registros más cambiaron, nunca lo que se ocultó.
+- El panel mostraba sin texto los errores del formulario de Datos sensibles (y de otros formularios que usaban `FormError` con hijos en vez de `message`); se corrige en un commit aparte.

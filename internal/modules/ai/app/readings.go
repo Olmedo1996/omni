@@ -408,3 +408,54 @@ func (s *Service) transcript(ctx context.Context, conversation uuid.UUID, limit 
 	}
 	return domain.WithReadings(t, rs), nil
 }
+
+// RedactFunc hides sensitive data in the texts in place with rules already read, and returns the
+// kinds it found (spec 0066 §4.6).
+type RedactFunc func(plain []*string, html []*string) []string
+
+// ReviewPage is one batch of the history review: the last reading read (nil when none was
+// left), how many were read and how many changed.
+type ReviewPage struct {
+	Last             *uuid.UUID
+	Scanned, Changed int
+}
+
+// StoredReading is a reading as the history review reads it.
+type StoredReading struct {
+	ID   uuid.UUID
+	Text string
+}
+
+// ReadingReview is the persistence the history review needs, in the transaction of ctx.
+type ReadingReview interface {
+	// ReviewReadings reads and holds the next limit readings after after (from the first when nil).
+	ReviewReadings(ctx context.Context, tenant uuid.UUID, after *uuid.UUID, limit int) ([]StoredReading, error)
+	SetReviewedReading(ctx context.Context, tenant, id uuid.UUID, text string) error
+}
+
+// ReviewReadings hides, with redact, what the rules find in the text the AI read from the next
+// limit files after after (spec 0066 §4.6), in the transaction of ctx.
+func (s *Service) ReviewReadings(ctx context.Context, tenant uuid.UUID, after *uuid.UUID, limit int, redact RedactFunc) (ReviewPage, error) {
+	rr, ok := s.d.Readings.(ReadingReview)
+	if !ok {
+		return ReviewPage{}, nil
+	}
+	rows, err := rr.ReviewReadings(ctx, tenant, after, limit)
+	if err != nil || len(rows) == 0 {
+		return ReviewPage{}, err
+	}
+	last := rows[len(rows)-1].ID
+	page := ReviewPage{Last: &last, Scanned: len(rows)}
+	for _, r := range rows {
+		text := r.Text
+		redact([]*string{&text}, nil)
+		if text == r.Text {
+			continue
+		}
+		if err := rr.SetReviewedReading(ctx, tenant, r.ID, text); err != nil {
+			return ReviewPage{}, err
+		}
+		page.Changed++
+	}
+	return page, nil
+}

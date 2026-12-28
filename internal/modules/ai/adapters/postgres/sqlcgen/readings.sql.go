@@ -290,3 +290,58 @@ func (q *Queries) RetryReading(ctx context.Context, arg RetryReadingParams) (int
 	}
 	return result.RowsAffected(), nil
 }
+
+const reviewReadings = `-- name: ReviewReadings :many
+SELECT id, text FROM ai_readings
+WHERE tenant_id = $1 AND ($2::uuid IS NULL OR id > $2::uuid)
+ORDER BY id
+LIMIT $3
+FOR UPDATE
+`
+
+type ReviewReadingsParams struct {
+	TenantID uuid.UUID
+	After    *uuid.UUID
+	MaxRows  int32
+}
+
+type ReviewReadingsRow struct {
+	ID   uuid.UUID
+	Text string
+}
+
+// A batch of the history review (spec 0066 §4.6): the next readings with text after a cursor.
+func (q *Queries) ReviewReadings(ctx context.Context, arg ReviewReadingsParams) ([]ReviewReadingsRow, error) {
+	rows, err := q.db.Query(ctx, reviewReadings, arg.TenantID, arg.After, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ReviewReadingsRow
+	for rows.Next() {
+		var i ReviewReadingsRow
+		if err := rows.Scan(&i.ID, &i.Text); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const setReviewedReading = `-- name: SetReviewedReading :exec
+UPDATE ai_readings SET text = $1 WHERE tenant_id = $2 AND id = $3
+`
+
+type SetReviewedReadingParams struct {
+	Text     string
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) SetReviewedReading(ctx context.Context, arg SetReviewedReadingParams) error {
+	_, err := q.db.Exec(ctx, setReviewedReading, arg.Text, arg.TenantID, arg.ID)
+	return err
+}

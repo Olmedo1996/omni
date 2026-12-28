@@ -8,9 +8,11 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/oapi-codegen/runtime"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
 // Defines values for AppearanceImageKind.
@@ -28,6 +30,51 @@ func (e AppearanceImageKind) Valid() bool {
 	case LogoDark:
 		return true
 	case LogoLight:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PrivacyHistoryReviewStage.
+const (
+	PrivacyHistoryReviewStageDone     PrivacyHistoryReviewStage = "done"
+	PrivacyHistoryReviewStageMessages PrivacyHistoryReviewStage = "messages"
+	PrivacyHistoryReviewStageReadings PrivacyHistoryReviewStage = "readings"
+	PrivacyHistoryReviewStageReceipts PrivacyHistoryReviewStage = "receipts"
+)
+
+// Valid indicates whether the value is a known member of the PrivacyHistoryReviewStage enum.
+func (e PrivacyHistoryReviewStage) Valid() bool {
+	switch e {
+	case PrivacyHistoryReviewStageDone:
+		return true
+	case PrivacyHistoryReviewStageMessages:
+		return true
+	case PrivacyHistoryReviewStageReadings:
+		return true
+	case PrivacyHistoryReviewStageReceipts:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PrivacyHistoryReviewStatus.
+const (
+	PrivacyHistoryReviewStatusDone    PrivacyHistoryReviewStatus = "done"
+	PrivacyHistoryReviewStatusFailed  PrivacyHistoryReviewStatus = "failed"
+	PrivacyHistoryReviewStatusRunning PrivacyHistoryReviewStatus = "running"
+)
+
+// Valid indicates whether the value is a known member of the PrivacyHistoryReviewStatus enum.
+func (e PrivacyHistoryReviewStatus) Valid() bool {
+	switch e {
+	case PrivacyHistoryReviewStatusDone:
+		return true
+	case PrivacyHistoryReviewStatusFailed:
+		return true
+	case PrivacyHistoryReviewStatusRunning:
 		return true
 	default:
 		return false
@@ -86,6 +133,38 @@ type PrivacyCustomRule struct {
 	Id      *string `json:"id,omitempty"`
 	Name    string  `json:"name"`
 	Pattern string  `json:"pattern"`
+}
+
+// PrivacyHistoryReview A review of the stored history with the rules on (spec 0066 §4.6).
+type PrivacyHistoryReview struct {
+	// Changed Messages in which it hid something.
+	Changed int `json:"changed"`
+
+	// ChangedOther Receipts and texts read from files in which it hid something.
+	ChangedOther int                `json:"changed_other"`
+	CreatedAt    time.Time          `json:"created_at"`
+	FinishedAt   *time.Time         `json:"finished_at,omitempty"`
+	Id           openapi_types.UUID `json:"id"`
+
+	// Scanned Rows read so far, of every stage.
+	Scanned int `json:"scanned"`
+
+	// Stage What it reviews now, in this order.
+	Stage     PrivacyHistoryReviewStage  `json:"stage"`
+	Status    PrivacyHistoryReviewStatus `json:"status"`
+	UpdatedAt time.Time                  `json:"updated_at"`
+}
+
+// PrivacyHistoryReviewStage What it reviews now, in this order.
+type PrivacyHistoryReviewStage string
+
+// PrivacyHistoryReviewStatus defines model for PrivacyHistoryReview.Status.
+type PrivacyHistoryReviewStatus string
+
+// PrivacyHistoryReviewState defines model for PrivacyHistoryReviewState.
+type PrivacyHistoryReviewState struct {
+	// Review A review of the stored history with the rules on (spec 0066 §4.6).
+	Review *PrivacyHistoryReview `json:"review,omitempty"`
 }
 
 // PrivacyRule A built-in rule that hides sensitive data (spec 0066).
@@ -210,6 +289,12 @@ type TestPrivacyRulesJSONRequestBody = PrivacyTestRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// GetPrivacyHistoryReview The last review of the history
+	// (GET /api/v1/privacy/history-review)
+	GetPrivacyHistoryReview(w http.ResponseWriter, r *http.Request)
+	// StartPrivacyHistoryReview Review the history with the rules on
+	// (POST /api/v1/privacy/history-review)
+	StartPrivacyHistoryReview(w http.ResponseWriter, r *http.Request)
 	// GetPrivacySettings The rules that hide sensitive data
 	// (GET /api/v1/privacy/settings)
 	GetPrivacySettings(w http.ResponseWriter, r *http.Request)
@@ -223,6 +308,18 @@ type ServerInterface interface {
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
 type Unimplemented struct{}
+
+// GetPrivacyHistoryReview The last review of the history
+// (GET /api/v1/privacy/history-review)
+func (_ Unimplemented) GetPrivacyHistoryReview(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// StartPrivacyHistoryReview Review the history with the rules on
+// (POST /api/v1/privacy/history-review)
+func (_ Unimplemented) StartPrivacyHistoryReview(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
 
 // GetPrivacySettings The rules that hide sensitive data
 // (GET /api/v1/privacy/settings)
@@ -250,6 +347,34 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// GetPrivacyHistoryReview operation middleware
+func (siw *ServerInterfaceWrapper) GetPrivacyHistoryReview(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPrivacyHistoryReview(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartPrivacyHistoryReview operation middleware
+func (siw *ServerInterfaceWrapper) StartPrivacyHistoryReview(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartPrivacyHistoryReview(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // GetPrivacySettings operation middleware
 func (siw *ServerInterfaceWrapper) GetPrivacySettings(w http.ResponseWriter, r *http.Request) {
@@ -416,6 +541,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/privacy/test", wrapper.TestPrivacyRules)
 	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/privacy/history-review", wrapper.GetPrivacyHistoryReview)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/privacy/history-review", wrapper.StartPrivacyHistoryReview)
+	})
 
 	return r
 }
@@ -434,6 +565,126 @@ type TooManyRequestsApplicationProblemPlusJSONResponse struct {
 type UnauthorizedApplicationProblemPlusJSONResponse Problem
 
 type ValidationFailedApplicationProblemPlusJSONResponse Problem
+
+type GetPrivacyHistoryReviewRequestObject struct {
+}
+
+type GetPrivacyHistoryReviewResponseObject interface {
+	VisitGetPrivacyHistoryReviewResponse(w http.ResponseWriter) error
+}
+
+type GetPrivacyHistoryReview200JSONResponse PrivacyHistoryReviewState
+
+func (response GetPrivacyHistoryReview200JSONResponse) VisitGetPrivacyHistoryReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPrivacyHistoryReview401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetPrivacyHistoryReview401ApplicationProblemPlusJSONResponse) VisitGetPrivacyHistoryReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPrivacyHistoryReview403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetPrivacyHistoryReview403ApplicationProblemPlusJSONResponse) VisitGetPrivacyHistoryReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartPrivacyHistoryReviewRequestObject struct {
+}
+
+type StartPrivacyHistoryReviewResponseObject interface {
+	VisitStartPrivacyHistoryReviewResponse(w http.ResponseWriter) error
+}
+
+type StartPrivacyHistoryReview202JSONResponse PrivacyHistoryReview
+
+func (response StartPrivacyHistoryReview202JSONResponse) VisitStartPrivacyHistoryReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartPrivacyHistoryReview401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response StartPrivacyHistoryReview401ApplicationProblemPlusJSONResponse) VisitStartPrivacyHistoryReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartPrivacyHistoryReview403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response StartPrivacyHistoryReview403ApplicationProblemPlusJSONResponse) VisitStartPrivacyHistoryReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartPrivacyHistoryReview409ApplicationProblemPlusJSONResponse Problem
+
+func (response StartPrivacyHistoryReview409ApplicationProblemPlusJSONResponse) VisitStartPrivacyHistoryReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
 
 type GetPrivacySettingsRequestObject struct {
 }
@@ -669,6 +920,12 @@ func (response TestPrivacyRules429ApplicationProblemPlusJSONResponse) VisitTestP
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// GetPrivacyHistoryReview The last review of the history
+	// (GET /api/v1/privacy/history-review)
+	GetPrivacyHistoryReview(ctx context.Context, request GetPrivacyHistoryReviewRequestObject) (GetPrivacyHistoryReviewResponseObject, error)
+	// StartPrivacyHistoryReview Review the history with the rules on
+	// (POST /api/v1/privacy/history-review)
+	StartPrivacyHistoryReview(ctx context.Context, request StartPrivacyHistoryReviewRequestObject) (StartPrivacyHistoryReviewResponseObject, error)
 	// GetPrivacySettings The rules that hide sensitive data
 	// (GET /api/v1/privacy/settings)
 	GetPrivacySettings(ctx context.Context, request GetPrivacySettingsRequestObject) (GetPrivacySettingsResponseObject, error)
@@ -720,6 +977,54 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// GetPrivacyHistoryReview operation middleware
+func (sh *strictHandler) GetPrivacyHistoryReview(w http.ResponseWriter, r *http.Request) {
+	var request GetPrivacyHistoryReviewRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPrivacyHistoryReview(ctx, request.(GetPrivacyHistoryReviewRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPrivacyHistoryReview")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPrivacyHistoryReviewResponseObject); ok {
+		if err := validResponse.VisitGetPrivacyHistoryReviewResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartPrivacyHistoryReview operation middleware
+func (sh *strictHandler) StartPrivacyHistoryReview(w http.ResponseWriter, r *http.Request) {
+	var request StartPrivacyHistoryReviewRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StartPrivacyHistoryReview(ctx, request.(StartPrivacyHistoryReviewRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartPrivacyHistoryReview")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartPrivacyHistoryReviewResponseObject); ok {
+		if err := validResponse.VisitStartPrivacyHistoryReviewResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // GetPrivacySettings operation middleware

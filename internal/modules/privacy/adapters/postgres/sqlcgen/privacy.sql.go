@@ -12,6 +12,74 @@ import (
 	"github.com/google/uuid"
 )
 
+const advancePrivacyReview = `-- name: AdvancePrivacyReview :one
+UPDATE privacy_reviews SET stage = $1, cursor_id = $2::uuid,
+    scanned = scanned + $3::integer, changed = changed + $4::integer,
+    changed_other = changed_other + $5::integer, updated_at = $6::timestamptz,
+    status = CASE WHEN $1 = 'done' THEN 'done' ELSE status END,
+    finished_at = CASE WHEN $1 = 'done' THEN $6::timestamptz ELSE finished_at END
+WHERE tenant_id = $7 AND id = $8 AND status = 'running'
+RETURNING id, tenant_id, status, stage, cursor_id, scanned, changed, changed_other, requested_by, created_at, updated_at, finished_at
+`
+
+type AdvancePrivacyReviewParams struct {
+	Stage        string
+	CursorID     *uuid.UUID
+	Scanned      int32
+	Changed      int32
+	ChangedOther int32
+	Now          time.Time
+	TenantID     uuid.UUID
+	ID           uuid.UUID
+}
+
+// One batch done: where the review is now and what it changed so far.
+func (q *Queries) AdvancePrivacyReview(ctx context.Context, arg AdvancePrivacyReviewParams) (PrivacyReview, error) {
+	row := q.db.QueryRow(ctx, advancePrivacyReview,
+		arg.Stage,
+		arg.CursorID,
+		arg.Scanned,
+		arg.Changed,
+		arg.ChangedOther,
+		arg.Now,
+		arg.TenantID,
+		arg.ID,
+	)
+	var i PrivacyReview
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.Status,
+		&i.Stage,
+		&i.CursorID,
+		&i.Scanned,
+		&i.Changed,
+		&i.ChangedOther,
+		&i.RequestedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.FinishedAt,
+	)
+	return i, err
+}
+
+const failPrivacyReview = `-- name: FailPrivacyReview :exec
+UPDATE privacy_reviews SET status = 'failed', finished_at = $1::timestamptz, updated_at = $1::timestamptz
+WHERE tenant_id = $2 AND id = $3 AND status = 'running'
+`
+
+type FailPrivacyReviewParams struct {
+	Now      time.Time
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+// A running review whose job gave up: a new one may start.
+func (q *Queries) FailPrivacyReview(ctx context.Context, arg FailPrivacyReviewParams) error {
+	_, err := q.db.Exec(ctx, failPrivacyReview, arg.Now, arg.TenantID, arg.ID)
+	return err
+}
+
 const getPrivacySettings = `-- name: GetPrivacySettings :one
 SELECT tenant_id, rules, custom, version, updated_by, updated_at FROM privacy_settings WHERE tenant_id = $1
 `
@@ -26,6 +94,97 @@ func (q *Queries) GetPrivacySettings(ctx context.Context, tenantID uuid.UUID) (P
 		&i.Version,
 		&i.UpdatedBy,
 		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const insertPrivacyReview = `-- name: InsertPrivacyReview :one
+INSERT INTO privacy_reviews (id, tenant_id, status, stage, requested_by, created_at, updated_at)
+VALUES ($1, $2, 'running', 'messages', $3::uuid, $4, $4)
+RETURNING id, tenant_id, status, stage, cursor_id, scanned, changed, changed_other, requested_by, created_at, updated_at, finished_at
+`
+
+type InsertPrivacyReviewParams struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	RequestedBy *uuid.UUID
+	Now         time.Time
+}
+
+func (q *Queries) InsertPrivacyReview(ctx context.Context, arg InsertPrivacyReviewParams) (PrivacyReview, error) {
+	row := q.db.QueryRow(ctx, insertPrivacyReview,
+		arg.ID,
+		arg.TenantID,
+		arg.RequestedBy,
+		arg.Now,
+	)
+	var i PrivacyReview
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.Status,
+		&i.Stage,
+		&i.CursorID,
+		&i.Scanned,
+		&i.Changed,
+		&i.ChangedOther,
+		&i.RequestedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.FinishedAt,
+	)
+	return i, err
+}
+
+const latestPrivacyReview = `-- name: LatestPrivacyReview :one
+SELECT id, tenant_id, status, stage, cursor_id, scanned, changed, changed_other, requested_by, created_at, updated_at, finished_at FROM privacy_reviews WHERE tenant_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1
+`
+
+func (q *Queries) LatestPrivacyReview(ctx context.Context, tenantID uuid.UUID) (PrivacyReview, error) {
+	row := q.db.QueryRow(ctx, latestPrivacyReview, tenantID)
+	var i PrivacyReview
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.Status,
+		&i.Stage,
+		&i.CursorID,
+		&i.Scanned,
+		&i.Changed,
+		&i.ChangedOther,
+		&i.RequestedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.FinishedAt,
+	)
+	return i, err
+}
+
+const lockPrivacyReview = `-- name: LockPrivacyReview :one
+SELECT id, tenant_id, status, stage, cursor_id, scanned, changed, changed_other, requested_by, created_at, updated_at, finished_at FROM privacy_reviews WHERE tenant_id = $1 AND id = $2 FOR UPDATE
+`
+
+type LockPrivacyReviewParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) LockPrivacyReview(ctx context.Context, arg LockPrivacyReviewParams) (PrivacyReview, error) {
+	row := q.db.QueryRow(ctx, lockPrivacyReview, arg.TenantID, arg.ID)
+	var i PrivacyReview
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.Status,
+		&i.Stage,
+		&i.CursorID,
+		&i.Scanned,
+		&i.Changed,
+		&i.ChangedOther,
+		&i.RequestedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.FinishedAt,
 	)
 	return i, err
 }
