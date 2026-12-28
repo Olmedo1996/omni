@@ -154,13 +154,18 @@ func (s *Service) EditMessage(ctx context.Context, conversation, message uuid.UU
 	}
 	ctx = ctxTenant(ctx, a)
 	var (
-		ch   change
-		same bool
+		ch    change
+		same  bool
+		kinds []string
 	)
 	err = s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
 		var caps ChannelCaps
 		var err error
 		if ch, caps, err = s.target(ctx, a, conversation, message); err != nil {
+			return err
+		}
+		// Spec 0066: the new text is hidden before it reaches the channel or the database.
+		if kinds, err = s.redact(ctx, &in.Body, nil); err != nil {
 			return err
 		}
 		one := []domain.Message{ch.m}
@@ -207,7 +212,7 @@ func (s *Service) EditMessage(ctx context.Context, conversation, message uuid.UU
 		if err := s.d.Messages.InsertVersion(ctx, m.ID, domain.Version{ID: s.d.IDs.New(), Body: m.Body, Format: m.Format, CreatedAt: now}); err != nil {
 			return err
 		}
-		if out, err = s.d.Messages.Edit(ctx, m.ID, in.Version, in.Body, in.Format.OrText(), now); err != nil {
+		if out, err = s.d.Messages.Edit(ctx, m.ID, in.Version, in.Body, in.Format.OrText(), mergeKinds(m.Redactions, kinds), now); err != nil {
 			return err
 		}
 		if err := s.auditChange(ctx, "message.edited", ch); err != nil {
@@ -368,7 +373,8 @@ func (s *Service) MarkDeleted(ctx context.Context, connection uuid.UUID, provide
 // ApplyIncomingEdit stores the contact's new text of a message (a Telegram edit, spec 0055
 // §5), in the transaction of ctx, keeping the earlier one. The same text again (the
 // provider sent the update twice) changes nothing; a message omni does not have is no error.
-func (s *Service) ApplyIncomingEdit(ctx context.Context, connection uuid.UUID, providerID, body string) error {
+// redacted are the kinds of data the channel already hid in body (spec 0066).
+func (s *Service) ApplyIncomingEdit(ctx context.Context, connection uuid.UUID, providerID, body string, redacted []string) error {
 	if strings.TrimSpace(body) == "" || utf8.RuneCountInString(body) > domain.MaxBodyLen {
 		return nil
 	}
@@ -381,6 +387,11 @@ func (s *Service) ApplyIncomingEdit(ctx context.Context, connection uuid.UUID, p
 	if m, err = s.d.Messages.Lock(ctx, m.ID); err != nil {
 		return err
 	}
+	kinds, err := s.redact(ctx, &body, nil)
+	if err != nil {
+		return err
+	}
+	kinds = mergeKinds(redacted, kinds)
 	if m.Direction != domain.DirectionIncoming || m.Deleted() || m.Body == body {
 		return nil
 	}
@@ -388,7 +399,7 @@ func (s *Service) ApplyIncomingEdit(ctx context.Context, connection uuid.UUID, p
 	if err := s.d.Messages.InsertVersion(ctx, m.ID, domain.Version{ID: s.d.IDs.New(), Body: m.Body, Format: m.Format, CreatedAt: now}); err != nil {
 		return err
 	}
-	out, err := s.d.Messages.Edit(ctx, m.ID, m.EditVersion, body, domain.FormatText, now)
+	out, err := s.d.Messages.Edit(ctx, m.ID, m.EditVersion, body, domain.FormatText, mergeKinds(m.Redactions, kinds), now)
 	if err != nil {
 		return err
 	}

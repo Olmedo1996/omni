@@ -1,0 +1,83 @@
+settings:
+  get:
+    operationId: getPrivacySettings
+    summary: The rules that hide sensitive data
+    description: Permission privacy.manage (spec 0066). Without saved settings only the card rule is on.
+    tags:
+    - privacy
+    responses:
+      '200':
+        description: The settings.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/privacy.yaml#/PrivacySettings
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+  put:
+    operationId: putPrivacySettings
+    summary: Change the rules that hide sensitive data
+    description: >-
+      Permission privacy.manage. Requires X-CSRF-Token (spec 0066). Applies to what omni stores
+      from now on. Codes: invalid_pattern and invalid_name (422, with the index of the rule in
+      the field "custom.N.pattern" or "custom.N.name"), too_many_rules (422), version_conflict (409).
+    tags:
+    - privacy
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/privacy.yaml#/PrivacySettings
+    responses:
+      '200':
+        description: The settings as saved.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/privacy.yaml#/PrivacySettings
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '409':
+        description: >-
+          Codes: version_conflict. Also active_tenant_changed when X-Omni-Tenant names another company than the session's active one.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+test:
+  post:
+    operationId: testPrivacyRules
+    summary: Try rules on a text
+    description: >-
+      Permission privacy.manage. Requires X-CSRF-Token (spec 0066). Stores nothing. 60 per minute
+      and person. Codes: invalid_pattern, invalid_name, text_too_long (422).
+    tags:
+    - privacy
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/privacy.yaml#/PrivacyTestRequest
+    responses:
+      '200':
+        description: The text as omni would store it.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/privacy.yaml#/PrivacyTestResult
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests

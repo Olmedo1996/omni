@@ -17,14 +17,14 @@ INSERT INTO messages (id, tenant_id, conversation_id, seq, direction, kind, body
                       content_type, template_name, template_language, template_variables,
                       location_latitude, location_longitude, location_name, location_address, mention_ids, format,
                       reply_to_message_id, reply_to_provider_id, comment_reply, chosen_option_key, chosen_option_title,
-                      created_at, updated_at)
+                      redactions, created_at, updated_at)
 VALUES (@id, @tenant_id, @conversation_id, @seq, @direction, @kind, @body, @sender_type, @sender_id, sqlc.narg(sender_label)::text,
         @client_message_id, @connection_id, @provider_message_id, @delivery_status,
         @content_type, @template_name, @template_language, @template_variables,
         sqlc.narg(location_latitude)::double precision, sqlc.narg(location_longitude)::double precision,
         sqlc.narg(location_name)::text, sqlc.narg(location_address)::text, sqlc.narg(mention_ids)::uuid[], @format,
         sqlc.narg(reply_to_message_id)::uuid, sqlc.narg(reply_to_provider_id)::text, sqlc.narg(comment_reply)::text,
-        sqlc.narg(chosen_option_key)::text, sqlc.narg(chosen_option_title)::text, @now, @now)
+        sqlc.narg(chosen_option_key)::text, sqlc.narg(chosen_option_title)::text, @redactions::text[], @now, @now)
 RETURNING *;
 
 -- name: MessageByClientID :one
@@ -186,7 +186,9 @@ RETURNING *;
 
 -- name: EditMessage :one
 -- A new text, if the message is still at the version the edit read and not deleted.
-UPDATE messages SET body = @body, format = @format, edit_version = edit_version + 1, edited_at = @now::timestamptz, updated_at = @now::timestamptz
+-- redactions is the whole list (spec 0066): what the earlier texts had and what this one has.
+UPDATE messages SET body = @body, format = @format, redactions = @redactions::text[], edit_version = edit_version + 1,
+    edited_at = @now::timestamptz, updated_at = @now::timestamptz
 WHERE tenant_id = @tenant_id AND id = @id AND edit_version = @edit_version AND deleted_at IS NULL
 RETURNING *;
 

@@ -3,6 +3,7 @@
 package app
 
 import (
+	"slices"
 	"context"
 	"log/slog"
 	"net/http"
@@ -166,8 +167,15 @@ type Deps struct {
 	// Tolerance of the webhook timestamp is the adapter's business; not here.
 }
 
+// Redactor hides sensitive data before a text is stored (spec 0066): in place, in the
+// transaction of ctx, returning the kinds it found. An error means the text must not be stored.
+type Redactor interface {
+	Redact(ctx context.Context, plain []*string, html []*string) ([]string, error)
+}
+
 // Service is the channels use cases.
 type Service struct {
+	redactor Redactor
 	d        Deps
 	adapters map[string]Adapter
 	pullers  map[string]Puller
@@ -183,6 +191,33 @@ func NewService(d Deps) *Service {
 		d.Logger = slog.Default()
 	}
 	return &Service{d: d, adapters: map[string]Adapter{}, pullers: map[string]Puller{}}
+}
+
+// UseRedactor sets the rules that hide sensitive data in what the providers send, before the
+// receipt is stored. Without one the text is stored as it comes.
+func (s *Service) UseRedactor(r Redactor) { s.redactor = r }
+
+// redact hides sensitive data in the text, the subject and the HTML of e, in place.
+func (s *Service) redact(ctx context.Context, e *domain.InboundEvent) error {
+	if s.redactor == nil {
+		return nil
+	}
+	plain := []*string{&e.Text}
+	var html []*string
+	if e.Email != nil {
+		plain = append(plain, &e.Email.Subject)
+		html = append(html, &e.Email.HTML)
+	}
+	kinds, err := s.redactor.Redact(ctx, plain, html)
+	if err != nil {
+		return err
+	}
+	for _, k := range kinds {
+		if !slices.Contains(e.Redacted, k) {
+			e.Redacted = append(e.Redacted, k)
+		}
+	}
+	return nil
 }
 
 // RegisterAdapter adds the adapter of a provider. A duplicate key is an error.

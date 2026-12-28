@@ -255,6 +255,10 @@ func (s *Service) Rewrite(ctx context.Context, conversation uuid.UUID, text stri
 		return "", &domain.ValidationError{Fields: fields}
 	}
 	return s.agentAction(ctx, conversation, domain.FeatureRewrite, requestID, func(ctx context.Context, _ uuid.UUID) ([]domain.Message, error) {
+		// Spec 0066: the draft reaches the model without its sensitive data.
+		if err := s.redact(ctx, &text); err != nil {
+			return nil, err
+		}
 		prompt, err := s.prompt(ctx, style)
 		if err != nil {
 			return nil, err

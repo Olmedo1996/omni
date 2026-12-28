@@ -504,8 +504,16 @@ func toMessage(m domain.Message) Message {
 		Reactions: toReactions(m.Reactions), ReplyTo: toQuote(m.Quote),
 		EditVersion: max(m.EditVersion, 1), EditedAt: m.EditedAt, DeletedAt: m.DeletedAt, DeletedBy: m.DeletedBy,
 		DeletedByContact: trueOrNil(m.DeletedByContact), Comment: toComment(m), CommentReply: toCommentReply(m.CommentReply),
-		Options: toOptions(m.Options), ChosenOption: toChosenOption(m.ChosenOption),
+		Options: toOptions(m.Options), ChosenOption: toChosenOption(m.ChosenOption), Redactions: toRedactions(m.Redactions),
 	}
+}
+
+// toRedactions is nil when nothing was hidden (spec 0066), so the field stays out.
+func toRedactions(r []string) *[]string {
+	if len(r) == 0 {
+		return nil
+	}
+	return &r
 }
 
 // toOptions is what a message with options offers (spec 0062), nil for any other message.

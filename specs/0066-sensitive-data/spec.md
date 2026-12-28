@@ -76,7 +76,7 @@ La transcripción de un audio y la lectura de una imagen (spec 0054), las pregun
 ### 5.1 Reglas de omni
 | Regla | Qué tapa | Cómo queda |
 |---|---|---|
-| Tarjetas (`card`) | 13 a 19 dígitos, con espacios o guiones entre grupos, que pasan Luhn y tienen el prefijo de una marca (Visa, Mastercard, American Express, Diners, Discover, JCB, Maestro, Cabal, Naranja). No tapa un número que empieza con `+` | `**** **** **** 9561` (los 4 últimos) |
+| Tarjetas (`card`) | 13 a 19 dígitos, con espacios o guiones entre grupos, que pasan Luhn y tienen el prefijo de una marca (Visa, Mastercard, American Express, Diners, Discover, JCB, Maestro, Cabal, Naranja). No tapa un número que empieza con `+` | `**** **** **** 9561`: los 4 últimos, con sus espacios o guiones |
 | Contraseñas y códigos (`secret`) | la palabra «contraseña», «clave», «password», «PIN», «CVV», «CVC», «código de seguridad» o «token», seguida de `:` o `=`, y el valor que sigue (sin espacios, hasta 64 caracteres) | `contraseña: ********` (siempre 8) |
 | CUIT/CUIL (`ar_tax_id`) | 11 dígitos (con o sin guiones `XX-XXXXXXXX-X`) con prefijo válido y dígito verificador correcto | `**-********-*` |
 | CBU/CVU (`ar_bank_account`) | 22 dígitos con sus dos dígitos verificadores correctos | 22 `*` |
@@ -173,3 +173,12 @@ Decididas por mí el 2026-12-28 con la regla de Diego «Continúa automáticamen
 Ninguna.
 
 ## 16. Notas de implementación
+
+PR 1 (reglas, ajustes y ocultar al recibir y al guardar):
+- Una tarjeta conserva sus espacios o guiones: `4509-9535-6623-3704` queda `****-****-****-3704`. Así el texto oculto nunca es más largo que el original.
+- Los mensajes que llegan por webhook o por correo se ocultan dos veces: al guardar el recibo (canales) y al guardar el mensaje (conversaciones). La segunda no encuentra nada; las marcas del recibo viajan con el evento (`redacted`) hasta el mensaje, también en las ediciones que llegan.
+- Ocultar también el borrador que se le pide mejorar a la IA (Mejorar con IA) y la pregunta al copiloto, antes de mandarlos al modelo: el objetivo «no llega a la IA» vale para todo lo que omni le manda.
+- En las plantillas de WhatsApp se ocultan también los valores de las variables, porque son los que viajan al proveedor.
+- Un mensaje que el proveedor reenvía como contenido real después de haberlo mandado como «no soportado» se oculta igual, pero no guarda la marca: es un caso raro y no deja el dato a la vista.
+- El aviso del composer se muestra en el mismo lugar que los demás avisos de la bandeja, con los nombres de lo que se ocultó.
+- La E2E corre en una empresa propia: unas reglas guardadas en la empresa demo cambiarían los textos que esperan las demás pruebas.

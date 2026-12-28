@@ -1061,6 +1061,7 @@ type Message struct {
 	CommentReply      *string
 	ChosenOptionKey   *string
 	ChosenOptionTitle *string
+	Redactions        []string
 }
 
 type MessageComment struct {
@@ -1230,6 +1231,15 @@ type PipelineStage struct {
 	ArchivedAt  *time.Time
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+}
+
+type PrivacySetting struct {
+	TenantID  uuid.UUID
+	Rules     []string
+	Custom    []byte
+	Version   int32
+	UpdatedBy *uuid.UUID
+	UpdatedAt time.Time
 }
 
 type PushSubscription struct {

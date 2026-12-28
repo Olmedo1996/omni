@@ -42,6 +42,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/knowledge"
 	"github.com/Olmedo1996/omni/internal/modules/notifications"
 	"github.com/Olmedo1996/omni/internal/modules/ops"
+	"github.com/Olmedo1996/omni/internal/modules/privacy"
 	"github.com/Olmedo1996/omni/internal/modules/realtime"
 	"github.com/Olmedo1996/omni/internal/modules/replies"
 	"github.com/Olmedo1996/omni/internal/modules/search"
@@ -237,6 +238,10 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		Inboxes: channelInboxes{inboxes: inb},
 	})
 	integ.UseHealth(healthSignals{inboxes: inb, channels: chn}, healthAlerts{tenancy: ten})
+	// Sensitive data (spec 0066): hidden before a receipt, a message, a memory or a reading
+	// is stored, and before what a person writes reaches the AI.
+	prv := privacy.New(privacy.Deps{Pool: pool, Logger: logger, Limiter: limiter})
+	useRedactor(prv, chn, conv, aim, con)
 	if cfg.SimulatorEnabled {
 		if err := chn.RegisterAdapter(simulator.New()); err != nil {
 			return nil, fmt.Errorf("bootstrap: %w", err)
@@ -283,7 +288,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 			kb.Public(knowledge.PublicOptions{
 				Limiter: limiter, TrustedProxies: cfg.TrustedProxies, PublicURL: cfg.Auth.PublicOrigin(), WidgetOrigin: cfg.Widget.Origin(),
 			})},
-	}, ident.Mount, ten.Mount, keys.Mount, adt.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, tms.Mount, rep.Mount, attr.Mount, vws.Mount, aim.Mount, kb.Mount, aut.Mount, flw.Mount, srch.Mount, rpt.Mount, slas.Mount, csm.Mount, cmp.Mount, dls.Mount, whk.Mount, asg.Mount, wc.Panel(cfg.Widget.Origin()), sign.Mount, rt.Mount, ntf.Mount,
+	}, ident.Mount, ten.Mount, keys.Mount, adt.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, tms.Mount, rep.Mount, attr.Mount, vws.Mount, prv.Mount, aim.Mount, kb.Mount, aut.Mount, flw.Mount, srch.Mount, rpt.Mount, slas.Mount, csm.Mount, cmp.Mount, dls.Mount, whk.Mount, asg.Mount, wc.Panel(cfg.Widget.Origin()), sign.Mount, rt.Mount, ntf.Mount,
 		att.Routes(attachmentAccess{conversations: conv}, limiter, cfg.Storage.MapTilesURL)), nil
 }
 
@@ -398,7 +403,7 @@ func widgetRoutes(cfg config.Config, wc *webchat.Module, rt *realtime.Module, at
 // rateLimits are the policies of every module, for one keyed limiter.
 func rateLimits() map[string]ratelimit.Limit {
 	all := identity.RateLimits()
-	for _, m := range []map[string]ratelimit.Limit{tenancy.RateLimits(), inboxes.RateLimits(), contacts.RateLimits(), ai.RateLimits(), attributes.RateLimits(), views.RateLimits(), channels.RateLimits(), sso.RateLimits(), webchat.RateLimits(), attachments.RateLimits(), search.RateLimits(), analytics.RateLimits(), apikeys.RateLimits(), audit.RateLimits(), csat.RateLimits(), knowledge.RateLimits(), campaigns.RateLimits()} {
+	for _, m := range []map[string]ratelimit.Limit{tenancy.RateLimits(), inboxes.RateLimits(), contacts.RateLimits(), ai.RateLimits(), attributes.RateLimits(), views.RateLimits(), privacy.RateLimits(), channels.RateLimits(), sso.RateLimits(), webchat.RateLimits(), attachments.RateLimits(), search.RateLimits(), analytics.RateLimits(), apikeys.RateLimits(), audit.RateLimits(), csat.RateLimits(), knowledge.RateLimits(), campaigns.RateLimits()} {
 		for k, v := range m {
 			all[k] = v
 		}
@@ -590,6 +595,8 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 		Pool: pool, Logger: logger, Contacts: channelContacts{contacts: con}, Jobs: jobsInserter(inserter),
 		Sink: conversationSink{conversations: conv, inboxes: inb, attachments: att, integrations: integ, metaJobs: metaJobs(cfg, inserter)},
 	})
+	// Sensitive data (spec 0066): pulled mail, the messages, memories and readings stored here.
+	useRedactor(privacy.New(privacy.Deps{Pool: pool, Logger: logger}), chn, conv, aiw, con)
 	if len(metaChannels(cfg)) > 0 {
 		// Spec 0051: the name of a new Messenger or Instagram contact, read from Meta.
 		metajobs.AddWorkers(ws, newMetaProfiles(pool, logger, integ, con, cfg))

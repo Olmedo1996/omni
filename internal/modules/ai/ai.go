@@ -528,9 +528,15 @@ type Source = app.Source
 // Knowledge searches the company's knowledge base for what a reply may lean on.
 type Knowledge = app.Knowledge
 
+// Redactor hides sensitive data (spec 0066).
+type Redactor = app.Redactor
+
 // UseKnowledge sets the knowledge base the suggested replies read; the knowledge module is
 // wired after this one because it uses its embeddings. Call it before serving.
 func (m *Module) UseKnowledge(k Knowledge) { m.svc.UseKnowledge(k) }
+
+// UseRedactor sets the rules that hide sensitive data (spec 0066).
+func (m *Module) UseRedactor(r Redactor) { m.svc.UseRedactor(r) }
 
 // Why a classification for a rule could not be made (spec 0040): the reasons the history of
 // the rule shows for its skipped step.

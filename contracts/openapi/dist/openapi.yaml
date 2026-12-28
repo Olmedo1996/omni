@@ -86,6 +86,10 @@ tags:
     description: |
       Saved views (spec 0038): named filters of the inbox and of the contacts list, personal or
       shared with the whole company by an administrator.
+  - name: privacy
+    description: |
+      Sensitive data (spec 0066): the rules that hide card numbers, secrets, tax and bank ids
+      and the company's own patterns before omni stores a text.
   - name: ai
     description: |
       AI (spec 0040): each company's providers with its own keys, models with their prices,
@@ -10642,6 +10646,83 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/ValidationFailed'
+  /api/v1/privacy/settings:
+    get:
+      operationId: getPrivacySettings
+      summary: The rules that hide sensitive data
+      description: Permission privacy.manage (spec 0066). Without saved settings only the card rule is on.
+      tags:
+        - privacy
+      responses:
+        '200':
+          description: The settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrivacySettings'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    put:
+      operationId: putPrivacySettings
+      summary: Change the rules that hide sensitive data
+      description: 'Permission privacy.manage. Requires X-CSRF-Token (spec 0066). Applies to what omni stores from now on. Codes: invalid_pattern and invalid_name (422, with the index of the rule in the field "custom.N.pattern" or "custom.N.name"), too_many_rules (422), version_conflict (409).'
+      tags:
+        - privacy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PrivacySettings'
+      responses:
+        '200':
+          description: The settings as saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrivacySettings'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: 'Codes: version_conflict. Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+  /api/v1/privacy/test:
+    post:
+      operationId: testPrivacyRules
+      summary: Try rules on a text
+      description: 'Permission privacy.manage. Requires X-CSRF-Token (spec 0066). Stores nothing. 60 per minute and person. Codes: invalid_pattern, invalid_name, text_too_long (422).'
+      tags:
+        - privacy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PrivacyTestRequest'
+      responses:
+        '200':
+          description: The text as omni would store it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrivacyTestResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /api/v1/views:
     get:
       operationId: listViews
@@ -16782,6 +16863,12 @@ components:
           format: int32
           minimum: 1
           description: Spec 0055. Counts the edits (1 when never edited); PATCH names the one it read.
+        redactions:
+          type: array
+          x-omitempty: true
+          description: Spec 0066. The kinds of data omni hid in the message before storing it (card, secret, ar_tax_id, ar_bank_account, br_tax_id, custom:<name of the rule>, manual); never the data.
+          items:
+            type: string
         edited_at:
           type: string
           format: date-time
@@ -18263,6 +18350,91 @@ components:
                 format: date
               views:
                 type: integer
+    PrivacyRule:
+      type: string
+      description: A built-in rule that hides sensitive data (spec 0066).
+      enum:
+        - card
+        - secret
+        - ar_tax_id
+        - ar_bank_account
+        - br_tax_id
+    PrivacyCustomRule:
+      type: object
+      description: A company rule. Every match of the RE2 pattern is hidden with asterisks.
+      required:
+        - name
+        - pattern
+      properties:
+        id:
+          type: string
+          maxLength: 64
+          description: Given by omni when the rule is saved the first time.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        pattern:
+          type: string
+          minLength: 1
+          maxLength: 300
+    PrivacySettings:
+      type: object
+      description: The rules that hide sensitive data before omni stores a text (spec 0066).
+      required:
+        - rules
+        - custom
+        - version
+      properties:
+        rules:
+          type: array
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/PrivacyRule'
+        custom:
+          type: array
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/PrivacyCustomRule'
+        version:
+          type: integer
+          minimum: 0
+          description: 0 until the settings were saved once.
+    PrivacyTestRequest:
+      type: object
+      required:
+        - text
+        - rules
+        - custom
+      properties:
+        text:
+          type: string
+          maxLength: 8000
+          description: At most 2000 characters (text_too_long, 422).
+        rules:
+          type: array
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/PrivacyRule'
+        custom:
+          type: array
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/PrivacyCustomRule'
+    PrivacyTestResult:
+      type: object
+      required:
+        - text
+        - found
+      properties:
+        text:
+          type: string
+          description: The text as omni would store it.
+        found:
+          type: array
+          description: The kinds of data found (card, secret, ar_tax_id, ar_bank_account, br_tax_id, custom:<name>).
+          items:
+            type: string
     ViewType:
       type: string
       description: The list a view filters (spec 0038).

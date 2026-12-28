@@ -286,6 +286,8 @@ type Deps struct {
 	// Spec 0064: what omni knows of the customer and what the AI remembers, set with
 	// UseMemories; nil until then (then the AI reads only the conversation).
 	Profiles   Profiles
+	// Redactor hides sensitive data (spec 0066); set late with UseRedactor.
+	Redactor Redactor
 	MemoryJobs MemoryJobs
 	// Teams names the teams the assistant may hand over to (spec 0064); nil offers none.
 	Teams Teams
@@ -327,6 +329,25 @@ type Service struct{ d Deps }
 // UseKnowledge sets the knowledge base, which is wired after this module (it uses the
 // embeddings of this module). Call it before serving.
 func (s *Service) UseKnowledge(k Knowledge) { s.d.Knowledge = k }
+
+// Redactor hides sensitive data before a text reaches a model or is stored (spec 0066): in
+// place, in the transaction of ctx. An error means the text must not go on.
+type Redactor interface {
+	Redact(ctx context.Context, plain []*string, html []*string) ([]string, error)
+}
+
+// UseRedactor sets the rules that hide sensitive data in what a person writes to the AI and in
+// what the AI reads from files. Without one texts go as they are.
+func (s *Service) UseRedactor(r Redactor) { s.d.Redactor = r }
+
+// redact hides sensitive data in the texts, in place, in the transaction of ctx.
+func (s *Service) redact(ctx context.Context, texts ...*string) error {
+	if s.d.Redactor == nil {
+		return nil
+	}
+	_, err := s.d.Redactor.Redact(ctx, texts, nil)
+	return err
+}
 
 // NewService returns the use cases over d.
 func NewService(d Deps) *Service { return &Service{d: d} }

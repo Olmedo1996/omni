@@ -20,6 +20,8 @@ type EchoMessage struct {
 	ContentType                string
 	Files                      []IncomingFile
 	Accept                     []string
+	// Redactions are the kinds of data the channel already hid in Body (spec 0066).
+	Redactions []string
 }
 
 // IsOwnEcho reports whether an echo is the copy of a message omni sent: one stored with the
@@ -83,12 +85,16 @@ func (s *Service) RecordEcho(ctx context.Context, in EchoMessage) (domain.Messag
 		return domain.Message{}, false, err
 	}
 	conn, pid := in.Connection, in.ProviderMessageID
-	m, err := s.d.Messages.Insert(ctx, domain.Message{
+	msg := domain.Message{
 		ID: s.d.IDs.New(), ConversationID: c.ID, Seq: seq, Direction: domain.DirectionOutgoing,
 		Kind: domain.KindMessage, Body: in.Body, Format: domain.FormatText, SenderType: domain.ActorChannel,
 		ConnectionID: &conn, ProviderMessageID: &pid, Delivery: domain.DeliverySent, ContentType: in.ContentType,
-		CreatedAt: now, UpdatedAt: now,
-	})
+		CreatedAt: now, UpdatedAt: now, Redactions: in.Redactions,
+	}
+	if err := s.redactMessage(ctx, &msg, nil); err != nil {
+		return domain.Message{}, false, err
+	}
+	m, err := s.d.Messages.Insert(ctx, msg)
 	if err != nil {
 		return domain.Message{}, false, err
 	}

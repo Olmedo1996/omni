@@ -101,12 +101,16 @@ func (s *Service) ReplyComment(ctx context.Context, conversation, comment uuid.U
 			return err
 		}
 		cid, kind, who := in.ClientMessageID, in.Kind, a.who()
-		m, err = s.d.Messages.Insert(ctx, domain.Message{
+		msg := domain.Message{
 			ID: s.d.IDs.New(), ConversationID: conversation, Seq: seq, Direction: domain.DirectionOutgoing, Kind: domain.KindMessage,
 			Body: in.Body, Format: domain.FormatText, SenderType: who.Type, SenderID: who.ID, SenderLabel: who.Label,
 			ClientMessageID: &cid, Delivery: domain.DeliveryPending, CreatedAt: now, UpdatedAt: now,
 			ReplyToID: &q.ID, CommentReply: &kind,
-		})
+		}
+		if err := s.redactMessage(ctx, &msg, nil); err != nil {
+			return err
+		}
+		m, err = s.d.Messages.Insert(ctx, msg)
 		if err != nil {
 			return err
 		}

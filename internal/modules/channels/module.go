@@ -45,6 +45,8 @@ type (
 	Accepted = app.Accepted
 	// Limiter spends one event of a policy for a value.
 	Limiter = app.Limiter
+	// Redactor hides sensitive data before a receipt is stored (spec 0066).
+	Redactor = app.Redactor
 	// Inboxes resolves the connection of an inbox (adapted by bootstrap).
 	Inboxes = app.Inboxes
 	// JobInserter enqueues jobs in the transaction of the context (*jobs.Client).
@@ -127,6 +129,9 @@ type ReceiptSummary = app.Summary
 func (m *Module) ReceiptSummaryTx(ctx context.Context, connection uuid.UUID) (ReceiptSummary, error) {
 	return m.svc.ReceiptSummaryTx(ctx, connection)
 }
+
+// UseRedactor sets the rules that hide sensitive data before a receipt is stored (spec 0066).
+func (m *Module) UseRedactor(r Redactor) { m.svc.UseRedactor(r) }
 
 // RegisterAdapter adds a provider adapter. Call it while the application starts.
 func (m *Module) RegisterAdapter(a Adapter) error { return m.svc.RegisterAdapter(a) }
