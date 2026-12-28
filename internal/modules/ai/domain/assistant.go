@@ -23,6 +23,20 @@ const (
 	MaxTestTurns         = 20
 	MaxTestTurnChars     = 2000
 	AssistantAnswerChars = 4000
+	// Spec 0064.
+	MaxMemoryAvoid       = 1000
+	MaxContactAttributes = 20
+	MaxAttributeKey      = 64
+	MaxTestMemories      = 30
+	MaxProfileValueChars = 200
+)
+
+// Where the AI learns about the contact (spec 0064): nowhere, the conversations the
+// assistant attended, or every resolved conversation.
+const (
+	MemoryNone      = "none"
+	MemoryAssistant = "assistant"
+	MemoryAll       = "all"
 )
 
 // Assistant is how the company's AI assistant answers customers (spec 0048).
@@ -35,9 +49,14 @@ type Assistant struct {
 	// ModelID nil: the model of suggested replies.
 	ModelID    *uuid.UUID
 	MaxReplies int
-	Version    int32
-	UpdatedBy  *uuid.UUID
-	UpdatedAt  time.Time
+	// MemorySource, MemoryAvoid and ContactAttributes are spec 0064: what it learns from,
+	// what not to remember, and the contact attributes it reads.
+	MemorySource      string
+	MemoryAvoid       string
+	ContactAttributes []string
+	Version           int32
+	UpdatedBy         *uuid.UUID
+	UpdatedAt         time.Time
 	// Configured is false for a company that never saved it.
 	Configured bool
 }
@@ -45,7 +64,7 @@ type Assistant struct {
 // DefaultAssistant is what the settings show before the first save.
 func DefaultAssistant() Assistant {
 	return Assistant{
-		Name: "Asistente", MaxReplies: DefaultMaxReplies,
+		Name: "Asistente", MaxReplies: DefaultMaxReplies, MemorySource: MemoryNone,
 		HandoffMessage: "Te paso con una persona del equipo, que te responde enseguida.",
 	}
 }
@@ -67,6 +86,25 @@ func (a Assistant) Validate() error {
 	}
 	if a.MaxReplies < 1 || a.MaxReplies > MaxAssistantReplies {
 		fields = append(fields, FieldError{Field: "max_replies", Code: "range"})
+	}
+	switch a.MemorySource {
+	case MemoryNone, MemoryAssistant, MemoryAll:
+	default:
+		fields = append(fields, FieldError{Field: "memory_source", Code: "invalid"})
+	}
+	if utf8.RuneCountInString(a.MemoryAvoid) > MaxMemoryAvoid {
+		fields = append(fields, FieldError{Field: "memory_avoid", Code: "length"})
+	}
+	if len(a.ContactAttributes) > MaxContactAttributes {
+		fields = append(fields, FieldError{Field: "contact_attributes", Code: "length"})
+	}
+	seen := map[string]bool{}
+	for _, k := range a.ContactAttributes {
+		if k == "" || len(k) > MaxAttributeKey || seen[k] {
+			fields = append(fields, FieldError{Field: "contact_attributes", Code: "invalid"})
+			break
+		}
+		seen[k] = true
 	}
 	if len(fields) > 0 {
 		return &ValidationError{Fields: fields}
@@ -104,8 +142,9 @@ Answer with JSON only, one of:
 {"action":"handoff","reason":"no_answer"}
 {"action":"handoff","reason":"asked_human"}`
 
-// AssistantMessages is the request of one turn of the assistant.
-func AssistantMessages(a Assistant, t Transcript, snippets []Snippet) []Message {
+// AssistantMessages is the request of one turn of the assistant, with what omni knows of
+// the customer (spec 0064).
+func AssistantMessages(a Assistant, p Profile, t Transcript, snippets []Snippet) []Message {
 	var b strings.Builder
 	fmt.Fprintf(&b, AssistantPrompt, strings.TrimSpace(a.Name))
 	if g := strings.TrimSpace(a.Guidelines); g != "" {
@@ -114,7 +153,11 @@ func AssistantMessages(a Assistant, t Transcript, snippets []Snippet) []Message 
 	if g := strings.TrimSpace(a.Guardrails); g != "" {
 		b.WriteString("\n\nWhat not to answer, from the company (hand over instead):\n" + g)
 	}
-	msgs := []Message{{Role: "system", Content: b.String()}, {Role: "user", Content: Render(t, false)}}
+	msgs := []Message{{Role: "system", Content: b.String()}}
+	if pr := p.Render(); pr != "" {
+		msgs = append(msgs, Message{Role: "user", Content: pr})
+	}
+	msgs = append(msgs, Message{Role: "user", Content: Render(t, false)})
 	return WithKnowledge(msgs, snippets)
 }
 

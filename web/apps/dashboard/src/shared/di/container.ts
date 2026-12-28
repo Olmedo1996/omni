@@ -261,6 +261,11 @@ export interface Container {
     merge: ContactsApiPort['merge'];
     listMerges: ContactsApiPort['listMerges'];
     undoMerge: ContactsApiPort['undoMerge'];
+    /** What the AI remembers of a contact (spec 0064): plain calls. */
+    listMemories: ContactsApiPort['listMemories'];
+    addMemory: ContactsApiPort['addMemory'];
+    editMemory: ContactsApiPort['editMemory'];
+    deleteMemory: ContactsApiPort['deleteMemory'];
   };
   inboxes: {
     listProviders: ListProviders;
@@ -578,6 +583,10 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
       merge: contacts.merge,
       listMerges: contacts.listMerges,
       undoMerge: contacts.undoMerge,
+      listMemories: contacts.listMemories,
+      addMemory: contacts.addMemory,
+      editMemory: contacts.editMemory,
+      deleteMemory: contacts.deleteMemory,
     },
     inboxes: {
       listProviders: createListProviders(inboxes),

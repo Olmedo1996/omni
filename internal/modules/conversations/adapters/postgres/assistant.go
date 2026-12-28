@@ -71,3 +71,18 @@ func (Repo) LastOwnershipKind(ctx context.Context, id uuid.UUID) (string, error)
 	}
 	return kind, nil
 }
+
+// AssistantAttended implements app.Repository (spec 0064): whether the assistant attended
+// the conversation since it was last created or reopened.
+func (Repo) AssistantAttended(ctx context.Context, id uuid.UUID) (bool, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return false, err
+	}
+	defer cancel()
+	ok, err := q.AssistantAttendedThisCycle(ctx, sqlcgen.AssistantAttendedThisCycleParams{TenantID: tenant, ConversationID: id})
+	if err != nil {
+		return false, fmt.Errorf("conversations: assistant attended: %w", err)
+	}
+	return ok, nil
+}

@@ -75,6 +75,23 @@ export interface Note {
   editedAt: Date | null;
 }
 
+/** Longest memory text the server keeps (spec 0064). */
+export const MAX_MEMORY_CHARS = 300;
+
+/** A short fact the AI remembers of a contact (spec 0064): learned by the AI or written by a person. */
+export interface Memory {
+  id: string;
+  text: string;
+  source: 'ai' | 'person';
+  /** Who wrote or last edited it; null for the AI's own. */
+  updatedBy: PersonRef | null;
+  /** The conversation the AI learned it from, while it exists. */
+  conversationId: string | null;
+  version: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
 export interface NotePage {
   items: Note[];
   nextCursor: string | null;

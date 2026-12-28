@@ -116,6 +116,31 @@ type NewNote struct {
 	Now                     time.Time
 }
 
+// NewMemory is a memory to insert (spec 0064).
+type NewMemory struct {
+	ID, ContactID  uuid.UUID
+	Text, Source   string
+	UpdatedBy      *uuid.UUID
+	ConversationID *uuid.UUID
+	Now            time.Time
+}
+
+// MemoryRepository keeps the memories of contacts (spec 0064), in the transaction of ctx.
+type MemoryRepository interface {
+	ListMemories(ctx context.Context, contactID uuid.UUID) ([]domain.Memory, error)
+	GetMemory(ctx context.Context, contactID, id uuid.UUID) (domain.Memory, error)
+	InsertMemory(ctx context.Context, m NewMemory) (domain.Memory, error)
+	// UpdateMemory writes text and source at version; false when the version moved or the
+	// memory is gone.
+	UpdateMemory(ctx context.Context, contactID, id uuid.UUID, version int32, text, source string, by *uuid.UUID, now time.Time) (domain.Memory, bool, error)
+	DeleteMemory(ctx context.Context, contactID, id uuid.UUID) (bool, error)
+	// DeleteAIMemory removes one of the AI's memories at version (false: changed or gone).
+	DeleteAIMemory(ctx context.Context, contactID, id uuid.UUID, version int32) (bool, error)
+	// TrimAIMemories removes the AI's oldest memories until the contact has keep at most.
+	TrimAIMemories(ctx context.Context, contactID uuid.UUID, keep int) (int64, error)
+	DeleteMemories(ctx context.Context, contactID uuid.UUID) error
+}
+
 // NewEvent is a history entry to insert.
 type NewEvent struct {
 	ID, ContactID uuid.UUID
@@ -215,6 +240,8 @@ type Repository interface {
 	DeleteNote(ctx context.Context, contactID, id uuid.UUID) (bool, error)
 	DeleteNotes(ctx context.Context, contactID uuid.UUID) error
 
+	MemoryRepository
+
 	InsertEvent(ctx context.Context, n NewEvent) error
 
 	// Spec 0038. SetAttributes merges set into the values of a locked, active contact and
@@ -287,6 +314,8 @@ type MergeRepository interface {
 	MoveNotes(ctx context.Context, from, to uuid.UUID) ([]uuid.UUID, error)
 	MoveNotesBack(ctx context.Context, ids []uuid.UUID, from, to uuid.UUID) error
 	CountNotes(ctx context.Context, contactID uuid.UUID) (int, error)
+	MoveMemories(ctx context.Context, from, to uuid.UUID) ([]uuid.UUID, error)
+	MoveMemoriesBack(ctx context.Context, ids []uuid.UUID, from, to uuid.UUID) error
 	InsertMerge(ctx context.Context, m NewMerge) error
 	// GetMergeForUpdate locks the merge row.
 	GetMergeForUpdate(ctx context.Context, id uuid.UUID) (domain.Merge, error)

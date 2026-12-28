@@ -277,6 +277,9 @@ type Repository interface {
 	EndFlow(ctx context.Context, id, run uuid.UUID, now time.Time) (domain.Conversation, error)
 	// LastOwnershipKind is the kind of the last event that changed the owner ("" = none).
 	LastOwnershipKind(ctx context.Context, id uuid.UUID) (string, error)
+	// AssistantAttended reports whether the assistant attended the conversation since it
+	// was last created or reopened (spec 0064).
+	AssistantAttended(ctx context.Context, id uuid.UUID) (bool, error)
 }
 
 // TagUse is a tag and how many conversations carry it.
@@ -365,6 +368,9 @@ type Deps struct {
 	Flows Flows
 	// Tone reads the customer's tone (spec 0058, module ai); nil reads nothing.
 	Tone ToneReader
+	// Memories hears about resolved conversations so the AI learns about the contact (spec
+	// 0064, module ai); nil learns nothing.
+	Memories MemoryListener
 	// Consent hears the contact's opt-out and opt-in words (spec 0059, module campaigns);
 	// nil hears nothing.
 	Consent ConsentListener

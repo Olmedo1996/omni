@@ -45,6 +45,9 @@ func (s *Service) Erase(ctx context.Context, id uuid.UUID, confirm bool) error {
 		if err := s.d.Repo.DeleteNotes(ctx, id); err != nil {
 			return err
 		}
+		if err := s.d.Repo.DeleteMemories(ctx, id); err != nil {
+			return err
+		}
 		if err := s.d.Repo.DeleteIdentities(ctx, id); err != nil {
 			return err
 		}

@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ConversationCopilot } from '@/modules/ai';
 import { AttributesSection } from '@/modules/attributes';
-import { CONTACTS_KEY, contactDisplayName, useContact } from '@/modules/contacts';
+import { CONTACTS_KEY, contactDisplayName, MemoriesSection, useContact } from '@/modules/contacts';
 import { ConversationCsat } from '@/modules/csat';
 import { DealsSection } from '@/modules/deals';
 import { useCurrentUser } from '@/modules/identity';
@@ -44,6 +44,7 @@ export function ContactPanel({ conversation, onResolved }: { conversation: Conve
       <CopilotSection key={conversation.id} c={conversation} user={user} />
       <ActionsSection c={conversation} user={user} />
       <RemindersSection key={`reminders-${conversation.id}`} c={conversation} user={user} />
+      <ConversationMemories key={`memories-${conversation.contactId}`} c={conversation} user={user} />
       <ConversationDeals key={`deals-${conversation.id}`} c={conversation} user={user} />
       <ConversationCsat key={`csat-${conversation.id}`} conversationId={conversation.id} />
       <ConversationAttributes c={conversation} user={user} />
@@ -81,6 +82,32 @@ function RemindersSection({ c, user }: { c: Conversation; user: string }) {
       people={people}
       frame={(title, body) => (
         <PanelSection title={title} open={open} onOpenChange={setOpen}>
+          {body}
+        </PanelSection>
+      )}
+    />
+  );
+}
+
+/** What the AI remembers of the contact (spec 0064 §9): the team edits, adds and deletes it here too. */
+function ConversationMemories({ c, user }: { c: Conversation; user: string }) {
+  const [open, setOpen] = usePanelSection(user, 'memories');
+  const contact = useContact(c.contactId).data;
+  return (
+    <MemoriesSection
+      contactId={c.contactId}
+      canChange={contact ? !contact.deleted : false}
+      frame={(title, count, body) => (
+        <PanelSection
+          title={title}
+          open={open}
+          onOpenChange={setOpen}
+          aside={
+            count === null ? null : (
+              <span className="text-xs font-normal tabular-nums text-muted-foreground">{count}</span>
+            )
+          }
+        >
           {body}
         </PanelSection>
       )}

@@ -283,6 +283,10 @@ type Deps struct {
 	// Spec 0058: the tone of the customer.
 	Toned    Toned
 	ToneJobs ToneJobs
+	// Spec 0064: what omni knows of the customer and what the AI remembers, set with
+	// UseMemories; nil until then (then the AI reads only the conversation).
+	Profiles   Profiles
+	MemoryJobs MemoryJobs
 	// Readings keeps what the AI read from files; Files, ReadingJobs and Messages serve the
 	// transcriptions (spec 0054), set with UseFiles; without them nothing is transcribed.
 	Readings    ReadingRepository

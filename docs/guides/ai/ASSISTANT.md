@@ -65,4 +65,5 @@ El proveedor falso responde como asistente así: si el cliente pide «humano» o
 
 ## Qué falta (llega después)
 
-- Herramientas (consultar pedidos, crear tickets), memoria del contacto y resolver solo.
+- Herramientas (consultar pedidos, crear tickets) y resolver solo.
+- La memoria del contacto ya está: mira [MEMORY.md](./MEMORY.md).

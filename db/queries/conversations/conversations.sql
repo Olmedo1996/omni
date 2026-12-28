@@ -290,3 +290,15 @@ SELECT EXISTS (
     SELECT 1 FROM messages
     WHERE tenant_id = @tenant_id AND sender_id = @user_id::uuid AND conversation_id = @conversation_id AND sender_type = 'user'
 ) AS wrote;
+
+-- name: AssistantAttendedThisCycle :one
+-- Spec 0064: whether the AI assistant attended the conversation since it was last opened
+-- (created or reopened).
+SELECT EXISTS (
+    SELECT 1 FROM conversation_events s
+    WHERE s.tenant_id = @tenant_id AND s.conversation_id = @conversation_id AND s.kind = 'assistant_started'
+      AND s.created_at >= COALESCE((
+          SELECT max(o.created_at) FROM conversation_events o
+          WHERE o.tenant_id = @tenant_id AND o.conversation_id = @conversation_id AND o.kind IN ('created', 'reopened')
+      ), '-infinity'::timestamptz)
+)::bool;

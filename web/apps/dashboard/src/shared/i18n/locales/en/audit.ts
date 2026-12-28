@@ -121,6 +121,9 @@ export const audit = {
     'csat.settings_changed': 'Changed the satisfaction survey',
     'contact.merged': 'Merged two contacts',
     'contact.merge_undone': 'Undid a contact merge',
+    'contact.memory_added': 'Saved a contact memory',
+    'contact.memory_changed': 'Changed a contact memory',
+    'contact.memory_deleted': 'Deleted a contact memory',
     'bulk.applied': 'Applied a bulk action',
   },
 };

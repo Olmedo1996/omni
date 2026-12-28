@@ -215,6 +215,9 @@ func (s *Service) Merge(ctx context.Context, keptID uuid.UUID, in MergeInput) (C
 		if undo.Notes, err = s.d.Repo.MoveNotes(ctx, other.ID, kept.ID); err != nil {
 			return err
 		}
+		if undo.Memories, err = s.d.Repo.MoveMemories(ctx, other.ID, kept.ID); err != nil {
+			return err
+		}
 		if undo.Conversations, err = s.d.Conversations.MoveAll(ctx, other.ID, kept.ID); err != nil {
 			return err
 		}
@@ -373,6 +376,9 @@ func (s *Service) UndoMerge(ctx context.Context, keptID, mergeID uuid.UUID) (Und
 			return err
 		}
 		if err := s.d.Repo.MoveNotesBack(ctx, u.Notes, kept.ID, merged.ID); err != nil {
+			return err
+		}
+		if err := s.d.Repo.MoveMemoriesBack(ctx, u.Memories, kept.ID, merged.ID); err != nil {
 			return err
 		}
 		if err := s.d.Conversations.MoveBack(ctx, u.Conversations, kept.ID, merged.ID); err != nil {

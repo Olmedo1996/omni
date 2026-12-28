@@ -153,8 +153,8 @@ export function useTestAssistant() {
   const c = useContainer();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (v: { assistant: Assistant; turns: AssistantTestTurn[] }) =>
-      c.ai.testAssistant(v.assistant, v.turns, requestId()),
+    mutationFn: (v: { assistant: Assistant; turns: AssistantTestTurn[]; memories?: string[] }) =>
+      c.ai.testAssistant(v.assistant, v.turns, requestId(), undefined, v.memories ?? []),
     // Only the usage changes: the form keeps what the admin typed.
     onSettled: () => qc.invalidateQueries({ queryKey: [...AI_KEY, 'usage'] }),
   });

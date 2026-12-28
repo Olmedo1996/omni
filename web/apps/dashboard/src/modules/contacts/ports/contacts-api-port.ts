@@ -1,4 +1,13 @@
-import type { Contact, ContactFields, ContactPage, ContactQuery, HistoryPage, Note, NotePage } from '../domain/contact';
+import type {
+  Contact,
+  ContactFields,
+  ContactPage,
+  ContactQuery,
+  HistoryPage,
+  Memory,
+  Note,
+  NotePage,
+} from '../domain/contact';
 import type { ContactMerge, MergeInput, MergePreview, UndoMergeResult } from '../domain/merge';
 
 /**
@@ -19,6 +28,10 @@ export interface ContactsApiPort {
   addNote(id: string, body: string): Promise<Note>;
   editNote(id: string, noteId: string, body: string): Promise<Note>;
   deleteNote(id: string, noteId: string): Promise<void>;
+  listMemories(id: string): Promise<Memory[]>;
+  addMemory(id: string, text: string): Promise<Memory>;
+  editMemory(id: string, memoryId: string, text: string, version: number): Promise<Memory>;
+  deleteMemory(id: string, memoryId: string): Promise<void>;
   listHistory(id: string, cursor: string | null): Promise<HistoryPage>;
   previewMerge(keptId: string, otherId: string): Promise<MergePreview>;
   merge(keptId: string, input: MergeInput): Promise<Contact>;

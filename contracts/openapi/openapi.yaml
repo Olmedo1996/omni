@@ -299,6 +299,10 @@ paths:
     $ref: "./paths/contacts.yaml#/notes"
   /api/v1/contacts/{id}/notes/{note_id}:
     $ref: "./paths/contacts.yaml#/note"
+  /api/v1/contacts/{id}/memories:
+    $ref: "./paths/contacts.yaml#/memories"
+  /api/v1/contacts/{id}/memories/{memory_id}:
+    $ref: "./paths/contacts.yaml#/memory"
   /api/v1/contacts/{id}/history:
     $ref: "./paths/contacts.yaml#/history"
   /api/v1/contacts/{id}/merge-preview:

@@ -202,6 +202,7 @@ export const ai = {
       embedding: 'Embeddings',
       transcription: 'Transcribir',
       vision: 'Leer imágenes',
+      memory: 'Recordar contactos',
       assistant: 'Asistente',
       test: 'Pruebas',
     },
@@ -292,6 +293,24 @@ export const ai = {
     maxReplies: 'Tope de respuestas por conversación',
     maxRepliesHint: 'Al llegar al tope, la siguiente pregunta pasa a una persona.',
     maxRepliesInvalid: 'Un número de 1 a 20.',
+    memory: 'Memoria',
+    memoryIntro:
+      'La IA anota datos útiles del cliente al resolver una conversación y los usa al responder. El equipo los ve y los edita en la ficha del contacto.',
+    memorySource: 'De qué conversaciones aprende',
+    memorySources: {
+      none: 'De ninguna (apagado)',
+      assistant: 'Solo de las que respondió la IA',
+      all: 'De todas las conversaciones resueltas',
+    },
+    memoryAvoid: 'Qué no recordar',
+    memoryAvoidHint:
+      'Por ejemplo: datos de salud o de pagos. Omni descarta además números largos, correos y contraseñas.',
+    contactAttributes: 'Datos del contacto que lee',
+    contactAttributesHint: 'Además del nombre, la IA lee los atributos que marques. Hasta 20.',
+    noContactAttributes: 'La empresa todavía no tiene atributos de contactos.',
+    tooManyAttributes: 'Puedes marcar hasta 20.',
+    testMemories: 'Lo que recordaría de este cliente',
+    testMemoriesHint: 'Opcional: un recuerdo por línea, para ver cómo los usa el asistente.',
     model: 'Modelo',
     replyModel: 'El de «Sugerir respuestas»',
     test: {

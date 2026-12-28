@@ -22,17 +22,20 @@ type AgentAvailability struct {
 }
 
 type AiAssistant struct {
-	TenantID       uuid.UUID
-	Enabled        bool
-	Name           string
-	Guidelines     string
-	Guardrails     string
-	HandoffMessage string
-	ModelID        *uuid.UUID
-	MaxReplies     int16
-	Version        int32
-	UpdatedBy      *uuid.UUID
-	UpdatedAt      time.Time
+	TenantID          uuid.UUID
+	Enabled           bool
+	Name              string
+	Guidelines        string
+	Guardrails        string
+	HandoffMessage    string
+	ModelID           *uuid.UUID
+	MaxReplies        int16
+	Version           int32
+	UpdatedBy         *uuid.UUID
+	UpdatedAt         time.Time
+	MemorySource      string
+	MemoryAvoid       string
+	ContactAttributes []string
 }
 
 type AiModel struct {
@@ -470,6 +473,19 @@ type ContactIdentity struct {
 	ExternalID    string
 	CreatedAt     time.Time
 	LastInboundAt *time.Time
+}
+
+type ContactMemory struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	ContactID      uuid.UUID
+	Text           string
+	Source         string
+	UpdatedBy      *uuid.UUID
+	ConversationID *uuid.UUID
+	Version        int32
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
 }
 
 type ContactMerge struct {

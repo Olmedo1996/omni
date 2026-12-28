@@ -17,6 +17,27 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AIAssistantMemorySource.
+const (
+	AIAssistantMemorySourceAll       AIAssistantMemorySource = "all"
+	AIAssistantMemorySourceAssistant AIAssistantMemorySource = "assistant"
+	AIAssistantMemorySourceNone      AIAssistantMemorySource = "none"
+)
+
+// Valid indicates whether the value is a known member of the AIAssistantMemorySource enum.
+func (e AIAssistantMemorySource) Valid() bool {
+	switch e {
+	case AIAssistantMemorySourceAll:
+		return true
+	case AIAssistantMemorySourceAssistant:
+		return true
+	case AIAssistantMemorySourceNone:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AIAssistantTestAnswerAction.
 const (
 	AIAssistantTestAnswerActionHandoff AIAssistantTestAnswerAction = "handoff"
@@ -95,6 +116,7 @@ const (
 	AIFeatureClassify      AIFeature = "classify"
 	AIFeatureCopilot       AIFeature = "copilot"
 	AIFeatureEmbedding     AIFeature = "embedding"
+	AIFeatureMemory        AIFeature = "memory"
 	AIFeatureReply         AIFeature = "reply"
 	AIFeatureRewrite       AIFeature = "rewrite"
 	AIFeatureSummary       AIFeature = "summary"
@@ -114,6 +136,8 @@ func (e AIFeature) Valid() bool {
 	case AIFeatureCopilot:
 		return true
 	case AIFeatureEmbedding:
+		return true
+	case AIFeatureMemory:
 		return true
 	case AIFeatureReply:
 		return true
@@ -408,6 +432,9 @@ type AIAssistant struct {
 	// Configured False while the company never saved it.
 	Configured *bool `json:"configured,omitempty"`
 
+	// ContactAttributes Keys of contact attributes the assistant reads (spec 0038). Left out keeps the stored value.
+	ContactAttributes *[]string `json:"contact_attributes,omitempty"`
+
 	// Enabled Off: rules that hand it a conversation leave it in the queue (ai_disabled).
 	Enabled bool `json:"enabled"`
 
@@ -423,6 +450,12 @@ type AIAssistant struct {
 	// MaxReplies Replies it sends in one conversation before handing it to people.
 	MaxReplies int32 `json:"max_replies"`
 
+	// MemoryAvoid What the AI must not remember, on top of what omni never keeps. Left out keeps the stored value.
+	MemoryAvoid *string `json:"memory_avoid,omitempty"`
+
+	// MemorySource Which resolved conversations the AI learns from about the contact (spec 0064): none, the ones the assistant attended, or all. Left out keeps the stored value.
+	MemorySource *AIAssistantMemorySource `json:"memory_source,omitempty"`
+
 	// ModelId A chat model of the company; null uses the model of suggested replies.
 	ModelId *openapi_types.UUID `json:"model_id"`
 
@@ -432,6 +465,9 @@ type AIAssistant struct {
 	// Version 0 while the company never saved it.
 	Version int32 `json:"version"`
 }
+
+// AIAssistantMemorySource Which resolved conversations the AI learns from about the contact (spec 0064): none, the ones the assistant attended, or all. Left out keeps the stored value.
+type AIAssistantMemorySource string
 
 // AIAssistantTestAnswer What the assistant would do: reply with text, or hand over for reason.
 type AIAssistantTestAnswer struct {
@@ -454,7 +490,10 @@ type AIAssistantTestAnswerReason string
 type AIAssistantTestRequest struct {
 	// Assistant The assistant that answers customers when a rule hands it a conversation (spec 0048).
 	Assistant AIAssistant `json:"assistant"`
-	RequestId *string     `json:"request_id,omitempty"`
+
+	// Memories What the AI would remember of the customer, to try the assistant with it (spec 0064).
+	Memories  *[]string `json:"memories,omitempty"`
+	RequestId *string   `json:"request_id,omitempty"`
 
 	// Turns The chat so far; the last turn is the customer's.
 	Turns []AIAssistantTestTurn `json:"turns"`
@@ -504,7 +543,7 @@ type AIFAQProposal struct {
 	Question string `json:"question"`
 }
 
-// AIFeature What the AI is used for. test is the Test button of a model; copilot is the copilot of a conversation and the FAQ made from one (spec 0041); assistant is the assistant that answers customers and its test chat (spec 0048); transcription turns audios into text and vision reads images (spec 0054); tone reads the customer tone (spec 0058).
+// AIFeature What the AI is used for. test is the Test button of a model; copilot is the copilot of a conversation and the FAQ made from one (spec 0041); assistant is the assistant that answers customers and its test chat (spec 0048); transcription turns audios into text and vision reads images (spec 0054); tone reads the customer tone (spec 0058); memory saves what the AI remembers of a contact (spec 0064).
 type AIFeature string
 
 // AIFeatureModels The model each feature uses; a feature left out or null has none.

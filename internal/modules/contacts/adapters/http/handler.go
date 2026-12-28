@@ -35,6 +35,10 @@ type UseCases interface {
 	CreateNote(ctx context.Context, contact uuid.UUID, body string) (app.NoteView, error)
 	UpdateNote(ctx context.Context, contact, note uuid.UUID, body string) (app.NoteView, error)
 	DeleteNote(ctx context.Context, contact, note uuid.UUID) error
+	ListMemories(ctx context.Context, contact uuid.UUID) ([]app.MemoryView, error)
+	CreateMemory(ctx context.Context, contact uuid.UUID, text string) (app.MemoryView, error)
+	UpdateMemory(ctx context.Context, contact, memory uuid.UUID, version int32, text string) (app.MemoryView, error)
+	DeleteMemory(ctx context.Context, contact, memory uuid.UUID) error
 	History(ctx context.Context, contact uuid.UUID, cursor string) (app.EventPage, error)
 	Create(ctx context.Context, in app.CreateInput) (app.ContactView, error)
 	Get(ctx context.Context, id uuid.UUID) (app.ContactView, error)
@@ -395,6 +399,62 @@ func (s *Server) DeleteContactNote(ctx context.Context, req DeleteContactNoteReq
 		return nil, ToHTTP(err)
 	}
 	return DeleteContactNote204Response{}, nil
+}
+
+func toMemory(m app.MemoryView) ContactMemory {
+	out := ContactMemory{
+		Id: m.ID, Text: m.Text, Source: ContactMemorySource(m.Source), ConversationId: m.ConversationID,
+		Version: m.Version, CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt,
+	}
+	if m.UpdatedBy != nil {
+		out.UpdatedBy = &UserRef{UserId: *m.UpdatedBy, DisplayName: m.UpdatedByName}
+	}
+	return out
+}
+
+// ListContactMemories implements GET /api/v1/contacts/{id}/memories (spec 0064).
+func (s *Server) ListContactMemories(ctx context.Context, req ListContactMemoriesRequestObject) (ListContactMemoriesResponseObject, error) {
+	ms, err := s.uc.ListMemories(ctx, req.Id)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	out := ListContactMemories200JSONResponse{Items: make([]ContactMemory, len(ms))}
+	for i, m := range ms {
+		out.Items[i] = toMemory(m)
+	}
+	return out, nil
+}
+
+// CreateContactMemory implements POST /api/v1/contacts/{id}/memories.
+func (s *Server) CreateContactMemory(ctx context.Context, req CreateContactMemoryRequestObject) (CreateContactMemoryResponseObject, error) {
+	if req.Body == nil {
+		return nil, badBody()
+	}
+	m, err := s.uc.CreateMemory(ctx, req.Id, req.Body.Text)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return CreateContactMemory201JSONResponse(toMemory(m)), nil
+}
+
+// UpdateContactMemory implements PATCH /api/v1/contacts/{id}/memories/{memory_id}.
+func (s *Server) UpdateContactMemory(ctx context.Context, req UpdateContactMemoryRequestObject) (UpdateContactMemoryResponseObject, error) {
+	if req.Body == nil {
+		return nil, badBody()
+	}
+	m, err := s.uc.UpdateMemory(ctx, req.Id, req.MemoryId, req.Body.Version, req.Body.Text)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return UpdateContactMemory200JSONResponse(toMemory(m)), nil
+}
+
+// DeleteContactMemory implements DELETE /api/v1/contacts/{id}/memories/{memory_id}.
+func (s *Server) DeleteContactMemory(ctx context.Context, req DeleteContactMemoryRequestObject) (DeleteContactMemoryResponseObject, error) {
+	if err := s.uc.DeleteMemory(ctx, req.Id, req.MemoryId); err != nil {
+		return nil, ToHTTP(err)
+	}
+	return DeleteContactMemory204Response{}, nil
 }
 
 // ListContactHistory implements GET /api/v1/contacts/{id}/history.

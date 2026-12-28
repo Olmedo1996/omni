@@ -218,6 +218,8 @@ func answer(system, user, last string) string {
 		}
 		b, _ := json.Marshal(map[string]any{"tags": append(tags, "not-a-tag"), "priority": "high"})
 		return "```json\n" + string(b) + "\n```"
+	case strings.Contains(system, "You keep short notes about one customer"):
+		return memoryAnswer(user)
 	case strings.Contains(system, "You read the tone of a customer"):
 		return toneAnswer(user)
 	case strings.Contains(system, "the AI assistant of a company's customer support"):
@@ -246,6 +248,14 @@ func assistantAnswer(system, user string) string {
 	switch {
 	case strings.Contains(lower, "humano") || strings.Contains(lower, "persona") || strings.Contains(lower, "human"):
 		decision["reason"] = "asked_human"
+	case strings.Contains(lower, "qué plan") && strings.Contains(user, "- Usa el plan "):
+		// Spec 0064: it answers from what the AI remembers of the customer.
+		plan := user[strings.Index(user, "- Usa el plan ")+len("- Usa el plan "):]
+		if j := strings.IndexAny(plan, "\n"); j >= 0 {
+			plan = plan[:j]
+		}
+		plan = strings.TrimSuffix(strings.Split(plan, "Channel: ")[0], " ")
+		decision = map[string]any{"action": "reply", "text": "Tu plan es " + plan}
 	case strings.Contains(system, "\n[1] "):
 		excerpt := system[strings.Index(system, "\n[1] ")+len("\n[1] "):]
 		title := excerpt
@@ -264,6 +274,53 @@ func assistantAnswer(system, user string) string {
 	}
 	b, _ := json.Marshal(decision)
 	return "```json\n" + string(b) + "\n```"
+}
+
+// memoryAnswer is what the fake remembers of a customer (spec 0064): "mi plan es X" adds
+// "Usa el plan X", or changes the AI's note 1 when it already says a plan; a customer line
+// with a long number proposes it as a note too (the job must drop it).
+func memoryAnswer(user string) string {
+	out := map[string]any{"add": []string{}, "update": []any{}, "remove": []int{}}
+	var add []string
+	var upd []any
+	hasPlan := strings.Contains(user, "\n1. Usa el plan ")
+	for _, l := range strings.Split(user, "\n") {
+		if !strings.HasPrefix(l, "Customer") {
+			continue
+		}
+		k := strings.Index(l, ": ")
+		if k < 0 {
+			continue
+		}
+		text := strings.TrimSpace(l[k+2:])
+		low := strings.ToLower(text)
+		if i := strings.Index(low, "mi plan es "); i >= 0 {
+			plan := strings.Fields(text[i+len("mi plan es "):] + " ")[0]
+			plan = strings.Trim(plan, ".,!")
+			if hasPlan {
+				upd = append(upd, map[string]any{"note": 1, "text": "Usa el plan " + plan})
+			} else {
+				add = append(add, "Usa el plan "+plan)
+			}
+		}
+		digits := 0
+		for _, r := range text {
+			if r >= '0' && r <= '9' {
+				digits++
+			}
+		}
+		if digits >= 12 {
+			add = append(add, "Su tarjeta es "+text)
+		}
+	}
+	if add != nil {
+		out["add"] = add
+	}
+	if upd != nil {
+		out["update"] = upd
+	}
+	b, _ := json.Marshal(out)
+	return string(b)
 }
 
 func itoa(n int) string {

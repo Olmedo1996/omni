@@ -92,6 +92,8 @@ import type {
   Contact,
   ContactEventList,
   ContactList,
+  ContactMemory,
+  ContactMemoryList,
   ContactMergeList,
   ContactNote,
   ContactNoteList,
@@ -225,6 +227,8 @@ import type {
   Me,
   Member,
   MemberList,
+  MemoryRequest,
+  MemoryUpdateRequest,
   MergeInput,
   MergePreview,
   Message,
@@ -7151,6 +7155,283 @@ export const deleteContactNote = async (id: string,
     noteId: string, options?: Parameters<typeof customFetch>[1]): Promise<deleteContactNoteResponse> => {
 
   return customFetch<deleteContactNoteResponse>(getDeleteContactNoteUrl(id,noteId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type listContactMemoriesResponse200 = {
+  data: ContactMemoryList
+  status: 200
+}
+
+export type listContactMemoriesResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listContactMemoriesResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listContactMemoriesResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type listContactMemoriesResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listContactMemoriesResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type listContactMemoriesResponseSuccess = (listContactMemoriesResponse200) & {
+  headers: Headers;
+};
+export type listContactMemoriesResponseError = (listContactMemoriesResponse401 | listContactMemoriesResponse403 | listContactMemoriesResponse404 | listContactMemoriesResponse409 | listContactMemoriesResponse503) & {
+  headers: Headers;
+};
+
+export type listContactMemoriesResponse = (listContactMemoriesResponseSuccess | listContactMemoriesResponseError)
+
+export const getListContactMemoriesUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/contacts/${id}/memories`
+}
+
+/**
+ * Permission contacts.read. Oldest first (spec 0064).
+ * @summary What the AI remembers of a contact
+ */
+export const listContactMemories = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<listContactMemoriesResponse> => {
+
+  return customFetch<listContactMemoriesResponse>(getListContactMemoriesUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createContactMemoryResponse201 = {
+  data: ContactMemory
+  status: 201
+}
+
+export type createContactMemoryResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type createContactMemoryResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type createContactMemoryResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type createContactMemoryResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type createContactMemoryResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type createContactMemoryResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type createContactMemoryResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type createContactMemoryResponseSuccess = (createContactMemoryResponse201) & {
+  headers: Headers;
+};
+export type createContactMemoryResponseError = (createContactMemoryResponse401 | createContactMemoryResponse403 | createContactMemoryResponse404 | createContactMemoryResponse409 | createContactMemoryResponse422 | createContactMemoryResponse429 | createContactMemoryResponse503) & {
+  headers: Headers;
+};
+
+export type createContactMemoryResponse = (createContactMemoryResponseSuccess | createContactMemoryResponseError)
+
+export const getCreateContactMemoryUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/contacts/${id}/memories`
+}
+
+/**
+ * Permission contacts.write. Requires X-CSRF-Token. 60 per minute and person. The memory is the person's: the AI never changes it.
+ * @summary Add a memory to a contact
+ */
+export const createContactMemory = async (id: string,
+    memoryRequest: MemoryRequest, options?: Parameters<typeof customFetch>[1]): Promise<createContactMemoryResponse> => {
+
+  return customFetch<createContactMemoryResponse>(getCreateContactMemoryUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(memoryRequest)
+  }
+);}
+
+
+
+export type updateContactMemoryResponse200 = {
+  data: ContactMemory
+  status: 200
+}
+
+export type updateContactMemoryResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type updateContactMemoryResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type updateContactMemoryResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type updateContactMemoryResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type updateContactMemoryResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type updateContactMemoryResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type updateContactMemoryResponseSuccess = (updateContactMemoryResponse200) & {
+  headers: Headers;
+};
+export type updateContactMemoryResponseError = (updateContactMemoryResponse401 | updateContactMemoryResponse403 | updateContactMemoryResponse404 | updateContactMemoryResponse409 | updateContactMemoryResponse422 | updateContactMemoryResponse503) & {
+  headers: Headers;
+};
+
+export type updateContactMemoryResponse = (updateContactMemoryResponseSuccess | updateContactMemoryResponseError)
+
+export const getUpdateContactMemoryUrl = (id: string,
+    memoryId: string,) => {
+
+
+
+
+  return `/api/v1/contacts/${id}/memories/${memoryId}`
+}
+
+/**
+ * Permission contacts.write. Requires X-CSRF-Token. The memory becomes the person's: the AI no longer changes it.
+ * @summary Change a memory
+ */
+export const updateContactMemory = async (id: string,
+    memoryId: string,
+    memoryUpdateRequest: MemoryUpdateRequest, options?: Parameters<typeof customFetch>[1]): Promise<updateContactMemoryResponse> => {
+
+  return customFetch<updateContactMemoryResponse>(getUpdateContactMemoryUrl(id,memoryId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(memoryUpdateRequest)
+  }
+);}
+
+
+
+export type deleteContactMemoryResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteContactMemoryResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type deleteContactMemoryResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type deleteContactMemoryResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type deleteContactMemoryResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type deleteContactMemoryResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type deleteContactMemoryResponseSuccess = (deleteContactMemoryResponse204) & {
+  headers: Headers;
+};
+export type deleteContactMemoryResponseError = (deleteContactMemoryResponse401 | deleteContactMemoryResponse403 | deleteContactMemoryResponse404 | deleteContactMemoryResponse409 | deleteContactMemoryResponse503) & {
+  headers: Headers;
+};
+
+export type deleteContactMemoryResponse = (deleteContactMemoryResponseSuccess | deleteContactMemoryResponseError)
+
+export const getDeleteContactMemoryUrl = (id: string,
+    memoryId: string,) => {
+
+
+
+
+  return `/api/v1/contacts/${id}/memories/${memoryId}`
+}
+
+/**
+ * Permission contacts.write. Requires X-CSRF-Token. Also on a deleted contact.
+ * @summary Forget a memory
+ */
+export const deleteContactMemory = async (id: string,
+    memoryId: string, options?: Parameters<typeof customFetch>[1]): Promise<deleteContactMemoryResponse> => {
+
+  return customFetch<deleteContactMemoryResponse>(getDeleteContactMemoryUrl(id,memoryId),
   {
     ...options,
     method: 'DELETE'

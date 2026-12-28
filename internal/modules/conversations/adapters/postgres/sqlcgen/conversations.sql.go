@@ -73,6 +73,31 @@ func (q *Queries) ActiveForPair(ctx context.Context, arg ActiveForPairParams) (C
 	return i, err
 }
 
+const assistantAttendedThisCycle = `-- name: AssistantAttendedThisCycle :one
+SELECT EXISTS (
+    SELECT 1 FROM conversation_events s
+    WHERE s.tenant_id = $1 AND s.conversation_id = $2 AND s.kind = 'assistant_started'
+      AND s.created_at >= COALESCE((
+          SELECT max(o.created_at) FROM conversation_events o
+          WHERE o.tenant_id = $1 AND o.conversation_id = $2 AND o.kind IN ('created', 'reopened')
+      ), '-infinity'::timestamptz)
+)::bool
+`
+
+type AssistantAttendedThisCycleParams struct {
+	TenantID       uuid.UUID
+	ConversationID uuid.UUID
+}
+
+// Spec 0064: whether the AI assistant attended the conversation since it was last opened
+// (created or reopened).
+func (q *Queries) AssistantAttendedThisCycle(ctx context.Context, arg AssistantAttendedThisCycleParams) (bool, error) {
+	row := q.db.QueryRow(ctx, assistantAttendedThisCycle, arg.TenantID, arg.ConversationID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const assistantReplied = `-- name: AssistantReplied :one
 UPDATE conversations
 SET assistant_replies = assistant_replies + 1, assistant_seq = GREATEST(assistant_seq, $1::bigint),

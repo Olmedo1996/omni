@@ -34,3 +34,19 @@ func TestNotePermissions(t *testing.T) {
 	require.False(t, domain.CanDeleteNote(author, other, false))
 	require.True(t, domain.CanDeleteNote(author, other, true), "who may delete contacts deletes any note")
 }
+
+func TestNormalizeMemoryText(t *testing.T) {
+	got, err := domain.NormalizeMemoryText("  Usa el plan\nPro  ")
+	if err != nil || got != "Usa el plan Pro" {
+		t.Fatalf("got %q, %v", got, err)
+	}
+	if _, err := domain.NormalizeMemoryText("   "); err == nil {
+		t.Fatal("empty accepted")
+	}
+	if _, err := domain.NormalizeMemoryText(strings.Repeat("a", domain.MaxMemoryRunes+1)); err == nil {
+		t.Fatal("too long accepted")
+	}
+	if _, err := domain.NormalizeMemoryText("a\x00b"); err == nil {
+		t.Fatal("control character accepted")
+	}
+}

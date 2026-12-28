@@ -69,6 +69,12 @@ func (r notifyingRepo) InsertEvent(ctx context.Context, e domain.Event) error {
 			return err
 		}
 	}
+	// Spec 0064: the AI learns about the contact from a resolved conversation.
+	if m := r.s.d.Memories; m != nil && e.Kind == domain.EventResolved {
+		if err := m.Resolved(ctx, e.ConversationID, e.ID); err != nil {
+			return err
+		}
+	}
 	n := r.s.d.Notifier
 	if n == nil || !notified[e.Kind] {
 		return nil

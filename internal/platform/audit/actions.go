@@ -124,6 +124,10 @@ var Actions = map[string]string{
 
 	"contact.merged":       TargetContact,
 	"contact.merge_undone": TargetContact,
+	// Spec 0064: what a person changes in what the AI remembers (never the text).
+	"contact.memory_added":   TargetContact,
+	"contact.memory_changed": TargetContact,
+	"contact.memory_deleted": TargetContact,
 
 	"bulk.applied": TargetBulk,
 

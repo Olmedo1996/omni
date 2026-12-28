@@ -97,6 +97,7 @@ func (s *Service) SaveAssistant(ctx context.Context, in domain.Assistant, versio
 	}
 	in.Name, in.HandoffMessage = strings.TrimSpace(in.Name), strings.TrimSpace(in.HandoffMessage)
 	in.Guidelines, in.Guardrails = strings.TrimSpace(in.Guidelines), strings.TrimSpace(in.Guardrails)
+	in.MemoryAvoid = strings.TrimSpace(in.MemoryAvoid)
 	if err := in.Validate(); err != nil {
 		return domain.Assistant{}, err
 	}
@@ -129,7 +130,7 @@ func (s *Service) SaveAssistant(ctx context.Context, in domain.Assistant, versio
 	if err != nil {
 		return domain.Assistant{}, err
 	}
-	s.audit(ctx, a, "ai.assistant_saved", slog.Bool("enabled", out.Enabled), slog.Int("max_replies", out.MaxReplies))
+	s.audit(ctx, a, "ai.assistant_saved", slog.Bool("enabled", out.Enabled), slog.Int("max_replies", out.MaxReplies), slog.String("memory_source", out.MemorySource))
 	return out, nil
 }
 
@@ -198,12 +199,13 @@ const assistantTurns = 3
 
 func (s *Service) assistantTurn(ctx context.Context, tenant, conversation uuid.UUID) (bool, error) {
 	var (
-		st     AttendedState
-		a      domain.Assistant
-		p      plan
-		t      domain.Transcript
-		reason string
-		wait   bool
+		st      AttendedState
+		a       domain.Assistant
+		p       plan
+		t       domain.Transcript
+		profile domain.Profile
+		reason  string
+		wait    bool
 	)
 	err := s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
 		var err error
@@ -246,7 +248,10 @@ func (s *Service) assistantTurn(ctx context.Context, tenant, conversation uuid.U
 		if err != nil {
 			return err
 		}
-		t, err = s.transcript(ctx, conversation, domain.MaxContextMessages*2)
+		if t, err = s.transcript(ctx, conversation, domain.MaxContextMessages*2); err != nil {
+			return err
+		}
+		profile, err = s.profile(ctx, tenant, conversation)
 		return err
 	})
 	if err == nil && wait {
@@ -264,7 +269,7 @@ func (s *Service) assistantTurn(ctx context.Context, tenant, conversation uuid.U
 	}
 	key := "assistant:" + conversation.String() + ":" + seq
 	sources, snippets := s.retrieve(ctx, domain.CustomerQuestion(t), key)
-	msgs := domain.AssistantMessages(a, t, snippets)
+	msgs := domain.AssistantMessages(a, profile, t, snippets)
 	c := call{Feature: domain.FeatureAssistant, TenantID: tenant, ConversationID: &conversation, IdempotencyKey: key}
 	ans, err := s.run(ctx, c, p, chatText(msgs), func(ctx context.Context, tg Target) (Answer, error) {
 		return s.d.LLM.Chat(ctx, tg, msgs, assistantAnswerToks)
@@ -314,8 +319,9 @@ type AssistantTest struct {
 }
 
 // TestAssistant answers the test chat with the settings as given, without saving them; it
-// counts as usage of the assistant, within the budget.
-func (s *Service) TestAssistant(ctx context.Context, in domain.Assistant, turns []domain.TestTurn, requestID string) (AssistantTest, error) {
+// counts as usage of the assistant, within the budget. memories are what the AI would
+// remember of the customer (spec 0064).
+func (s *Service) TestAssistant(ctx context.Context, in domain.Assistant, turns []domain.TestTurn, memories []string, requestID string) (AssistantTest, error) {
 	a, err := s.d.Auth.Manage(ctx)
 	if err != nil {
 		return AssistantTest{}, err
@@ -330,7 +336,14 @@ func (s *Service) TestAssistant(ctx context.Context, in domain.Assistant, turns 
 	if in.MaxReplies == 0 {
 		in.MaxReplies = def.MaxReplies
 	}
+	if in.MemorySource == "" {
+		in.MemorySource = domain.MemoryNone
+	}
 	if err := in.Validate(); err != nil {
+		return AssistantTest{}, err
+	}
+	profile, err := domain.TestProfile(memories)
+	if err != nil {
 		return AssistantTest{}, err
 	}
 	t, err := domain.TestTranscript(turns)
@@ -348,7 +361,7 @@ func (s *Service) TestAssistant(ctx context.Context, in domain.Assistant, turns 
 		return AssistantTest{}, err
 	}
 	sources, snippets := s.retrieve(ptenancy.WithTenantID(ctx, a.TenantID), domain.CustomerQuestion(t), key)
-	msgs := domain.AssistantMessages(in, t, snippets)
+	msgs := domain.AssistantMessages(in, profile, t, snippets)
 	ans, err := s.run(ctx, c, p, chatText(msgs), func(ctx context.Context, tg Target) (Answer, error) {
 		return s.d.LLM.Chat(ctx, tg, msgs, assistantAnswerToks)
 	})

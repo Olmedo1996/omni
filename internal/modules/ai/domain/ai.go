@@ -114,6 +114,9 @@ const (
 	// FeatureTone reads the customer's tone (spec 0058). Without its own model it uses the
 	// classification model, then the model of suggested replies.
 	FeatureTone Feature = "tone"
+	// FeatureMemory saves what the AI remembers of a contact when a conversation is resolved
+	// (spec 0064). It uses the assistant's model, then the model of suggested replies.
+	FeatureMemory Feature = "memory"
 	// FeatureTest is the "Test" button of a provider; it is recorded but has no model setting.
 	FeatureTest Feature = "test"
 )

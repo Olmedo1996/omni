@@ -75,6 +75,27 @@ export function useNoteActions(id: string) {
   };
 }
 
+/** Adding, editing and deleting what the AI remembers of a contact (spec 0064). */
+export function useMemoryActions(id: string) {
+  const c = useContainer();
+  const queryClient = useQueryClient();
+  const settled = () => {
+    void queryClient.invalidateQueries({ queryKey: [...CONTACTS_KEY, 'memories', id] });
+  };
+  return {
+    add: useMutation({ mutationFn: (text: string) => c.contacts.addMemory(id, text.trim()), onSuccess: settled }),
+    edit: useMutation({
+      mutationFn: ({ memoryId, text, version }: { memoryId: string; text: string; version: number }) =>
+        c.contacts.editMemory(id, memoryId, text.trim(), version),
+      onSettled: settled,
+    }),
+    remove: useMutation({
+      mutationFn: (memoryId: string) => c.contacts.deleteMemory(id, memoryId),
+      onSettled: settled,
+    }),
+  };
+}
+
 /** Merge and undo change both contacts: everything of the two is read again (spec 0037). */
 export function useMergeActions() {
   const c = useContainer();
