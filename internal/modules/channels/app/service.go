@@ -83,6 +83,9 @@ type Repository interface {
 	// in the company of ctx and returns how many.
 	PurgeReceipts(ctx context.Context, before time.Time, batch int) (int64, error)
 	FinishReceipt(ctx context.Context, id uuid.UUID, status, outcome string, now time.Time) error
+	// ScrubReceipts gives the receipts of a provider message of the connection a new text and
+	// drops their mail HTML (spec 0066 §4.5), in the transaction of ctx.
+	ScrubReceipts(ctx context.Context, connection uuid.UUID, providerMessageID, text string) error
 }
 
 // Enqueuer inserts the job that processes a receipt, in the transaction of ctx.
@@ -218,6 +221,16 @@ func (s *Service) redact(ctx context.Context, e *domain.InboundEvent) error {
 		}
 	}
 	return nil
+}
+
+// ScrubReceipts hides in the stored receipts what a person hid by hand in a message (spec 0066
+// §4.5): the receipts of that provider message take its new text and lose the mail HTML. It runs
+// in the transaction of ctx.
+func (s *Service) ScrubReceipts(ctx context.Context, connection uuid.UUID, providerMessageID, text string) error {
+	if providerMessageID == "" {
+		return nil
+	}
+	return s.d.Repo.ScrubReceipts(ctx, connection, providerMessageID, text)
 }
 
 // RegisterAdapter adds the adapter of a provider. A duplicate key is an error.

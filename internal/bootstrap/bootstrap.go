@@ -242,6 +242,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 	// is stored, and before what a person writes reaches the AI.
 	prv := privacy.New(privacy.Deps{Pool: pool, Logger: logger, Limiter: limiter})
 	useRedactor(prv, chn, conv, aim, con)
+	conv.UseReceipts(chn) // spec 0066 §4.5: a text hidden by hand leaves the receipts too
 	if cfg.SimulatorEnabled {
 		if err := chn.RegisterAdapter(simulator.New()); err != nil {
 			return nil, fmt.Errorf("bootstrap: %w", err)

@@ -69,3 +69,10 @@ SELECT EXISTS (
     SELECT 1 FROM webhook_receipts
     WHERE tenant_id = @tenant_id AND connection_id = @connection_id AND id = @id
 ) AS found;
+
+-- name: ScrubReceiptText :execrows
+-- A message hidden by hand (spec 0066 §4.5): what the channel's receipts kept of it takes the
+-- new text, and the mail's HTML goes.
+UPDATE webhook_receipts SET event = jsonb_set(event #- '{email,html}', '{text}', to_jsonb(@text::text))
+WHERE tenant_id = @tenant_id AND connection_id = @connection_id AND (event->>'message_id' = @message_id::text OR event->>'event_id' = @message_id::text)
+  AND (event ? 'text' OR event ? 'email');

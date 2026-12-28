@@ -10,6 +10,7 @@ import type {
   Message,
   MessageEdit,
   MessagePage,
+  MessageRedaction,
   OutgoingMessage,
   Priority,
   ResolveValue,
@@ -229,6 +230,23 @@ export function useEditMessage(id: string) {
   return useMutation({
     mutationFn: ({ messageId, edit }: { messageId: string; edit: MessageEdit }) =>
       c.conversations.editMessage(id, messageId, edit),
+    onSuccess: (m) => {
+      replace(m);
+      void qc.invalidateQueries({ queryKey: [...CONVERSATIONS_KEY, 'versions', id, m.id] });
+      void qc.invalidateQueries({ queryKey: [...CONVERSATIONS_KEY, 'list'] });
+    },
+    onError: () => void qc.invalidateQueries({ queryKey: [...CONVERSATIONS_KEY, 'messages', id] }),
+  });
+}
+
+/** Hides data in a stored message by hand (spec 0066 §4.5). */
+export function useRedactMessage(id: string) {
+  const c = useContainer();
+  const qc = useQueryClient();
+  const replace = useReplaceMessage(id);
+  return useMutation({
+    mutationFn: ({ messageId, redaction }: { messageId: string; redaction: MessageRedaction }) =>
+      c.conversations.redactMessage(id, messageId, redaction),
     onSuccess: (m) => {
       replace(m);
       void qc.invalidateQueries({ queryKey: [...CONVERSATIONS_KEY, 'versions', id, m.id] });

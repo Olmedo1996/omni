@@ -93,7 +93,9 @@ export type MessageChangeReason =
   | 'delete_unsupported'
   | 'delete_expired'
   | 'message_pending'
-  | 'change_rejected';
+  | 'change_rejected'
+  | 'invalid_range'
+  | 'file_not_in_message';
 
 /** An edit or a deletion of a message that did not happen: omni changed nothing. */
 export class MessageChangeError extends Error {

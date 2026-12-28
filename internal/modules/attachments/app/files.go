@@ -240,6 +240,15 @@ func (s *Service) RemoveForMessage(ctx context.Context, tenant, message uuid.UUI
 	return s.d.Repo.DeleteForMessage(ctx, tenant, message)
 }
 
+// RemoveFiles deletes files of a message a person hid by hand (spec 0066 §4.5), in the
+// transaction of ctx, and returns how many were the message's. What the AI read of them goes too.
+func (s *Service) RemoveFiles(ctx context.Context, tenant, message uuid.UUID, ids []uuid.UUID) (int64, error) {
+	if len(ids) == 0 {
+		return 0, nil
+	}
+	return s.d.Repo.DeleteFilesOfMessage(ctx, tenant, message, ids)
+}
+
 // Content is how to answer a download: a link to the public endpoint, or the file.
 type Content struct {
 	Attachment domain.Attachment

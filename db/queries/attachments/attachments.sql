@@ -74,3 +74,8 @@ DELETE FROM attachment_deletions WHERE storage_key = @storage_key;
 -- A provider's state for a file sent as part of a message (spec 0029 §6): only the first
 -- file's id is the message's own, the others are known here.
 SELECT EXISTS (SELECT 1 FROM attachments WHERE tenant_id = @tenant_id AND provider_message_id = @provider_message_id);
+
+-- name: DeleteFilesOfMessage :execrows
+-- Files of a message a person hid by hand (spec 0066 §4.5); the trigger queues their removal
+-- from the storage, and what the AI read of them goes with them.
+DELETE FROM attachments WHERE tenant_id = @tenant_id AND message_id = @message_id AND id = ANY(@ids::uuid[]);

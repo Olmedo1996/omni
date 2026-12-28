@@ -1,7 +1,7 @@
 import { Button } from '@omni/ui/components/button';
 import { ConfirmDialog } from '@omni/ui/components/confirm-dialog';
 import { Textarea } from '@omni/ui/components/textarea';
-import { PencilIcon, Trash2Icon } from 'lucide-react';
+import { EyeOffIcon, PencilIcon, Trash2Icon } from 'lucide-react';
 import { type ReactNode, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -18,6 +18,8 @@ export interface ThreadChanges {
   versions?: (m: Message) => ReactNode;
   /** Whether the person may read what the contact took back (administrators). */
   seesRetracted?: boolean;
+  /** Opens «Ocultar datos» for the message (spec 0066 §4.5), when the person may hide data by hand. */
+  onStartRedact?: (m: Message) => void;
 }
 
 /** The text of a message, edited in place: Guardar keeps it, Cancelar or Escape leave it as it was. */
@@ -140,6 +142,19 @@ export function ChangeButtons({
           cancelLabel={t('conversations.changes.cancel')}
           onConfirm={() => changes.onDelete(m)}
         />
+      ) : null}
+      {changes.onStartRedact && (m.body !== '' || m.attachments.length > 0) ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="size-7"
+          aria-label={t('conversations.changes.redact')}
+          title={t('conversations.changes.redact')}
+          onClick={() => changes.onStartRedact?.(m)}
+        >
+          <EyeOffIcon aria-hidden="true" />
+        </Button>
       ) : null}
     </>
   );

@@ -317,3 +317,31 @@ func (q *Queries) ReplayReceipt(ctx context.Context, arg ReplayReceiptParams) (i
 	err := row.Scan(&replay_count)
 	return replay_count, err
 }
+
+const scrubReceiptText = `-- name: ScrubReceiptText :execrows
+UPDATE webhook_receipts SET event = jsonb_set(event #- '{email,html}', '{text}', to_jsonb($1::text))
+WHERE tenant_id = $2 AND connection_id = $3 AND (event->>'message_id' = $4::text OR event->>'event_id' = $4::text)
+  AND (event ? 'text' OR event ? 'email')
+`
+
+type ScrubReceiptTextParams struct {
+	Text         string
+	TenantID     uuid.UUID
+	ConnectionID uuid.UUID
+	MessageID    string
+}
+
+// A message hidden by hand (spec 0066 §4.5): what the channel's receipts kept of it takes the
+// new text, and the mail's HTML goes.
+func (q *Queries) ScrubReceiptText(ctx context.Context, arg ScrubReceiptTextParams) (int64, error) {
+	result, err := q.db.Exec(ctx, scrubReceiptText,
+		arg.Text,
+		arg.TenantID,
+		arg.ConnectionID,
+		arg.MessageID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}

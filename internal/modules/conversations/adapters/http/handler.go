@@ -45,6 +45,7 @@ type UseCases interface {
 	ReplyComment(ctx context.Context, conversation, comment uuid.UUID, in app.CommentReplyInput) (domain.Message, bool, error)
 	SetCommentHidden(ctx context.Context, conversation, comment uuid.UUID, hidden bool) (domain.Message, error)
 	EditMessage(ctx context.Context, conversation, message uuid.UUID, in app.EditInput) (domain.Message, error)
+	RedactMessage(ctx context.Context, conversation, message uuid.UUID, in app.RedactInput) (domain.Message, error)
 	DeleteMessage(ctx context.Context, conversation, message uuid.UUID) error
 	Versions(ctx context.Context, conversation, message uuid.UUID) ([]domain.Version, error)
 	Messages(ctx context.Context, conversation uuid.UUID, before int64, limit int) ([]domain.Message, bool, error)
@@ -138,6 +139,9 @@ func ToHTTP(err error) error {
 		{domain.ErrReplyToNotFound, http.StatusUnprocessableEntity, "reply_to_not_found", "The quoted message is not in this conversation."},
 		{domain.ErrOptionsWithFiles, http.StatusUnprocessableEntity, "options_with_files", "Options go with text alone, without files or a quote."},
 		{domain.ErrOptionsNotAllowed, http.StatusUnprocessableEntity, "options_not_allowed", "Only a message to the contact can carry options."},
+		{domain.ErrInvalidRange, http.StatusUnprocessableEntity, "invalid_range", "Choose a part of the text, the whole text or a file to hide."},
+		{domain.ErrFileNotInMessage, http.StatusUnprocessableEntity, "file_not_in_message", "One of the files is not in this message."},
+		{domain.ErrRedactNotAllowed, http.StatusForbidden, httpx.CodeForbidden, "Hiding data in a message needs the permission to do it."},
 		{domain.ErrNotAuthor, http.StatusForbidden, "not_author", "Only who wrote the message can edit it; its author or an administrator can delete it."},
 		{domain.ErrEditUnsupported, http.StatusUnprocessableEntity, "edit_unsupported", "This message cannot be edited here."},
 		{domain.ErrEditExpired, http.StatusUnprocessableEntity, "edit_expired", "The channel no longer lets you edit this message."},
@@ -843,6 +847,30 @@ func (s *Server) DeleteConversationMessage(ctx context.Context, req DeleteConver
 		return nil, ToHTTP(err)
 	}
 	return DeleteConversationMessage204Response{}, nil
+}
+
+// RedactConversationMessage implements POST .../messages/{message_id}/redact (spec 0066 §4.5).
+func (s *Server) RedactConversationMessage(ctx context.Context, req RedactConversationMessageRequestObject) (RedactConversationMessageResponseObject, error) {
+	if req.Body == nil {
+		return nil, httpx.BadRequest("A JSON body is required.")
+	}
+	var in app.RedactInput
+	if req.Body.AllText != nil {
+		in.All = *req.Body.AllText
+	}
+	if req.Body.Ranges != nil {
+		for _, r := range *req.Body.Ranges {
+			in.Ranges = append(in.Ranges, domain.TextRange{Start: r.Start, End: r.End})
+		}
+	}
+	if req.Body.AttachmentIds != nil {
+		in.Files = *req.Body.AttachmentIds
+	}
+	m, err := s.uc.RedactMessage(ctx, req.Id, req.MessageId, in)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return RedactConversationMessage200JSONResponse(toMessage(m)), nil
 }
 
 // ListConversationMessageVersions implements GET .../messages/{message_id}/versions (spec 0055).

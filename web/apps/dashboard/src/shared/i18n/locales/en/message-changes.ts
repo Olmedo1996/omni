@@ -3,6 +3,8 @@ export const messageChanges = {
   changes: {
     edit: 'Edit',
     delete: 'Delete',
+    redact: 'Hide data',
+    redacted: 'Data hidden. What was there is no longer in omni.',
     editLabel: 'New text of the message',
     save: 'Save',
     cancel: 'Cancel',
@@ -34,6 +36,8 @@ export const messageChanges = {
       delete_expired: 'The time the channel gives to delete this message has passed.',
       message_pending: 'The message is still being sent. Wait until it arrives.',
       change_rejected: 'The channel did not accept the change; the message stayed as it was.',
+      invalid_range: 'Choose a part of the text, the whole text or a file.',
+      file_not_in_message: 'One of the files is no longer in the message.',
     },
   },
 };

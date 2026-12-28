@@ -11,6 +11,7 @@ import type {
   Message,
   MessageEdit,
   MessagePage,
+  MessageRedaction,
   MessageVersion,
   OutgoingMessage,
   Priority,
@@ -79,6 +80,8 @@ export interface ConversationsApiPort {
   ): Promise<Message>;
   /** Spec 0061. Hides the comment on its post, or shows it again. */
   setCommentHidden(id: string, messageId: string, hidden: boolean): Promise<Message>;
+  /** Spec 0066. Hides data in a stored message by hand; the message as it is now. */
+  redactMessage(id: string, messageId: string, r: MessageRedaction): Promise<Message>;
   /** Spec 0055. Takes a message or note back; deleting it again changes nothing. */
   deleteMessage(id: string, messageId: string): Promise<void>;
   /** Spec 0055. The earlier texts of a message, oldest first. */

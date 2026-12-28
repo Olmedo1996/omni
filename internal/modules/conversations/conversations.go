@@ -697,6 +697,7 @@ func (authAdapter) actor(ctx context.Context, p tenancy.Permission) (app.Actor, 
 	return app.Actor{
 		TenantID: m.TenantID, UserID: m.UserID, Admin: m.Role == tenancy.RoleAdmin,
 		Manager: m.Can(tenancy.PermConversationsReassign), Scope: app.Scope(m.ConversationScope()),
+		CanRedact: m.Can(tenancy.PermMessagesRedact),
 	}, nil
 }
 
@@ -966,6 +967,12 @@ func (m *Module) UseFlows(f Flows) { m.svc.UseFlows(f) }
 
 // UseRedactor sets the rules that hide sensitive data before a text is stored (spec 0066).
 func (m *Module) UseRedactor(r Redactor) { m.svc.UseRedactor(r) }
+
+// Receipts is what hiding data by hand needs of the channels module (spec 0066 §4.5).
+type Receipts = app.Receipts
+
+// UseReceipts connects the channels module, so a text hidden by hand also leaves its receipts.
+func (m *Module) UseReceipts(r Receipts) { m.svc.UseReceipts(r) }
 
 // FlowState reads the conversation for a run, in the transaction of ctx: whether the run
 // still attends it and the contact's messages after afterSeq.

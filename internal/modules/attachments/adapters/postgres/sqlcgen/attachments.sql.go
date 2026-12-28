@@ -22,6 +22,26 @@ func (q *Queries) DeleteDeletion(ctx context.Context, storageKey string) error {
 	return err
 }
 
+const deleteFilesOfMessage = `-- name: DeleteFilesOfMessage :execrows
+DELETE FROM attachments WHERE tenant_id = $1 AND message_id = $2 AND id = ANY($3::uuid[])
+`
+
+type DeleteFilesOfMessageParams struct {
+	TenantID  uuid.UUID
+	MessageID *uuid.UUID
+	Ids       []uuid.UUID
+}
+
+// Files of a message a person hid by hand (spec 0066 §4.5); the trigger queues their removal
+// from the storage, and what the AI read of them goes with them.
+func (q *Queries) DeleteFilesOfMessage(ctx context.Context, arg DeleteFilesOfMessageParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteFilesOfMessage, arg.TenantID, arg.MessageID, arg.Ids)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteForMessage = `-- name: DeleteForMessage :execrows
 DELETE FROM attachments WHERE tenant_id = $1 AND message_id = $2
 `

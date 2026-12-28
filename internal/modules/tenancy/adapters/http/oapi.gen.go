@@ -91,6 +91,7 @@ const (
 	ConversationsReassign GrantablePermission = "conversations.reassign"
 	DealsManage           GrantablePermission = "deals.manage"
 	KnowledgeManage       GrantablePermission = "knowledge.manage"
+	MessagesRedact        GrantablePermission = "messages.redact"
 	RepliesManage         GrantablePermission = "replies.manage"
 	ReportsRead           GrantablePermission = "reports.read"
 	SlaApply              GrantablePermission = "sla.apply"
@@ -114,6 +115,8 @@ func (e GrantablePermission) Valid() bool {
 	case DealsManage:
 		return true
 	case KnowledgeManage:
+		return true
+	case MessagesRedact:
 		return true
 	case RepliesManage:
 		return true

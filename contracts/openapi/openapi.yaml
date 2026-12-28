@@ -391,6 +391,8 @@ paths:
     $ref: "./paths/conversations.yaml#/conversationMessage"
   /api/v1/conversations/{id}/messages/{message_id}/versions:
     $ref: "./paths/conversations.yaml#/conversationMessageVersions"
+  /api/v1/conversations/{id}/messages/{message_id}/redact:
+    $ref: "./paths/conversations.yaml#/conversationMessageRedact"
   /api/v1/conversations/{id}/messages/{message_id}/reaction:
     $ref: "./paths/conversations.yaml#/conversationMessageReaction"
   /api/v1/conversations/{id}/messages/{message_id}/public-reply:

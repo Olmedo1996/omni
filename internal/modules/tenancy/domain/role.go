@@ -122,6 +122,10 @@ const (
 	PermDealsManage Permission = "deals.manage"
 )
 
+// PermMessagesRedact is the permission of spec 0066 §4.5 to hide data in a stored message by
+// hand. Administrators and supervisors; a custom role can add it.
+const PermMessagesRedact Permission = "messages.redact"
+
 var permissions = map[Role]map[Permission]bool{
 	RoleAdmin: {
 		PermTenantRead: true, PermMembersRead: true, PermTenantUpdate: true,
@@ -132,7 +136,7 @@ var permissions = map[Role]map[Permission]bool{
 		PermConversationsRead: true, PermConversationsWrite: true, PermConversationsReassign: true,
 		PermTeamsRead: true, PermTeamsManage: true,
 		PermAuthSettingsManage: true, PermAutomationsManage: true, PermReportsRead: true,
-		PermSLAManage: true, PermSLAApply: true, PermAttributesManage: true, PermAIManage: true, PermKnowledgeManage: true, PermIntegrationsManage: true, PermAuditRead: true, PermPrivacyManage: true,
+		PermSLAManage: true, PermSLAApply: true, PermAttributesManage: true, PermAIManage: true, PermKnowledgeManage: true, PermIntegrationsManage: true, PermAuditRead: true, PermPrivacyManage: true, PermMessagesRedact: true,
 		PermRepliesRead: true, PermRepliesWriteOwn: true, PermRepliesManage: true,
 		PermCampaignsManage: true, PermCampaignsRead: true,
 		PermDealsRead: true, PermDealsWrite: true, PermDealsManage: true,
@@ -144,7 +148,7 @@ var permissions = map[Role]map[Permission]bool{
 		PermTeamsRead:   true,
 		PermRepliesRead: true, PermRepliesWriteOwn: true, PermRepliesManage: true,
 		PermReportsRead: true, PermSLAApply: true, PermKnowledgeManage: true,
-		PermCampaignsRead: true,
+		PermCampaignsRead: true, PermMessagesRedact: true,
 		PermDealsRead:     true, PermDealsWrite: true,
 	},
 	RoleAgent: {

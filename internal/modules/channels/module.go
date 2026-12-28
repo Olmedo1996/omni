@@ -133,6 +133,12 @@ func (m *Module) ReceiptSummaryTx(ctx context.Context, connection uuid.UUID) (Re
 // UseRedactor sets the rules that hide sensitive data before a receipt is stored (spec 0066).
 func (m *Module) UseRedactor(r Redactor) { m.svc.UseRedactor(r) }
 
+// ScrubReceipts gives the stored receipts of a provider message a new text and drops their mail
+// HTML (spec 0066 §4.5), in the transaction of ctx.
+func (m *Module) ScrubReceipts(ctx context.Context, connection uuid.UUID, providerMessageID, text string) error {
+	return m.svc.ScrubReceipts(ctx, connection, providerMessageID, text)
+}
+
 // RegisterAdapter adds a provider adapter. Call it while the application starts.
 func (m *Module) RegisterAdapter(a Adapter) error { return m.svc.RegisterAdapter(a) }
 

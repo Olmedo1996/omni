@@ -11,7 +11,9 @@ Qué trae:
 - **También lo que lee la IA**: la transcripción de un audio, la lectura de una imagen, lo que se le pregunta al copiloto, el borrador que se le pide mejorar y las memorias del contacto.
 - **La marca**: el mensaje dice «Datos ocultos: tarjeta» con un candado.
 
-Lo que no hace todavía (segunda entrega): ocultar a mano un texto o un archivo, y revisar el historial con las reglas nuevas. Lo que ya está guardado no cambia.
+- **Ocultar a mano**: en un mensaje ya guardado, **Ocultar datos** tapa la parte del texto que elijas (o todo) y borra los archivos que marques. Se van también sus versiones anteriores, el HTML del correo y el texto que guardó el recibo del canal. Lo hacen admins y supervisores; un rol propio puede tener el permiso.
+
+Lo que no hace todavía: revisar el historial con las reglas nuevas. Lo que ya está guardado no cambia hasta que alguien lo oculta a mano.
 
 ## Paso 0 · Preparar
 
@@ -37,9 +39,19 @@ Lo que no hace todavía (segunda entrega): ocultar a mano un texto o un archivo,
 1. Responde en una conversación `tu pedido PED-123456`.
 2. El mensaje queda `tu pedido **********`, el aviso dice «omni ocultó datos antes de enviarlo: Pedido» y el cliente lo recibe así.
 
+## Paso 4 · Ocultar a mano
+
+1. En una conversación, pasa el mouse por un mensaje del cliente y pulsa el ícono del ojo tachado (**Ocultar datos**).
+2. En el texto, selecciona lo que quieras tapar y pulsa **Ocultar lo seleccionado**, o marca **Todo el texto**. Si el mensaje tiene archivos, márcalos para borrarlos.
+3. **Así quedará** muestra el resultado. Pulsa **Ocultar**: el mensaje queda con `****` y la marca dice «Datos ocultos: ocultado a mano».
+4. Si el mensaje estaba editado, **editado** ya no muestra versiones anteriores.
+5. Un agente no ve el ícono; con **Ajustes → Roles** puedes darle el permiso «Ocultar datos de un mensaje a mano».
+
 ## Para revisar
 
 - Un agente o un supervisor no ven **Datos sensibles** y la API les responde `403`.
 - El registro de auditoría muestra `privacy.settings_changed` con qué reglas cambiaron, nunca las expresiones.
 - Por API: `GET/PUT /api/v1/privacy/settings` (`409 version_conflict` con una versión vieja) y `POST /api/v1/privacy/test`.
 - Un número que empieza con `+` (un teléfono) nunca se toma por tarjeta.
+- El registro de auditoría muestra `messages.redacted` con el mensaje y cuántos archivos se borraron.
+- Por API: `POST /api/v1/conversations/{id}/messages/{message_id}/redact` con `{"ranges":[{"start":0,"end":4}]}`, `{"all_text":true}` o `{"attachment_ids":[...]}` (`422 invalid_range`, `422 file_not_in_message`, `403` sin el permiso).

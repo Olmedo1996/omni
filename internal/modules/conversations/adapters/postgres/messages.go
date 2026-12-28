@@ -340,6 +340,31 @@ func (Messages) DeleteContent(ctx context.Context, id uuid.UUID, by *uuid.UUID, 
 	return toMessage(row), true, nil
 }
 
+// Redact implements app.MessageRepository.
+func (Messages) Redact(ctx context.Context, id uuid.UUID, body string, redactions []string, clearHTML bool, now time.Time) (domain.Message, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return domain.Message{}, err
+	}
+	defer cancel()
+	row, err := q.RedactMessage(ctx, sqlcgen.RedactMessageParams{Body: body, Redactions: nonNil(redactions), Now: now, TenantID: tenant, ID: id})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Message{}, domain.ErrNotFound
+	}
+	if err != nil {
+		return domain.Message{}, fmt.Errorf("conversations: redact message: %w", err)
+	}
+	if err := q.DeleteMessageVersions(ctx, sqlcgen.DeleteMessageVersionsParams{TenantID: tenant, MessageID: id}); err != nil {
+		return domain.Message{}, fmt.Errorf("conversations: delete message versions: %w", err)
+	}
+	if clearHTML {
+		if err := q.ClearMessageEmailHTML(ctx, sqlcgen.ClearMessageEmailHTMLParams{TenantID: tenant, MessageID: id}); err != nil {
+			return domain.Message{}, fmt.Errorf("conversations: clear mail html: %w", err)
+		}
+	}
+	return toMessage(row), nil
+}
+
 // InsertVersion implements app.MessageRepository.
 func (Messages) InsertVersion(ctx context.Context, message uuid.UUID, v domain.Version) error {
 	q, tenant, ctx, cancel, err := querier(ctx)

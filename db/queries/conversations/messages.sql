@@ -271,3 +271,16 @@ SELECT id, created_at FROM messages
 WHERE tenant_id = @tenant_id AND conversation_id = @conversation_id AND direction = 'outgoing' AND kind = 'message'
 ORDER BY seq DESC
 LIMIT 1;
+
+-- name: RedactMessage :one
+-- A person hid data in the message by hand (spec 0066 §4.5): its new text and the whole list
+-- of hidden kinds. edit_version moves on, so an edit read before fails with a conflict.
+UPDATE messages SET body = @body, redactions = @redactions::text[], edit_version = edit_version + 1,
+    updated_at = @now::timestamptz
+WHERE tenant_id = @tenant_id AND id = @id
+RETURNING *;
+
+-- name: ClearMessageEmailHTML :exec
+-- The HTML of a mail whose text was hidden by hand goes: the text is what stays.
+UPDATE message_emails SET html = NULL, has_remote_images = false
+WHERE tenant_id = @tenant_id AND message_id = @message_id;

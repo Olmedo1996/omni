@@ -6043,6 +6043,51 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/conversations/{id}/messages/{message_id}/redact:
+    post:
+      operationId: redactConversationMessage
+      summary: Hide data in a message by hand
+      description: Spec 0066 §4.5. Permission messages.redact (administrators and supervisors; custom roles can add it). Hides the chosen characters of the text (ranges count characters, end excluded) or all of it, and deletes the chosen files of the message. The earlier texts of the message, its email HTML and the text the channel's receipt kept go too. It cannot be undone, and what was already sent to the contact or to another system stays there. 422 invalid_range when a range is outside the text or nothing was chosen; 422 file_not_in_message when a file is not one of the message.
+      tags:
+        - conversations
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: message_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RedactMessageRequest'
+      responses:
+        '200':
+          description: The message as it is now.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/conversations/{id}/messages/{message_id}/reaction:
     put:
       operationId: setConversationMessageReaction
@@ -14622,6 +14667,7 @@ components:
         - campaigns.read
         - campaigns.manage
         - deals.manage
+        - messages.redact
     CustomRoleRef:
       type: object
       description: The custom role of a member (spec 0056); their role is then agent.
@@ -21300,6 +21346,39 @@ components:
           description: The earlier texts, oldest first.
           items:
             $ref: '#/components/schemas/MessageVersion'
+    TextRange:
+      type: object
+      additionalProperties: false
+      required:
+        - start
+        - end
+      properties:
+        start:
+          type: integer
+          minimum: 0
+        end:
+          type: integer
+          minimum: 1
+    RedactMessageRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        ranges:
+          type: array
+          maxItems: 50
+          description: Parts of the text to hide, in characters (Unicode code points) from 0; end is excluded.
+          items:
+            $ref: '#/components/schemas/TextRange'
+        all_text:
+          type: boolean
+          description: Hide the whole text.
+        attachment_ids:
+          type: array
+          maxItems: 10
+          description: Files of the message to delete, with what the AI read of them.
+          items:
+            type: string
+            format: uuid
     SetReactionRequest:
       type: object
       required:

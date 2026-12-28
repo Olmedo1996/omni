@@ -48,6 +48,7 @@ import {
   type MessageEdit,
   type MessageEmail,
   type MessagePage,
+  type MessageRedaction,
   type MessageTemplate,
   type MessageVersion,
   type OutgoingMessage,
@@ -142,6 +143,8 @@ const CODES: Record<string, () => Error> = {
   delete_expired: () => new MessageChangeError('delete_expired'),
   message_pending: () => new MessageChangeError('message_pending'),
   change_rejected: () => new MessageChangeError('change_rejected'),
+  invalid_range: () => new MessageChangeError('invalid_range'),
+  file_not_in_message: () => new MessageChangeError('file_not_in_message'),
   private_reply_used: () => new CommentError('private_reply_used'),
   private_reply_expired: () => new CommentError('private_reply_expired'),
   not_a_comment: () => new CommentError('not_a_comment'),
@@ -856,6 +859,16 @@ export class HttpConversationsApiAdapter implements ConversationsApiPort {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ hidden }),
+    });
+    ensure(res, 200);
+    return toMessage(res, res.data);
+  }
+
+  async redactMessage(id: string, messageId: string, r: MessageRedaction): Promise<Message> {
+    const res = await customFetch<Res>(`/api/v1/conversations/${id}/messages/${messageId}/redact`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ranges: r.ranges, all_text: r.allText, attachment_ids: r.attachmentIds }),
     });
     ensure(res, 200);
     return toMessage(res, res.data);

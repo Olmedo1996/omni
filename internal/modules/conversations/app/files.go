@@ -59,6 +59,9 @@ type Files interface {
 	// RemoveForMessage deletes the files of a message the team took back (spec 0055); they
 	// leave the storage like every deleted file.
 	RemoveForMessage(ctx context.Context, tenant, message uuid.UUID) error
+	// RemoveFiles deletes files of a message a person hid by hand (spec 0066 §4.5) with what
+	// the AI read of them, and returns how many were the message's.
+	RemoveFiles(ctx context.Context, tenant, message uuid.UUID, ids []uuid.UUID) (int64, error)
 }
 
 // UseFiles connects the attachments module (spec 0029).

@@ -685,6 +685,37 @@ EditMessageRequest:
       format: int32
       minimum: 1
       description: The edit_version of the message as the person read it; another one is 409 version_conflict.
+RedactMessageRequest:
+  type: object
+  additionalProperties: false
+  properties:
+    ranges:
+      type: array
+      maxItems: 50
+      description: Parts of the text to hide, in characters (Unicode code points) from 0; end is excluded.
+      items:
+        $ref: '#/TextRange'
+    all_text:
+      type: boolean
+      description: Hide the whole text.
+    attachment_ids:
+      type: array
+      maxItems: 10
+      description: Files of the message to delete, with what the AI read of them.
+      items:
+        type: string
+        format: uuid
+TextRange:
+  type: object
+  additionalProperties: false
+  required: [start, end]
+  properties:
+    start:
+      type: integer
+      minimum: 0
+    end:
+      type: integer
+      minimum: 1
 MessageVersion:
   type: object
   required: [id, body, format, retracted, created_at]

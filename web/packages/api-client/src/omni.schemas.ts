@@ -758,6 +758,7 @@ export const GrantablePermission = {
   campaignsread: 'campaigns.read',
   campaignsmanage: 'campaigns.manage',
   dealsmanage: 'deals.manage',
+  messagesredact: 'messages.redact',
 } as const;
 
 export interface CustomRole {
@@ -5407,6 +5408,28 @@ export interface MessageVersion {
 export interface MessageVersions {
   /** The earlier texts, oldest first. */
   items: MessageVersion[];
+}
+
+export interface TextRange {
+  /** @minimum 0 */
+  start: number;
+  /** @minimum 1 */
+  end: number;
+}
+
+export interface RedactMessageRequest {
+  /**
+     * Parts of the text to hide, in characters (Unicode code points) from 0; end is excluded.
+     * @maxItems 50
+     */
+  ranges?: TextRange[];
+  /** Hide the whole text. */
+  all_text?: boolean;
+  /**
+     * Files of the message to delete, with what the AI read of them.
+     * @maxItems 10
+     */
+  attachment_ids?: string[];
 }
 
 export interface SetReactionRequest {
