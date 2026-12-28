@@ -163,6 +163,26 @@ describe('Catalog settings (spec 0067 §9)', () => {
   });
 });
 
+describe('Catalog currency (spec 0067 §9)', () => {
+  it('saves the currency and keeps the notice on screen', async () => {
+    let sent: Record<string, unknown> | undefined;
+    server.use(
+      ...base(),
+      http.put('*/api/v1/catalog/settings', async ({ request }) => {
+        sent = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ currency: 'USD', version: 2 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/settings/catalog');
+    await user.click(await screen.findByRole('combobox', { name: 'Moneda de la empresa' }));
+    await user.click(await screen.findByRole('option', { name: 'USD' }));
+    await user.click(screen.getByRole('button', { name: 'Guardar moneda' }));
+    expect(await screen.findByText('Moneda guardada.')).toBeInTheDocument();
+    expect(sent).toEqual({ currency: 'USD', version: 1 });
+  });
+});
+
 describe('Orders (spec 0067 §9)', () => {
   it('sends an order with the message the person checked, then marks it paid', async () => {
     let current = order();
@@ -211,6 +231,35 @@ describe('Orders (spec 0067 §9)', () => {
     await user.click(screen.getAllByRole('button', { name: 'Marcar pagado' }).at(-1) as HTMLElement);
     expect(await screen.findByText(/Comprobante 991/)).toBeInTheDocument();
     expect(note).toBe('Comprobante 991');
+  });
+
+  it('saves a changed draft before showing its message, and keeps the notices', async () => {
+    let current = order();
+    let patched: Record<string, unknown> | undefined;
+    server.use(
+      ...base(),
+      ...contactPage(),
+      http.get(`*/api/v1/contacts/${CONTACT}/orders`, () => HttpResponse.json({ items: [current] })),
+      http.get(`*/api/v1/orders/${ORDER}`, () => HttpResponse.json(current)),
+      http.patch(`*/api/v1/orders/${ORDER}`, async ({ request }) => {
+        patched = (await request.json()) as Record<string, unknown>;
+        current = order({ total_minor: 3_150_000, version: current.version + 1 });
+        return HttpResponse.json(current);
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(`/contacts/${CONTACT}`);
+    await user.click(await screen.findByTestId('order-row'));
+    const sheet = await screen.findByRole('dialog');
+    await user.click(within(sheet).getByRole('button', { name: 'Uno más de Remera azul' }));
+    await user.click(within(sheet).getByRole('button', { name: 'Guardar borrador' }));
+    expect(await screen.findByText('Borrador guardado.')).toBeInTheDocument();
+    expect(patched?.version).toBe(1);
+
+    await user.click(screen.getByRole('button', { name: 'Uno más de Remera azul' }));
+    await user.click(screen.getByRole('button', { name: 'Revisar y enviar' }));
+    expect(await screen.findByLabelText('Mensaje')).toBeInTheDocument();
+    expect(patched?.version).toBe(2);
   });
 
   it('shows that there are no orders yet', async () => {

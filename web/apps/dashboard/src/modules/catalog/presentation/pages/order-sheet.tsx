@@ -12,7 +12,7 @@ import { TextField } from '@omni/ui/components/text-field';
 import { Textarea } from '@omni/ui/components/textarea';
 import type { TFunction } from 'i18next';
 import { MinusIcon, PlusIcon, XIcon } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { formatDateTime } from '@/shared/i18n/format';
@@ -65,6 +65,16 @@ export function OrderSheet(props: OrderSheetProps) {
   const { t } = useTranslation();
   const order = useOrder(props.open ? props.orderId : null);
   const o = order.data;
+  // Here and not in the editor: a save gives the order a new version, which starts the editor
+  // over, and the message preview or the «saved» notice must outlive it.
+  const [sending, setSending] = useState<Order | null>(null);
+  const [saved, setSaved] = useState(false);
+  useEffect(() => {
+    if (!props.open) {
+      setSending(null);
+      setSaved(false);
+    }
+  }, [props.open]);
   return (
     <Sheet open={props.open} onOpenChange={(v) => (v ? null : props.onClose())}>
       <SheetContent side="right" closeLabel={t('catalog.editor.close')} className="w-full overflow-y-auto sm:max-w-xl">
@@ -82,8 +92,16 @@ export function OrderSheet(props: OrderSheetProps) {
             <FormError message={orderError(t, order.error)} />
           </div>
         ) : (
-          <OrderBody key={`${o?.id ?? 'new'}-${o?.version ?? 0}`} {...props} order={o ?? null} />
+          <OrderBody
+            key={`${o?.id ?? 'new'}-${o?.version ?? 0}`}
+            {...props}
+            order={o ?? null}
+            saved={saved}
+            setSaved={setSaved}
+            onReview={setSending}
+          />
         )}
+        {sending ? <SendDialog order={sending} onClose={() => setSending(null)} /> : null}
       </SheetContent>
     </Sheet>
   );
@@ -107,7 +125,15 @@ function OrderBody({
   canManage,
   me,
   onCreated,
-}: OrderSheetProps & { order: Order | null }) {
+  saved,
+  setSaved,
+  onReview,
+}: OrderSheetProps & {
+  order: Order | null;
+  saved: boolean;
+  setSaved: (v: boolean) => void;
+  onReview: (o: Order) => void;
+}) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
@@ -143,8 +169,6 @@ function OrderBody({
   });
   const [dirty, setDirty] = useState(order === null);
   const [problem, setProblem] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
-  const [sending, setSending] = useState<Order | null>(null);
   const [paying, setPaying] = useState(false);
   const editable = canWrite && (order === null || !isClosed(order.status));
   const mayCancel = order !== null && !isClosed(order.status) && (canManage || order.createdBy === me);
@@ -210,10 +234,10 @@ function OrderBody({
 
   function review() {
     if (order && !dirty) {
-      setSending(order);
+      onReview(order);
       return;
     }
-    persist((o) => setSending(o));
+    persist((o) => onReview(o));
   }
 
   return (
@@ -472,7 +496,6 @@ function OrderBody({
         ) : null}
       </div>
 
-      {sending ? <SendDialog order={sending} onClose={() => setSending(null)} /> : null}
       {paying && order ? <PaidDialog order={order} onClose={() => setPaying(false)} /> : null}
     </div>
   );

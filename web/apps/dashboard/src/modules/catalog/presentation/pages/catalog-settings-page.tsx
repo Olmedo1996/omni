@@ -61,12 +61,8 @@ export function CatalogSettingsPage() {
       ) : (
         <div className="flex flex-col gap-4">
           {settings.data ? (
-            <CurrencyCard
-              key={settings.data.version}
-              currency={currency}
-              version={settings.data.version}
-              canManage={canManage}
-            />
+            // Not keyed by the version: a save would remount the card and lose its notice.
+            <CurrencyCard currency={currency} version={settings.data.version} canManage={canManage} />
           ) : null}
           <div className="flex flex-wrap items-center gap-3">
             <Input
