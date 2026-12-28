@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { type Assistant, type AssistantTestTurn, assistantProblems, MAX_TEST_TURNS, withTurn } from './ai';
+import { type Assistant, type AssistantTestTurn, assistantProblems, MAX_TEST_TURNS, NO_ACTIONS, withTurn } from './ai';
 
 const OK: Assistant = {
   enabled: true,
@@ -13,6 +13,7 @@ const OK: Assistant = {
   memorySource: 'none',
   memoryAvoid: '',
   contactAttributes: [],
+  actions: NO_ACTIONS,
   configured: true,
   version: 1,
 };

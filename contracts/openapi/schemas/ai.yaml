@@ -603,6 +603,8 @@ AIAssistant:
       items:
         type: string
         maxLength: 64
+    actions:
+      $ref: '#/AIAssistantActions'
     configured:
       type: boolean
       readOnly: true
@@ -649,6 +651,97 @@ AIAssistantTestRequest:
         minLength: 1
         maxLength: 300
 
+AIAssistantActions:
+  type: object
+  description: >-
+    What the assistant may do besides answering (spec 0064 §4.2), each off until turned on, with the values it may use.
+    omni checks every action against them. Left out keeps the stored value.
+  required: [labels, priority, contact_fields, conversation_attributes, teams, resolve, handoff_note]
+  properties:
+    labels:
+      type: object
+      required: [enabled, allowed]
+      properties:
+        enabled:
+          type: boolean
+        allowed:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+            maxLength: 32
+    priority:
+      $ref: '#/AIActionToggle'
+    contact_fields:
+      $ref: '#/AIActionToggle'
+    conversation_attributes:
+      type: object
+      required: [enabled, allowed]
+      properties:
+        enabled:
+          type: boolean
+        allowed:
+          type: array
+          maxItems: 20
+          description: 'Keys of conversation attributes (spec 0038).'
+          items:
+            type: string
+            maxLength: 64
+    teams:
+      type: object
+      required: [enabled, allowed]
+      properties:
+        enabled:
+          type: boolean
+        allowed:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            required: [team_id, when]
+            properties:
+              team_id:
+                type: string
+                format: uuid
+              when:
+                type: string
+                maxLength: 200
+                description: 'When to hand over to this team, as the model reads it.'
+    resolve:
+      type: object
+      required: [enabled, message]
+      properties:
+        enabled:
+          type: boolean
+        message:
+          type: string
+          maxLength: 500
+          description: 'The goodbye sent before resolving; required when enabled.'
+    handoff_note:
+      $ref: '#/AIActionToggle'
+
+AIActionToggle:
+  type: object
+  required: [enabled]
+  properties:
+    enabled:
+      type: boolean
+
+AIAssistantTestAction:
+  type: object
+  description: 'An action the assistant would take in the test chat; nothing changes (spec 0064).'
+  required: [kind, name, outcome]
+  properties:
+    kind:
+      type: string
+      enum: [label, priority, contact, attribute, team, resolve, note]
+    name:
+      type: string
+      description: 'The label, priority, field, key, team or note it names.'
+    outcome:
+      type: string
+      enum: [simulated, refused]
+
 AIAssistantTestAnswer:
   type: object
   description: 'What the assistant would do: reply with text, or hand over for reason.'
@@ -662,7 +755,12 @@ AIAssistantTestAnswer:
       description: 'The reply, links not found in the sources removed.'
     reason:
       type: string
-      enum: [no_answer, asked_human]
+      enum: [no_answer, asked_human, team]
+    actions:
+      type: array
+      maxItems: 8
+      items:
+        $ref: '#/AIAssistantTestAction'
     sources:
       type: array
       maxItems: 8

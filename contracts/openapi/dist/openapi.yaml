@@ -15545,6 +15545,7 @@ components:
             - tone_priority_raised
             - flow_started
             - flow_ended
+            - assistant_action
         actor_type:
           type: string
           enum:
@@ -15595,8 +15596,10 @@ components:
             - loop
             - closed
             - assigned
+            - team
+            - refused
           x-omitempty: true
-          description: 'Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5. Spec 0048: why the assistant handed over (no_answer, asked_human, reply_limit, ai_unavailable, window_closed, no_text) or who stopped it (agent_replied, stopped). Spec 0063: why a flow_ended happened (completed, handoff, assistant, no_answer, failed, loop, agent_replied, assigned, closed, stopped).'
+          description: 'Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5. Spec 0048: why the assistant handed over (no_answer, asked_human, reply_limit, ai_unavailable, window_closed, no_text) or who stopped it (agent_replied, stopped). Spec 0063: why a flow_ended happened (completed, handoff, assistant, no_answer, failed, loop, agent_replied, assigned, closed, stopped). Spec 0064: team when the assistant handed it to a team, and refused for an assistant_action, whose fields are the kind of action and what it named.'
         fields:
           type: array
           x-omitempty: true
@@ -20832,6 +20835,96 @@ components:
           enum:
             - pending
             - done
+    AIActionToggle:
+      type: object
+      required:
+        - enabled
+      properties:
+        enabled:
+          type: boolean
+    AIAssistantActions:
+      type: object
+      description: What the assistant may do besides answering (spec 0064 §4.2), each off until turned on, with the values it may use. omni checks every action against them. Left out keeps the stored value.
+      required:
+        - labels
+        - priority
+        - contact_fields
+        - conversation_attributes
+        - teams
+        - resolve
+        - handoff_note
+      properties:
+        labels:
+          type: object
+          required:
+            - enabled
+            - allowed
+          properties:
+            enabled:
+              type: boolean
+            allowed:
+              type: array
+              maxItems: 50
+              items:
+                type: string
+                maxLength: 32
+        priority:
+          $ref: '#/components/schemas/AIActionToggle'
+        contact_fields:
+          $ref: '#/components/schemas/AIActionToggle'
+        conversation_attributes:
+          type: object
+          required:
+            - enabled
+            - allowed
+          properties:
+            enabled:
+              type: boolean
+            allowed:
+              type: array
+              maxItems: 20
+              description: Keys of conversation attributes (spec 0038).
+              items:
+                type: string
+                maxLength: 64
+        teams:
+          type: object
+          required:
+            - enabled
+            - allowed
+          properties:
+            enabled:
+              type: boolean
+            allowed:
+              type: array
+              maxItems: 20
+              items:
+                type: object
+                required:
+                  - team_id
+                  - when
+                properties:
+                  team_id:
+                    type: string
+                    format: uuid
+                  when:
+                    type: string
+                    maxLength: 200
+                    description: When to hand over to this team, as the model reads it.
+        resolve:
+          type: object
+          required:
+            - enabled
+            - message
+          properties:
+            enabled:
+              type: boolean
+            message:
+              type: string
+              maxLength: 500
+              description: The goodbye sent before resolving; required when enabled.
+        handoff_note:
+          $ref: '#/components/schemas/AIActionToggle'
     AIAssistant:
       type: object
       description: The assistant that answers customers when a rule hands it a conversation (spec 0048).
@@ -20895,6 +20988,8 @@ components:
           items:
             type: string
             maxLength: 64
+        actions:
+          $ref: '#/components/schemas/AIAssistantActions'
         configured:
           type: boolean
           readOnly: true
@@ -20944,6 +21039,32 @@ components:
             type: string
             minLength: 1
             maxLength: 300
+    AIAssistantTestAction:
+      type: object
+      description: An action the assistant would take in the test chat; nothing changes (spec 0064).
+      required:
+        - kind
+        - name
+        - outcome
+      properties:
+        kind:
+          type: string
+          enum:
+            - label
+            - priority
+            - contact
+            - attribute
+            - team
+            - resolve
+            - note
+        name:
+          type: string
+          description: The label, priority, field, key, team or note it names.
+        outcome:
+          type: string
+          enum:
+            - simulated
+            - refused
     AIAssistantTestAnswer:
       type: object
       description: 'What the assistant would do: reply with text, or hand over for reason.'
@@ -20965,6 +21086,12 @@ components:
           enum:
             - no_answer
             - asked_human
+            - team
+        actions:
+          type: array
+          maxItems: 8
+          items:
+            $ref: '#/components/schemas/AIAssistantTestAction'
         sources:
           type: array
           maxItems: 8

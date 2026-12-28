@@ -231,7 +231,9 @@ func answer(system, user, last string) string {
 }
 
 // assistantAnswer is the assistant's decision (spec 0048): it hands over when the customer
-// asks for a person ("humano", "persona", "human") and when no excerpt was given; otherwise
+// asks for a person ("humano", "persona", "human") and when no excerpt was given. Spec 0064:
+// "ventas" hands over to team 1 and "ya está resuelto" resolves, when the prompt offers them;
+// "etiqueta X", "urgente" and "mi correo es X" reply with those actions. Otherwise
 // it replies with the customer's last line and the title and first link of the first
 // excerpt, plus a link that is in no excerpt (which the assistant must drop).
 func assistantAnswer(system, user string) string {
@@ -248,6 +250,26 @@ func assistantAnswer(system, user string) string {
 	switch {
 	case strings.Contains(lower, "humano") || strings.Contains(lower, "persona") || strings.Contains(lower, "human"):
 		decision["reason"] = "asked_human"
+		if strings.Contains(system, `"note"`) {
+			decision["note"] = "El cliente pidió una persona: " + question
+		}
+	// Spec 0064: the actions, when the prompt offers them.
+	case strings.Contains(lower, "ventas") && strings.Contains(system, `"reason":"team"`):
+		decision = map[string]any{"action": "handoff", "reason": "team", "team": 1, "note": "Quiere comprar: " + question}
+	case (strings.Contains(lower, "ya está resuelto") || strings.Contains(lower, "ya quedó")) && strings.Contains(system, `{"action":"resolve"}`):
+		decision = map[string]any{"action": "resolve"}
+	case strings.Contains(lower, "etiqueta ") || strings.Contains(lower, "urgente") || strings.Contains(lower, "mi correo es "):
+		var acts []map[string]any
+		if i := strings.Index(lower, "etiqueta "); i >= 0 {
+			acts = append(acts, map[string]any{"kind": "label", "value": strings.Trim(strings.Fields(question[i+len("etiqueta "):])[0], ",.;")})
+		}
+		if strings.Contains(lower, "urgente") {
+			acts = append(acts, map[string]any{"kind": "priority", "value": "urgent"})
+		}
+		if i := strings.Index(lower, "mi correo es "); i >= 0 {
+			acts = append(acts, map[string]any{"kind": "contact", "field": "email", "value": strings.Trim(strings.Fields(question[i+len("mi correo es "):])[0], ",;")})
+		}
+		decision = map[string]any{"action": "reply", "text": "Anotado, gracias.", "actions": acts}
 	case strings.Contains(lower, "qué plan") && strings.Contains(user, "- Usa el plan "):
 		// Spec 0064: it answers from what the AI remembers of the customer.
 		plan := user[strings.Index(user, "- Usa el plan ")+len("- Usa el plan "):]

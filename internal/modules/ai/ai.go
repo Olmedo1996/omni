@@ -10,6 +10,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -364,6 +365,9 @@ func (a attendedAdapter) Handoff(ctx context.Context, name string, id uuid.UUID,
 	return err
 }
 
+// UseTeams names the teams the assistant may hand a conversation to (spec 0064).
+func (m *Module) UseTeams(t app.Teams) { m.svc.UseTeams(t) }
+
 // PeriodicJobs are the module's scheduled jobs: the daily purge of usage older than 13 months.
 func PeriodicJobs() []*river.PeriodicJob {
 	return []*river.PeriodicJob{aijobs.PurgePeriodicJob(), aijobs.PurgeCopilotPeriodicJob()}
@@ -540,4 +544,97 @@ func (m *Module) Classify(ctx context.Context, conversation, rule uuid.UUID, key
 		return nil, "", ClassifyEmpty, nil
 	}
 	return c.Tags, c.Priority, "", nil
+}
+
+// FillContact implements app.Profiles (spec 0064): only an empty field is filled, through
+// the path of the web widget form, which skips a value another contact holds.
+func (a profilesAdapter) FillContact(ctx context.Context, id uuid.UUID, field, value string) (bool, error) {
+	c, err := a.contacts.Get(ctx, id)
+	if errors.Is(err, contacts.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil || c.IsDeleted() || c.IsBlocked() {
+		return false, err
+	}
+	var name, email, phone string
+	switch {
+	case field == "name" && empty(c.Name):
+		name = value
+	case field == "email" && empty(c.Email):
+		email = value
+	case field == "phone" && empty(c.Phone):
+		phone = value
+	default:
+		return false, nil
+	}
+	after, err := a.contacts.SetChannelFields(ctx, id, name, email, phone)
+	var ve *contacts.ValidationError
+	if errors.As(err, &ve) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return after.Version != c.Version, nil
+}
+
+func empty(s *string) bool { return s == nil || strings.TrimSpace(*s) == "" }
+
+// Act implements app.Attended (spec 0064).
+func (a attendedAdapter) Act(ctx context.Context, name string, id uuid.UUID, fromSeq int64, ok []domain.Permitted, refused []domain.ActionRequest) error {
+	ctx, err := a.as(ctx, name)
+	if err != nil {
+		return err
+	}
+	steps := make([]conversations.MacroStep, 0, len(ok))
+	for _, p := range ok {
+		switch p.Kind {
+		case domain.ActionLabel:
+			steps = append(steps, conversations.MacroStep{Kind: conversations.StepAddTags, Tags: []string{p.Label}})
+		case domain.ActionPriority:
+			steps = append(steps, conversations.MacroStep{Kind: conversations.StepSetPriority, Priority: p.Priority})
+		case domain.ActionAttribute:
+			steps = append(steps, conversations.MacroStep{
+				Kind: conversations.StepSetAttributes, Attributes: customattrs.Request{Set: map[string]json.RawMessage{p.Field: p.Value}},
+			})
+		}
+	}
+	rs := make([]conversations.AssistantRefusal, len(refused))
+	for i, r := range refused {
+		rs[i] = conversations.AssistantRefusal{Kind: r.Kind, Name: r.Name()}
+	}
+	_, err = a.m.AssistantActions(ctx, id, fromSeq, steps, rs)
+	if errors.Is(err, conversations.ErrNotAttended) || errors.Is(err, conversations.ErrNotFound) {
+		return app.ErrNotAttended
+	}
+	return err
+}
+
+// HandoffTo implements app.Attended (spec 0064).
+func (a attendedAdapter) HandoffTo(ctx context.Context, name string, id uuid.UUID, reason, message, note string, team uuid.UUID, clientID string) error {
+	ctx, err := a.as(ctx, name)
+	if err != nil {
+		return err
+	}
+	err = a.m.AssistantHandoffTo(ctx, id, reason, message, note, team, clientID)
+	if errors.Is(err, conversations.ErrNotAttended) || errors.Is(err, conversations.ErrNotFound) {
+		return nil
+	}
+	return err
+}
+
+// Resolve implements app.Attended (spec 0064).
+func (a attendedAdapter) Resolve(ctx context.Context, name string, id uuid.UUID, fromSeq, seq int64, message, clientID string) error {
+	ctx, err := a.as(ctx, name)
+	if err != nil {
+		return err
+	}
+	err = a.m.AssistantResolve(ctx, id, fromSeq, seq, message, clientID)
+	switch {
+	case errors.Is(err, conversations.ErrNotAttended), errors.Is(err, conversations.ErrNotFound):
+		return app.ErrNotAttended
+	case errors.Is(err, conversations.ErrReplyWindowClosed):
+		return app.ErrWindowClosed
+	}
+	return err
 }

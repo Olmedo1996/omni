@@ -233,7 +233,13 @@ const (
 	// Spec 0063: a flow started to attend it (TargetID is the flow) or stopped (Reason says why).
 	EventFlowStarted = "flow_started"
 	EventFlowEnded   = "flow_ended"
+	// EventAssistantAction: an action the AI assistant asked for and could not take (spec
+	// 0064); Reason is refused and Fields the kind of action and what it named.
+	EventAssistantAction = "assistant_action"
 )
+
+// AssistantActionRefused is the Reason of an EventAssistantAction.
+const AssistantActionRefused = "refused"
 
 // Why a flow stopped attending a conversation (spec 0063).
 const (
@@ -268,12 +274,14 @@ const (
 	AssistantNoText        = "no_text"
 	AssistantAgentReplied  = "agent_replied"
 	AssistantStoppedByUser = "stopped"
+	// AssistantTeam: it handed the conversation to a team (spec 0064).
+	AssistantTeam = "team"
 )
 
 // ValidAssistantReason reports whether r is a reason the assistant hands over for.
 func ValidAssistantReason(r string) bool {
 	switch r {
-	case AssistantNoAnswer, AssistantAskedHuman, AssistantReplyLimit, AssistantUnavailable, AssistantWindowClosed, AssistantNoText:
+	case AssistantNoAnswer, AssistantAskedHuman, AssistantReplyLimit, AssistantUnavailable, AssistantWindowClosed, AssistantNoText, AssistantTeam:
 		return true
 	}
 	return false

@@ -27,7 +27,9 @@ export type ActivityKind =
   | 'tone_priority_raised'
   // A conversation flow attended it (spec 0063).
   | 'flow_started'
-  | 'flow_ended';
+  | 'flow_ended'
+  // An action the AI assistant could not take (spec 0064).
+  | 'assistant_action';
 
 export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   'created',
@@ -53,6 +55,7 @@ export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   'tone_priority_raised',
   'flow_started',
   'flow_ended',
+  'assistant_action',
 ];
 
 /** Why the AI assistant handed a conversation over or stopped (spec 0048). */
@@ -65,6 +68,7 @@ export const ASSISTANT_REASONS = [
   'no_text',
   'agent_replied',
   'stopped',
+  'team',
 ] as const;
 export type AssistantReason = (typeof ASSISTANT_REASONS)[number];
 

@@ -57,6 +57,8 @@ test('an admin sets up the AI assistant, tries it and hands it new conversations
   // Spec 0064: it learns from every resolved conversation, and reads what it would remember.
   await choose(page, 'De qué conversaciones aprende', 'De todas las conversaciones resueltas');
   await page.getByLabel('Qué no recordar').fill('Datos de salud');
+  // Spec 0064 §4.2: an action, with what it may use; the test chat only simulates it.
+  await page.getByRole('checkbox', { name: 'Cambiar la prioridad' }).check();
   await page.getByLabel('Pregunta como cliente').fill('Quiero hablar con un humano');
   await page.getByRole('button', { name: 'Enviar' }).click();
   await expect(page.getByText('Pasaría a una persona: el cliente la pidió')).toBeVisible();

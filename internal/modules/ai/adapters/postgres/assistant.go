@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"time"
 
@@ -16,6 +17,7 @@ func toAssistant(r sqlcgen.AiAssistant) domain.Assistant {
 		Enabled: r.Enabled, Name: r.Name, Guidelines: r.Guidelines, Guardrails: r.Guardrails,
 		HandoffMessage: r.HandoffMessage, ModelID: r.ModelID, MaxReplies: int(r.MaxReplies),
 		MemorySource: r.MemorySource, MemoryAvoid: r.MemoryAvoid, ContactAttributes: r.ContactAttributes,
+		Actions: domain.ActionsFromJSON(r.Actions),
 		Version: r.Version, UpdatedBy: r.UpdatedBy, UpdatedAt: r.UpdatedAt, Configured: true,
 	}
 }
@@ -41,7 +43,7 @@ func (Repo) SaveAssistant(ctx context.Context, tenant uuid.UUID, a domain.Assist
 				TenantID: tenant, Enabled: a.Enabled, Name: a.Name, Guidelines: a.Guidelines, Guardrails: a.Guardrails,
 				HandoffMessage: a.HandoffMessage, ModelID: a.ModelID, MaxReplies: int16(a.MaxReplies), //nolint:gosec // validated 1..20
 				MemorySource: a.MemorySource, MemoryAvoid: a.MemoryAvoid, ContactAttributes: attrsOrEmpty(a.ContactAttributes),
-				UpdatedBy: &by, Now: now, ExpectedVersion: 0,
+				Actions: actionsJSON(a.Actions), UpdatedBy: &by, Now: now, ExpectedVersion: 0,
 			})
 			return toAssistant(r), err
 		}
@@ -49,7 +51,7 @@ func (Repo) SaveAssistant(ctx context.Context, tenant uuid.UUID, a domain.Assist
 			Enabled: a.Enabled, Name: a.Name, Guidelines: a.Guidelines, Guardrails: a.Guardrails,
 			HandoffMessage: a.HandoffMessage, ModelID: a.ModelID, MaxReplies: int16(a.MaxReplies), //nolint:gosec // validated 1..20
 			MemorySource: a.MemorySource, MemoryAvoid: a.MemoryAvoid, ContactAttributes: attrsOrEmpty(a.ContactAttributes),
-			UpdatedBy: &by, Now: now, TenantID: tenant, ExpectedVersion: version,
+			Actions: actionsJSON(a.Actions), UpdatedBy: &by, Now: now, TenantID: tenant, ExpectedVersion: version,
 		})
 		return toAssistant(r), err
 	})
@@ -65,4 +67,13 @@ func attrsOrEmpty(keys []string) []string {
 		return []string{}
 	}
 	return keys
+}
+
+// actionsJSON stores the actions of the assistant (spec 0064); they always marshal.
+func actionsJSON(a domain.Actions) []byte {
+	b, err := json.Marshal(a.Normalize())
+	if err != nil {
+		return []byte("{}")
+	}
+	return b
 }

@@ -4,6 +4,8 @@ import { ApiError, UnauthenticatedError } from '@/shared/http/api-error';
 
 import {
   type Assistant,
+  type AssistantActions,
+  type AssistantTestAction,
   type AssistantTestResult,
   type AssistantTestTurn,
   type CopilotTurn,
@@ -246,6 +248,65 @@ export function toTurn(d: unknown): CopilotTurn {
   };
 }
 
+const strs = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+const on = (v: unknown): boolean => isRec(v) && v.enabled === true;
+
+/** The assistant's actions (spec 0064); missing parts are off, the handoff note on. */
+export function toActions(d: unknown): AssistantActions {
+  const r = isRec(d) ? d : {};
+  const sub = (k: string): Rec => (isRec(r[k]) ? (r[k] as Rec) : {});
+  return {
+    labels: { enabled: on(r.labels), allowed: strs(sub('labels').allowed) },
+    priority: { enabled: on(r.priority) },
+    contactFields: { enabled: on(r.contact_fields) },
+    conversationAttributes: {
+      enabled: on(r.conversation_attributes),
+      allowed: strs(sub('conversation_attributes').allowed),
+    },
+    teams: {
+      enabled: on(r.teams),
+      allowed: (Array.isArray(sub('teams').allowed) ? (sub('teams').allowed as unknown[]) : []).flatMap((t) =>
+        isRec(t) && typeof t.team_id === 'string' ? [{ teamId: t.team_id, when: str(t.when) }] : [],
+      ),
+    },
+    resolve: { enabled: on(r.resolve), message: str(sub('resolve').message) },
+    handoffNote: { enabled: isRec(r.handoff_note) ? r.handoff_note.enabled !== false : true },
+  };
+}
+
+const actionsBody = (a: AssistantActions) => ({
+  labels: { enabled: a.labels.enabled, allowed: a.labels.allowed },
+  priority: { enabled: a.priority.enabled },
+  contact_fields: { enabled: a.contactFields.enabled },
+  conversation_attributes: { enabled: a.conversationAttributes.enabled, allowed: a.conversationAttributes.allowed },
+  teams: {
+    enabled: a.teams.enabled,
+    allowed: a.teams.allowed.map((t) => ({ team_id: t.teamId, when: t.when.trim() })),
+  },
+  resolve: { enabled: a.resolve.enabled, message: a.resolve.message.trim() },
+  handoff_note: { enabled: a.handoffNote.enabled },
+});
+
+const TEST_KINDS: AssistantTestAction['kind'][] = [
+  'label',
+  'priority',
+  'contact',
+  'attribute',
+  'team',
+  'resolve',
+  'note',
+];
+
+function toTestActions(v: unknown): AssistantTestAction[] {
+  return (Array.isArray(v) ? v : []).flatMap((a) => {
+    const kind = isRec(a) ? TEST_KINDS.find((k) => k === a.kind) : undefined;
+    if (!isRec(a) || !kind) return [];
+    return [
+      { kind, name: str(a.name), outcome: a.outcome === 'refused' ? 'refused' : 'simulated' } as AssistantTestAction,
+    ];
+  });
+}
+
 export function toAssistant(d: unknown): Assistant {
   const r = isRec(d) ? d : {};
   return {
@@ -261,6 +322,7 @@ export function toAssistant(d: unknown): Assistant {
     contactAttributes: Array.isArray(r.contact_attributes)
       ? r.contact_attributes.filter((k) => typeof k === 'string')
       : [],
+    actions: toActions(r.actions),
     configured: r.configured === true,
     version: num(r.version),
   };
@@ -277,6 +339,7 @@ const assistantBody = (a: Assistant) => ({
   memory_source: a.memorySource,
   memory_avoid: a.memoryAvoid.trim(),
   contact_attributes: a.contactAttributes,
+  actions: actionsBody(a.actions),
   version: a.version,
 });
 
@@ -284,8 +347,10 @@ export function toAssistantTest(d: unknown): AssistantTestResult {
   const r = isRec(d) ? d : {};
   const sources = toSources(r);
   const costUsd = num(r.cost_usd);
-  if (r.action === 'reply') return { action: 'reply', text: str(r.text), sources, costUsd };
-  return { action: 'handoff', reason: r.reason === 'asked_human' ? 'asked_human' : 'no_answer', sources, costUsd };
+  const actions = toTestActions(r.actions);
+  if (r.action === 'reply') return { action: 'reply', text: str(r.text), sources, costUsd, actions };
+  const reason = r.reason === 'asked_human' || r.reason === 'team' ? r.reason : 'no_answer';
+  return { action: 'handoff', reason, sources, costUsd, actions };
 }
 
 /** The AI API over HTTP (spec 0040 §7). */
@@ -450,6 +515,19 @@ export class HttpAiApiAdapter implements AiApiPort {
     const d = (await ok(call(`/api/v1/conversations/${conversationId}/ai/faq`, 'POST', body, signal))).data;
     const r = isRec(d) ? d : {};
     return { question: str(r.question), answer: str(r.answer) };
+  }
+
+  async listChoices(kind: 'teams' | 'conversation-attributes') {
+    if (kind === 'teams') {
+      return items((await ok(call('/api/v1/teams', 'GET'))).data).flatMap((d) => {
+        const r = isRec(d) ? d : {};
+        return typeof r.id === 'string' ? [{ value: r.id, label: str(r.name) || r.id }] : [];
+      });
+    }
+    return items((await ok(call('/api/v1/attributes?model=conversation', 'GET'))).data).flatMap((d) => {
+      const r = isRec(d) ? d : {};
+      return typeof r.key === 'string' && r.key !== '' ? [{ value: r.key, label: str(r.name) || r.key }] : [];
+    });
   }
 
   async listContactAttributes() {

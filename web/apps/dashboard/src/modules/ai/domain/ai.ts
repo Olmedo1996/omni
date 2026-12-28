@@ -357,6 +357,8 @@ export interface Assistant {
   memoryAvoid: string;
   /** The keys of the contact attributes the assistant and the copilot read. */
   contactAttributes: string[];
+  /** What it may do besides answering (spec 0064 §4.2). */
+  actions: AssistantActions;
   /** False while the company never saved it. */
   configured: boolean;
   version: number;
@@ -377,6 +379,59 @@ export const ASSISTANT_LIMITS = {
 export const MEMORY_SOURCES = ['none', 'assistant', 'all'] as const;
 export type MemorySource = (typeof MEMORY_SOURCES)[number];
 
+/** What the assistant may do besides answering (spec 0064 §4.2); each off until turned on. */
+export interface AssistantActions {
+  labels: { enabled: boolean; allowed: string[] };
+  priority: { enabled: boolean };
+  contactFields: { enabled: boolean };
+  conversationAttributes: { enabled: boolean; allowed: string[] };
+  teams: { enabled: boolean; allowed: { teamId: string; when: string }[] };
+  resolve: { enabled: boolean; message: string };
+  handoffNote: { enabled: boolean };
+}
+
+export const NO_ACTIONS: AssistantActions = {
+  labels: { enabled: false, allowed: [] },
+  priority: { enabled: false },
+  contactFields: { enabled: false },
+  conversationAttributes: { enabled: false, allowed: [] },
+  teams: { enabled: false, allowed: [] },
+  resolve: { enabled: false, message: '' },
+  handoffNote: { enabled: true },
+};
+
+export const ACTION_LIMITS = {
+  labels: 50,
+  label: 32,
+  attributes: 20,
+  teams: 20,
+  when: 200,
+  resolveMessage: 500,
+} as const;
+
+/** What a turn on the actions needs before it can be saved: a list or a goodbye. */
+export function actionProblems(a: AssistantActions): Array<'labels' | 'attributes' | 'teams' | 'resolve'> {
+  const out: Array<'labels' | 'attributes' | 'teams' | 'resolve'> = [];
+  if (a.labels.enabled && a.labels.allowed.length === 0) out.push('labels');
+  if (a.conversationAttributes.enabled && a.conversationAttributes.allowed.length === 0) out.push('attributes');
+  if (a.teams.enabled && a.teams.allowed.length === 0) out.push('teams');
+  if (a.resolve.enabled && a.resolve.message.trim() === '') out.push('resolve');
+  return out;
+}
+
+/** An action the assistant would take in the test chat (spec 0064); nothing changes. */
+export interface AssistantTestAction {
+  kind: 'label' | 'priority' | 'contact' | 'attribute' | 'team' | 'resolve' | 'note';
+  name: string;
+  outcome: 'simulated' | 'refused';
+}
+
+/** A team or a conversation attribute to choose: its id or key and its name. */
+export interface Choice {
+  value: string;
+  label: string;
+}
+
 /** A contact attribute the assistant may read: its key and its name. */
 export interface ContactAttributeChoice {
   key: string;
@@ -384,7 +439,7 @@ export interface ContactAttributeChoice {
 }
 
 /** Why the assistant hands a conversation over in the test chat. */
-export type HandoffReason = 'no_answer' | 'asked_human';
+export type HandoffReason = 'no_answer' | 'asked_human' | 'team';
 
 /** One turn of the test chat. */
 export interface AssistantTestTurn {
@@ -394,8 +449,14 @@ export interface AssistantTestTurn {
 
 /** What the assistant would do with the test chat. */
 export type AssistantTestResult =
-  | { action: 'reply'; text: string; sources: ReplySource[]; costUsd: number }
-  | { action: 'handoff'; reason: HandoffReason; sources: ReplySource[]; costUsd: number };
+  | { action: 'reply'; text: string; sources: ReplySource[]; costUsd: number; actions: AssistantTestAction[] }
+  | {
+      action: 'handoff';
+      reason: HandoffReason;
+      sources: ReplySource[];
+      costUsd: number;
+      actions: AssistantTestAction[];
+    };
 
 /** The test chat keeps the newest turns the backend accepts. */
 export const MAX_TEST_TURNS = 20;

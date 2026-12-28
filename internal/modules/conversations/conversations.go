@@ -223,6 +223,8 @@ const (
 	StepAIAssist   = app.StepAIAssist
 	// Spec 0063.
 	StepStartFlow = app.StepStartFlow
+	// StepSetAttributes fills attributes of the conversation; only the AI assistant (spec 0064).
+	StepSetAttributes = app.StepSetAttributes
 )
 
 // Delivery states a provider reports.
@@ -841,6 +843,26 @@ func (m *Module) AssistantReply(ctx context.Context, id uuid.UUID, fromSeq, seq 
 // of the assistant first when set (ctx from WithAssistant).
 func (m *Module) AssistantHandoff(ctx context.Context, id uuid.UUID, reason, message, clientID string) error {
 	return m.svc.AssistantHandoff(ctx, id, reason, message, clientID)
+}
+
+// AssistantRefusal is an action the assistant could not take (spec 0064).
+type AssistantRefusal = app.AssistantRefusal
+
+// AssistantActions takes the assistant's steps with its reply (ctx from WithAssistant).
+func (m *Module) AssistantActions(ctx context.Context, id uuid.UUID, fromSeq int64, steps []MacroStep, refused []AssistantRefusal) ([]MacroStepResult, error) {
+	return m.svc.AssistantActions(ctx, id, fromSeq, steps, refused)
+}
+
+// AssistantHandoffTo hands the conversation over with a note for the team and, for reason
+// team, the team (ctx from WithAssistant).
+func (m *Module) AssistantHandoffTo(ctx context.Context, id uuid.UUID, reason, message, note string, team uuid.UUID, clientID string) error {
+	return m.svc.AssistantHandoffTo(ctx, id, reason, message, note, team, clientID)
+}
+
+// AssistantResolve resolves the conversation after the assistant's goodbye (ctx from
+// WithAssistant).
+func (m *Module) AssistantResolve(ctx context.Context, id uuid.UUID, fromSeq, seq int64, message, clientID string) error {
+	return m.svc.AssistantResolve(ctx, id, fromSeq, seq, message, clientID)
 }
 
 // CampaignSend is one message of a campaign (spec 0059).

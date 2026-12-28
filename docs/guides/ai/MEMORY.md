@@ -63,5 +63,5 @@ El proveedor falso anota recuerdos así: si el cliente escribió «mi plan es Pr
 
 ## Qué falta (llega después)
 
-- Acciones del asistente: etiquetar, cambiar la prioridad, completar datos, pasar a un equipo, dejar una nota y resolver.
+- Las acciones del asistente ya están: mira [ACTIONS.md](./ACTIONS.md).
 - Acciones externas (consultar pedidos, crear tickets) con confirmación del cliente.

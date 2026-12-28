@@ -287,6 +287,8 @@ type Deps struct {
 	// UseMemories; nil until then (then the AI reads only the conversation).
 	Profiles   Profiles
 	MemoryJobs MemoryJobs
+	// Teams names the teams the assistant may hand over to (spec 0064); nil offers none.
+	Teams Teams
 	// Readings keeps what the AI read from files; Files, ReadingJobs and Messages serve the
 	// transcriptions (spec 0054), set with UseFiles; without them nothing is transcribed.
 	Readings    ReadingRepository

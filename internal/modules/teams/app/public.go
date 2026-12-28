@@ -2,9 +2,11 @@ package app
 
 import (
 	"context"
+	"errors"
 
 	"github.com/google/uuid"
 
+	"github.com/Olmedo1996/omni/internal/modules/teams/domain"
 	ptenancy "github.com/Olmedo1996/omni/internal/platform/tenancy"
 )
 
@@ -46,4 +48,25 @@ func (s *Service) AutoAssign(ctx context.Context, team uuid.UUID) (bool, []uuid.
 		return false, nil, ptenancy.ErrNoTenant
 	}
 	return s.d.Repo.AutoAssign(ctx, t, team)
+}
+
+// NamesOf returns the names of the teams of the company among ids (spec 0064: the teams the
+// AI assistant may hand over to); a team that no longer exists is left out.
+func (s *Service) NamesOf(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error) {
+	t, ok := ptenancy.TenantID(ctx)
+	if !ok {
+		return nil, ptenancy.ErrNoTenant
+	}
+	out := make(map[uuid.UUID]string, len(ids))
+	for _, id := range ids {
+		team, err := s.d.Repo.Get(ctx, t, id)
+		if errors.Is(err, domain.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		out[id] = team.Name
+	}
+	return out, nil
 }

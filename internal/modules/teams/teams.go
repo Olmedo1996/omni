@@ -69,6 +69,11 @@ func (m *Module) IDsOf(ctx context.Context, user uuid.UUID) ([]uuid.UUID, error)
 	return m.svc.IDsOf(ctx, user)
 }
 
+// NamesOf returns the names of the teams among ids that exist (spec 0064).
+func (m *Module) NamesOf(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error) {
+	return m.svc.NamesOf(ctx, ids)
+}
+
 // AutoAssign reports whether automatic assignment shares the conversations of the team
 // among its members, and who they are (spec 0027). It runs in the transaction of ctx.
 func (m *Module) AutoAssign(ctx context.Context, team uuid.UUID) (bool, []uuid.UUID, error) {
