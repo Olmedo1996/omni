@@ -24,6 +24,7 @@ import (
 	"io"
 	"math"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -62,6 +63,13 @@ func New() *Fake {
 	f.mux.HandleFunc("POST /_fake/fail", f.setFail)
 	f.mux.HandleFunc("POST /_fake/delay", f.setDelay)
 	f.mux.HandleFunc("GET /_fake/calls", f.getCalls)
+	// Spec 0064 §4.3: a system of the company for the external actions of local runs.
+	f.mux.HandleFunc("GET /_company/orders/{id}", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]any{"order": map[string]any{"id": r.PathValue("id"), "status": "en camino", "eta": "martes"}, "internal": "no lo lee la IA"})
+	})
+	f.mux.HandleFunc("POST /_company/appointments", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]any{"booked": true, "when": "lunes 10:00"})
+	})
 	return f
 }
 
@@ -247,6 +255,46 @@ func assistantAnswer(system, user string) string {
 	}
 	lower := strings.ToLower(question)
 	decision := map[string]any{"action": "handoff", "reason": "no_answer"}
+	// Spec 0064 §4.3: the external actions. With results it answers from them; "pedido N" reads
+	// with the first action that changes nothing, "turno" asks to use the first that changes.
+	if i := strings.Index(user, "Results of the actions, from the company's systems"); i >= 0 {
+		res := user[i:]
+		lines := strings.Split(res, "\n")
+		text := "Listo."
+		switch {
+		case strings.Contains(res, "not done, the customer did not confirm"):
+			text = "De acuerdo, no hice nada."
+		case strings.Contains(res, ": failed."):
+			text = "No pude consultarlo ahora, perdón."
+		case len(lines) > 2:
+			text = "Según el sistema: " + strings.TrimSpace(lines[2])
+		}
+		b, _ := json.Marshal(map[string]any{"action": "reply", "text": text})
+		return "```json\n" + string(b) + "\n```"
+	}
+	if acts := externalActions(system); len(acts) > 0 {
+		if m := orderPattern.FindStringSubmatch(lower); m != nil {
+			for i, a := range acts {
+				if !a.changes {
+					calls := []any{map[string]any{"action": i + 1, "input": map[string]any{a.param: m[1]}}}
+					if m[2] != "" {
+						calls = append(calls, map[string]any{"action": i + 1, "input": map[string]any{a.param: m[2]}})
+					}
+					b, _ := json.Marshal(map[string]any{"action": "call", "calls": calls})
+					return "```json\n" + string(b) + "\n```"
+				}
+			}
+		}
+		if strings.Contains(lower, "turno") {
+			for i, a := range acts {
+				if a.changes {
+					b, _ := json.Marshal(map[string]any{"action": "call", "calls": []any{map[string]any{"action": i + 1,
+						"input": map[string]any{a.param: question}, "confirm": "¿Confirmas que agende el turno: " + question + "?"}}})
+					return "```json\n" + string(b) + "\n```"
+				}
+			}
+		}
+	}
 	switch {
 	case strings.Contains(lower, "humano") || strings.Contains(lower, "persona") || strings.Contains(lower, "human"):
 		decision["reason"] = "asked_human"
@@ -296,6 +344,34 @@ func assistantAnswer(system, user string) string {
 	}
 	b, _ := json.Marshal(decision)
 	return "```json\n" + string(b) + "\n```"
+}
+
+var orderPattern = regexp.MustCompile(`pedidos?\s+#?([a-z0-9-]+)(?:\s+y\s+#?([a-z0-9-]+))?`)
+
+type fakeAction struct {
+	param   string
+	changes bool
+}
+
+// externalActions reads the list of external actions of the prompt: whether each changes
+// something and the name of its first value.
+func externalActions(system string) []fakeAction {
+	i := strings.Index(system, "The actions:")
+	if i < 0 || !strings.Contains(system, "company's systems") {
+		return nil
+	}
+	var out []fakeAction
+	for _, l := range strings.Split(system[i:], "\n")[1:] {
+		switch {
+		case len(l) > 2 && l[0] >= '1' && l[0] <= '9' && strings.Contains(l, ". "):
+			out = append(out, fakeAction{changes: strings.HasSuffix(l, "(changes something)")})
+		case strings.HasPrefix(l, "   - ") && len(out) > 0 && out[len(out)-1].param == "":
+			out[len(out)-1].param = strings.Fields(l[len("   - "):])[0]
+		case !strings.HasPrefix(l, "   "):
+			return out
+		}
+	}
+	return out
 }
 
 // memoryAnswer is what the fake remembers of a customer (spec 0064): "mi plan es X" adds

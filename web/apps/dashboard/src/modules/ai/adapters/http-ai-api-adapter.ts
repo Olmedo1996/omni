@@ -9,6 +9,10 @@ import {
   type AssistantTestResult,
   type AssistantTestTurn,
   type CopilotTurn,
+  type ExternalAction,
+  type ExternalFields,
+  type ExternalTestResult,
+  type ExternalWithSecret,
   FAILURE_REASONS,
   type FailureReason,
   type FaqProposal,
@@ -39,6 +43,7 @@ import {
   type UsageSummary,
 } from '../domain/ai';
 import {
+  ActionNameTakenError,
   BudgetReachedError,
   DailyLimitError,
   DisabledError,
@@ -83,6 +88,7 @@ const items = (d: unknown): unknown[] => (isRec(d) && Array.isArray(d.items) ? d
 
 const CODES: Record<string, () => Error> = {
   ai_provider_name_taken: () => new NameTakenError(),
+  ai_name_taken: () => new ActionNameTakenError(),
   ai_model_taken: () => new ModelTakenError(),
   version_conflict: () => new VersionConflictError(),
   ai_not_configured: () => new NotConfiguredError(),
@@ -295,16 +301,86 @@ const TEST_KINDS: AssistantTestAction['kind'][] = [
   'team',
   'resolve',
   'note',
+  'external',
 ];
 
 function toTestActions(v: unknown): AssistantTestAction[] {
   return (Array.isArray(v) ? v : []).flatMap((a) => {
     const kind = isRec(a) ? TEST_KINDS.find((k) => k === a.kind) : undefined;
     if (!isRec(a) || !kind) return [];
-    return [
-      { kind, name: str(a.name), outcome: a.outcome === 'refused' ? 'refused' : 'simulated' } as AssistantTestAction,
-    ];
+    const outcome = oneOf<AssistantTestAction['outcome']>(
+      ['simulated', 'refused', 'done', 'failed'],
+      a.outcome,
+      'simulated',
+    );
+    return [{ kind, name: str(a.name), outcome, result: str(a.result) }];
   });
+}
+
+const METHODS = ['GET', 'POST'] as const;
+const AUTH_KINDS = ['none', 'bearer', 'header', 'basic'] as const;
+const IDENTITIES = ['none', 'phone', 'identifier'] as const;
+const PARAM_TYPES = ['text', 'number', 'boolean'] as const;
+
+export function toExternal(d: unknown): ExternalAction {
+  const r = isRec(d) ? d : {};
+  const auth = isRec(r.auth) ? r.auth : {};
+  return {
+    id: str(r.id),
+    name: str(r.name),
+    description: str(r.description),
+    method: oneOf(METHODS, r.method, 'GET'),
+    url: str(r.url),
+    authKind: oneOf(AUTH_KINDS, auth.kind, 'none'),
+    authHeader: str(auth.header),
+    hasCredential: auth.has_credential === true,
+    headers: (Array.isArray(r.headers) ? r.headers : [])
+      .filter(isRec)
+      .map((h) => ({ name: str(h.name), value: str(h.value) })),
+    params: (Array.isArray(r.params) ? r.params : []).filter(isRec).map((p) => ({
+      name: str(p.name),
+      type: oneOf(PARAM_TYPES, p.type, 'text'),
+      description: str(p.description),
+      required: p.required === true,
+    })),
+    identity: oneOf(IDENTITIES, r.identity, 'none'),
+    body: str(r.body),
+    fields: (Array.isArray(r.fields) ? r.fields : []).filter((f): f is string => typeof f === 'string'),
+    enabled: r.enabled === true,
+    version: num(r.version),
+    lastCalledAt: dateOrNull(r.last_called_at),
+    lastStatus: str(r.last_status),
+  };
+}
+
+function externalBody(f: ExternalFields) {
+  return {
+    name: f.name.trim(),
+    description: f.description.trim(),
+    method: f.method,
+    url: f.url.trim(),
+    auth: {
+      kind: f.authKind,
+      ...(f.authKind === 'header' ? { header: f.authHeader.trim() } : {}),
+      ...(f.authKind !== 'none' && f.credential ? { credential: f.credential } : {}),
+    },
+    headers: f.headers.filter((h) => h.name.trim() !== ''),
+    params: f.params.map((p) => ({
+      name: p.name.trim(),
+      type: p.type,
+      required: p.required,
+      ...(p.description.trim() ? { description: p.description.trim() } : {}),
+    })),
+    identity: f.identity,
+    body: f.method === 'POST' ? f.body : '',
+    fields: f.fields,
+    enabled: f.enabled,
+  };
+}
+
+function toWithSecret(d: unknown): ExternalWithSecret {
+  const r = isRec(d) ? d : {};
+  return { action: toExternal(r.action), secret: str(r.signing_secret) };
 }
 
 export function toAssistant(d: unknown): Assistant {
@@ -515,6 +591,40 @@ export class HttpAiApiAdapter implements AiApiPort {
     const d = (await ok(call(`/api/v1/conversations/${conversationId}/ai/faq`, 'POST', body, signal))).data;
     const r = isRec(d) ? d : {};
     return { question: str(r.question), answer: str(r.answer) };
+  }
+
+  async listExternal() {
+    return items((await ok(call('/api/v1/ai/actions', 'GET'))).data).map(toExternal);
+  }
+
+  async createExternal(f: ExternalFields) {
+    return toWithSecret((await ok(call('/api/v1/ai/actions', 'POST', externalBody(f)), 201)).data);
+  }
+
+  async updateExternal(id: string, version: number, f: ExternalFields) {
+    return toExternal((await ok(call(`/api/v1/ai/actions/${id}`, 'PUT', { ...externalBody(f), version }))).data);
+  }
+
+  async deleteExternal(id: string) {
+    await ok(call(`/api/v1/ai/actions/${id}`, 'DELETE'), 204);
+  }
+
+  async rotateExternalSecret(id: string) {
+    return toWithSecret((await ok(call(`/api/v1/ai/actions/${id}/rotate-secret`, 'POST'))).data);
+  }
+
+  async testExternal(id: string, input: Record<string, unknown>, identity: { phone?: string; identifier?: string }) {
+    const r = (await ok(call(`/api/v1/ai/actions/${id}/test`, 'POST', { input, ...identity }))).data;
+    const d = isRec(r) ? r : {};
+    const p = isRec(d.problem) ? d.problem : null;
+    return {
+      ok: d.ok === true,
+      status: str(d.status),
+      durationMs: num(d.duration_ms),
+      result: str(d.result),
+      body: str(d.body),
+      problem: p ? { field: str(p.field), code: str(p.code) } : null,
+    } satisfies ExternalTestResult;
   }
 
   async listChoices(kind: 'teams' | 'conversation-attributes') {

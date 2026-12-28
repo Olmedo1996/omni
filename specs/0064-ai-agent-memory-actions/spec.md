@@ -194,3 +194,13 @@ PR2 (acciones incluidas):
 - Resolver usa el mismo camino que una persona; si un atributo obligatorio falta (spec 0053), la conversación pasa a las personas.
 - La nota al equipo está encendida por defecto (se guarda como `off`) y va como nota interna antes del traspaso.
 - En el chat de prueba todas las acciones incluidas se simulan y se muestran como «simulada» o «no permitida».
+
+PR3 (acciones externas):
+- Cada acción se enciende o apaga en su propia fila (no hay una lista por asistente), y la lista vive en su pestaña **Ajustes → IA → Acciones externas**.
+- El modelo pide hasta 3 llamadas por turno por su número en la lista del prompt. Las consultas (GET) se llaman al momento y el modelo responde en una segunda vuelta con los resultados, marcados como datos y no como instrucciones.
+- Una acción que cambia algo (POST) no se llama hasta el Sí del cliente: la pregunta sale como mensaje con las opciones Sí y No (o como texto «Responde 1 para sí o 2 para no.» donde el canal no admite opciones). No hay un evento aparte para la pregunta: el mensaje ya la deja en la línea de tiempo.
+- La confirmación pendiente dura 15 minutos y se decide en el turno siguiente con un `UPDATE ... WHERE state='pending'`, así un mensaje repetido no llama dos veces.
+- La identidad la pone omni desde el canal: teléfono en WhatsApp y en el simulador, identificador en Telegram, Messenger e Instagram, y en el widget solo el verificado con HMAC. El correo no cuenta. Una acción que necesita identidad no se ofrece en un canal que no la tiene.
+- Dos llamadas fallidas en un turno pasan la conversación a las personas con el motivo `action_failed`.
+- En el chat de prueba las acciones que necesitan identidad no se ofrecen, las consultas se llaman de verdad y las que cambian algo se simulan: la pregunta de confirmación es la respuesta.
+- El límite de 60 llamadas por minuto por empresa usa su propio cliente de Valkey en el worker.

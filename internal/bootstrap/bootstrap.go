@@ -212,6 +212,9 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 	dl[webchat.Key] = wc.Deliverer()
 	kb.UseWidgets(helpWidgets{webchat: wc})
 	conv.UseVisitors(wc.Visitors())
+	// Spec 0064 §4.3: the assistant's external actions, with the customer's identity on the
+	// channel and the limit of calls of each company.
+	aim.UseExternal(aiIdentities{conversations: conv, inboxes: inb, integrations: integ, contacts: con, webchat: wc}, limiter, cfg.AI.ActionsAllowPrivateNetwork)
 	con.UseMergeParts(contactMergeConversations{conversations: conv, inboxes: inb}, contactMergeVisitors{webchat: wc})
 	pusher, err := notificationPusher(cfg)
 	if err != nil {
@@ -392,7 +395,7 @@ func widgetRoutes(cfg config.Config, wc *webchat.Module, rt *realtime.Module, at
 // rateLimits are the policies of every module, for one keyed limiter.
 func rateLimits() map[string]ratelimit.Limit {
 	all := identity.RateLimits()
-	for _, m := range []map[string]ratelimit.Limit{tenancy.RateLimits(), inboxes.RateLimits(), contacts.RateLimits(), attributes.RateLimits(), views.RateLimits(), channels.RateLimits(), sso.RateLimits(), webchat.RateLimits(), attachments.RateLimits(), search.RateLimits(), analytics.RateLimits(), apikeys.RateLimits(), audit.RateLimits(), csat.RateLimits(), knowledge.RateLimits(), campaigns.RateLimits()} {
+	for _, m := range []map[string]ratelimit.Limit{tenancy.RateLimits(), inboxes.RateLimits(), contacts.RateLimits(), ai.RateLimits(), attributes.RateLimits(), views.RateLimits(), channels.RateLimits(), sso.RateLimits(), webchat.RateLimits(), attachments.RateLimits(), search.RateLimits(), analytics.RateLimits(), apikeys.RateLimits(), audit.RateLimits(), csat.RateLimits(), knowledge.RateLimits(), campaigns.RateLimits()} {
 		for k, v := range m {
 			all[k] = v
 		}
@@ -524,6 +527,7 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	aiw.UseKnowledge(kbw.ForAI())
 	aiw.UseAssistant(conv, aiJobs(inserter))
 	aiw.UseTeams(tms)
+	aiw.UseExternal(aiIdentities{conversations: conv, inboxes: inb, integrations: integ, contacts: con, webchat: wc}, workerLimiter(cfg, logger), cfg.AI.ActionsAllowPrivateNetwork)
 	aiw.UseTone(conv, aiJobs(inserter)) // spec 0058: the tone of the messages received here
 	// Spec 0054: the audios downloaded here are transcribed, and the transcriptions run here.
 	aiw.UseFiles(att, conv, aiJobs(inserter))

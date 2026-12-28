@@ -93,6 +93,8 @@ fi
 # registra como proveedor, así que la IA puede llamar a una dirección local.
 if [ -d cmd/fakeai ]; then
   export AI_ALLOW_PRIVATE_NETWORK=true
+  # Spec 0064: the same fake is the company's system of the assistant's external actions.
+  export AI_ACTIONS_ALLOW_PRIVATE_NETWORK=true
   go build -o "$WORK/fakeai" ./cmd/fakeai
   "$WORK/fakeai" >"$WORK/fakeai.log" 2>&1 &
   PIDS+=("$!")

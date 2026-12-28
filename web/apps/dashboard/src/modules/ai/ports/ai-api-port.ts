@@ -5,6 +5,10 @@ import type {
   Choice,
   ContactAttributeChoice,
   CopilotTurn,
+  ExternalAction,
+  ExternalFields,
+  ExternalTestResult,
+  ExternalWithSecret,
   FaqProposal,
   Model,
   ModelFields,
@@ -78,6 +82,19 @@ export interface AiApiPort {
   listContactAttributes(): Promise<ContactAttributeChoice[]>;
   /** The teams and the conversation attributes the assistant's actions may use (spec 0064). */
   listChoices(kind: 'teams' | 'conversation-attributes'): Promise<Choice[]>;
+  /** The external actions of the assistant (spec 0064 §4.3); credentials are never returned. */
+  listExternal(): Promise<ExternalAction[]>;
+  /** The signing secret comes this once. */
+  createExternal(f: ExternalFields): Promise<ExternalWithSecret>;
+  updateExternal(id: string, version: number, f: ExternalFields): Promise<ExternalAction>;
+  deleteExternal(id: string): Promise<void>;
+  rotateExternalSecret(id: string): Promise<ExternalWithSecret>;
+  /** Calls the company's system for real with example values. */
+  testExternal(
+    id: string,
+    input: Record<string, unknown>,
+    identity: { phone?: string; identifier?: string },
+  ): Promise<ExternalTestResult>;
   /** What the AI read from the files of a conversation (spec 0054). */
   readings(conversationId: string): Promise<Reading[]>;
   /** «Transcribir» or «Reintentar» on an audio; the reading as it stands after the ask. */

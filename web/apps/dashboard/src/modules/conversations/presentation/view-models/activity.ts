@@ -39,6 +39,7 @@ const HANDOFF_REASONS = [
   'ai_unavailable',
   'window_closed',
   'no_text',
+  'action_failed',
   'team',
 ] as const;
 
@@ -49,6 +50,8 @@ function handoffReason(r: Activity['reason']): (typeof HANDOFF_REASONS)[number] 
 function flowEndReason(r: Activity['reason']): FlowEndReason {
   return FLOW_END_REASONS.find((x) => x === r) ?? 'stopped';
 }
+
+const EXTERNAL_OUTCOMES = ['done', 'confirmed', 'failed', 'unconfirmed'] as const;
 
 const ACTION_KINDS = [
   'add_tags',
@@ -105,6 +108,11 @@ export function activityText(t: TFunction, a: Activity, names: ActivityNames): s
       return t(`ai.thread.handoff.${handoffReason(a.reason)}`);
     // Spec 0064: the fields hold the kind of action and what it named.
     case 'assistant_action': {
+      // An external action (PR3): the reason says how the call went.
+      if (a.fields[0] === 'external') {
+        const outcome = EXTERNAL_OUTCOMES.find((o) => o === a.reason) ?? 'failed';
+        return t(`ai.thread.external.${outcome}`, { name: a.fields[1] ?? '' });
+      }
       const kind = ACTION_KINDS.find((k) => k === a.fields[0]) ?? 'other';
       const name = a.fields[1] ? ` «${a.fields[1]}»` : '';
       return t('ai.thread.refused', { kind: t(`ai.thread.actionKinds.${kind}`), name });

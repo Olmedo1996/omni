@@ -289,6 +289,12 @@ type Deps struct {
 	MemoryJobs MemoryJobs
 	// Teams names the teams the assistant may hand over to (spec 0064); nil offers none.
 	Teams Teams
+	// The external actions (spec 0064 §4.3), set with UseExternal; nil offers none.
+	External        ExternalRepository
+	Caller          Caller
+	Limiter         Limiter
+	Identities      Identities
+	ExternalPrivate bool
 	// Readings keeps what the AI read from files; Files, ReadingJobs and Messages serve the
 	// transcriptions (spec 0054), set with UseFiles; without them nothing is transcribed.
 	Readings    ReadingRepository

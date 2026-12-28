@@ -42,6 +42,7 @@ func (e AIAssistantMemorySource) Valid() bool {
 const (
 	AIAssistantTestActionKindAttribute AIAssistantTestActionKind = "attribute"
 	AIAssistantTestActionKindContact   AIAssistantTestActionKind = "contact"
+	AIAssistantTestActionKindExternal  AIAssistantTestActionKind = "external"
 	AIAssistantTestActionKindLabel     AIAssistantTestActionKind = "label"
 	AIAssistantTestActionKindNote      AIAssistantTestActionKind = "note"
 	AIAssistantTestActionKindPriority  AIAssistantTestActionKind = "priority"
@@ -55,6 +56,8 @@ func (e AIAssistantTestActionKind) Valid() bool {
 	case AIAssistantTestActionKindAttribute:
 		return true
 	case AIAssistantTestActionKindContact:
+		return true
+	case AIAssistantTestActionKindExternal:
 		return true
 	case AIAssistantTestActionKindLabel:
 		return true
@@ -73,16 +76,22 @@ func (e AIAssistantTestActionKind) Valid() bool {
 
 // Defines values for AIAssistantTestActionOutcome.
 const (
-	Refused   AIAssistantTestActionOutcome = "refused"
-	Simulated AIAssistantTestActionOutcome = "simulated"
+	AIAssistantTestActionOutcomeDone      AIAssistantTestActionOutcome = "done"
+	AIAssistantTestActionOutcomeFailed    AIAssistantTestActionOutcome = "failed"
+	AIAssistantTestActionOutcomeRefused   AIAssistantTestActionOutcome = "refused"
+	AIAssistantTestActionOutcomeSimulated AIAssistantTestActionOutcome = "simulated"
 )
 
 // Valid indicates whether the value is a known member of the AIAssistantTestActionOutcome enum.
 func (e AIAssistantTestActionOutcome) Valid() bool {
 	switch e {
-	case Refused:
+	case AIAssistantTestActionOutcomeDone:
 		return true
-	case Simulated:
+	case AIAssistantTestActionOutcomeFailed:
+		return true
+	case AIAssistantTestActionOutcomeRefused:
+		return true
+	case AIAssistantTestActionOutcomeSimulated:
 		return true
 	default:
 		return false
@@ -109,14 +118,17 @@ func (e AIAssistantTestAnswerAction) Valid() bool {
 
 // Defines values for AIAssistantTestAnswerReason.
 const (
-	AIAssistantTestAnswerReasonAskedHuman AIAssistantTestAnswerReason = "asked_human"
-	AIAssistantTestAnswerReasonNoAnswer   AIAssistantTestAnswerReason = "no_answer"
-	AIAssistantTestAnswerReasonTeam       AIAssistantTestAnswerReason = "team"
+	AIAssistantTestAnswerReasonActionFailed AIAssistantTestAnswerReason = "action_failed"
+	AIAssistantTestAnswerReasonAskedHuman   AIAssistantTestAnswerReason = "asked_human"
+	AIAssistantTestAnswerReasonNoAnswer     AIAssistantTestAnswerReason = "no_answer"
+	AIAssistantTestAnswerReasonTeam         AIAssistantTestAnswerReason = "team"
 )
 
 // Valid indicates whether the value is a known member of the AIAssistantTestAnswerReason enum.
 func (e AIAssistantTestAnswerReason) Valid() bool {
 	switch e {
+	case AIAssistantTestAnswerReasonActionFailed:
+		return true
 	case AIAssistantTestAnswerReasonAskedHuman:
 		return true
 	case AIAssistantTestAnswerReasonNoAnswer:
@@ -158,6 +170,150 @@ func (e AICopilotTurnRole) Valid() bool {
 	case AICopilotTurnRoleAssistant:
 		return true
 	case AICopilotTurnRoleUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AIExternalActionIdentity.
+const (
+	AIExternalActionIdentityIdentifier AIExternalActionIdentity = "identifier"
+	AIExternalActionIdentityNone       AIExternalActionIdentity = "none"
+	AIExternalActionIdentityPhone      AIExternalActionIdentity = "phone"
+)
+
+// Valid indicates whether the value is a known member of the AIExternalActionIdentity enum.
+func (e AIExternalActionIdentity) Valid() bool {
+	switch e {
+	case AIExternalActionIdentityIdentifier:
+		return true
+	case AIExternalActionIdentityNone:
+		return true
+	case AIExternalActionIdentityPhone:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AIExternalActionMethod.
+const (
+	AIExternalActionMethodGET  AIExternalActionMethod = "GET"
+	AIExternalActionMethodPOST AIExternalActionMethod = "POST"
+)
+
+// Valid indicates whether the value is a known member of the AIExternalActionMethod enum.
+func (e AIExternalActionMethod) Valid() bool {
+	switch e {
+	case AIExternalActionMethodGET:
+		return true
+	case AIExternalActionMethodPOST:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AIExternalActionInputIdentity.
+const (
+	AIExternalActionInputIdentityIdentifier AIExternalActionInputIdentity = "identifier"
+	AIExternalActionInputIdentityNone       AIExternalActionInputIdentity = "none"
+	AIExternalActionInputIdentityPhone      AIExternalActionInputIdentity = "phone"
+)
+
+// Valid indicates whether the value is a known member of the AIExternalActionInputIdentity enum.
+func (e AIExternalActionInputIdentity) Valid() bool {
+	switch e {
+	case AIExternalActionInputIdentityIdentifier:
+		return true
+	case AIExternalActionInputIdentityNone:
+		return true
+	case AIExternalActionInputIdentityPhone:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AIExternalActionInputMethod.
+const (
+	AIExternalActionInputMethodGET  AIExternalActionInputMethod = "GET"
+	AIExternalActionInputMethodPOST AIExternalActionInputMethod = "POST"
+)
+
+// Valid indicates whether the value is a known member of the AIExternalActionInputMethod enum.
+func (e AIExternalActionInputMethod) Valid() bool {
+	switch e {
+	case AIExternalActionInputMethodGET:
+		return true
+	case AIExternalActionInputMethodPOST:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AIExternalActionTestResultProblemCode.
+const (
+	Length   AIExternalActionTestResultProblemCode = "length"
+	Required AIExternalActionTestResultProblemCode = "required"
+	Type     AIExternalActionTestResultProblemCode = "type"
+)
+
+// Valid indicates whether the value is a known member of the AIExternalActionTestResultProblemCode enum.
+func (e AIExternalActionTestResultProblemCode) Valid() bool {
+	switch e {
+	case Length:
+		return true
+	case Required:
+		return true
+	case Type:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AIExternalAuthKind.
+const (
+	AIExternalAuthKindBasic  AIExternalAuthKind = "basic"
+	AIExternalAuthKindBearer AIExternalAuthKind = "bearer"
+	AIExternalAuthKindHeader AIExternalAuthKind = "header"
+	AIExternalAuthKindNone   AIExternalAuthKind = "none"
+)
+
+// Valid indicates whether the value is a known member of the AIExternalAuthKind enum.
+func (e AIExternalAuthKind) Valid() bool {
+	switch e {
+	case AIExternalAuthKindBasic:
+		return true
+	case AIExternalAuthKindBearer:
+		return true
+	case AIExternalAuthKindHeader:
+		return true
+	case AIExternalAuthKindNone:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AIExternalParamType.
+const (
+	Boolean AIExternalParamType = "boolean"
+	Number  AIExternalParamType = "number"
+	Text    AIExternalParamType = "text"
+)
+
+// Valid indicates whether the value is a known member of the AIExternalParamType enum.
+func (e AIExternalParamType) Valid() bool {
+	switch e {
+	case Boolean:
+		return true
+	case Number:
+		return true
+	case Text:
 		return true
 	default:
 		return false
@@ -334,25 +490,25 @@ func (e AIReadingKind) Valid() bool {
 
 // Defines values for AIReadingStatus.
 const (
-	Done    AIReadingStatus = "done"
-	Failed  AIReadingStatus = "failed"
-	Pending AIReadingStatus = "pending"
-	Running AIReadingStatus = "running"
-	Skipped AIReadingStatus = "skipped"
+	AIReadingStatusDone    AIReadingStatus = "done"
+	AIReadingStatusFailed  AIReadingStatus = "failed"
+	AIReadingStatusPending AIReadingStatus = "pending"
+	AIReadingStatusRunning AIReadingStatus = "running"
+	AIReadingStatusSkipped AIReadingStatus = "skipped"
 )
 
 // Valid indicates whether the value is a known member of the AIReadingStatus enum.
 func (e AIReadingStatus) Valid() bool {
 	switch e {
-	case Done:
+	case AIReadingStatusDone:
 		return true
-	case Failed:
+	case AIReadingStatusFailed:
 		return true
-	case Pending:
+	case AIReadingStatusPending:
 		return true
-	case Running:
+	case AIReadingStatusRunning:
 		return true
-	case Skipped:
+	case AIReadingStatusSkipped:
 		return true
 	default:
 		return false
@@ -446,6 +602,45 @@ func (e AppearanceImageKind) Valid() bool {
 	case LogoDark:
 		return true
 	case LogoLight:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdateAIExternalActionRequestIdentity.
+const (
+	UpdateAIExternalActionRequestIdentityIdentifier UpdateAIExternalActionRequestIdentity = "identifier"
+	UpdateAIExternalActionRequestIdentityNone       UpdateAIExternalActionRequestIdentity = "none"
+	UpdateAIExternalActionRequestIdentityPhone      UpdateAIExternalActionRequestIdentity = "phone"
+)
+
+// Valid indicates whether the value is a known member of the UpdateAIExternalActionRequestIdentity enum.
+func (e UpdateAIExternalActionRequestIdentity) Valid() bool {
+	switch e {
+	case UpdateAIExternalActionRequestIdentityIdentifier:
+		return true
+	case UpdateAIExternalActionRequestIdentityNone:
+		return true
+	case UpdateAIExternalActionRequestIdentityPhone:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdateAIExternalActionRequestMethod.
+const (
+	UpdateAIExternalActionRequestMethodGET  UpdateAIExternalActionRequestMethod = "GET"
+	UpdateAIExternalActionRequestMethodPOST UpdateAIExternalActionRequestMethod = "POST"
+)
+
+// Valid indicates whether the value is a known member of the UpdateAIExternalActionRequestMethod enum.
+func (e UpdateAIExternalActionRequestMethod) Valid() bool {
+	switch e {
+	case UpdateAIExternalActionRequestMethodGET:
+		return true
+	case UpdateAIExternalActionRequestMethodPOST:
 		return true
 	default:
 		return false
@@ -566,15 +761,20 @@ type AIAssistantActions struct {
 type AIAssistantTestAction struct {
 	Kind AIAssistantTestActionKind `json:"kind"`
 
-	// Name The label, priority, field, key, team or note it names.
-	Name    string                       `json:"name"`
+	// Name The label, priority, field, key, team or note it names; for external, the action.
+	Name string `json:"name"`
+
+	// Outcome An external action that reads is called for real (done or failed); one that changes something is simulated.
 	Outcome AIAssistantTestActionOutcome `json:"outcome"`
+
+	// Result For external: what the AI read of the answer.
+	Result *string `json:"result,omitempty"`
 }
 
 // AIAssistantTestActionKind defines model for AIAssistantTestAction.Kind.
 type AIAssistantTestActionKind string
 
-// AIAssistantTestActionOutcome defines model for AIAssistantTestAction.Outcome.
+// AIAssistantTestActionOutcome An external action that reads is called for real (done or failed); one that changes something is simulated.
 type AIAssistantTestActionOutcome string
 
 // AIAssistantTestAnswer What the assistant would do: reply with text, or hand over for reason.
@@ -645,6 +845,159 @@ type AICopilotTurn struct {
 
 // AICopilotTurnRole defines model for AICopilotTurn.Role.
 type AICopilotTurnRole string
+
+// AIExternalAction defines model for AIExternalAction.
+type AIExternalAction struct {
+	Auth AIExternalAuth `json:"auth"`
+
+	// Body For POST: JSON once each {{name}} becomes its value in JSON. Empty sends the values as an object.
+	Body      string    `json:"body"`
+	CreatedAt time.Time `json:"created_at"`
+
+	// Description When to use it: what the AI reads.
+	Description string `json:"description"`
+	Enabled     bool   `json:"enabled"`
+
+	// Fields The fields of the answer the AI reads, as paths (order.status, items.0.name). Empty reads the answer cut.
+	Fields  []string           `json:"fields"`
+	Headers []AIExternalHeader `json:"headers"`
+	Id      openapi_types.UUID `json:"id"`
+
+	// Identity What omni puts from the channel; email gives none.
+	Identity     AIExternalActionIdentity `json:"identity"`
+	LastCalledAt *time.Time               `json:"last_called_at,omitempty"`
+
+	// LastStatus The HTTP status of the last call, or its error code; empty before the first.
+	LastStatus string `json:"last_status"`
+
+	// Method GET reads; POST changes something and runs only after the customer says yes.
+	Method    AIExternalActionMethod `json:"method"`
+	Name      string                 `json:"name"`
+	Params    []AIExternalParam      `json:"params"`
+	UpdatedAt time.Time              `json:"updated_at"`
+
+	// Url HTTPS, with {{name}} of the params and {{contact.phone}} or {{contact.identifier}}.
+	Url     string `json:"url"`
+	Version int32  `json:"version"`
+}
+
+// AIExternalActionIdentity What omni puts from the channel; email gives none.
+type AIExternalActionIdentity string
+
+// AIExternalActionMethod GET reads; POST changes something and runs only after the customer says yes.
+type AIExternalActionMethod string
+
+// AIExternalActionCreated defines model for AIExternalActionCreated.
+type AIExternalActionCreated struct {
+	Action AIExternalAction `json:"action"`
+
+	// SigningSecret Shown this once: the secret of X-Omni-Signature.
+	SigningSecret string `json:"signing_secret"`
+}
+
+// AIExternalActionInput An external action of the assistant (spec 0064 §4.3).
+type AIExternalActionInput struct {
+	Auth AIExternalAuth `json:"auth"`
+
+	// Body For POST: JSON once each {{name}} becomes its value in JSON. Empty sends the values as an object.
+	Body string `json:"body"`
+
+	// Description When to use it: what the AI reads.
+	Description string `json:"description"`
+	Enabled     bool   `json:"enabled"`
+
+	// Fields The fields of the answer the AI reads, as paths (order.status, items.0.name). Empty reads the answer cut.
+	Fields  []string           `json:"fields"`
+	Headers []AIExternalHeader `json:"headers"`
+
+	// Identity What omni puts from the channel; email gives none.
+	Identity AIExternalActionInputIdentity `json:"identity"`
+
+	// Method GET reads; POST changes something and runs only after the customer says yes.
+	Method AIExternalActionInputMethod `json:"method"`
+	Name   string                      `json:"name"`
+	Params []AIExternalParam           `json:"params"`
+
+	// Url HTTPS, with {{name}} of the params and {{contact.phone}} or {{contact.identifier}}.
+	Url string `json:"url"`
+}
+
+// AIExternalActionInputIdentity What omni puts from the channel; email gives none.
+type AIExternalActionInputIdentity string
+
+// AIExternalActionInputMethod GET reads; POST changes something and runs only after the customer says yes.
+type AIExternalActionInputMethod string
+
+// AIExternalActionList defines model for AIExternalActionList.
+type AIExternalActionList struct {
+	Items []AIExternalAction `json:"items"`
+}
+
+// AIExternalActionTestRequest defines model for AIExternalActionTestRequest.
+type AIExternalActionTestRequest struct {
+	// Identifier Example of {{contact.identifier}}.
+	Identifier *string `json:"identifier,omitempty"`
+
+	// Input Example values of the params.
+	Input map[string]any `json:"input"`
+
+	// Phone Example of {{contact.phone}}.
+	Phone *string `json:"phone,omitempty"`
+}
+
+// AIExternalActionTestResult defines model for AIExternalActionTestResult.
+type AIExternalActionTestResult struct {
+	// Body The answer, cut to 16 KB, to choose its fields.
+	Body       string `json:"body"`
+	DurationMs int    `json:"duration_ms"`
+	Ok         bool   `json:"ok"`
+
+	// Problem An example value that is missing or of the wrong type; no call was made.
+	Problem *struct {
+		Code  AIExternalActionTestResultProblemCode `json:"code"`
+		Field string                                `json:"field"`
+	} `json:"problem,omitempty"`
+
+	// Result What the AI would read.
+	Result string `json:"result"`
+
+	// Status The HTTP status, or an error code: timeout, tls, dns, private_network, connection_failed, too_large, redirect, invalid_response, rate_limited.
+	Status string `json:"status"`
+}
+
+// AIExternalActionTestResultProblemCode defines model for AIExternalActionTestResult.Problem.Code.
+type AIExternalActionTestResultProblemCode string
+
+// AIExternalAuth defines model for AIExternalAuth.
+type AIExternalAuth struct {
+	// Credential Write only: the token, key or user:password. Leave it out to keep the saved one.
+	Credential    *string `json:"credential,omitempty"`
+	HasCredential *bool   `json:"has_credential,omitempty"`
+
+	// Header The header of kind header.
+	Header *string            `json:"header,omitempty"`
+	Kind   AIExternalAuthKind `json:"kind"`
+}
+
+// AIExternalAuthKind defines model for AIExternalAuth.Kind.
+type AIExternalAuthKind string
+
+// AIExternalHeader defines model for AIExternalHeader.
+type AIExternalHeader struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
+}
+
+// AIExternalParam A value the action asks of the customer, put in the address or the body as {{name}}.
+type AIExternalParam struct {
+	Description *string             `json:"description,omitempty"`
+	Name        string              `json:"name"`
+	Required    bool                `json:"required"`
+	Type        AIExternalParamType `json:"type"`
+}
+
+// AIExternalParamType defines model for AIExternalParam.Type.
+type AIExternalParamType string
 
 // AIFAQProposal A FAQ the AI wrote from a resolved conversation; nothing is saved until the person saves it as a FAQ of the knowledge base.
 type AIFAQProposal struct {
@@ -1023,6 +1376,40 @@ type PutAIPromptRequest struct {
 	Content string `json:"content"`
 }
 
+// UpdateAIExternalActionRequest defines model for UpdateAIExternalActionRequest.
+type UpdateAIExternalActionRequest struct {
+	Auth AIExternalAuth `json:"auth"`
+
+	// Body For POST: JSON once each {{name}} becomes its value in JSON. Empty sends the values as an object.
+	Body string `json:"body"`
+
+	// Description When to use it: what the AI reads.
+	Description string `json:"description"`
+	Enabled     bool   `json:"enabled"`
+
+	// Fields The fields of the answer the AI reads, as paths (order.status, items.0.name). Empty reads the answer cut.
+	Fields  []string           `json:"fields"`
+	Headers []AIExternalHeader `json:"headers"`
+
+	// Identity What omni puts from the channel; email gives none.
+	Identity UpdateAIExternalActionRequestIdentity `json:"identity"`
+
+	// Method GET reads; POST changes something and runs only after the customer says yes.
+	Method UpdateAIExternalActionRequestMethod `json:"method"`
+	Name   string                              `json:"name"`
+	Params []AIExternalParam                   `json:"params"`
+
+	// Url HTTPS, with {{name}} of the params and {{contact.phone}} or {{contact.identifier}}.
+	Url     string `json:"url"`
+	Version int32  `json:"version"`
+}
+
+// UpdateAIExternalActionRequestIdentity What omni puts from the channel; email gives none.
+type UpdateAIExternalActionRequestIdentity string
+
+// UpdateAIExternalActionRequestMethod GET reads; POST changes something and runs only after the customer says yes.
+type UpdateAIExternalActionRequestMethod string
+
 // UpdateAIModelRequest defines model for UpdateAIModelRequest.
 type UpdateAIModelRequest struct {
 	InputPricePerMtok  *float64 `json:"input_price_per_mtok,omitempty"`
@@ -1100,6 +1487,15 @@ type GetAIUsageParams struct {
 // GetAIUsageParamsGroup defines parameters for GetAIUsage.
 type GetAIUsageParamsGroup string
 
+// CreateAIExternalActionJSONRequestBody defines body for CreateAIExternalAction for application/json ContentType.
+type CreateAIExternalActionJSONRequestBody = AIExternalActionInput
+
+// UpdateAIExternalActionJSONRequestBody defines body for UpdateAIExternalAction for application/json ContentType.
+type UpdateAIExternalActionJSONRequestBody = UpdateAIExternalActionRequest
+
+// TestAIExternalActionJSONRequestBody defines body for TestAIExternalAction for application/json ContentType.
+type TestAIExternalActionJSONRequestBody = AIExternalActionTestRequest
+
 // PutAIAssistantJSONRequestBody defines body for PutAIAssistant for application/json ContentType.
 type PutAIAssistantJSONRequestBody = AIAssistant
 
@@ -1144,6 +1540,27 @@ type AiCopilotAskJSONRequestBody = AICopilotRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// ListAIExternalActions External actions of the assistant
+	// (GET /api/v1/ai/actions)
+	ListAIExternalActions(w http.ResponseWriter, r *http.Request)
+	// CreateAIExternalAction Add an external action
+	// (POST /api/v1/ai/actions)
+	CreateAIExternalAction(w http.ResponseWriter, r *http.Request)
+	// DeleteAIExternalAction Delete an external action
+	// (DELETE /api/v1/ai/actions/{id})
+	DeleteAIExternalAction(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// GetAIExternalAction An external action
+	// (GET /api/v1/ai/actions/{id})
+	GetAIExternalAction(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// UpdateAIExternalAction Change an external action
+	// (PUT /api/v1/ai/actions/{id})
+	UpdateAIExternalAction(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// RotateAIExternalActionSecret New signing secret for an external action
+	// (POST /api/v1/ai/actions/{id}/rotate-secret)
+	RotateAIExternalActionSecret(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// TestAIExternalAction Test an external action
+	// (POST /api/v1/ai/actions/{id}/test)
+	TestAIExternalAction(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// GetAIAssistant The AI assistant
 	// (GET /api/v1/ai/assistant)
 	GetAIAssistant(w http.ResponseWriter, r *http.Request)
@@ -1235,6 +1652,48 @@ type ServerInterface interface {
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
 type Unimplemented struct{}
+
+// ListAIExternalActions External actions of the assistant
+// (GET /api/v1/ai/actions)
+func (_ Unimplemented) ListAIExternalActions(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateAIExternalAction Add an external action
+// (POST /api/v1/ai/actions)
+func (_ Unimplemented) CreateAIExternalAction(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteAIExternalAction Delete an external action
+// (DELETE /api/v1/ai/actions/{id})
+func (_ Unimplemented) DeleteAIExternalAction(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetAIExternalAction An external action
+// (GET /api/v1/ai/actions/{id})
+func (_ Unimplemented) GetAIExternalAction(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateAIExternalAction Change an external action
+// (PUT /api/v1/ai/actions/{id})
+func (_ Unimplemented) UpdateAIExternalAction(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RotateAIExternalActionSecret New signing secret for an external action
+// (POST /api/v1/ai/actions/{id}/rotate-secret)
+func (_ Unimplemented) RotateAIExternalActionSecret(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// TestAIExternalAction Test an external action
+// (POST /api/v1/ai/actions/{id}/test)
+func (_ Unimplemented) TestAIExternalAction(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
 
 // GetAIAssistant The AI assistant
 // (GET /api/v1/ai/assistant)
@@ -1418,6 +1877,164 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// ListAIExternalActions operation middleware
+func (siw *ServerInterfaceWrapper) ListAIExternalActions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAIExternalActions(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateAIExternalAction operation middleware
+func (siw *ServerInterfaceWrapper) CreateAIExternalAction(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateAIExternalAction(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteAIExternalAction operation middleware
+func (siw *ServerInterfaceWrapper) DeleteAIExternalAction(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteAIExternalAction(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAIExternalAction operation middleware
+func (siw *ServerInterfaceWrapper) GetAIExternalAction(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAIExternalAction(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateAIExternalAction operation middleware
+func (siw *ServerInterfaceWrapper) UpdateAIExternalAction(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateAIExternalAction(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RotateAIExternalActionSecret operation middleware
+func (siw *ServerInterfaceWrapper) RotateAIExternalActionSecret(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RotateAIExternalActionSecret(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TestAIExternalAction operation middleware
+func (siw *ServerInterfaceWrapper) TestAIExternalAction(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TestAIExternalAction(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // GetAIAssistant operation middleware
 func (siw *ServerInterfaceWrapper) GetAIAssistant(w http.ResponseWriter, r *http.Request) {
@@ -2221,6 +2838,27 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/api/v1/ai/assistant/test", wrapper.TestAIAssistant)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/ai/actions", wrapper.ListAIExternalActions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/ai/actions", wrapper.CreateAIExternalAction)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/ai/actions/{id}", wrapper.DeleteAIExternalAction)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/ai/actions/{id}", wrapper.GetAIExternalAction)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/ai/actions/{id}", wrapper.UpdateAIExternalAction)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/ai/actions/{id}/test", wrapper.TestAIExternalAction)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/ai/actions/{id}/rotate-secret", wrapper.RotateAIExternalActionSecret)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/ai/prompts", wrapper.ListAIPrompts)
 	})
 	r.Group(func(r chi.Router) {
@@ -2277,6 +2915,603 @@ type TenantForbiddenApplicationProblemPlusJSONResponse Problem
 type UnauthorizedApplicationProblemPlusJSONResponse Problem
 
 type ValidationFailedApplicationProblemPlusJSONResponse Problem
+
+type ListAIExternalActionsRequestObject struct {
+}
+
+type ListAIExternalActionsResponseObject interface {
+	VisitListAIExternalActionsResponse(w http.ResponseWriter) error
+}
+
+type ListAIExternalActions200JSONResponse AIExternalActionList
+
+func (response ListAIExternalActions200JSONResponse) VisitListAIExternalActionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAIExternalActions401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListAIExternalActions401ApplicationProblemPlusJSONResponse) VisitListAIExternalActionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAIExternalActions403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListAIExternalActions403ApplicationProblemPlusJSONResponse) VisitListAIExternalActionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAIExternalActions409ApplicationProblemPlusJSONResponse struct {
+	ActiveTenantChangedApplicationProblemPlusJSONResponse
+}
+
+func (response ListAIExternalActions409ApplicationProblemPlusJSONResponse) VisitListAIExternalActionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ActiveTenantChangedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAIExternalActionRequestObject struct {
+	Body *CreateAIExternalActionJSONRequestBody
+}
+
+type CreateAIExternalActionResponseObject interface {
+	VisitCreateAIExternalActionResponse(w http.ResponseWriter) error
+}
+
+type CreateAIExternalAction201JSONResponse AIExternalActionCreated
+
+func (response CreateAIExternalAction201JSONResponse) VisitCreateAIExternalActionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAIExternalAction401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateAIExternalAction401ApplicationProblemPlusJSONResponse) VisitCreateAIExternalActionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAIExternalAction403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CreateAIExternalAction403ApplicationProblemPlusJSONResponse) VisitCreateAIExternalActionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAIExternalAction409ApplicationProblemPlusJSONResponse struct {
+	ActiveTenantChangedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateAIExternalAction409ApplicationProblemPlusJSONResponse) VisitCreateAIExternalActionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ActiveTenantChangedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAIExternalAction422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateAIExternalAction422ApplicationProblemPlusJSONResponse) VisitCreateAIExternalActionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAIExternalActionRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type DeleteAIExternalActionResponseObject interface {
+	VisitDeleteAIExternalActionResponse(w http.ResponseWriter) error
+}
+
+type DeleteAIExternalAction204Response struct {
+}
+
+func (response DeleteAIExternalAction204Response) VisitDeleteAIExternalActionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteAIExternalAction401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteAIExternalAction401ApplicationProblemPlusJSONResponse) VisitDeleteAIExternalActionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAIExternalAction403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteAIExternalAction403ApplicationProblemPlusJSONResponse) VisitDeleteAIExternalActionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAIExternalAction404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteAIExternalAction404ApplicationProblemPlusJSONResponse) VisitDeleteAIExternalActionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAIExternalAction409ApplicationProblemPlusJSONResponse struct {
+	ActiveTenantChangedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteAIExternalAction409ApplicationProblemPlusJSONResponse) VisitDeleteAIExternalActionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ActiveTenantChangedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAIExternalActionRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type GetAIExternalActionResponseObject interface {
+	VisitGetAIExternalActionResponse(w http.ResponseWriter) error
+}
+
+type GetAIExternalAction200JSONResponse AIExternalAction
+
+func (response GetAIExternalAction200JSONResponse) VisitGetAIExternalActionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAIExternalAction401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetAIExternalAction401ApplicationProblemPlusJSONResponse) VisitGetAIExternalActionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAIExternalAction403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetAIExternalAction403ApplicationProblemPlusJSONResponse) VisitGetAIExternalActionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAIExternalAction404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetAIExternalAction404ApplicationProblemPlusJSONResponse) VisitGetAIExternalActionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAIExternalAction409ApplicationProblemPlusJSONResponse struct {
+	ActiveTenantChangedApplicationProblemPlusJSONResponse
+}
+
+func (response GetAIExternalAction409ApplicationProblemPlusJSONResponse) VisitGetAIExternalActionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ActiveTenantChangedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAIExternalActionRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *UpdateAIExternalActionJSONRequestBody
+}
+
+type UpdateAIExternalActionResponseObject interface {
+	VisitUpdateAIExternalActionResponse(w http.ResponseWriter) error
+}
+
+type UpdateAIExternalAction200JSONResponse AIExternalAction
+
+func (response UpdateAIExternalAction200JSONResponse) VisitUpdateAIExternalActionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAIExternalAction401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAIExternalAction401ApplicationProblemPlusJSONResponse) VisitUpdateAIExternalActionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAIExternalAction403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAIExternalAction403ApplicationProblemPlusJSONResponse) VisitUpdateAIExternalActionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAIExternalAction404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAIExternalAction404ApplicationProblemPlusJSONResponse) VisitUpdateAIExternalActionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAIExternalAction409ApplicationProblemPlusJSONResponse struct {
+	ActiveTenantChangedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAIExternalAction409ApplicationProblemPlusJSONResponse) VisitUpdateAIExternalActionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ActiveTenantChangedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAIExternalAction422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAIExternalAction422ApplicationProblemPlusJSONResponse) VisitUpdateAIExternalActionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RotateAIExternalActionSecretRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type RotateAIExternalActionSecretResponseObject interface {
+	VisitRotateAIExternalActionSecretResponse(w http.ResponseWriter) error
+}
+
+type RotateAIExternalActionSecret200JSONResponse AIExternalActionCreated
+
+func (response RotateAIExternalActionSecret200JSONResponse) VisitRotateAIExternalActionSecretResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RotateAIExternalActionSecret401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RotateAIExternalActionSecret401ApplicationProblemPlusJSONResponse) VisitRotateAIExternalActionSecretResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RotateAIExternalActionSecret403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RotateAIExternalActionSecret403ApplicationProblemPlusJSONResponse) VisitRotateAIExternalActionSecretResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RotateAIExternalActionSecret404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RotateAIExternalActionSecret404ApplicationProblemPlusJSONResponse) VisitRotateAIExternalActionSecretResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RotateAIExternalActionSecret409ApplicationProblemPlusJSONResponse struct {
+	ActiveTenantChangedApplicationProblemPlusJSONResponse
+}
+
+func (response RotateAIExternalActionSecret409ApplicationProblemPlusJSONResponse) VisitRotateAIExternalActionSecretResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ActiveTenantChangedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TestAIExternalActionRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *TestAIExternalActionJSONRequestBody
+}
+
+type TestAIExternalActionResponseObject interface {
+	VisitTestAIExternalActionResponse(w http.ResponseWriter) error
+}
+
+type TestAIExternalAction200JSONResponse AIExternalActionTestResult
+
+func (response TestAIExternalAction200JSONResponse) VisitTestAIExternalActionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TestAIExternalAction401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response TestAIExternalAction401ApplicationProblemPlusJSONResponse) VisitTestAIExternalActionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TestAIExternalAction403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response TestAIExternalAction403ApplicationProblemPlusJSONResponse) VisitTestAIExternalActionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TestAIExternalAction404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response TestAIExternalAction404ApplicationProblemPlusJSONResponse) VisitTestAIExternalActionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TestAIExternalAction409ApplicationProblemPlusJSONResponse struct {
+	ActiveTenantChangedApplicationProblemPlusJSONResponse
+}
+
+func (response TestAIExternalAction409ApplicationProblemPlusJSONResponse) VisitTestAIExternalActionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ActiveTenantChangedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
 
 type GetAIAssistantRequestObject struct {
 }
@@ -5031,6 +6266,27 @@ func (response AiCopilotAsk429ApplicationProblemPlusJSONResponse) VisitAiCopilot
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// ListAIExternalActions External actions of the assistant
+	// (GET /api/v1/ai/actions)
+	ListAIExternalActions(ctx context.Context, request ListAIExternalActionsRequestObject) (ListAIExternalActionsResponseObject, error)
+	// CreateAIExternalAction Add an external action
+	// (POST /api/v1/ai/actions)
+	CreateAIExternalAction(ctx context.Context, request CreateAIExternalActionRequestObject) (CreateAIExternalActionResponseObject, error)
+	// DeleteAIExternalAction Delete an external action
+	// (DELETE /api/v1/ai/actions/{id})
+	DeleteAIExternalAction(ctx context.Context, request DeleteAIExternalActionRequestObject) (DeleteAIExternalActionResponseObject, error)
+	// GetAIExternalAction An external action
+	// (GET /api/v1/ai/actions/{id})
+	GetAIExternalAction(ctx context.Context, request GetAIExternalActionRequestObject) (GetAIExternalActionResponseObject, error)
+	// UpdateAIExternalAction Change an external action
+	// (PUT /api/v1/ai/actions/{id})
+	UpdateAIExternalAction(ctx context.Context, request UpdateAIExternalActionRequestObject) (UpdateAIExternalActionResponseObject, error)
+	// RotateAIExternalActionSecret New signing secret for an external action
+	// (POST /api/v1/ai/actions/{id}/rotate-secret)
+	RotateAIExternalActionSecret(ctx context.Context, request RotateAIExternalActionSecretRequestObject) (RotateAIExternalActionSecretResponseObject, error)
+	// TestAIExternalAction Test an external action
+	// (POST /api/v1/ai/actions/{id}/test)
+	TestAIExternalAction(ctx context.Context, request TestAIExternalActionRequestObject) (TestAIExternalActionResponseObject, error)
 	// GetAIAssistant The AI assistant
 	// (GET /api/v1/ai/assistant)
 	GetAIAssistant(ctx context.Context, request GetAIAssistantRequestObject) (GetAIAssistantResponseObject, error)
@@ -5160,6 +6416,205 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// ListAIExternalActions operation middleware
+func (sh *strictHandler) ListAIExternalActions(w http.ResponseWriter, r *http.Request) {
+	var request ListAIExternalActionsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListAIExternalActions(ctx, request.(ListAIExternalActionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAIExternalActions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAIExternalActionsResponseObject); ok {
+		if err := validResponse.VisitListAIExternalActionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateAIExternalAction operation middleware
+func (sh *strictHandler) CreateAIExternalAction(w http.ResponseWriter, r *http.Request) {
+	var request CreateAIExternalActionRequestObject
+
+	var body CreateAIExternalActionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateAIExternalAction(ctx, request.(CreateAIExternalActionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateAIExternalAction")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateAIExternalActionResponseObject); ok {
+		if err := validResponse.VisitCreateAIExternalActionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteAIExternalAction operation middleware
+func (sh *strictHandler) DeleteAIExternalAction(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request DeleteAIExternalActionRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteAIExternalAction(ctx, request.(DeleteAIExternalActionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteAIExternalAction")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteAIExternalActionResponseObject); ok {
+		if err := validResponse.VisitDeleteAIExternalActionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAIExternalAction operation middleware
+func (sh *strictHandler) GetAIExternalAction(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request GetAIExternalActionRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAIExternalAction(ctx, request.(GetAIExternalActionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAIExternalAction")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAIExternalActionResponseObject); ok {
+		if err := validResponse.VisitGetAIExternalActionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateAIExternalAction operation middleware
+func (sh *strictHandler) UpdateAIExternalAction(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request UpdateAIExternalActionRequestObject
+
+	request.Id = id
+
+	var body UpdateAIExternalActionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateAIExternalAction(ctx, request.(UpdateAIExternalActionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateAIExternalAction")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateAIExternalActionResponseObject); ok {
+		if err := validResponse.VisitUpdateAIExternalActionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RotateAIExternalActionSecret operation middleware
+func (sh *strictHandler) RotateAIExternalActionSecret(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request RotateAIExternalActionSecretRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RotateAIExternalActionSecret(ctx, request.(RotateAIExternalActionSecretRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RotateAIExternalActionSecret")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RotateAIExternalActionSecretResponseObject); ok {
+		if err := validResponse.VisitRotateAIExternalActionSecretResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// TestAIExternalAction operation middleware
+func (sh *strictHandler) TestAIExternalAction(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request TestAIExternalActionRequestObject
+
+	request.Id = id
+
+	var body TestAIExternalActionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.TestAIExternalAction(ctx, request.(TestAIExternalActionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "TestAIExternalAction")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(TestAIExternalActionResponseObject); ok {
+		if err := validResponse.VisitTestAIExternalActionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // GetAIAssistant operation middleware

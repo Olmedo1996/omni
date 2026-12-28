@@ -102,6 +102,16 @@ func (s *Service) AssistantAttended(ctx context.Context, id uuid.UUID) (bool, er
 	return s.d.Repo.AssistantAttended(ctx, id)
 }
 
+// InboxAndContact are the inbox and the contact of a conversation, in the transaction of ctx
+// (spec 0064: the identity of the channel for the AI's external actions).
+func (s *Service) InboxAndContact(ctx context.Context, id uuid.UUID) (inbox, contact uuid.UUID, err error) {
+	c, err := s.d.Repo.Get(ctx, id)
+	if err != nil {
+		return uuid.Nil, uuid.Nil, err
+	}
+	return c.InboxID, c.ContactID, nil
+}
+
 // ContactOf is the contact of a conversation, in the transaction of ctx (spec 0064).
 func (s *Service) ContactOf(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
 	c, err := s.d.Repo.Get(ctx, id)

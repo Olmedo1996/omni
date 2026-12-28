@@ -32,6 +32,9 @@ type Repository interface {
 	// VisitorOf returns the latest visitor of the contact on the connection and whether any
 	// of its visitors has the widget open; domain.ErrNotFound when the contact has none.
 	VisitorOf(ctx context.Context, connection, contact uuid.UUID, now time.Time) (VisitorPresence, error)
+	// VerifiedIdentifier is the identifier the site signed for the contact's newest verified
+	// visitor on the connection (spec 0064); domain.ErrNotFound when none.
+	VerifiedIdentifier(ctx context.Context, connection, contact uuid.UUID) (string, error)
 	DeleteStale(ctx context.Context, before time.Time) (int64, error)
 	TenantIDs(ctx context.Context) ([]uuid.UUID, error)
 	SeenSeq(ctx context.Context, conversation uuid.UUID) (int64, error)

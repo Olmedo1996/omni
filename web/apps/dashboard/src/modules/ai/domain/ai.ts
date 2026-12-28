@@ -421,9 +421,12 @@ export function actionProblems(a: AssistantActions): Array<'labels' | 'attribute
 
 /** An action the assistant would take in the test chat (spec 0064); nothing changes. */
 export interface AssistantTestAction {
-  kind: 'label' | 'priority' | 'contact' | 'attribute' | 'team' | 'resolve' | 'note';
+  kind: 'label' | 'priority' | 'contact' | 'attribute' | 'team' | 'resolve' | 'note' | 'external';
   name: string;
-  outcome: 'simulated' | 'refused';
+  /** An external action that reads is called for real (done, failed); one that changes is simulated. */
+  outcome: 'simulated' | 'refused' | 'done' | 'failed';
+  /** What the AI read of an external action, or the question it would ask. */
+  result: string;
 }
 
 /** A team or a conversation attribute to choose: its id or key and its name. */
@@ -439,7 +442,7 @@ export interface ContactAttributeChoice {
 }
 
 /** Why the assistant hands a conversation over in the test chat. */
-export type HandoffReason = 'no_answer' | 'asked_human' | 'team';
+export type HandoffReason = 'no_answer' | 'asked_human' | 'team' | 'action_failed';
 
 /** One turn of the test chat. */
 export interface AssistantTestTurn {
@@ -484,4 +487,161 @@ export function assistantProblems(
 /** The test chat with the customer's new line, keeping the newest turns. */
 export function withTurn(turns: AssistantTestTurn[], turn: AssistantTestTurn): AssistantTestTurn[] {
   return [...turns, turn].slice(-MAX_TEST_TURNS);
+}
+
+// Spec 0064 §4.3: the external actions of the assistant, calls to the company's systems.
+
+export type ExternalMethod = 'GET' | 'POST';
+export type ExternalAuthKind = 'none' | 'bearer' | 'header' | 'basic';
+export type ExternalIdentity = 'none' | 'phone' | 'identifier';
+export type ExternalParamType = 'text' | 'number' | 'boolean';
+
+export interface ExternalParam {
+  name: string;
+  type: ExternalParamType;
+  description: string;
+  required: boolean;
+}
+
+export interface ExternalHeader {
+  name: string;
+  value: string;
+}
+
+/** What the admin writes. credential null keeps the saved one. */
+export interface ExternalFields {
+  name: string;
+  description: string;
+  method: ExternalMethod;
+  url: string;
+  authKind: ExternalAuthKind;
+  authHeader: string;
+  credential: string | null;
+  headers: ExternalHeader[];
+  params: ExternalParam[];
+  identity: ExternalIdentity;
+  body: string;
+  fields: string[];
+  enabled: boolean;
+}
+
+export interface ExternalAction extends Omit<ExternalFields, 'credential'> {
+  id: string;
+  hasCredential: boolean;
+  version: number;
+  lastCalledAt: Date | null;
+  lastStatus: string;
+}
+
+/** A new action, or a new secret: shown this once. */
+export interface ExternalWithSecret {
+  action: ExternalAction;
+  secret: string;
+}
+
+export interface ExternalTestResult {
+  ok: boolean;
+  status: string;
+  durationMs: number;
+  result: string;
+  body: string;
+  problem: { field: string; code: string } | null;
+}
+
+export const EXTERNAL_LIMITS = {
+  actions: 20,
+  name: 60,
+  description: 500,
+  url: 2048,
+  headers: 8,
+  params: 10,
+  body: 4000,
+  fields: 20,
+} as const;
+
+export const emptyExternal = (): ExternalFields => ({
+  name: '',
+  description: '',
+  method: 'GET',
+  url: 'https://',
+  authKind: 'none',
+  authHeader: '',
+  credential: null,
+  headers: [],
+  params: [],
+  identity: 'none',
+  body: '',
+  fields: [],
+  enabled: true,
+});
+
+export const toExternalFields = (a: ExternalAction): ExternalFields => ({ ...a, credential: null });
+
+const PARAM_NAME = /^[a-z][a-z0-9_]{0,31}$/;
+const PLACEHOLDER = /\{\{\s*([a-z][a-z0-9_.]{0,47})\s*\}\}/g;
+
+/** The placeholders of a text: {{name}}. */
+export function placeholders(text: string): string[] {
+  return [...text.matchAll(PLACEHOLDER)].map((m) => m[1] ?? '');
+}
+
+export type ExternalProblem =
+  | 'name'
+  | 'description'
+  | 'url'
+  | 'placeholder'
+  | 'identity'
+  | 'authHeader'
+  | 'credential'
+  | 'params'
+  | 'body';
+
+/** What the form shows as invalid before saving; the backend checks everything again. */
+export function externalProblems(f: ExternalFields, hasCredential: boolean): ExternalProblem[] {
+  const out: ExternalProblem[] = [];
+  const n = f.name.trim().length;
+  if (n === 0 || n > EXTERNAL_LIMITS.name) out.push('name');
+  const d = f.description.trim().length;
+  if (d === 0 || d > EXTERNAL_LIMITS.description) out.push('description');
+  if (!/^https?:\/\/[^\s/]+/.test(f.url.trim())) out.push('url');
+  const names = f.params.map((p) => p.name.trim());
+  if (names.some((x) => !PARAM_NAME.test(x)) || new Set(names).size !== names.length) out.push('params');
+  const used = [...placeholders(f.url), ...(f.method === 'POST' ? placeholders(f.body) : [])];
+  for (const u of used) {
+    if (u === 'contact.phone' || u === 'contact.identifier') {
+      const need = u === 'contact.phone' ? 'phone' : 'identifier';
+      if (f.identity !== need && !out.includes('identity')) out.push('identity');
+    } else if (!names.includes(u) && !out.includes('placeholder')) out.push('placeholder');
+  }
+  if (f.authKind === 'header' && f.authHeader.trim() === '') out.push('authHeader');
+  if (f.authKind !== 'none' && !hasCredential && !f.credential) out.push('credential');
+  if (f.body.length > EXTERNAL_LIMITS.body) out.push('body');
+  return out;
+}
+
+/** The leaf paths of a JSON answer, to choose what the AI reads (order.status, items.0.name). */
+export function jsonPaths(text: string, max = 50): string[] {
+  let doc: unknown;
+  try {
+    doc = JSON.parse(text);
+  } catch {
+    return [];
+  }
+  const out: string[] = [];
+  const walk = (v: unknown, path: string) => {
+    if (out.length >= max) return;
+    if (Array.isArray(v)) {
+      v.slice(0, 3).forEach((x, i) => {
+        walk(x, path ? `${path}.${i}` : String(i));
+      });
+    } else if (typeof v === 'object' && v !== null) {
+      for (const [k, x] of Object.entries(v)) {
+        if (/^[A-Za-z0-9_-]+$/.test(k)) walk(x, path ? `${path}.${k}` : k);
+      }
+    } else if (path) {
+      out.push(path);
+    }
+  };
+  walk(doc, '');
+  return out;
 }

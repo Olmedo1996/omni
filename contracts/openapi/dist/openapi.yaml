@@ -9154,6 +9154,206 @@ paths:
                 $ref: '#/components/schemas/Problem'
         '424':
           $ref: '#/components/responses/AIUnavailable'
+  /api/v1/ai/actions:
+    get:
+      operationId: listAIExternalActions
+      summary: External actions of the assistant
+      description: Permission ai.manage (admins). Spec 0064 §4.3. Credentials and secrets are never returned.
+      tags:
+        - ai
+      responses:
+        '200':
+          description: The actions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIExternalActionList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+    post:
+      operationId: createAIExternalAction
+      summary: Add an external action
+      description: 'Permission ai.manage (admins). At most 20 per company. The signing secret is returned this once. Codes: ai_name_taken (409). Requires X-CSRF-Token.'
+      tags:
+        - ai
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AIExternalActionInput'
+      responses:
+        '201':
+          description: The action and its signing secret.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIExternalActionCreated'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+  /api/v1/ai/actions/{id}:
+    get:
+      operationId: getAIExternalAction
+      summary: An external action
+      description: Permission ai.manage (admins).
+      tags:
+        - ai
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The action.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIExternalAction'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+    put:
+      operationId: updateAIExternalAction
+      summary: Change an external action
+      description: 'Permission ai.manage (admins). At the version read; a credential left out is kept. Codes: version_conflict, ai_name_taken (409). Requires X-CSRF-Token.'
+      tags:
+        - ai
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateAIExternalActionRequest'
+      responses:
+        '200':
+          description: The action.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIExternalAction'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+    delete:
+      operationId: deleteAIExternalAction
+      summary: Delete an external action
+      description: Permission ai.manage (admins). A question waiting for the customer's yes goes with it. Requires X-CSRF-Token.
+      tags:
+        - ai
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+  /api/v1/ai/actions/{id}/test:
+    post:
+      operationId: testAIExternalAction
+      summary: Test an external action
+      description: Permission ai.manage (admins). Calls the company's system for real with example values, signed like the assistant's calls; a POST changes something there. A failure of the call is a 200 with ok false. Requires X-CSRF-Token.
+      tags:
+        - ai
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AIExternalActionTestRequest'
+      responses:
+        '200':
+          description: What the call found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIExternalActionTestResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+  /api/v1/ai/actions/{id}/rotate-secret:
+    post:
+      operationId: rotateAIExternalActionSecret
+      summary: New signing secret for an external action
+      description: Permission ai.manage (admins). Returned this once; the old secret stops at once. Requires X-CSRF-Token.
+      tags:
+        - ai
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The action and its new signing secret.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIExternalActionCreated'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
   /api/v1/ai/prompts:
     get:
       operationId: listAIPrompts
@@ -15598,8 +15798,12 @@ components:
             - assigned
             - team
             - refused
+            - done
+            - confirmed
+            - unconfirmed
+            - action_failed
           x-omitempty: true
-          description: 'Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5. Spec 0048: why the assistant handed over (no_answer, asked_human, reply_limit, ai_unavailable, window_closed, no_text) or who stopped it (agent_replied, stopped). Spec 0063: why a flow_ended happened (completed, handoff, assistant, no_answer, failed, loop, agent_replied, assigned, closed, stopped). Spec 0064: team when the assistant handed it to a team, and refused for an assistant_action, whose fields are the kind of action and what it named.'
+          description: 'Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5. Spec 0048: why the assistant handed over (no_answer, asked_human, reply_limit, ai_unavailable, window_closed, no_text) or who stopped it (agent_replied, stopped). Spec 0063: why a flow_ended happened (completed, handoff, assistant, no_answer, failed, loop, agent_replied, assigned, closed, stopped). Spec 0064: team when the assistant handed it to a team, action_failed after two failed calls to the company''s systems, and for an assistant_action, whose fields are the kind of action and what it named, refused or what came of an external action (done, confirmed, failed, unconfirmed).'
         fields:
           type: array
           x-omitempty: true
@@ -21057,14 +21261,22 @@ components:
             - team
             - resolve
             - note
+            - external
         name:
           type: string
-          description: The label, priority, field, key, team or note it names.
+          description: The label, priority, field, key, team or note it names; for external, the action.
         outcome:
           type: string
+          description: An external action that reads is called for real (done or failed); one that changes something is simulated.
           enum:
             - simulated
             - refused
+            - done
+            - failed
+        result:
+          type: string
+          maxLength: 2000
+          description: 'For external: what the AI read of the answer.'
     AIAssistantTestAnswer:
       type: object
       description: 'What the assistant would do: reply with text, or hand over for reason.'
@@ -21087,6 +21299,7 @@ components:
             - no_answer
             - asked_human
             - team
+            - action_failed
         actions:
           type: array
           maxItems: 8
@@ -21100,6 +21313,243 @@ components:
         cost_usd:
           type: number
           format: double
+    AIExternalAuth:
+      type: object
+      required:
+        - kind
+      properties:
+        kind:
+          type: string
+          enum:
+            - none
+            - bearer
+            - header
+            - basic
+        header:
+          type: string
+          maxLength: 64
+          description: The header of kind header.
+        credential:
+          type: string
+          maxLength: 2048
+          description: 'Write only: the token, key or user:password. Leave it out to keep the saved one.'
+        has_credential:
+          type: boolean
+          readOnly: true
+    AIExternalHeader:
+      type: object
+      required:
+        - name
+        - value
+      properties:
+        name:
+          type: string
+          maxLength: 64
+        value:
+          type: string
+          maxLength: 1024
+    AIExternalParam:
+      type: object
+      description: A value the action asks of the customer, put in the address or the body as {{name}}.
+      required:
+        - name
+        - type
+        - required
+      properties:
+        name:
+          type: string
+          pattern: ^[a-z][a-z0-9_]{0,31}$
+        type:
+          type: string
+          enum:
+            - text
+            - number
+            - boolean
+        description:
+          type: string
+          maxLength: 200
+        required:
+          type: boolean
+    AIExternalActionInput:
+      type: object
+      description: An external action of the assistant (spec 0064 §4.3).
+      required:
+        - name
+        - description
+        - method
+        - url
+        - auth
+        - headers
+        - params
+        - identity
+        - body
+        - fields
+        - enabled
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        description:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: 'When to use it: what the AI reads.'
+        method:
+          type: string
+          enum:
+            - GET
+            - POST
+          description: GET reads; POST changes something and runs only after the customer says yes.
+        url:
+          type: string
+          maxLength: 2048
+          description: HTTPS, with {{name}} of the params and {{contact.phone}} or {{contact.identifier}}.
+        auth:
+          $ref: '#/components/schemas/AIExternalAuth'
+        headers:
+          type: array
+          maxItems: 8
+          items:
+            $ref: '#/components/schemas/AIExternalHeader'
+        params:
+          type: array
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/AIExternalParam'
+        identity:
+          type: string
+          enum:
+            - none
+            - phone
+            - identifier
+          description: What omni puts from the channel; email gives none.
+        body:
+          type: string
+          maxLength: 4000
+          description: 'For POST: JSON once each {{name}} becomes its value in JSON. Empty sends the values as an object.'
+        fields:
+          type: array
+          maxItems: 20
+          description: The fields of the answer the AI reads, as paths (order.status, items.0.name). Empty reads the answer cut.
+          items:
+            type: string
+            maxLength: 100
+        enabled:
+          type: boolean
+    AIExternalAction:
+      allOf:
+        - $ref: '#/components/schemas/AIExternalActionInput'
+        - type: object
+          required:
+            - id
+            - version
+            - last_status
+            - created_at
+            - updated_at
+          properties:
+            id:
+              type: string
+              format: uuid
+            version:
+              type: integer
+              format: int32
+            last_called_at:
+              type: string
+              format: date-time
+            last_status:
+              type: string
+              description: The HTTP status of the last call, or its error code; empty before the first.
+            created_at:
+              type: string
+              format: date-time
+            updated_at:
+              type: string
+              format: date-time
+    AIExternalActionList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AIExternalAction'
+    AIExternalActionCreated:
+      type: object
+      required:
+        - action
+        - signing_secret
+      properties:
+        action:
+          $ref: '#/components/schemas/AIExternalAction'
+        signing_secret:
+          type: string
+          description: 'Shown this once: the secret of X-Omni-Signature.'
+    UpdateAIExternalActionRequest:
+      allOf:
+        - $ref: '#/components/schemas/AIExternalActionInput'
+        - type: object
+          required:
+            - version
+          properties:
+            version:
+              type: integer
+              format: int32
+    AIExternalActionTestRequest:
+      type: object
+      required:
+        - input
+      properties:
+        input:
+          type: object
+          additionalProperties: true
+          description: Example values of the params.
+        phone:
+          type: string
+          maxLength: 64
+          description: Example of {{contact.phone}}.
+        identifier:
+          type: string
+          maxLength: 255
+          description: Example of {{contact.identifier}}.
+    AIExternalActionTestResult:
+      type: object
+      required:
+        - ok
+        - status
+        - duration_ms
+        - result
+        - body
+      properties:
+        ok:
+          type: boolean
+        status:
+          type: string
+          description: 'The HTTP status, or an error code: timeout, tls, dns, private_network, connection_failed, too_large, redirect, invalid_response, rate_limited.'
+        duration_ms:
+          type: integer
+        result:
+          type: string
+          description: What the AI would read.
+        body:
+          type: string
+          description: The answer, cut to 16 KB, to choose its fields.
+        problem:
+          type: object
+          description: An example value that is missing or of the wrong type; no call was made.
+          required:
+            - field
+            - code
+          properties:
+            field:
+              type: string
+            code:
+              type: string
+              enum:
+                - required
+                - type
+                - length
     AIFAQProposal:
       type: object
       description: A FAQ the AI wrote from a resolved conversation; nothing is saved until the person saves it as a FAQ of the knowledge base.

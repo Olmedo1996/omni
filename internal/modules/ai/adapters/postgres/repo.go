@@ -48,6 +48,8 @@ func run[T any](ctx context.Context, what string, fn func(ctx context.Context, q
 		switch {
 		case pg.Code == "23505" && pg.ConstraintName == "ai_providers_name":
 			return v, domain.ErrNameTaken
+		case pg.Code == "23505" && pg.ConstraintName == "ai_actions_tenant_id_name_key":
+			return v, domain.ErrActionNameTaken
 		case pg.Code == "23505" && pg.ConstraintName == "ai_models_unique":
 			return v, domain.ErrModelTaken
 		}

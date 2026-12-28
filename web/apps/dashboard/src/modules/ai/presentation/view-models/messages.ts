@@ -8,6 +8,7 @@ import { msg } from '@/shared/i18n/message';
 
 import type { FailureReason } from '../../domain/ai';
 import {
+  ActionNameTakenError,
   BudgetReachedError,
   DailyLimitError,
   DisabledError,
@@ -27,6 +28,7 @@ const MESSAGES: [new (...args: never[]) => Error, PlainMessageKey][] = [
   [BudgetReachedError, msg('ai.errors.budget')],
   [DailyLimitError, msg('ai.errors.daily')],
   [NameTakenError, msg('ai.errors.nameTaken')],
+  [ActionNameTakenError, msg('ai.errors.actionNameTaken')],
   [ModelTakenError, msg('ai.errors.modelTaken')],
   [VersionConflictError, msg('ai.errors.versionConflict')],
   [ForbiddenError, msg('ai.errors.forbidden')],

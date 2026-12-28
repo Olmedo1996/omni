@@ -547,6 +547,16 @@ func (s *Service) VisitorOf(ctx context.Context, connection, contact uuid.UUID) 
 	return v, err == nil, err
 }
 
+// VerifiedIdentifier is the identifier the site signed for the contact on the connection, ""
+// when none, in the transaction of ctx (spec 0064 §5.4).
+func (s *Service) VerifiedIdentifier(ctx context.Context, connection, contact uuid.UUID) (string, error) {
+	v, err := s.d.Repo.VerifiedIdentifier(ctx, connection, contact)
+	if errors.Is(err, domain.ErrNotFound) {
+		return "", nil
+	}
+	return v, err
+}
+
 // VisitorsSeen records that the sockets of these visitors are open, in the transaction
 // and company of ctx (the realtime module opens it).
 func (s *Service) VisitorsSeen(ctx context.Context, visitors []uuid.UUID) error {

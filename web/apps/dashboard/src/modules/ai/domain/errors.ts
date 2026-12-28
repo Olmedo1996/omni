@@ -25,6 +25,12 @@ export class NameTakenError extends AiError {
     super('NameTakenError', 'provider name taken');
   }
 }
+/** Another external action has that name (spec 0064). */
+export class ActionNameTakenError extends AiError {
+  constructor() {
+    super('ActionNameTakenError', 'action name taken');
+  }
+}
 export class ModelTakenError extends AiError {
   constructor() {
     super('ModelTakenError', 'model taken');

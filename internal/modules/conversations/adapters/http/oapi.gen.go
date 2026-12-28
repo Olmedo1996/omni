@@ -347,6 +347,7 @@ func (e ConversationEventKind) Valid() bool {
 // Defines values for ConversationEventReason.
 const (
 	ConversationEventReasonAccessLost       ConversationEventReason = "access_lost"
+	ConversationEventReasonActionFailed     ConversationEventReason = "action_failed"
 	ConversationEventReasonAgentReplied     ConversationEventReason = "agent_replied"
 	ConversationEventReasonAiUnavailable    ConversationEventReason = "ai_unavailable"
 	ConversationEventReasonAskedHuman       ConversationEventReason = "asked_human"
@@ -354,6 +355,8 @@ const (
 	ConversationEventReasonAssistant        ConversationEventReason = "assistant"
 	ConversationEventReasonClosed           ConversationEventReason = "closed"
 	ConversationEventReasonCompleted        ConversationEventReason = "completed"
+	ConversationEventReasonConfirmed        ConversationEventReason = "confirmed"
+	ConversationEventReasonDone             ConversationEventReason = "done"
 	ConversationEventReasonFailed           ConversationEventReason = "failed"
 	ConversationEventReasonHandoff          ConversationEventReason = "handoff"
 	ConversationEventReasonLoop             ConversationEventReason = "loop"
@@ -369,6 +372,7 @@ const (
 	ConversationEventReasonReplyLimit       ConversationEventReason = "reply_limit"
 	ConversationEventReasonStopped          ConversationEventReason = "stopped"
 	ConversationEventReasonTeam             ConversationEventReason = "team"
+	ConversationEventReasonUnconfirmed      ConversationEventReason = "unconfirmed"
 	ConversationEventReasonUndeliverable    ConversationEventReason = "undeliverable"
 	ConversationEventReasonWindowClosed     ConversationEventReason = "window_closed"
 )
@@ -377,6 +381,8 @@ const (
 func (e ConversationEventReason) Valid() bool {
 	switch e {
 	case ConversationEventReasonAccessLost:
+		return true
+	case ConversationEventReasonActionFailed:
 		return true
 	case ConversationEventReasonAgentReplied:
 		return true
@@ -391,6 +397,10 @@ func (e ConversationEventReason) Valid() bool {
 	case ConversationEventReasonClosed:
 		return true
 	case ConversationEventReasonCompleted:
+		return true
+	case ConversationEventReasonConfirmed:
+		return true
+	case ConversationEventReasonDone:
 		return true
 	case ConversationEventReasonFailed:
 		return true
@@ -421,6 +431,8 @@ func (e ConversationEventReason) Valid() bool {
 	case ConversationEventReasonStopped:
 		return true
 	case ConversationEventReasonTeam:
+		return true
+	case ConversationEventReasonUnconfirmed:
 		return true
 	case ConversationEventReasonUndeliverable:
 		return true
@@ -1228,7 +1240,7 @@ type ConversationEvent struct {
 	Id     openapi_types.UUID    `json:"id"`
 	Kind   ConversationEventKind `json:"kind"`
 
-	// Reason Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5. Spec 0048: why the assistant handed over (no_answer, asked_human, reply_limit, ai_unavailable, window_closed, no_text) or who stopped it (agent_replied, stopped). Spec 0063: why a flow_ended happened (completed, handoff, assistant, no_answer, failed, loop, agent_replied, assigned, closed, stopped). Spec 0064: team when the assistant handed it to a team, and refused for an assistant_action, whose fields are the kind of action and what it named.
+	// Reason Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5. Spec 0048: why the assistant handed over (no_answer, asked_human, reply_limit, ai_unavailable, window_closed, no_text) or who stopped it (agent_replied, stopped). Spec 0063: why a flow_ended happened (completed, handoff, assistant, no_answer, failed, loop, agent_replied, assigned, closed, stopped). Spec 0064: team when the assistant handed it to a team, action_failed after two failed calls to the company's systems, and for an assistant_action, whose fields are the kind of action and what it named, refused or what came of an external action (done, confirmed, failed, unconfirmed).
 	Reason *ConversationEventReason `json:"reason,omitempty"`
 
 	// TargetId Who it was assigned or transferred to; for team_changed, the new team (null = taken out of its team); for macro_applied, the macro; for auto_assigned, who received it; for returned_to_queue, the previous owner; for automation_applied, the rule; for flow_started, the flow.
@@ -1241,7 +1253,7 @@ type ConversationEventActorType string
 // ConversationEventKind defines model for ConversationEvent.Kind.
 type ConversationEventKind string
 
-// ConversationEventReason Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5. Spec 0048: why the assistant handed over (no_answer, asked_human, reply_limit, ai_unavailable, window_closed, no_text) or who stopped it (agent_replied, stopped). Spec 0063: why a flow_ended happened (completed, handoff, assistant, no_answer, failed, loop, agent_replied, assigned, closed, stopped). Spec 0064: team when the assistant handed it to a team, and refused for an assistant_action, whose fields are the kind of action and what it named.
+// ConversationEventReason Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5. Spec 0048: why the assistant handed over (no_answer, asked_human, reply_limit, ai_unavailable, window_closed, no_text) or who stopped it (agent_replied, stopped). Spec 0063: why a flow_ended happened (completed, handoff, assistant, no_answer, failed, loop, agent_replied, assigned, closed, stopped). Spec 0064: team when the assistant handed it to a team, action_failed after two failed calls to the company's systems, and for an assistant_action, whose fields are the kind of action and what it named, refused or what came of an external action (done, confirmed, failed, unconfirmed).
 type ConversationEventReason string
 
 // ConversationEventList defines model for ConversationEventList.

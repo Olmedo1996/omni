@@ -67,6 +67,31 @@ test('an admin sets up the AI assistant, tries it and hands it new conversations
   await page.getByRole('button', { name: 'Guardar' }).click();
   await expect(page.getByText('Cambios guardados.')).toBeVisible();
 
+  // Spec 0064 §4.3: an external action that reads an order from the fake company system. The
+  // E2E backend runs with AI_ACTIONS_ALLOW_PRIVATE_NETWORK, so a local http address is allowed.
+  const action = `Pedido ${stamp}`;
+  await page.getByRole('tab', { name: 'Acciones externas' }).click();
+  await page.getByRole('button', { name: 'Nueva acción' }).click();
+  await page.getByLabel('Nombre', { exact: true }).fill(action);
+  await page.getByLabel('Cuándo usarla').fill('Cuando el cliente pregunta por un pedido');
+  await page.getByLabel('Dirección (URL)').fill(`${AI}/_company/orders/{{pedido}}`);
+  await page.getByRole('button', { name: 'Agregar dato' }).click();
+  await page.getByLabel('Nombre del dato 1').fill('pedido');
+  await page.getByRole('button', { name: 'Guardar' }).click();
+  await expect(page.getByText('Acción creada.')).toBeVisible();
+  await expect(page.getByText(/^omsec_/)).toBeVisible();
+  await page.getByLabel('Ejemplo de pedido').fill('A-1');
+  await page.getByRole('button', { name: 'Probar' }).click();
+  await expect(page.getByText('Estado: 200', { exact: false })).toBeVisible();
+  await page.getByRole('button', { name: 'order.status' }).click();
+  await page.getByRole('button', { name: 'Guardar' }).click();
+  await expect(page.getByText('Cambios guardados.')).toBeVisible();
+  // The test chat calls it for real, since it reads and needs no identity.
+  await page.getByRole('tab', { name: 'Asistente' }).click();
+  await page.getByLabel('Pregunta como cliente').fill('¿Dónde está mi pedido A-7?');
+  await page.getByRole('button', { name: 'Enviar' }).click();
+  await expect(page.getByText(`Acción externa: ${action} · consultada`)).toBeVisible();
+
   // The rule action, with what it does; it cannot go with an action that closes the conversation.
   await page.goto('/settings/automations');
   await page.getByRole('button', { name: 'Nueva regla' }).first().click();

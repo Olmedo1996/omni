@@ -60,6 +60,7 @@ func ToHTTP(err error) error {
 		{domain.ErrNotFound, http.StatusNotFound, httpx.CodeNotFound, ""},
 		{domain.ErrVersion, http.StatusConflict, "version_conflict", "Somebody else changed it; reload it."},
 		{domain.ErrNameTaken, http.StatusConflict, "ai_provider_name_taken", "Another provider has that name."},
+		{domain.ErrActionNameTaken, http.StatusConflict, "ai_name_taken", "Another external action has that name."},
 		{domain.ErrModelTaken, http.StatusConflict, "ai_model_taken", "The provider already has that model."},
 		{domain.ErrNotConfigured, http.StatusUnprocessableEntity, "ai_not_configured", "This AI action has no model."},
 		{domain.ErrDisabled, http.StatusUnprocessableEntity, "ai_disabled", "The AI is turned off."},
@@ -658,6 +659,10 @@ func (s *Server) TestAIAssistant(ctx context.Context, req TestAIAssistantRequest
 		acts := make([]AIAssistantTestAction, len(r.Actions))
 		for i, a := range r.Actions {
 			acts[i] = AIAssistantTestAction{Kind: AIAssistantTestActionKind(a.Kind), Name: a.Name, Outcome: AIAssistantTestActionOutcome(a.Outcome)}
+			if a.Result != "" {
+				res := a.Result
+				acts[i].Result = &res
+			}
 		}
 		out.Actions = &acts
 	}

@@ -5,6 +5,7 @@ import { useContainer } from '@/shared/di/container-context';
 import {
   type Assistant,
   type AssistantTestTurn,
+  type ExternalFields,
   type ModelFields,
   type PromptKey,
   type ProviderFields,
@@ -171,5 +172,44 @@ export function useRequestReading(conversationId: string) {
       qc.setQueryData<Reading[]>(key, (old) => [...(old ?? []).filter((x) => x.attachmentId !== r.attachmentId), r]);
     },
     onSettled: () => qc.invalidateQueries({ queryKey: key }),
+  });
+}
+
+// Spec 0064 §4.3: the external actions.
+
+export function useSaveExternal() {
+  const c = useContainer();
+  const done = useInvalidate();
+  return useMutation({
+    mutationFn: async (v: { id: string | null; version: number; fields: ExternalFields }) =>
+      v.id === null
+        ? c.ai.createExternal(v.fields)
+        : { action: await c.ai.updateExternal(v.id, v.version, v.fields), secret: '' },
+    onSettled: done,
+  });
+}
+
+export function useDeleteExternal() {
+  const c = useContainer();
+  const done = useInvalidate();
+  return useMutation({ mutationFn: (id: string) => c.ai.deleteExternal(id), onSettled: done });
+}
+
+export function useRotateExternal() {
+  const c = useContainer();
+  const done = useInvalidate();
+  return useMutation({ mutationFn: (id: string) => c.ai.rotateExternalSecret(id), onSettled: done });
+}
+
+export function useTestExternal() {
+  const c = useContainer();
+  const done = useInvalidate();
+  return useMutation({
+    mutationFn: (v: { id: string; input: Record<string, unknown>; phone?: string; identifier?: string }) =>
+      c.ai.testExternal(v.id, v.input, {
+        ...(v.phone ? { phone: v.phone } : {}),
+        ...(v.identifier ? { identifier: v.identifier } : {}),
+      }),
+    onSettled: done,
   });
 }

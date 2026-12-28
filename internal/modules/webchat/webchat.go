@@ -236,6 +236,12 @@ func (v visitors) Visitor(ctx context.Context, connection, contact uuid.UUID) (c
 	return conversations.VisitorInfo{Online: p.Online, PageURL: p.PageURL, Browser: p.Browser}, found, err
 }
 
+// VerifiedIdentifier is the identifier the company's site signed (HMAC) for the contact on
+// the connection, "" when none, in the transaction of ctx (spec 0064: the AI's actions).
+func (m *Module) VerifiedIdentifier(ctx context.Context, connection, contact uuid.UUID) (string, error) {
+	return m.svc.VerifiedIdentifier(ctx, connection, contact)
+}
+
 // VisitorsSeen records that these visitors have the widget open; the realtime module
 // calls it in a transaction of their company.
 func (m *Module) VisitorsSeen(ctx context.Context, visitors []uuid.UUID) error {

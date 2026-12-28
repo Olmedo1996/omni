@@ -138,3 +138,12 @@ RETURNING id;
 -- name: MoveVisitorsByIDs :exec
 UPDATE widget_visitors SET contact_id = @to_id
 WHERE tenant_id = @tenant_id AND contact_id = @from_id AND id = ANY(@ids::uuid[]);
+
+-- name: VerifiedIdentifierOfContact :one
+-- Spec 0064: the identifier the company's site signed for the contact's newest verified
+-- visitor on the connection; the AI's external actions trust only this one.
+SELECT verified_identifier::text FROM widget_visitors
+WHERE tenant_id = @tenant_id AND connection_id = @connection_id AND contact_id = @contact_id
+  AND verified_identifier IS NOT NULL AND revoked_at IS NULL
+ORDER BY last_active_at DESC
+LIMIT 1;
