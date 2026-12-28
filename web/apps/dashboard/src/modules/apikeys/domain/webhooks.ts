@@ -8,6 +8,9 @@ export const WEBHOOK_EVENTS = [
   'contact.created',
   'contact.updated',
   'csat.received',
+  'order.sent',
+  'order.paid',
+  'order.cancelled',
 ] as const;
 export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number];
 

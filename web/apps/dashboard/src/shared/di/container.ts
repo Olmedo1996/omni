@@ -10,6 +10,7 @@ import type { AttributesApiPort } from '@/modules/attributes/ports/attributes-ap
 import type { AuditApiPort } from '@/modules/audit/ports/audit-api-port';
 import type { AutomationsApiPort } from '@/modules/automations/ports/automations-api-port';
 import type { CampaignsApiPort } from '@/modules/campaigns/ports/campaigns-api-port';
+import type { CatalogApiPort } from '@/modules/catalog/ports/catalog-api-port';
 import {
   type AddNote,
   type BlockContact,
@@ -225,6 +226,8 @@ export interface Container {
   campaigns: CampaignsApiPort;
   /** Pipelines, their board and the deals (spec 0060). */
   deals: DealsApiPort;
+  /** The catalog and the orders of conversations (spec 0067). */
+  catalog: CatalogApiPort;
   /** Conversation flows and Probar (spec 0063): plain calls, admins only. */
   flows: FlowsApiPort;
   /** Outgoing webhooks of the company (spec 0043): plain calls. */
@@ -366,6 +369,7 @@ export interface ContainerPorts {
   privacyApi: PrivacyApiPort;
   campaignsApi: CampaignsApiPort;
   dealsApi: DealsApiPort;
+  catalogApi: CatalogApiPort;
   flowsApi: FlowsApiPort;
   outgoingWebhooksApi: OutgoingWebhooksApiPort;
   csatApi: CsatApiPort;
@@ -472,6 +476,11 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
       lazyPort(() =>
         import('@/modules/deals/adapters/http-deals-api-adapter').then((m) => new m.HttpDealsApiAdapter()),
       ),
+    catalogApi:
+      overrides.catalogApi ??
+      lazyPort(() =>
+        import('@/modules/catalog/adapters/http-catalog-api-adapter').then((m) => new m.HttpCatalogApiAdapter()),
+      ),
     flowsApi:
       overrides.flowsApi ??
       lazyPort(() =>
@@ -568,6 +577,7 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
     privacy: ports.privacyApi,
     campaigns: ports.campaignsApi,
     deals: ports.dealsApi,
+    catalog: ports.catalogApi,
     flows: ports.flowsApi,
     outgoingWebhooks: ports.outgoingWebhooksApi,
     csat: ports.csatApi,

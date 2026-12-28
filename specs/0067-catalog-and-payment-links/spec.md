@@ -143,3 +143,11 @@ Decididas por mí el 2026-12-28 con la regla de Diego «Continúa automáticamen
 Ninguna.
 
 ## 16. Notas de implementación
+- Parte 1 (catálogo, pedidos, link propio y marcar pagado) en `feat/0067-catalog-orders`. Guía: `docs/guides/catalog/README.md`.
+- El texto del mensaje lo arma el panel a partir del pedido guardado y la persona lo puede cambiar antes de enviarlo (vista previa editable). El servidor solo controla largo y que no esté vacío. Así el mensaje sale en el idioma y el formato de la persona.
+- El pedido guarda `message_id` del mensaje enviado en lugar de sumar una columna `order_id` a `messages`. La tarjeta del pedido dentro del hilo queda para después: el hilo muestra las líneas «Pedido #N enviado / pagado / cancelado» y el pedido se abre desde el panel.
+- Los productos se borran de verdad; las líneas guardan su copia y `product_id` queda en `NULL` (FK `ON DELETE SET NULL`).
+- La parte 1 no notifica a la persona asignada cuando se marca pagado (lo hace una persona del equipo, que ya lo sabe). Con Mercado Pago y Stripe, en la parte 2, sí.
+- La línea del hilo lleva el número del pedido en `fields` y el pedido en `target_id`.
+- Enviar la misma versión otra vez devuelve el pedido ya enviado sin mandar nada (`client_message_id` = `order-<id>-<version>`).
+

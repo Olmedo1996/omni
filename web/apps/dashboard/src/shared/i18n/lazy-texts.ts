@@ -24,7 +24,8 @@
 // builder and the inbox (the flow notice), and what the AI remembers of a contact (spec 0064)
 // with the contact page and the conversation panel, and a contact's conversations by channel
 // (spec 0065) with the contact page, and the sensitive data rules (spec 0066) with their settings
-// page and the inbox (the mark on a message).
+// page and the inbox (the mark on a message), and the catalog and orders (spec 0067) with their
+// settings, the conversation panel, the contact page and the inbox (an order's lines).
 // 0041) with its own page. Satisfaction surveys (spec 0042) load with the inbox settings, the
 // reports, the conversation and the public survey page.
 // The page imports `loadLazyTexts` from this file's module and calls it at module level, so
@@ -41,6 +42,7 @@ import { audit as enAudit } from './locales/en/audit';
 import { automations as enAutomations } from './locales/en/automations';
 import { bulk as enBulk } from './locales/en/bulk';
 import { campaigns as enCampaigns } from './locales/en/campaigns';
+import { catalog as enCatalog } from './locales/en/catalog';
 import { comments as enComments } from './locales/en/comments';
 import { contactChannels as enContactChannels } from './locales/en/contact-channels';
 import { contactMerge as enContactMerge } from './locales/en/contact-merge';
@@ -77,6 +79,7 @@ import { audit as esAudit } from './locales/es/audit';
 import { automations as esAutomations } from './locales/es/automations';
 import { bulk as esBulk } from './locales/es/bulk';
 import { campaigns as esCampaigns } from './locales/es/campaigns';
+import { catalog as esCatalog } from './locales/es/catalog';
 import { comments as esComments } from './locales/es/comments';
 import { contactChannels as esContactChannels } from './locales/es/contact-channels';
 import { contactMerge as esContactMerge } from './locales/es/contact-merge';
@@ -139,6 +142,7 @@ export const lazyTexts = {
     appearance: esAppearance,
     campaigns: esCampaigns,
     deals: esDeals,
+    catalog: esCatalog,
     memories: esMemories,
     comments: esComments,
     options: esOptions,
@@ -176,6 +180,7 @@ export const lazyTexts = {
     appearance: enAppearance,
     campaigns: enCampaigns,
     deals: enDeals,
+    catalog: enCatalog,
     memories: enMemories,
     comments: enComments,
     options: enOptions,

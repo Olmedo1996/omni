@@ -29,7 +29,11 @@ export type ActivityKind =
   | 'flow_started'
   | 'flow_ended'
   // An action the AI assistant could not take (spec 0064).
-  | 'assistant_action';
+  | 'assistant_action'
+  // An order of the conversation was sent, paid or cancelled (spec 0067); fields hold its number.
+  | 'order_sent'
+  | 'order_paid'
+  | 'order_cancelled';
 
 export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   'created',
@@ -56,6 +60,9 @@ export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   'flow_started',
   'flow_ended',
   'assistant_action',
+  'order_sent',
+  'order_paid',
+  'order_cancelled',
 ];
 
 /** Why the AI assistant handed a conversation over or stopped (spec 0048). */

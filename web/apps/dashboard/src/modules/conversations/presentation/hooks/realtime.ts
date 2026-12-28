@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 
 import { AI_KEY } from '@/modules/ai';
 import { ATTRIBUTES_KEY, VIEWS_KEY } from '@/modules/attributes';
+import { CATALOG_QUERY_KEY as CATALOG_KEY } from '@/modules/catalog';
 import { DEALS_QUERY_KEY as DEALS_KEY } from '@/modules/deals';
 import { KNOWLEDGE_KEY } from '@/modules/knowledge';
 import { NOTIFICATIONS_QUERY_KEY as NOTIFICATIONS_KEY } from '@/modules/notifications';
@@ -32,7 +33,7 @@ export function staleKeys(raw: string): (readonly unknown[])[] {
   }
   if (f.v !== 1 || typeof f.type !== 'string') return [];
   if (f.type === 'resync')
-    return [CONVERSATIONS_KEY, NOTIFICATIONS_KEY, REMINDERS_KEY, ATTRIBUTES_KEY, VIEWS_KEY, DEALS_KEY];
+    return [CONVERSATIONS_KEY, NOTIFICATIONS_KEY, REMINDERS_KEY, ATTRIBUTES_KEY, VIEWS_KEY, DEALS_KEY, CATALOG_KEY];
   // The company's attributes or views changed (spec 0038): the panels, the filter and the menu refetch.
   if (f.type === 'attributes.changed') return [ATTRIBUTES_KEY];
   if (f.type === 'views.changed') return [VIEWS_KEY];
@@ -55,6 +56,8 @@ export function staleKeys(raw: string): (readonly unknown[])[] {
     [...CONVERSATIONS_KEY, 'detail', id],
   ];
   if (f.type === 'message.created' || f.type === 'message.updated') keys.push([...CONVERSATIONS_KEY, 'messages', id]);
+  // An order of the conversation was sent, paid or cancelled (spec 0067): the orders refetch.
+  if (f.type === 'conversation.updated') keys.push([...CATALOG_KEY, 'orders']);
   // A file of the conversation was read by the AI (spec 0054): its transcripts refetch.
   if (f.type === 'message.updated') keys.push([...AI_KEY, 'readings', id]);
   return keys;

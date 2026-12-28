@@ -35,6 +35,7 @@ export const common = {
     campaigns: 'Campaigns',
     pipeline: 'Pipeline',
     pipelines: 'Pipelines',
+    catalog: 'Catalog',
     consent: 'Unsubscribes',
     reminders: 'Reminders',
     signIn: 'Sign-in',
