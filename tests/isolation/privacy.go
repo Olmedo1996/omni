@@ -5,6 +5,9 @@ import (
 	"net/http"
 
 	"github.com/google/uuid"
+	"github.com/riverqueue/river"
+
+	pjobs "github.com/Olmedo1996/omni/internal/modules/privacy/adapters/jobs"
 
 	"github.com/Olmedo1996/omni/internal/platform/id"
 	"github.com/Olmedo1996/omni/tests/testkit"
@@ -32,9 +35,21 @@ func privacyModule() Module {
 					return map[string]any{"all_text": true, "attachment_ids": []string{c.RedactFileID.String()}}
 				},
 				Rejections: map[string]Rejection{"attachment_ids[]": {Status: http.StatusUnprocessableEntity, Code: "file_not_in_message"}}},
+			// The review of the history (spec 0066 §4.6) reads and hides only in the company of
+			// the session.
+			{ID: "getPrivacyHistoryReview", Class: Tenant},
+			{ID: "startPrivacyHistoryReview", Class: Tenant},
 			{ID: "testPrivacyRules", Class: Tenant, ReadOnly: "tries rules on a text and stores nothing",
 				Body: func(c Company) map[string]any {
 					return map[string]any{"text": c.Mark + " 4509 9535 6623 3704", "rules": []string{"card"}, "custom": []map[string]string{}}
+				}},
+		},
+		Jobs: []Job{
+			// The seeded review is finished, so a run in the right company stops at once and
+			// one that names another company is cancelled.
+			{Kind: "privacy.history_review", Class: TenantJob, NoEmail: true,
+				Args: func(argsTenant uuid.UUID, object Company) river.JobArgs {
+					return pjobs.ReviewArgs{Tenant: argsTenant, Review: object.PrivacyReviewID}
 				}},
 		},
 	}
@@ -43,6 +58,9 @@ func privacyModule() Module {
 func seedPrivacy(e *testkit.Env, c *Company) {
 	e.Exec(`INSERT INTO privacy_settings (tenant_id, rules, custom, updated_by) VALUES ($1, '{card}', $2::jsonb, $3)`,
 		c.ID, fmt.Sprintf(`[{"id":"r1","name":%q,"pattern":"ISO-[0-9]{4}"}]`, c.Mark+" rule"), c.AdminID)
+	c.PrivacyReviewID = id.New()
+	e.Exec(`INSERT INTO privacy_reviews (id, tenant_id, status, stage, scanned, created_at, updated_at, finished_at)
+		VALUES ($1, $2, 'done', 'done', 3, now() - interval '1 day', now() - interval '1 day', now() - interval '1 day')`, c.PrivacyReviewID, c.ID)
 	// A message of the contact with a file and a text to hide by hand.
 	c.RedactMessageID, c.RedactFileID = id.New(), id.New()
 	e.Exec(`INSERT INTO messages (id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, client_message_id, delivery_status)

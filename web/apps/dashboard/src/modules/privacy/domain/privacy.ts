@@ -53,3 +53,26 @@ export function redactionLabel(kind: string): { builtin: BuiltinRule | 'manual' 
   }
   return { custom: kind };
 }
+
+/** The stages of a review of the history (spec 0066 §4.6), in the order it goes through them. */
+export const REVIEW_STAGES = ['messages', 'receipts', 'readings', 'done'] as const;
+export type ReviewStage = (typeof REVIEW_STAGES)[number];
+export type ReviewStatus = 'running' | 'done' | 'failed';
+
+export interface HistoryReview {
+  id: string;
+  status: ReviewStatus;
+  stage: ReviewStage;
+  scanned: number;
+  /** Messages in which it hid something. */
+  changed: number;
+  /** Receipts and texts read from files in which it hid something. */
+  changedOther: number;
+  createdAt: string;
+  finishedAt: string | null;
+}
+
+/** How far a review went, as the number of stages it finished (0 to 3). */
+export function reviewStep(r: HistoryReview): number {
+  return Math.min(REVIEW_STAGES.indexOf(r.stage), REVIEW_STAGES.length - 1);
+}

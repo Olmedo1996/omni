@@ -68,4 +68,30 @@ export const privacy: typeof es = {
     cancel: 'Cancel',
     confirm: 'Hide',
   },
+  review: {
+    title: 'Review the history',
+    description:
+      'Looks with the rules on through everything omni already stored (messages, earlier versions, mails, arrival records and texts read from files) and hides what it finds.',
+    start: 'Review the history',
+    confirmTitle: 'Review the whole history?',
+    confirm:
+      'What gets hidden is deleted from omni for good and cannot be undone. Save the rules you want to use first. It can take a few minutes.',
+    confirmButton: 'Review',
+    running: 'Reviewing: {{stage}}.',
+    progress: 'Progress of the review',
+    scanned_one: '{{count}} record reviewed.',
+    scanned_other: '{{count}} records reviewed.',
+    done_one: 'Review finished: data was hidden in {{count}} message and in {{other}} other records.',
+    done_other: 'Review finished: data was hidden in {{count}} messages and in {{other}} other records.',
+    failed: 'The review did not finish. You can start it again.',
+    alreadyRunning: 'A review is already running.',
+    startError: 'Could not start the review. Try again.',
+    loadError: 'Could not read the state of the review.',
+    stages: {
+      messages: 'messages',
+      receipts: 'arrival records',
+      readings: 'texts read from files',
+      done: 'finished',
+    },
+  },
 };

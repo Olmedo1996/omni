@@ -284,3 +284,34 @@ RETURNING *;
 -- The HTML of a mail whose text was hidden by hand goes: the text is what stays.
 UPDATE message_emails SET html = NULL, has_remote_images = false
 WHERE tenant_id = @tenant_id AND message_id = @message_id;
+
+-- name: ReviewMessages :many
+-- A batch of the history review (spec 0066 §4.6): the next messages after a cursor, oldest id
+-- first, held until the batch commits.
+SELECT * FROM messages
+WHERE tenant_id = @tenant_id AND (sqlc.narg(after)::uuid IS NULL OR id > sqlc.narg(after)::uuid)
+ORDER BY id
+LIMIT @max_rows
+FOR UPDATE;
+
+-- name: ReviewVersions :many
+SELECT id, message_id, body FROM message_versions
+WHERE tenant_id = @tenant_id AND message_id = ANY(@message_ids::uuid[])
+FOR UPDATE;
+
+-- name: ReviewEmails :many
+SELECT message_id, subject, html FROM message_emails
+WHERE tenant_id = @tenant_id AND message_id = ANY(@message_ids::uuid[])
+FOR UPDATE;
+
+-- name: SetReviewedBody :one
+UPDATE messages SET body = @body, redactions = @redactions::text[], updated_at = @now::timestamptz
+WHERE tenant_id = @tenant_id AND id = @id
+RETURNING *;
+
+-- name: SetReviewedVersion :exec
+UPDATE message_versions SET body = @body WHERE tenant_id = @tenant_id AND id = @id;
+
+-- name: SetReviewedEmail :exec
+UPDATE message_emails SET subject = @subject, html = sqlc.narg(html)
+WHERE tenant_id = @tenant_id AND message_id = @message_id;

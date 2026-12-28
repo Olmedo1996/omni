@@ -114,3 +114,28 @@ func truncate(s string, n int) string {
 	}
 	return string(r[:n])
 }
+
+var _ app.ReadingReview = Repo{}
+
+// ReviewReadings implements app.ReadingReview.
+func (Repo) ReviewReadings(ctx context.Context, tenant uuid.UUID, after *uuid.UUID, limit int) ([]app.StoredReading, error) {
+	rows, err := run(ctx, "review readings", func(ctx context.Context, q *sqlcgen.Queries) ([]sqlcgen.ReviewReadingsRow, error) {
+		return q.ReviewReadings(ctx, sqlcgen.ReviewReadingsParams{TenantID: tenant, After: after, MaxRows: int32(min(limit, 10000))}) //nolint:gosec // bounded above
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]app.StoredReading, len(rows))
+	for i, r := range rows {
+		out[i] = app.StoredReading{ID: r.ID, Text: r.Text}
+	}
+	return out, nil
+}
+
+// SetReviewedReading implements app.ReadingReview.
+func (Repo) SetReviewedReading(ctx context.Context, tenant, id uuid.UUID, text string) error {
+	_, err := run(ctx, "set reviewed reading", func(ctx context.Context, q *sqlcgen.Queries) (struct{}, error) {
+		return struct{}{}, q.SetReviewedReading(ctx, sqlcgen.SetReviewedReadingParams{Text: text, TenantID: tenant, ID: id})
+	})
+	return err
+}

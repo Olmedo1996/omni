@@ -19,6 +19,8 @@ type UseCases interface {
 	GetSettings(ctx context.Context) (app.Settings, error)
 	SaveSettings(ctx context.Context, in app.Settings) (app.Settings, error)
 	Test(ctx context.Context, text string, builtins []string, custom []domain.CustomRule) (string, []string, error)
+	StartReview(ctx context.Context) (app.Review, error)
+	LatestReview(ctx context.Context) (app.Review, bool, error)
 }
 
 // Server implements the generated StrictServerInterface for the privacy tag.
@@ -52,6 +54,7 @@ func ToHTTP(err error) error {
 		detail string
 	}{
 		{app.ErrVersionConflict, http.StatusConflict, "version_conflict", "Someone else changed the rules. Reload them."},
+		{app.ErrReviewRunning, http.StatusConflict, "review_running", "A review of the history is already running."},
 		{app.ErrTextTooLong, http.StatusUnprocessableEntity, "text_too_long", "The text to try is too long."},
 		{domain.ErrTooManyRules, http.StatusUnprocessableEntity, "too_many_rules", "A company has at most 10 rules of its own."},
 		{domain.ErrInvalidName, http.StatusUnprocessableEntity, "invalid_name", "Every rule needs a name of up to 60 characters."},
@@ -126,4 +129,35 @@ func (s *Server) TestPrivacyRules(ctx context.Context, req TestPrivacyRulesReque
 		found = []string{}
 	}
 	return TestPrivacyRules200JSONResponse(PrivacyTestResult{Text: text, Found: found}), nil
+}
+
+func reviewToWire(r app.Review) PrivacyHistoryReview {
+	return PrivacyHistoryReview{
+		Id: r.ID, Status: PrivacyHistoryReviewStatus(r.Status), Stage: PrivacyHistoryReviewStage(r.Stage),
+		Scanned: r.Scanned, Changed: r.Changed, ChangedOther: r.ChangedOther,
+		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, FinishedAt: r.FinishedAt,
+	}
+}
+
+// GetPrivacyHistoryReview implements StrictServerInterface.
+func (s *Server) GetPrivacyHistoryReview(ctx context.Context, _ GetPrivacyHistoryReviewRequestObject) (GetPrivacyHistoryReviewResponseObject, error) {
+	r, found, err := s.uc.LatestReview(ctx)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	out := PrivacyHistoryReviewState{}
+	if found {
+		w := reviewToWire(r)
+		out.Review = &w
+	}
+	return GetPrivacyHistoryReview200JSONResponse(out), nil
+}
+
+// StartPrivacyHistoryReview implements StrictServerInterface.
+func (s *Server) StartPrivacyHistoryReview(ctx context.Context, _ StartPrivacyHistoryReviewRequestObject) (StartPrivacyHistoryReviewResponseObject, error) {
+	r, err := s.uc.StartReview(ctx)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return StartPrivacyHistoryReview202JSONResponse(reviewToWire(r)), nil
 }

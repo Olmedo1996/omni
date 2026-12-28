@@ -67,4 +67,30 @@ export const privacy = {
     cancel: 'Cancelar',
     confirm: 'Ocultar',
   },
+  review: {
+    title: 'Revisar el historial',
+    description:
+      'Busca con las reglas encendidas en todo lo que omni ya guardó (mensajes, versiones anteriores, correos, registros de llegada y textos leídos de archivos) y oculta lo que encuentre.',
+    start: 'Revisar el historial',
+    confirmTitle: '¿Revisar todo el historial?',
+    confirm:
+      'Lo que se oculte se borra de omni para siempre y no se puede deshacer. Guarda antes las reglas que quieras usar. Puede tardar unos minutos.',
+    confirmButton: 'Revisar',
+    running: 'Revisando: {{stage}}.',
+    progress: 'Avance de la revisión',
+    scanned_one: '{{count}} registro revisado.',
+    scanned_other: '{{count}} registros revisados.',
+    done_one: 'Revisión terminada: se ocultaron datos en {{count}} mensaje y en {{other}} registros más.',
+    done_other: 'Revisión terminada: se ocultaron datos en {{count}} mensajes y en {{other}} registros más.',
+    failed: 'La revisión no terminó. Puedes empezarla de nuevo.',
+    alreadyRunning: 'Ya hay una revisión en marcha.',
+    startError: 'No se pudo empezar la revisión. Prueba de nuevo.',
+    loadError: 'No se pudo leer el estado de la revisión.',
+    stages: {
+      messages: 'mensajes',
+      receipts: 'registros de llegada',
+      readings: 'textos leídos de archivos',
+      done: 'terminada',
+    },
+  },
 };

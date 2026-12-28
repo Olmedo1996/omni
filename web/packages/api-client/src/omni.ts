@@ -268,6 +268,8 @@ import type {
   PipelineUpdate,
   PreconditionRequiredResponse,
   PreviewContactMergeParams,
+  PrivacyHistoryReview,
+  PrivacyHistoryReviewState,
   PrivacySettings,
   PrivacyTestRequest,
   PrivacyTestResult,
@@ -19604,6 +19606,109 @@ export const testPrivacyRules = async (privacyTestRequest: PrivacyTestRequest, o
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(privacyTestRequest)
+  }
+);}
+
+
+
+export type getPrivacyHistoryReviewResponse200 = {
+  data: PrivacyHistoryReviewState
+  status: 200
+}
+
+export type getPrivacyHistoryReviewResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getPrivacyHistoryReviewResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type getPrivacyHistoryReviewResponseSuccess = (getPrivacyHistoryReviewResponse200) & {
+  headers: Headers;
+};
+export type getPrivacyHistoryReviewResponseError = (getPrivacyHistoryReviewResponse401 | getPrivacyHistoryReviewResponse403) & {
+  headers: Headers;
+};
+
+export type getPrivacyHistoryReviewResponse = (getPrivacyHistoryReviewResponseSuccess | getPrivacyHistoryReviewResponseError)
+
+export const getGetPrivacyHistoryReviewUrl = () => {
+
+
+
+
+  return `/api/v1/privacy/history-review`
+}
+
+/**
+ * Permission privacy.manage (spec 0066 §4.6). Without any review, review is absent.
+ * @summary The last review of the history
+ */
+export const getPrivacyHistoryReview = async ( options?: Parameters<typeof customFetch>[1]): Promise<getPrivacyHistoryReviewResponse> => {
+
+  return customFetch<getPrivacyHistoryReviewResponse>(getGetPrivacyHistoryReviewUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type startPrivacyHistoryReviewResponse202 = {
+  data: PrivacyHistoryReview
+  status: 202
+}
+
+export type startPrivacyHistoryReviewResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type startPrivacyHistoryReviewResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type startPrivacyHistoryReviewResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type startPrivacyHistoryReviewResponseSuccess = (startPrivacyHistoryReviewResponse202) & {
+  headers: Headers;
+};
+export type startPrivacyHistoryReviewResponseError = (startPrivacyHistoryReviewResponse401 | startPrivacyHistoryReviewResponse403 | startPrivacyHistoryReviewResponse409) & {
+  headers: Headers;
+};
+
+export type startPrivacyHistoryReviewResponse = (startPrivacyHistoryReviewResponseSuccess | startPrivacyHistoryReviewResponseError)
+
+export const getStartPrivacyHistoryReviewUrl = () => {
+
+
+
+
+  return `/api/v1/privacy/history-review`
+}
+
+/**
+ * Permission privacy.manage. Requires X-CSRF-Token (spec 0066 §4.6). Hides in the stored messages, their earlier texts, the receipts and the texts read from files what the rules on now find. It cannot be undone. One at a time per company: review_running (409).
+ * @summary Review the history with the rules on
+ */
+export const startPrivacyHistoryReview = async ( options?: Parameters<typeof customFetch>[1]): Promise<startPrivacyHistoryReviewResponse> => {
+
+  return customFetch<startPrivacyHistoryReviewResponse>(getStartPrivacyHistoryReviewUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
   }
 );}
 

@@ -974,6 +974,18 @@ type Receipts = app.Receipts
 // UseReceipts connects the channels module, so a text hidden by hand also leaves its receipts.
 func (m *Module) UseReceipts(r Receipts) { m.svc.UseReceipts(r) }
 
+// RedactFunc and ReviewPage are what the history review of spec 0066 §4.6 passes and gets back.
+type (
+	RedactFunc = app.RedactFunc
+	ReviewPage = app.ReviewPage
+)
+
+// ReviewMessages hides what the rules find in the next limit messages after after, with their
+// earlier texts and mails, in the transaction of ctx (spec 0066 §4.6).
+func (m *Module) ReviewMessages(ctx context.Context, after *uuid.UUID, limit int, redact RedactFunc) (ReviewPage, error) {
+	return m.svc.ReviewMessages(ctx, after, limit, redact)
+}
+
 // FlowState reads the conversation for a run, in the transaction of ctx: whether the run
 // still attends it and the contact's messages after afterSeq.
 func (m *Module) FlowState(ctx context.Context, id, run uuid.UUID, afterSeq int64) (FlowState, error) {

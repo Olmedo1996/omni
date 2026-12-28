@@ -139,3 +139,83 @@ func TestSensitiveData_Telegram(t *testing.T) {
 	all := testkit.Decode[redactedMsg](t, w.admin.Do(http.MethodPost, redact, `{"all_text":true}`), http.StatusOK)
 	require.Equal(t, "********", all.Body)
 }
+
+type historyReviewBody struct {
+	ID           string `json:"id"`
+	Status       string `json:"status"`
+	Stage        string `json:"stage"`
+	Scanned      int    `json:"scanned"`
+	Changed      int    `json:"changed"`
+	ChangedOther int    `json:"changed_other"`
+}
+
+// Spec 0066 §4.6: what was stored before a rule was on is hidden by a review of the history:
+// the message, its earlier text, the preview and the receipts; one review at a time, and a stuck
+// one gives way after a while.
+func TestSensitiveData_HistoryReview(t *testing.T) {
+	w := newTelegram(t)
+	ana := telegramtest.From{ID: 4200000302, FirstName: "Ana"}
+
+	// Only cards are on: the order number and the secret are stored as they came.
+	require.Equal(t, http.StatusOK, w.deliver(w.tg.Message(ana, "pedido PED-654321 y clave: abc123", nil), ""))
+	w.settle()
+	conv := w.conversation("4200000302")
+	require.Equal(t, 1, w.e.Count(`SELECT count(*) FROM messages WHERE tenant_id = $1 AND body LIKE '%abc123%'`, w.tenant))
+	require.Positive(t, w.e.Count(`SELECT count(*) FROM webhook_receipts WHERE tenant_id = $1 AND event::text LIKE '%abc123%'`, w.tenant))
+
+	// Without any review the state is empty; an agent may not start one.
+	state := testkit.Decode[struct {
+		Review *historyReviewBody `json:"review"`
+	}](t, w.admin.Do(http.MethodGet, "/api/v1/privacy/history-review", ""), http.StatusOK)
+	require.Nil(t, state.Review)
+	agent := w.e.Login(mustUser(w.e, "agent-review@example.com", w.tenant, "agent"))
+	agent.Activate(w.tenant)
+	require.Equal(t, http.StatusForbidden, agent.Do(http.MethodPost, "/api/v1/privacy/history-review", "").Code)
+
+	good := privacyBody(t, []string{"card", "secret"}, []map[string]string{{"name": "Pedido", "pattern": `PED-\d{6}`}}, 0)
+	require.Equal(t, http.StatusOK, w.admin.Do(http.MethodPut, "/api/v1/privacy/settings", good).Code)
+
+	// One at a time: a running review refuses a second; once stuck it gives way and is failed.
+	stuck := "0190c7a0-0000-7000-8000-0000000000aa"
+	w.e.Exec(`INSERT INTO privacy_reviews (id, tenant_id, status, stage, created_at, updated_at) VALUES ($1, $2, 'running', 'messages', now(), now())`, stuck, w.tenant)
+	require.Equal(t, "review_running", testkit.Code(t, w.admin.Do(http.MethodPost, "/api/v1/privacy/history-review", ""), http.StatusConflict))
+	w.e.Exec(`UPDATE privacy_reviews SET updated_at = now() - interval '1 hour' WHERE id = $1`, stuck)
+	started := testkit.Decode[historyReviewBody](t, w.admin.Do(http.MethodPost, "/api/v1/privacy/history-review", ""), http.StatusAccepted)
+	require.Equal(t, "running", started.Status)
+	require.Equal(t, 1, w.e.Count(`SELECT count(*) FROM privacy_reviews WHERE id = $1 AND status = 'failed'`, stuck))
+
+	var last historyReviewBody
+	waitFor(t, "history review done", func() bool {
+		s := testkit.Decode[struct {
+			Review *historyReviewBody `json:"review"`
+		}](t, w.admin.Do(http.MethodGet, "/api/v1/privacy/history-review", ""), http.StatusOK)
+		if s.Review == nil {
+			return false
+		}
+		last = *s.Review
+		return last.Status == "done"
+	})
+	require.Equal(t, started.ID, last.ID)
+	require.Equal(t, "done", last.Stage)
+	require.Equal(t, 1, last.Changed)
+	require.Positive(t, last.ChangedOther, "the receipt changed too")
+	require.Positive(t, last.Scanned)
+
+	// Hidden everywhere it was stored, with its mark.
+	msgs := testkit.Decode[struct {
+		Items []redactedMsg `json:"items"`
+	}](t, w.admin.Do(http.MethodGet, "/api/v1/conversations/"+conv+"/messages", ""), http.StatusOK).Items
+	require.Equal(t, "pedido ********** y clave: ********", msgs[0].Body)
+	require.ElementsMatch(t, []string{"secret", "custom:Pedido"}, msgs[0].Redactions)
+	require.Zero(t, w.e.Count(`SELECT count(*) FROM messages WHERE tenant_id = $1 AND body LIKE '%abc123%'`, w.tenant))
+	require.Zero(t, w.e.Count(`SELECT count(*) FROM webhook_receipts WHERE tenant_id = $1 AND event::text LIKE '%abc123%'`, w.tenant))
+	require.Zero(t, w.e.Count(`SELECT count(*) FROM conversations WHERE tenant_id = $1 AND last_message_preview LIKE '%abc123%'`, w.tenant))
+	require.Equal(t, 1, w.e.Count(`SELECT count(*) FROM audit_events WHERE tenant_id = $1 AND action = 'privacy.history_review_started'`, w.tenant))
+	require.Equal(t, 1, w.e.Count(`SELECT count(*) FROM audit_events WHERE tenant_id = $1 AND action = 'privacy.history_review_finished'`, w.tenant))
+
+	// A second review finds nothing more to hide.
+	second := testkit.Decode[historyReviewBody](t, w.admin.Do(http.MethodPost, "/api/v1/privacy/history-review", ""), http.StatusAccepted)
+	waitFor(t, "second review done", func() bool {
+		return w.e.Count(`SELECT count(*) FROM privacy_reviews WHERE id = $1 AND status = 'done' AND changed = 0 AND changed_other = 0`, second.ID) == 1
+	})
+}

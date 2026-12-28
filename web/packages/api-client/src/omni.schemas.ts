@@ -3829,6 +3829,51 @@ export interface PrivacyTestResult {
   found: string[];
 }
 
+export type PrivacyHistoryReviewStatus = typeof PrivacyHistoryReviewStatus[keyof typeof PrivacyHistoryReviewStatus];
+
+
+export const PrivacyHistoryReviewStatus = {
+  running: 'running',
+  done: 'done',
+  failed: 'failed',
+} as const;
+
+/**
+ * What it reviews now, in this order.
+ */
+export type PrivacyHistoryReviewStage = typeof PrivacyHistoryReviewStage[keyof typeof PrivacyHistoryReviewStage];
+
+
+export const PrivacyHistoryReviewStage = {
+  messages: 'messages',
+  receipts: 'receipts',
+  readings: 'readings',
+  done: 'done',
+} as const;
+
+/**
+ * A review of the stored history with the rules on (spec 0066 §4.6).
+ */
+export interface PrivacyHistoryReview {
+  id: string;
+  status: PrivacyHistoryReviewStatus;
+  /** What it reviews now, in this order. */
+  stage: PrivacyHistoryReviewStage;
+  /** Rows read so far, of every stage. */
+  scanned: number;
+  /** Messages in which it hid something. */
+  changed: number;
+  /** Receipts and texts read from files in which it hid something. */
+  changed_other: number;
+  created_at: string;
+  updated_at: string;
+  finished_at?: string;
+}
+
+export interface PrivacyHistoryReviewState {
+  review?: PrivacyHistoryReview;
+}
+
 /**
  * The list a view filters (spec 0038).
  */

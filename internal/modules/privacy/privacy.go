@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	privacyhttp "github.com/Olmedo1996/omni/internal/modules/privacy/adapters/http"
+	privacyjobs "github.com/Olmedo1996/omni/internal/modules/privacy/adapters/jobs"
 	"github.com/Olmedo1996/omni/internal/modules/privacy/adapters/postgres"
 	"github.com/Olmedo1996/omni/internal/modules/privacy/app"
 	"github.com/Olmedo1996/omni/internal/modules/privacy/domain"
@@ -19,6 +20,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/platform/clock"
 	"github.com/Olmedo1996/omni/internal/platform/httpx"
 	"github.com/Olmedo1996/omni/internal/platform/id"
+	"github.com/Olmedo1996/omni/internal/platform/jobs"
 	"github.com/Olmedo1996/omni/internal/platform/ratelimit"
 	"github.com/Olmedo1996/omni/internal/platform/tx"
 )
@@ -52,7 +54,7 @@ func New(d Deps) *Module {
 		d.Logger = slog.Default()
 	}
 	return &Module{logger: d.Logger, svc: app.NewService(app.Deps{
-		Auth: authAdapter{}, Tx: tx.NewRunner(d.Pool, d.Logger), Repo: postgres.Repo{},
+		Auth: authAdapter{}, Tx: tx.NewRunner(d.Pool, d.Logger), Repo: postgres.Repo{}, Reviews: postgres.Repo{},
 		Limiter: d.Limiter, Clock: d.Clock, IDs: id.Random{}, Logger: d.Logger,
 	})}
 }
@@ -102,6 +104,30 @@ func (m *Module) Redact(ctx context.Context, plain []*string, html []*string) ([
 	}
 	return kinds, nil
 }
+
+// The history review of spec 0066 §4.6: the stages, the batch and what a source reads and
+// returns. The conversations, channels and ai modules are the sources, wired in bootstrap.
+type (
+	RedactFunc   = app.RedactFunc
+	ReviewPage   = app.ReviewPage
+	ReviewSource = app.ReviewSource
+	Inserter     = privacyjobs.Inserter
+)
+
+// Stages of the history review.
+const (
+	StageMessages = app.StageMessages
+	StageReceipts = app.StageReceipts
+	StageReadings = app.StageReadings
+)
+
+// UseReview connects the sources the history review reads and the jobs client that runs it.
+func (m *Module) UseReview(src ReviewSource, j Inserter) {
+	m.svc.UseReview(src, privacyjobs.Enqueuer{Jobs: j})
+}
+
+// AddWorkers registers the worker of the history review.
+func (m *Module) AddWorkers(ws *jobs.Workers) { privacyjobs.AddWorkers(ws, m.svc) }
 
 // MergeKinds joins two lists of kinds without repeats.
 func MergeKinds(a, b []string) []string { return domain.Merge(a, b) }

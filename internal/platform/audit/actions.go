@@ -137,8 +137,10 @@ var Actions = map[string]string{
 	"contact.duplicate_dismissed": TargetContact,
 	"contact.auto_merge_changed":  TargetCompany,
 	// Spec 0066: the rules that hide sensitive data (which ones, never the patterns).
-	"privacy.settings_changed": TargetCompany,
-	"messages.redacted":        TargetMessage,
+	"privacy.settings_changed":        TargetCompany,
+	"privacy.history_review_started":  TargetCompany,
+	"privacy.history_review_finished": TargetCompany,
+	"messages.redacted":               TargetMessage,
 
 	"bulk.applied": TargetBulk,
 

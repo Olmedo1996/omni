@@ -73,6 +73,7 @@ type Deps struct {
 	Auth    Authorizer
 	Tx      TxRunner
 	Repo    Repository
+	Reviews ReviewRepository
 	Limiter Limiter
 	Clock   clock.Clock
 	IDs     id.Generator
@@ -81,8 +82,10 @@ type Deps struct {
 
 // Service runs the use cases. It keeps the compiled rules of each company until they change.
 type Service struct {
-	d     Deps
-	cache sync.Map // tenant uuid.UUID -> cached
+	d          Deps
+	cache      sync.Map // tenant uuid.UUID -> cached
+	review     ReviewSource
+	reviewJobs ReviewEnqueuer
 }
 
 type cached struct {

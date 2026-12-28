@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { checkCustomRules, redactionLabel } from './privacy';
+import { checkCustomRules, type HistoryReview, redactionLabel, reviewStep } from './privacy';
 
 describe('privacy domain (spec 0066)', () => {
   it('checks the company rules before they are sent', () => {
@@ -19,5 +19,21 @@ describe('privacy domain (spec 0066)', () => {
     expect(redactionLabel('card')).toEqual({ builtin: 'card' });
     expect(redactionLabel('manual')).toEqual({ builtin: 'manual' });
     expect(redactionLabel('custom:Pedido')).toEqual({ custom: 'Pedido' });
+  });
+
+  it('counts the stages a review of the history finished (spec 0066 §4.6)', () => {
+    const r: HistoryReview = {
+      id: 'r',
+      status: 'running',
+      stage: 'messages',
+      scanned: 0,
+      changed: 0,
+      changedOther: 0,
+      createdAt: '',
+      finishedAt: null,
+    };
+    expect(reviewStep(r)).toBe(0);
+    expect(reviewStep({ ...r, stage: 'readings' })).toBe(2);
+    expect(reviewStep({ ...r, stage: 'done', status: 'done' })).toBe(3);
   });
 });
