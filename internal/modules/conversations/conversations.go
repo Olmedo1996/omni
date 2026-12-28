@@ -974,11 +974,11 @@ type Receipts = app.Receipts
 // UseReceipts connects the channels module, so a text hidden by hand also leaves its receipts.
 func (m *Module) UseReceipts(r Receipts) { m.svc.UseReceipts(r) }
 
-// RedactFunc and ReviewPage are what the history review of spec 0066 §4.6 passes and gets back.
-type (
-	RedactFunc = app.RedactFunc
-	ReviewPage = app.ReviewPage
-)
+// RedactFunc is what the history review of spec 0066 §4.6 passes to hide a batch.
+type RedactFunc = app.RedactFunc
+
+// ReviewPage is what one batch of the history review read and changed.
+type ReviewPage = app.ReviewPage
 
 // ReviewMessages hides what the rules find in the next limit messages after after, with their
 // earlier texts and mails, in the transaction of ctx (spec 0066 §4.6).

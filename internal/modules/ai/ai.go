@@ -701,11 +701,11 @@ func (a attendedAdapter) Record(ctx context.Context, name string, id uuid.UUID, 
 	return err
 }
 
-// RedactFunc and ReviewPage are what the history review of spec 0066 §4.6 passes and gets back.
-type (
-	RedactFunc = app.RedactFunc
-	ReviewPage = app.ReviewPage
-)
+// RedactFunc is what the history review of spec 0066 §4.6 passes to hide a batch.
+type RedactFunc = app.RedactFunc
+
+// ReviewPage is what one batch of the history review read and changed.
+type ReviewPage = app.ReviewPage
 
 // ReviewReadings hides what the rules find in the text read from the next limit files after
 // after, in the transaction of ctx (spec 0066 §4.6).

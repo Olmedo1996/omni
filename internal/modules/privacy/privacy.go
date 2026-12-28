@@ -105,14 +105,18 @@ func (m *Module) Redact(ctx context.Context, plain []*string, html []*string) ([
 	return kinds, nil
 }
 
-// The history review of spec 0066 §4.6: the stages, the batch and what a source reads and
-// returns. The conversations, channels and ai modules are the sources, wired in bootstrap.
-type (
-	RedactFunc   = app.RedactFunc
-	ReviewPage   = app.ReviewPage
-	ReviewSource = app.ReviewSource
-	Inserter     = privacyjobs.Inserter
-)
+// RedactFunc hides, with the rules a review read, the data in a batch (spec 0066 §4.6).
+type RedactFunc = app.RedactFunc
+
+// ReviewPage is what one batch of a stage of the history review read and changed.
+type ReviewPage = app.ReviewPage
+
+// ReviewSource reads the stages of the history review: the conversations, channels and ai
+// modules, wired in bootstrap.
+type ReviewSource = app.ReviewSource
+
+// Inserter enqueues the job of the history review (*jobs.Client).
+type Inserter = privacyjobs.Inserter
 
 // Stages of the history review.
 const (
