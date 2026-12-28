@@ -416,6 +416,15 @@ type CannedReply struct {
 	Options     []byte
 }
 
+type CatalogSetting struct {
+	TenantID   uuid.UUID
+	Currency   string
+	NextNumber int64
+	Version    int32
+	UpdatedBy  *uuid.UUID
+	UpdatedAt  time.Time
+}
+
 type ChannelConnection struct {
 	ID                    uuid.UUID
 	TenantID              uuid.UUID
@@ -1207,6 +1216,42 @@ type OpsStatus struct {
 	UpdatedAt time.Time
 }
 
+type Order struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	ConversationID uuid.UUID
+	ContactID      uuid.UUID
+	Number         int64
+	Status         string
+	Currency       string
+	TotalMinor     int64
+	PaymentMethod  string
+	PaymentUrl     pgtype.Text
+	MessageID      *uuid.UUID
+	SentAt         *time.Time
+	PaidAt         *time.Time
+	PaidBy         *uuid.UUID
+	PaidNote       pgtype.Text
+	CancelledAt    *time.Time
+	CreatedBy      *uuid.UUID
+	Version        int32
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+type OrderLine struct {
+	TenantID    uuid.UUID
+	OrderID     uuid.UUID
+	Position    int32
+	Kind        string
+	ProductID   *uuid.UUID
+	Name        string
+	Sku         pgtype.Text
+	UnitMinor   int64
+	Quantity    int32
+	AmountMinor int64
+}
+
 type Pipeline struct {
 	ID         uuid.UUID
 	TenantID   uuid.UUID
@@ -1240,6 +1285,19 @@ type PrivacySetting struct {
 	Version   int32
 	UpdatedBy *uuid.UUID
 	UpdatedAt time.Time
+}
+
+type Product struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	Name        string
+	Sku         pgtype.Text
+	Description string
+	PriceMinor  int64
+	Active      bool
+	Version     int32
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 }
 
 type PushSubscription struct {

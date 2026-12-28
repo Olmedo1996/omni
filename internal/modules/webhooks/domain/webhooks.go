@@ -30,6 +30,10 @@ const (
 	EventContactCreated            = "contact.created"
 	EventContactUpdated            = "contact.updated"
 	EventCSATReceived              = "csat.received"
+	// Spec 0067: an order of a conversation was sent, paid or cancelled.
+	EventOrderSent      = "order.sent"
+	EventOrderPaid      = "order.paid"
+	EventOrderCancelled = "order.cancelled"
 	// EventTest is the event of the Probar button; no webhook subscribes to it.
 	EventTest = "webhook.test"
 )
@@ -38,6 +42,7 @@ const (
 var Events = []string{
 	EventConversationCreated, EventConversationStatusChanged, EventConversationAssigned, EventMessageCreated,
 	EventMessageUpdated, EventMessageDeleted, EventContactCreated, EventContactUpdated, EventCSATReceived,
+	EventOrderSent, EventOrderPaid, EventOrderCancelled,
 }
 
 // Version is the version of the body (spec 0043 §5.7).

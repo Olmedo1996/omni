@@ -1,0 +1,525 @@
+settings:
+  get:
+    operationId: getCatalogSettings
+    summary: The catalog settings
+    description: The currency of the company (spec 0067). Without saved settings it is ARS. Permission conversations.read.
+    tags:
+    - catalog
+    responses:
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+      '200':
+        description: The settings.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/catalog.yaml#/CatalogSettings
+  put:
+    operationId: putCatalogSettings
+    summary: Change the catalog settings
+    description: 'The currency at the version read; orders already built keep theirs. Permission catalog.manage
+      (admins). Requires X-CSRF-Token. Codes: version_conflict (409).'
+    tags:
+    - catalog
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/catalog.yaml#/CatalogSettings
+    responses:
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        description: 'Codes: version_conflict. Also active_tenant_changed when X-Omni-Tenant names another company
+          than the session''s active one.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+      '200':
+        description: The settings as saved.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/catalog.yaml#/CatalogSettings
+      '422': &id001
+        $ref: ../responses/errors.yaml#/ValidationFailed
+products:
+  get:
+    operationId: listProducts
+    summary: Products of the catalog
+    description: By name; q matches the name or the code. Permission conversations.read.
+    tags:
+    - catalog
+    parameters:
+    - name: q
+      in: query
+      schema:
+        type: string
+        maxLength: 120
+    - name: active
+      in: query
+      schema:
+        type: boolean
+    - name: cursor
+      in: query
+      schema:
+        type: string
+        maxLength: 400
+      description: next_cursor of the previous page.
+    - name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+    responses:
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+      '200':
+        description: A page of products.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/catalog.yaml#/ProductPage
+  post:
+    operationId: createProduct
+    summary: Add a product
+    description: 'Permission catalog.manage (admins). Requires X-CSRF-Token. Codes: sku_taken (409), too_many_products
+      (422).'
+    tags:
+    - catalog
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/catalog.yaml#/ProductInput
+    responses:
+      '201':
+        description: The product.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/catalog.yaml#/Product
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        description: 'Codes: sku_taken. Also active_tenant_changed when X-Omni-Tenant names another company than
+          the session''s active one.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+      '422': *id001
+product:
+  patch:
+    operationId: updateProduct
+    summary: Change a product
+    description: 'At the version read; orders already built keep their copy. Permission catalog.manage. Requires
+      X-CSRF-Token. Codes: version_conflict, sku_taken (409).'
+    tags:
+    - catalog
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/catalog.yaml#/ProductUpdate
+    responses:
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        description: 'Codes: version_conflict, sku_taken. Also active_tenant_changed when X-Omni-Tenant names another
+          company than the session''s active one.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+      '200':
+        description: The product.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/catalog.yaml#/Product
+      '404': &id002
+        $ref: ../responses/errors.yaml#/NotFound
+      '422': *id001
+  delete:
+    operationId: deleteProduct
+    summary: Delete a product
+    description: Orders keep their copy of its lines. Permission catalog.manage. Requires X-CSRF-Token.
+    tags:
+    - catalog
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '204':
+        description: Deleted.
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+      '404': *id002
+conversationOrders:
+  get:
+    operationId: listConversationOrders
+    summary: Orders of a conversation
+    description: Newest first, at most 100. A conversation out of the person's scope is 404. Permission conversations.read.
+    tags:
+    - catalog
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+      '200':
+        description: The orders.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/catalog.yaml#/OrderList
+      '404': *id002
+  post:
+    operationId: createOrder
+    summary: Build an order
+    description: 'A draft with a copy of the lines (spec 0067). Permission conversations.write. Requires X-CSRF-Token.
+      Codes: empty_order, invalid_total, product_inactive (422).'
+    tags:
+    - catalog
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/catalog.yaml#/OrderInput
+    responses:
+      '201':
+        description: The order.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/catalog.yaml#/Order
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+      '404': *id002
+      '422': *id001
+contactOrders:
+  get:
+    operationId: listContactOrders
+    summary: Orders of a contact
+    description: In the conversations the person sees, newest first, at most 100. Permission conversations.read.
+    tags:
+    - catalog
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+      '200':
+        description: The orders.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/catalog.yaml#/OrderList
+order:
+  get:
+    operationId: getOrder
+    summary: One order
+    description: Permission conversations.read.
+    tags:
+    - catalog
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+      '200':
+        description: The order.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/catalog.yaml#/Order
+      '404': *id002
+  patch:
+    operationId: updateOrder
+    summary: Change an order
+    description: 'New lines and payment at the version read. A sent order that is not paid goes back to draft. Permission
+      conversations.write. Requires X-CSRF-Token. Codes: version_conflict, order_closed (409); empty_order, invalid_total,
+      product_inactive (422).'
+    tags:
+    - catalog
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/catalog.yaml#/OrderUpdate
+    responses:
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        description: 'Codes: version_conflict, order_closed. Also active_tenant_changed when X-Omni-Tenant names
+          another company than the session''s active one.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+      '200':
+        description: The order.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/catalog.yaml#/Order
+      '404': *id002
+      '422': *id001
+orderSend:
+  post:
+    operationId: sendOrder
+    summary: Send an order
+    description: 'Sends the text as a message of the person and marks the order sent, at the version read; the same
+      version again sends nothing more. Permission conversations.write. Requires X-CSRF-Token. Codes: version_conflict,
+      order_closed (409); reply_window_closed, contact_blocked, conversation_resolved and the other reasons a reply
+      cannot go (422).'
+    tags:
+    - catalog
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/catalog.yaml#/OrderSendRequest
+    responses:
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        description: 'Codes: version_conflict, order_closed. Also active_tenant_changed when X-Omni-Tenant names
+          another company than the session''s active one.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+      '200':
+        description: The order, sent.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/catalog.yaml#/Order
+      '404': *id002
+      '422': *id001
+orderCancel:
+  post:
+    operationId: cancelOrder
+    summary: Cancel an order
+    description: 'An order that is not paid. Its creator may, and so may orders.manage. Requires X-CSRF-Token. Codes:
+      order_closed (409).'
+    tags:
+    - catalog
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        description: 'Codes: order_closed. Also active_tenant_changed when X-Omni-Tenant names another company than
+          the session''s active one.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+      '200':
+        description: The order, cancelled.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/catalog.yaml#/Order
+      '404': *id002
+orderMarkPaid:
+  post:
+    operationId: markOrderPaid
+    summary: Mark an order paid
+    description: 'By hand, with an optional note. Permission orders.manage (admins and supervisors). Requires X-CSRF-Token.
+      Codes: order_closed (409).'
+    tags:
+    - catalog
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: false
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/catalog.yaml#/OrderMarkPaidRequest
+    responses:
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        description: 'Codes: order_closed. Also active_tenant_changed when X-Omni-Tenant names another company than
+          the session''s active one.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+      '200':
+        description: The order, paid.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/catalog.yaml#/Order
+      '404': *id002
+      '422': *id001

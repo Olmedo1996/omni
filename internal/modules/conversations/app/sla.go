@@ -74,24 +74,31 @@ func (s *Service) SLAEvent(ctx context.Context, l SLALine) error {
 
 // CanSee reports whether the person of ctx may see the conversation, in the transaction of ctx.
 func (s *Service) CanSee(ctx context.Context, conversation uuid.UUID) (bool, error) {
+	_, ok, err := s.Visible(ctx, conversation)
+	return ok, err
+}
+
+// Visible returns the conversation when the person of ctx may see it, in the transaction of
+// ctx; false when it is not there or out of their scope (spec 0056).
+func (s *Service) Visible(ctx context.Context, conversation uuid.UUID) (domain.Conversation, bool, error) {
 	a, err := s.d.Auth.Read(ctx)
 	if err != nil {
-		return false, err
+		return domain.Conversation{}, false, err
 	}
 	c, err := s.d.Repo.Get(ctx, conversation)
 	if errors.Is(err, domain.ErrNotFound) {
-		return false, nil
+		return domain.Conversation{}, false, nil
 	}
 	if err != nil {
-		return false, err
+		return domain.Conversation{}, false, err
 	}
 	switch err := s.visible(ctx, a, c); {
 	case errors.Is(err, domain.ErrNotFound):
-		return false, nil
+		return domain.Conversation{}, false, nil
 	case err != nil:
-		return false, err
+		return domain.Conversation{}, false, err
 	}
-	return true, nil
+	return c, true, nil
 }
 
 // SLATarget is one target of a running SLA: running, paused, hit or missed, with its due date

@@ -26,6 +26,8 @@ const (
 	TargetPipeline   = "pipeline"
 	TargetDeal       = "deal"
 	TargetFlow       = "flow"
+	TargetProduct    = "product"
+	TargetOrder      = "order"
 )
 
 // Actions are every action the log knows (spec 0050 §8), with the type of their target. The
@@ -57,6 +59,13 @@ var Actions = map[string]string{
 	"flow.archived":  TargetFlow,
 	"flow.restored":  TargetFlow,
 	"flow.deleted":   TargetFlow,
+
+	"product.created":          TargetProduct,
+	"product.updated":          TargetProduct,
+	"product.deleted":          TargetProduct,
+	"catalog.settings_changed": TargetCompany,
+	"order.marked_paid":        TargetOrder,
+	"order.cancelled":          TargetOrder,
 
 	"auth.settings_changed": TargetCompany,
 	"auth.provider_created": TargetProvider,

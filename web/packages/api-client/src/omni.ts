@@ -89,6 +89,7 @@ import type {
   CampaignUpdate,
   CannedReply,
   CannedReplyList,
+  CatalogSettings,
   ChangePasswordRequest,
   CloneAutomationRequest,
   CommentHiddenRequest,
@@ -215,6 +216,7 @@ import type {
   ListMyRemindersParams,
   ListNotificationsParams,
   ListPipelinesParams,
+  ListProductsParams,
   ListRepliesParams,
   ListSLAPoliciesParams,
   ListStageDealsParams,
@@ -255,7 +257,13 @@ import type {
   NoteRequest,
   NotificationPage,
   NotificationPreferences,
+  Order,
+  OrderInput,
   OrderKnowledgeCategoriesRequest,
+  OrderList,
+  OrderMarkPaidRequest,
+  OrderSendRequest,
+  OrderUpdate,
   Passkey,
   PasskeyAnswer,
   PasskeyList,
@@ -272,6 +280,10 @@ import type {
   PrivacyTestRequest,
   PrivacyTestResult,
   Problem,
+  Product,
+  ProductInput,
+  ProductPage,
+  ProductUpdate,
   ProviderList,
   PublishFlowRequest,
   PublishFlowResponse,
@@ -24013,6 +24025,994 @@ export const listStageDeals = async (stage: string,
     method: 'GET'
 
 
+  }
+);}
+
+
+
+export type getCatalogSettingsResponse200 = {
+  data: CatalogSettings
+  status: 200
+}
+
+export type getCatalogSettingsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getCatalogSettingsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getCatalogSettingsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getCatalogSettingsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getCatalogSettingsResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getCatalogSettingsResponseSuccess = (getCatalogSettingsResponse200) & {
+  headers: Headers;
+};
+export type getCatalogSettingsResponseError = (getCatalogSettingsResponse401 | getCatalogSettingsResponse403 | getCatalogSettingsResponse409 | getCatalogSettingsResponse429 | getCatalogSettingsResponse503) & {
+  headers: Headers;
+};
+
+export type getCatalogSettingsResponse = (getCatalogSettingsResponseSuccess | getCatalogSettingsResponseError)
+
+export const getGetCatalogSettingsUrl = () => {
+
+
+
+
+  return `/api/v1/catalog/settings`
+}
+
+/**
+ * The currency of the company (spec 0067). Without saved settings it is ARS. Permission conversations.read.
+ * @summary The catalog settings
+ */
+export const getCatalogSettings = async ( options?: Parameters<typeof customFetch>[1]): Promise<getCatalogSettingsResponse> => {
+
+  return customFetch<getCatalogSettingsResponse>(getGetCatalogSettingsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type putCatalogSettingsResponse200 = {
+  data: CatalogSettings
+  status: 200
+}
+
+export type putCatalogSettingsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type putCatalogSettingsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type putCatalogSettingsResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type putCatalogSettingsResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type putCatalogSettingsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type putCatalogSettingsResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type putCatalogSettingsResponseSuccess = (putCatalogSettingsResponse200) & {
+  headers: Headers;
+};
+export type putCatalogSettingsResponseError = (putCatalogSettingsResponse401 | putCatalogSettingsResponse403 | putCatalogSettingsResponse409 | putCatalogSettingsResponse422 | putCatalogSettingsResponse429 | putCatalogSettingsResponse503) & {
+  headers: Headers;
+};
+
+export type putCatalogSettingsResponse = (putCatalogSettingsResponseSuccess | putCatalogSettingsResponseError)
+
+export const getPutCatalogSettingsUrl = () => {
+
+
+
+
+  return `/api/v1/catalog/settings`
+}
+
+/**
+ * The currency at the version read; orders already built keep theirs. Permission catalog.manage (admins). Requires X-CSRF-Token. Codes: version_conflict (409).
+ * @summary Change the catalog settings
+ */
+export const putCatalogSettings = async (catalogSettings: CatalogSettings, options?: Parameters<typeof customFetch>[1]): Promise<putCatalogSettingsResponse> => {
+
+  return customFetch<putCatalogSettingsResponse>(getPutCatalogSettingsUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(catalogSettings)
+  }
+);}
+
+
+
+export type listProductsResponse200 = {
+  data: ProductPage
+  status: 200
+}
+
+export type listProductsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listProductsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listProductsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listProductsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listProductsResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type listProductsResponseSuccess = (listProductsResponse200) & {
+  headers: Headers;
+};
+export type listProductsResponseError = (listProductsResponse401 | listProductsResponse403 | listProductsResponse409 | listProductsResponse429 | listProductsResponse503) & {
+  headers: Headers;
+};
+
+export type listProductsResponse = (listProductsResponseSuccess | listProductsResponseError)
+
+export const getListProductsUrl = (params?: ListProductsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/catalog/products?${stringifiedParams}` : `/api/v1/catalog/products`
+}
+
+/**
+ * By name; q matches the name or the code. Permission conversations.read.
+ * @summary Products of the catalog
+ */
+export const listProducts = async (params?: ListProductsParams, options?: Parameters<typeof customFetch>[1]): Promise<listProductsResponse> => {
+
+  return customFetch<listProductsResponse>(getListProductsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createProductResponse201 = {
+  data: Product
+  status: 201
+}
+
+export type createProductResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type createProductResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type createProductResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type createProductResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type createProductResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type createProductResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type createProductResponseSuccess = (createProductResponse201) & {
+  headers: Headers;
+};
+export type createProductResponseError = (createProductResponse401 | createProductResponse403 | createProductResponse409 | createProductResponse422 | createProductResponse429 | createProductResponse503) & {
+  headers: Headers;
+};
+
+export type createProductResponse = (createProductResponseSuccess | createProductResponseError)
+
+export const getCreateProductUrl = () => {
+
+
+
+
+  return `/api/v1/catalog/products`
+}
+
+/**
+ * Permission catalog.manage (admins). Requires X-CSRF-Token. Codes: sku_taken (409), too_many_products (422).
+ * @summary Add a product
+ */
+export const createProduct = async (productInput: ProductInput, options?: Parameters<typeof customFetch>[1]): Promise<createProductResponse> => {
+
+  return customFetch<createProductResponse>(getCreateProductUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(productInput)
+  }
+);}
+
+
+
+export type updateProductResponse200 = {
+  data: Product
+  status: 200
+}
+
+export type updateProductResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type updateProductResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type updateProductResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type updateProductResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type updateProductResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type updateProductResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type updateProductResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type updateProductResponseSuccess = (updateProductResponse200) & {
+  headers: Headers;
+};
+export type updateProductResponseError = (updateProductResponse401 | updateProductResponse403 | updateProductResponse404 | updateProductResponse409 | updateProductResponse422 | updateProductResponse429 | updateProductResponse503) & {
+  headers: Headers;
+};
+
+export type updateProductResponse = (updateProductResponseSuccess | updateProductResponseError)
+
+export const getUpdateProductUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/catalog/products/${id}`
+}
+
+/**
+ * At the version read; orders already built keep their copy. Permission catalog.manage. Requires X-CSRF-Token. Codes: version_conflict, sku_taken (409).
+ * @summary Change a product
+ */
+export const updateProduct = async (id: string,
+    productUpdate: ProductUpdate, options?: Parameters<typeof customFetch>[1]): Promise<updateProductResponse> => {
+
+  return customFetch<updateProductResponse>(getUpdateProductUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(productUpdate)
+  }
+);}
+
+
+
+export type deleteProductResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteProductResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type deleteProductResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type deleteProductResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type deleteProductResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type deleteProductResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type deleteProductResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type deleteProductResponseSuccess = (deleteProductResponse204) & {
+  headers: Headers;
+};
+export type deleteProductResponseError = (deleteProductResponse401 | deleteProductResponse403 | deleteProductResponse404 | deleteProductResponse409 | deleteProductResponse429 | deleteProductResponse503) & {
+  headers: Headers;
+};
+
+export type deleteProductResponse = (deleteProductResponseSuccess | deleteProductResponseError)
+
+export const getDeleteProductUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/catalog/products/${id}`
+}
+
+/**
+ * Orders keep their copy of its lines. Permission catalog.manage. Requires X-CSRF-Token.
+ * @summary Delete a product
+ */
+export const deleteProduct = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<deleteProductResponse> => {
+
+  return customFetch<deleteProductResponse>(getDeleteProductUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type listConversationOrdersResponse200 = {
+  data: OrderList
+  status: 200
+}
+
+export type listConversationOrdersResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listConversationOrdersResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listConversationOrdersResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type listConversationOrdersResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listConversationOrdersResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listConversationOrdersResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type listConversationOrdersResponseSuccess = (listConversationOrdersResponse200) & {
+  headers: Headers;
+};
+export type listConversationOrdersResponseError = (listConversationOrdersResponse401 | listConversationOrdersResponse403 | listConversationOrdersResponse404 | listConversationOrdersResponse409 | listConversationOrdersResponse429 | listConversationOrdersResponse503) & {
+  headers: Headers;
+};
+
+export type listConversationOrdersResponse = (listConversationOrdersResponseSuccess | listConversationOrdersResponseError)
+
+export const getListConversationOrdersUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/orders`
+}
+
+/**
+ * Newest first, at most 100. A conversation out of the person's scope is 404. Permission conversations.read.
+ * @summary Orders of a conversation
+ */
+export const listConversationOrders = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<listConversationOrdersResponse> => {
+
+  return customFetch<listConversationOrdersResponse>(getListConversationOrdersUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createOrderResponse201 = {
+  data: Order
+  status: 201
+}
+
+export type createOrderResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type createOrderResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type createOrderResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type createOrderResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type createOrderResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type createOrderResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type createOrderResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type createOrderResponseSuccess = (createOrderResponse201) & {
+  headers: Headers;
+};
+export type createOrderResponseError = (createOrderResponse401 | createOrderResponse403 | createOrderResponse404 | createOrderResponse409 | createOrderResponse422 | createOrderResponse429 | createOrderResponse503) & {
+  headers: Headers;
+};
+
+export type createOrderResponse = (createOrderResponseSuccess | createOrderResponseError)
+
+export const getCreateOrderUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/orders`
+}
+
+/**
+ * A draft with a copy of the lines (spec 0067). Permission conversations.write. Requires X-CSRF-Token. Codes: empty_order, invalid_total, product_inactive (422).
+ * @summary Build an order
+ */
+export const createOrder = async (id: string,
+    orderInput: OrderInput, options?: Parameters<typeof customFetch>[1]): Promise<createOrderResponse> => {
+
+  return customFetch<createOrderResponse>(getCreateOrderUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(orderInput)
+  }
+);}
+
+
+
+export type listContactOrdersResponse200 = {
+  data: OrderList
+  status: 200
+}
+
+export type listContactOrdersResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listContactOrdersResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listContactOrdersResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listContactOrdersResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listContactOrdersResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type listContactOrdersResponseSuccess = (listContactOrdersResponse200) & {
+  headers: Headers;
+};
+export type listContactOrdersResponseError = (listContactOrdersResponse401 | listContactOrdersResponse403 | listContactOrdersResponse409 | listContactOrdersResponse429 | listContactOrdersResponse503) & {
+  headers: Headers;
+};
+
+export type listContactOrdersResponse = (listContactOrdersResponseSuccess | listContactOrdersResponseError)
+
+export const getListContactOrdersUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/contacts/${id}/orders`
+}
+
+/**
+ * In the conversations the person sees, newest first, at most 100. Permission conversations.read.
+ * @summary Orders of a contact
+ */
+export const listContactOrders = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<listContactOrdersResponse> => {
+
+  return customFetch<listContactOrdersResponse>(getListContactOrdersUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getOrderResponse200 = {
+  data: Order
+  status: 200
+}
+
+export type getOrderResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getOrderResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getOrderResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type getOrderResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getOrderResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getOrderResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getOrderResponseSuccess = (getOrderResponse200) & {
+  headers: Headers;
+};
+export type getOrderResponseError = (getOrderResponse401 | getOrderResponse403 | getOrderResponse404 | getOrderResponse409 | getOrderResponse429 | getOrderResponse503) & {
+  headers: Headers;
+};
+
+export type getOrderResponse = (getOrderResponseSuccess | getOrderResponseError)
+
+export const getGetOrderUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/orders/${id}`
+}
+
+/**
+ * Permission conversations.read.
+ * @summary One order
+ */
+export const getOrder = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<getOrderResponse> => {
+
+  return customFetch<getOrderResponse>(getGetOrderUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type updateOrderResponse200 = {
+  data: Order
+  status: 200
+}
+
+export type updateOrderResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type updateOrderResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type updateOrderResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type updateOrderResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type updateOrderResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type updateOrderResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type updateOrderResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type updateOrderResponseSuccess = (updateOrderResponse200) & {
+  headers: Headers;
+};
+export type updateOrderResponseError = (updateOrderResponse401 | updateOrderResponse403 | updateOrderResponse404 | updateOrderResponse409 | updateOrderResponse422 | updateOrderResponse429 | updateOrderResponse503) & {
+  headers: Headers;
+};
+
+export type updateOrderResponse = (updateOrderResponseSuccess | updateOrderResponseError)
+
+export const getUpdateOrderUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/orders/${id}`
+}
+
+/**
+ * New lines and payment at the version read. A sent order that is not paid goes back to draft. Permission conversations.write. Requires X-CSRF-Token. Codes: version_conflict, order_closed (409); empty_order, invalid_total, product_inactive (422).
+ * @summary Change an order
+ */
+export const updateOrder = async (id: string,
+    orderUpdate: OrderUpdate, options?: Parameters<typeof customFetch>[1]): Promise<updateOrderResponse> => {
+
+  return customFetch<updateOrderResponse>(getUpdateOrderUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(orderUpdate)
+  }
+);}
+
+
+
+export type sendOrderResponse200 = {
+  data: Order
+  status: 200
+}
+
+export type sendOrderResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type sendOrderResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type sendOrderResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type sendOrderResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type sendOrderResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type sendOrderResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type sendOrderResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type sendOrderResponseSuccess = (sendOrderResponse200) & {
+  headers: Headers;
+};
+export type sendOrderResponseError = (sendOrderResponse401 | sendOrderResponse403 | sendOrderResponse404 | sendOrderResponse409 | sendOrderResponse422 | sendOrderResponse429 | sendOrderResponse503) & {
+  headers: Headers;
+};
+
+export type sendOrderResponse = (sendOrderResponseSuccess | sendOrderResponseError)
+
+export const getSendOrderUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/orders/${id}/send`
+}
+
+/**
+ * Sends the text as a message of the person and marks the order sent, at the version read; the same version again sends nothing more. Permission conversations.write. Requires X-CSRF-Token. Codes: version_conflict, order_closed (409); reply_window_closed, contact_blocked, conversation_resolved and the other reasons a reply cannot go (422).
+ * @summary Send an order
+ */
+export const sendOrder = async (id: string,
+    orderSendRequest: OrderSendRequest, options?: Parameters<typeof customFetch>[1]): Promise<sendOrderResponse> => {
+
+  return customFetch<sendOrderResponse>(getSendOrderUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(orderSendRequest)
+  }
+);}
+
+
+
+export type cancelOrderResponse200 = {
+  data: Order
+  status: 200
+}
+
+export type cancelOrderResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type cancelOrderResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type cancelOrderResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type cancelOrderResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type cancelOrderResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type cancelOrderResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type cancelOrderResponseSuccess = (cancelOrderResponse200) & {
+  headers: Headers;
+};
+export type cancelOrderResponseError = (cancelOrderResponse401 | cancelOrderResponse403 | cancelOrderResponse404 | cancelOrderResponse409 | cancelOrderResponse429 | cancelOrderResponse503) & {
+  headers: Headers;
+};
+
+export type cancelOrderResponse = (cancelOrderResponseSuccess | cancelOrderResponseError)
+
+export const getCancelOrderUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/orders/${id}/cancel`
+}
+
+/**
+ * An order that is not paid. Its creator may, and so may orders.manage. Requires X-CSRF-Token. Codes: order_closed (409).
+ * @summary Cancel an order
+ */
+export const cancelOrder = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<cancelOrderResponse> => {
+
+  return customFetch<cancelOrderResponse>(getCancelOrderUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type markOrderPaidResponse200 = {
+  data: Order
+  status: 200
+}
+
+export type markOrderPaidResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type markOrderPaidResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type markOrderPaidResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type markOrderPaidResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type markOrderPaidResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type markOrderPaidResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type markOrderPaidResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type markOrderPaidResponseSuccess = (markOrderPaidResponse200) & {
+  headers: Headers;
+};
+export type markOrderPaidResponseError = (markOrderPaidResponse401 | markOrderPaidResponse403 | markOrderPaidResponse404 | markOrderPaidResponse409 | markOrderPaidResponse422 | markOrderPaidResponse429 | markOrderPaidResponse503) & {
+  headers: Headers;
+};
+
+export type markOrderPaidResponse = (markOrderPaidResponseSuccess | markOrderPaidResponseError)
+
+export const getMarkOrderPaidUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/orders/${id}/mark-paid`
+}
+
+/**
+ * By hand, with an optional note. Permission orders.manage (admins and supervisors). Requires X-CSRF-Token. Codes: order_closed (409).
+ * @summary Mark an order paid
+ */
+export const markOrderPaid = async (id: string,
+    orderMarkPaidRequest?: OrderMarkPaidRequest, options?: Parameters<typeof customFetch>[1]): Promise<markOrderPaidResponse> => {
+
+  return customFetch<markOrderPaidResponse>(getMarkOrderPaidUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(orderMarkPaidRequest)
   }
 );}
 
