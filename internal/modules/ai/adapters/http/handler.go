@@ -6,6 +6,8 @@ import (
 	"math"
 	"net/http"
 
+	openapi_types "github.com/oapi-codegen/runtime/types"
+
 	"github.com/google/uuid"
 
 	"github.com/Olmedo1996/omni/internal/modules/ai/app"
@@ -538,8 +540,51 @@ func toAssistant(a domain.Assistant) AIAssistant {
 		Enabled: a.Enabled, Name: a.Name, Guidelines: a.Guidelines, Guardrails: a.Guardrails,
 		HandoffMessage: a.HandoffMessage, ModelId: a.ModelID, MaxReplies: int32(min(max(a.MaxReplies, 0), domain.MaxAssistantReplies)), //nolint:gosec // 0 to 20
 		MemorySource: new(AIAssistantMemorySource(a.MemorySource)), MemoryAvoid: &a.MemoryAvoid, ContactAttributes: &attrs,
-		Configured: &configured, Version: a.Version,
+		Actions: new(toActions(a.Actions)), Configured: &configured, Version: a.Version,
 	}
+}
+
+func orEmpty(v []string) []string {
+	if v == nil {
+		return []string{}
+	}
+	return v
+}
+
+// toActions is the API form of the assistant's actions (spec 0064).
+func toActions(a domain.Actions) AIAssistantActions {
+	var out AIAssistantActions
+	out.Labels.Enabled, out.Labels.Allowed = a.Labels.Enabled, orEmpty(a.Labels.Allowed)
+	out.Priority.Enabled = a.Priority.Enabled
+	out.ContactFields.Enabled = a.ContactFields.Enabled
+	out.ConversationAttributes.Enabled, out.ConversationAttributes.Allowed = a.ConversationAt.Enabled, orEmpty(a.ConversationAt.Allowed)
+	out.Teams.Enabled = a.Teams.Enabled
+	out.Teams.Allowed = make([]struct {
+		TeamId openapi_types.UUID `json:"team_id"` //nolint:revive // the field of the generated type
+		When   string             `json:"when"`
+	}, len(a.Teams.Allowed))
+	for i, t := range a.Teams.Allowed {
+		out.Teams.Allowed[i].TeamId, out.Teams.Allowed[i].When = t.TeamID, t.When
+	}
+	out.Resolve.Enabled, out.Resolve.Message = a.Resolve.Enabled, a.Resolve.Message
+	out.HandoffNote.Enabled = !a.HandoffNote.Off
+	return out
+}
+
+func fromActions(b AIAssistantActions) domain.Actions {
+	out := domain.Actions{
+		Labels:         domain.LabelsAction{Enabled: b.Labels.Enabled, Allowed: b.Labels.Allowed},
+		Priority:       domain.Toggle{Enabled: b.Priority.Enabled},
+		ContactFields:  domain.Toggle{Enabled: b.ContactFields.Enabled},
+		ConversationAt: domain.AttributesAction{Enabled: b.ConversationAttributes.Enabled, Allowed: b.ConversationAttributes.Allowed},
+		Teams:          domain.TeamsAction{Enabled: b.Teams.Enabled},
+		Resolve:        domain.ResolveAction{Enabled: b.Resolve.Enabled, Message: b.Resolve.Message},
+		HandoffNote:    domain.NoteAction{Off: !b.HandoffNote.Enabled},
+	}
+	for _, t := range b.Teams.Allowed {
+		out.Teams.Allowed = append(out.Teams.Allowed, domain.TeamChoice{TeamID: t.TeamId, When: t.When})
+	}
+	return out.Normalize()
 }
 
 // fromAssistant reads the settings of a request; the memory settings it leaves out (spec
@@ -549,6 +594,10 @@ func fromAssistant(b AIAssistant, base domain.Assistant) domain.Assistant {
 		Enabled: b.Enabled, Name: b.Name, Guidelines: b.Guidelines, Guardrails: b.Guardrails,
 		HandoffMessage: b.HandoffMessage, ModelID: b.ModelId, MaxReplies: int(b.MaxReplies),
 		MemorySource: base.MemorySource, MemoryAvoid: base.MemoryAvoid, ContactAttributes: base.ContactAttributes,
+		Actions: base.Actions,
+	}
+	if b.Actions != nil {
+		out.Actions = fromActions(*b.Actions)
 	}
 	if b.MemorySource != nil {
 		out.MemorySource = string(*b.MemorySource)
@@ -605,6 +654,13 @@ func (s *Server) TestAIAssistant(ctx context.Context, req TestAIAssistantRequest
 		return nil, ToHTTP(err)
 	}
 	out := TestAIAssistant200JSONResponse{Sources: toSources(r.Sources), CostUsd: usd(r.CostE8)}
+	if len(r.Actions) > 0 {
+		acts := make([]AIAssistantTestAction, len(r.Actions))
+		for i, a := range r.Actions {
+			acts[i] = AIAssistantTestAction{Kind: AIAssistantTestActionKind(a.Kind), Name: a.Name, Outcome: AIAssistantTestActionOutcome(a.Outcome)}
+		}
+		out.Actions = &acts
+	}
 	if r.Decision.Handoff {
 		reason := AIAssistantTestAnswerReason(r.Decision.Reason)
 		out.Action, out.Reason = AIAssistantTestAnswerActionHandoff, &reason

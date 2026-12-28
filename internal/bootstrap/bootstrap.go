@@ -167,6 +167,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 	})
 	aim.UseKnowledge(kb.ForAI())
 	aim.UseAssistant(conv, aiJobs(infra.Jobs))                   // spec 0048: the assistant that answers customers
+	aim.UseTeams(tms)                                            // spec 0064: the teams it may hand over to
 	aim.UseTone(conv, aiJobs(infra.Jobs))                        // spec 0058: the customer's tone
 	aim.UseMemories(conv, con, attr.Types(), aiJobs(infra.Jobs)) // spec 0064: what the AI remembers of contacts
 	aim.UseFiles(att, conv, aiJobs(infra.Jobs))                  // spec 0054: the transcription of audios
@@ -522,6 +523,7 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	// processed here hand it messages too.
 	aiw.UseKnowledge(kbw.ForAI())
 	aiw.UseAssistant(conv, aiJobs(inserter))
+	aiw.UseTeams(tms)
 	aiw.UseTone(conv, aiJobs(inserter)) // spec 0058: the tone of the messages received here
 	// Spec 0054: the audios downloaded here are transcribed, and the transcriptions run here.
 	aiw.UseFiles(att, conv, aiJobs(inserter))

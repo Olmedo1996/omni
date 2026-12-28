@@ -38,6 +38,57 @@ func (e AIAssistantMemorySource) Valid() bool {
 	}
 }
 
+// Defines values for AIAssistantTestActionKind.
+const (
+	AIAssistantTestActionKindAttribute AIAssistantTestActionKind = "attribute"
+	AIAssistantTestActionKindContact   AIAssistantTestActionKind = "contact"
+	AIAssistantTestActionKindLabel     AIAssistantTestActionKind = "label"
+	AIAssistantTestActionKindNote      AIAssistantTestActionKind = "note"
+	AIAssistantTestActionKindPriority  AIAssistantTestActionKind = "priority"
+	AIAssistantTestActionKindResolve   AIAssistantTestActionKind = "resolve"
+	AIAssistantTestActionKindTeam      AIAssistantTestActionKind = "team"
+)
+
+// Valid indicates whether the value is a known member of the AIAssistantTestActionKind enum.
+func (e AIAssistantTestActionKind) Valid() bool {
+	switch e {
+	case AIAssistantTestActionKindAttribute:
+		return true
+	case AIAssistantTestActionKindContact:
+		return true
+	case AIAssistantTestActionKindLabel:
+		return true
+	case AIAssistantTestActionKindNote:
+		return true
+	case AIAssistantTestActionKindPriority:
+		return true
+	case AIAssistantTestActionKindResolve:
+		return true
+	case AIAssistantTestActionKindTeam:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AIAssistantTestActionOutcome.
+const (
+	Refused   AIAssistantTestActionOutcome = "refused"
+	Simulated AIAssistantTestActionOutcome = "simulated"
+)
+
+// Valid indicates whether the value is a known member of the AIAssistantTestActionOutcome enum.
+func (e AIAssistantTestActionOutcome) Valid() bool {
+	switch e {
+	case Refused:
+		return true
+	case Simulated:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AIAssistantTestAnswerAction.
 const (
 	AIAssistantTestAnswerActionHandoff AIAssistantTestAnswerAction = "handoff"
@@ -58,16 +109,19 @@ func (e AIAssistantTestAnswerAction) Valid() bool {
 
 // Defines values for AIAssistantTestAnswerReason.
 const (
-	AskedHuman AIAssistantTestAnswerReason = "asked_human"
-	NoAnswer   AIAssistantTestAnswerReason = "no_answer"
+	AIAssistantTestAnswerReasonAskedHuman AIAssistantTestAnswerReason = "asked_human"
+	AIAssistantTestAnswerReasonNoAnswer   AIAssistantTestAnswerReason = "no_answer"
+	AIAssistantTestAnswerReasonTeam       AIAssistantTestAnswerReason = "team"
 )
 
 // Valid indicates whether the value is a known member of the AIAssistantTestAnswerReason enum.
 func (e AIAssistantTestAnswerReason) Valid() bool {
 	switch e {
-	case AskedHuman:
+	case AIAssistantTestAnswerReasonAskedHuman:
 		return true
-	case NoAnswer:
+	case AIAssistantTestAnswerReasonNoAnswer:
+		return true
+	case AIAssistantTestAnswerReasonTeam:
 		return true
 	default:
 		return false
@@ -427,8 +481,16 @@ type AIActionRequest struct {
 	RequestId *string `json:"request_id,omitempty"`
 }
 
+// AIActionToggle defines model for AIActionToggle.
+type AIActionToggle struct {
+	Enabled bool `json:"enabled"`
+}
+
 // AIAssistant The assistant that answers customers when a rule hands it a conversation (spec 0048).
 type AIAssistant struct {
+	// Actions What the assistant may do besides answering (spec 0064 §4.2), each off until turned on, with the values it may use. omni checks every action against them. Left out keeps the stored value.
+	Actions *AIAssistantActions `json:"actions,omitempty"`
+
 	// Configured False while the company never saved it.
 	Configured *bool `json:"configured,omitempty"`
 
@@ -469,9 +531,56 @@ type AIAssistant struct {
 // AIAssistantMemorySource Which resolved conversations the AI learns from about the contact (spec 0064): none, the ones the assistant attended, or all. Left out keeps the stored value.
 type AIAssistantMemorySource string
 
+// AIAssistantActions What the assistant may do besides answering (spec 0064 §4.2), each off until turned on, with the values it may use. omni checks every action against them. Left out keeps the stored value.
+type AIAssistantActions struct {
+	ContactFields          AIActionToggle `json:"contact_fields"`
+	ConversationAttributes struct {
+		// Allowed Keys of conversation attributes (spec 0038).
+		Allowed []string `json:"allowed"`
+		Enabled bool     `json:"enabled"`
+	} `json:"conversation_attributes"`
+	HandoffNote AIActionToggle `json:"handoff_note"`
+	Labels      struct {
+		Allowed []string `json:"allowed"`
+		Enabled bool     `json:"enabled"`
+	} `json:"labels"`
+	Priority AIActionToggle `json:"priority"`
+	Resolve  struct {
+		Enabled bool `json:"enabled"`
+
+		// Message The goodbye sent before resolving; required when enabled.
+		Message string `json:"message"`
+	} `json:"resolve"`
+	Teams struct {
+		Allowed []struct {
+			TeamId openapi_types.UUID `json:"team_id"`
+
+			// When When to hand over to this team, as the model reads it.
+			When string `json:"when"`
+		} `json:"allowed"`
+		Enabled bool `json:"enabled"`
+	} `json:"teams"`
+}
+
+// AIAssistantTestAction An action the assistant would take in the test chat; nothing changes (spec 0064).
+type AIAssistantTestAction struct {
+	Kind AIAssistantTestActionKind `json:"kind"`
+
+	// Name The label, priority, field, key, team or note it names.
+	Name    string                       `json:"name"`
+	Outcome AIAssistantTestActionOutcome `json:"outcome"`
+}
+
+// AIAssistantTestActionKind defines model for AIAssistantTestAction.Kind.
+type AIAssistantTestActionKind string
+
+// AIAssistantTestActionOutcome defines model for AIAssistantTestAction.Outcome.
+type AIAssistantTestActionOutcome string
+
 // AIAssistantTestAnswer What the assistant would do: reply with text, or hand over for reason.
 type AIAssistantTestAnswer struct {
 	Action  AIAssistantTestAnswerAction  `json:"action"`
+	Actions *[]AIAssistantTestAction     `json:"actions,omitempty"`
 	CostUsd float64                      `json:"cost_usd"`
 	Reason  *AIAssistantTestAnswerReason `json:"reason,omitempty"`
 	Sources []AIReplySource              `json:"sources"`

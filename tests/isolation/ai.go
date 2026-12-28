@@ -38,6 +38,7 @@ func configureAI(c *config.Config) {
 func aiModule() Module {
 	provider := Ref(func(c Company) uuid.UUID { return c.AIProviderID })
 	model := Ref(func(c Company) uuid.UUID { return c.AIModelID })
+	team := Ref(func(c Company) uuid.UUID { return c.TeamID })
 	conversation := Ref(func(c Company) uuid.UUID { return c.ConversationID })
 	featureModels, featureRejections := map[string]Ref{}, map[string]Rejection{}
 	for _, f := range []string{"rewrite", "summary", "reply", "copilot", "classify", "tone", "embedding", "transcription", "vision"} {
@@ -104,13 +105,15 @@ func aiModule() Module {
 				Body: func(Company) map[string]any { return map[string]any{"kind": "transcript"} }},
 			{ID: "getAIAssistant", Class: Tenant},
 			// A model of another company is like one that does not exist: an invalid field.
-			{ID: "putAIAssistant", Class: Tenant, BodyIDs: map[string]Ref{"model_id": model}, Body: func(c Company) map[string]any {
-				return assistantBody(c)
-			}, Rejections: map[string]Rejection{"model_id": {Status: 422, Code: "validation_failed"}}},
-			{ID: "testAIAssistant", Class: Tenant, BodyIDs: map[string]Ref{"assistant.model_id": model}, Body: func(c Company) map[string]any {
+			{ID: "putAIAssistant", Class: Tenant, BodyIDs: map[string]Ref{"model_id": model, "actions.teams.allowed[].team_id": team},
+				Body: func(c Company) map[string]any { return assistantBody(c) },
+				Rejections: map[string]Rejection{"model_id": {Status: 422, Code: "validation_failed"},
+					"actions.teams.allowed[].team_id": {Status: 422, Code: "validation_failed"}}},
+			{ID: "testAIAssistant", Class: Tenant, BodyIDs: map[string]Ref{"assistant.model_id": model, "assistant.actions.teams.allowed[].team_id": team}, Body: func(c Company) map[string]any {
 				return map[string]any{"assistant": assistantBody(c), "turns": []map[string]any{{"role": "customer", "text": "How do I pay? " + c.Mark}}, "request_id": id.New().String()}
 			}, ReadOnly: "a test chat sends nothing and saves no settings; only its usage is recorded",
-				Rejections: map[string]Rejection{"assistant.model_id": {Status: 422, Code: "ai_not_configured"}}},
+				Rejections: map[string]Rejection{"assistant.model_id": {Status: 422, Code: "ai_not_configured"},
+					"assistant.actions.teams.allowed[].team_id": {Status: 422, Code: "validation_failed"}}},
 		},
 		Jobs: []Job{
 			{Kind: "ai.purge_usage", Class: SystemJob}, {Kind: "ai.purge_copilot", Class: SystemJob},
@@ -196,5 +199,7 @@ func seedAI(e *testkit.Env, c *Company) {
 
 func assistantBody(c Company) map[string]any {
 	return map[string]any{"enabled": true, "name": c.Mark + " bot", "guidelines": "Be brief.", "guardrails": "", "handoff_message": "A person will answer.",
-		"model_id": c.AIModelID, "max_replies": 5, "version": 1}
+		"model_id": c.AIModelID, "max_replies": 5, "version": 1,
+		// Spec 0064: a team it may hand over to, which must be of the company.
+		"actions": map[string]any{"teams": map[string]any{"enabled": true, "allowed": []any{map[string]any{"when": "Sales"}}}}}
 }

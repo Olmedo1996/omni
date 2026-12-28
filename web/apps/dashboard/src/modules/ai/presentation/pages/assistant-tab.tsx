@@ -11,17 +11,26 @@ import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
+  ACTION_LIMITS,
   ASSISTANT_LIMITS,
   type Assistant,
+  type AssistantActions,
   type AssistantTestResult,
   type AssistantTestTurn,
+  actionProblems,
   assistantProblems,
   MEMORY_SOURCES,
   type MemorySource,
   withTurn,
 } from '../../domain/ai';
 import { useSaveAssistant, useTestAssistant } from '../hooks/mutations';
-import { useAiAssistant, useAiModels, useAiProviders, useContactAttributeChoices } from '../hooks/queries';
+import {
+  useActionChoices,
+  useAiAssistant,
+  useAiModels,
+  useAiProviders,
+  useContactAttributeChoices,
+} from '../hooks/queries';
 import { usd } from '../view-models/format';
 import { errorText } from '../view-models/messages';
 import { Loading } from './loading';
@@ -54,7 +63,7 @@ function AssistantForm({ initial, version }: { initial: Assistant; version: numb
   const save = useSaveAssistant();
   const [form, setForm] = useState<Assistant>(initial);
   const [notice, setNotice] = useState('');
-  const problems = assistantProblems(form);
+  const problems = [...assistantProblems(form), ...actionProblems(form.actions)];
   const set = <K extends keyof Assistant>(k: K, v: Assistant[K]) => {
     setNotice('');
     setForm((f) => ({ ...f, [k]: v }));
@@ -143,6 +152,7 @@ function AssistantForm({ initial, version }: { initial: Assistant; version: numb
           </div>
         </SectionCard>
         <MemorySettings form={form} set={set} />
+        <ActionSettings actions={form.actions} onChange={(a) => set('actions', a)} />
         {save.error ? <FormError message={errorText(t, save.error)} /> : null}
         {notice ? <FormStatus>{notice}</FormStatus> : null}
         <div className="flex justify-end">
@@ -209,6 +219,173 @@ function MemorySettings({
           )}
           {full ? <p className="text-xs text-muted-foreground">{t('ai.assistant.tooManyAttributes')}</p> : null}
         </fieldset>
+      </div>
+    </SectionCard>
+  );
+}
+
+/** What the assistant may do besides answering (spec 0064 §9); omni checks every action. */
+function ActionSettings({ actions, onChange }: { actions: AssistantActions; onChange: (a: AssistantActions) => void }) {
+  const { t } = useTranslation();
+  const teams = useActionChoices('teams').data ?? [];
+  const attrs = useActionChoices('conversation-attributes').data ?? [];
+  const [labels, setLabels] = useState(actions.labels.allowed.join(', '));
+  const problems = actionProblems(actions);
+  const put = <K extends keyof AssistantActions>(k: K, v: AssistantActions[K]) => onChange({ ...actions, [k]: v });
+  const teamOf = (id: string) => actions.teams.allowed.find((x) => x.teamId === id);
+  return (
+    <SectionCard title={t('ai.assistant.actions.title')}>
+      <div className="flex flex-col gap-4">
+        <p className="text-xs text-muted-foreground">{t('ai.assistant.actions.intro')}</p>
+        <CheckboxField
+          id="action-labels"
+          label={t('ai.assistant.actions.labels')}
+          checked={actions.labels.enabled}
+          onCheckedChange={(v) => put('labels', { ...actions.labels, enabled: v })}
+        />
+        {actions.labels.enabled ? (
+          <TextField
+            id="action-labels-allowed"
+            label={t('ai.assistant.actions.labelsAllowed')}
+            hint={t('ai.assistant.actions.labelsHint')}
+            value={labels}
+            onChange={(e) => {
+              setLabels(e.target.value);
+              const list = e.target.value
+                .split(',')
+                .map((l) => l.trim().toLowerCase())
+                .filter((l, i, all) => l !== '' && l.length <= ACTION_LIMITS.label && all.indexOf(l) === i)
+                .slice(0, ACTION_LIMITS.labels);
+              put('labels', { enabled: true, allowed: list });
+            }}
+            error={problems.includes('labels') ? t('ai.assistant.actions.labelsRequired') : undefined}
+          />
+        ) : null}
+        <CheckboxField
+          id="action-priority"
+          label={t('ai.assistant.actions.priority')}
+          checked={actions.priority.enabled}
+          onCheckedChange={(v) => put('priority', { enabled: v })}
+        />
+        <CheckboxField
+          id="action-contact"
+          label={t('ai.assistant.actions.contactFields')}
+          checked={actions.contactFields.enabled}
+          onCheckedChange={(v) => put('contactFields', { enabled: v })}
+        />
+        <p className="-mt-3 text-xs text-muted-foreground">{t('ai.assistant.actions.contactFieldsHint')}</p>
+        <CheckboxField
+          id="action-attributes"
+          label={t('ai.assistant.actions.attributes')}
+          checked={actions.conversationAttributes.enabled}
+          onCheckedChange={(v) => put('conversationAttributes', { ...actions.conversationAttributes, enabled: v })}
+        />
+        {actions.conversationAttributes.enabled ? (
+          <fieldset className="ms-6 flex flex-col gap-2">
+            <legend className="sr-only">{t('ai.assistant.actions.attributes')}</legend>
+            {attrs.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{t('ai.assistant.actions.noAttributes')}</p>
+            ) : (
+              attrs.map((a) => (
+                <CheckboxField
+                  key={a.value}
+                  id={`action-attr-${a.value}`}
+                  label={a.label}
+                  checked={actions.conversationAttributes.allowed.includes(a.value)}
+                  onCheckedChange={(v) =>
+                    put('conversationAttributes', {
+                      enabled: true,
+                      allowed: v
+                        ? [...actions.conversationAttributes.allowed, a.value].slice(0, ACTION_LIMITS.attributes)
+                        : actions.conversationAttributes.allowed.filter((k) => k !== a.value),
+                    })
+                  }
+                />
+              ))
+            )}
+            {problems.includes('attributes') ? (
+              <p className="text-xs text-destructive">{t('ai.assistant.actions.pickOne')}</p>
+            ) : null}
+          </fieldset>
+        ) : null}
+        <CheckboxField
+          id="action-teams"
+          label={t('ai.assistant.actions.teams')}
+          checked={actions.teams.enabled}
+          onCheckedChange={(v) => put('teams', { ...actions.teams, enabled: v })}
+        />
+        {actions.teams.enabled ? (
+          <fieldset className="ms-6 flex flex-col gap-3">
+            <legend className="sr-only">{t('ai.assistant.actions.teams')}</legend>
+            {teams.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{t('ai.assistant.actions.noTeams')}</p>
+            ) : (
+              teams.map((tm) => {
+                const picked = teamOf(tm.value);
+                return (
+                  <div key={tm.value} className="flex flex-col gap-1">
+                    <CheckboxField
+                      id={`action-team-${tm.value}`}
+                      label={tm.label}
+                      checked={picked !== undefined}
+                      onCheckedChange={(v) =>
+                        put('teams', {
+                          enabled: true,
+                          allowed: v
+                            ? [...actions.teams.allowed, { teamId: tm.value, when: '' }].slice(0, ACTION_LIMITS.teams)
+                            : actions.teams.allowed.filter((x) => x.teamId !== tm.value),
+                        })
+                      }
+                    />
+                    {picked ? (
+                      <TextField
+                        id={`action-team-when-${tm.value}`}
+                        label={t('ai.assistant.actions.when', { team: tm.label })}
+                        maxLength={ACTION_LIMITS.when}
+                        placeholder={t('ai.assistant.actions.whenPlaceholder')}
+                        value={picked.when}
+                        onChange={(e) =>
+                          put('teams', {
+                            enabled: true,
+                            allowed: actions.teams.allowed.map((x) =>
+                              x.teamId === tm.value ? { ...x, when: e.target.value } : x,
+                            ),
+                          })
+                        }
+                      />
+                    ) : null}
+                  </div>
+                );
+              })
+            )}
+            {problems.includes('teams') ? (
+              <p className="text-xs text-destructive">{t('ai.assistant.actions.pickOne')}</p>
+            ) : null}
+          </fieldset>
+        ) : null}
+        <CheckboxField
+          id="action-resolve"
+          label={t('ai.assistant.actions.resolve')}
+          checked={actions.resolve.enabled}
+          onCheckedChange={(v) => put('resolve', { ...actions.resolve, enabled: v })}
+        />
+        {actions.resolve.enabled ? (
+          <LongText
+            id="action-resolve-message"
+            label={t('ai.assistant.actions.resolveMessage')}
+            hint={t('ai.assistant.actions.resolveHint')}
+            value={actions.resolve.message}
+            max={ACTION_LIMITS.resolveMessage}
+            onChange={(v) => put('resolve', { enabled: true, message: v })}
+            error={problems.includes('resolve') ? t('ai.assistant.actions.resolveRequired') : undefined}
+          />
+        ) : null}
+        <CheckboxField
+          id="action-note"
+          label={t('ai.assistant.actions.handoffNote')}
+          checked={actions.handoffNote.enabled}
+          onCheckedChange={(v) => put('handoffNote', { enabled: v })}
+        />
       </div>
     </SectionCard>
   );
@@ -365,6 +542,14 @@ function Outcome({ result, lang }: { result: AssistantTestResult; lang: string }
       {result.action === 'handoff' ? (
         <Badge variant="outline">{t(`ai.assistant.test.reasons.${result.reason}`)}</Badge>
       ) : null}
+      {result.actions.map((a, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: the list of one answer never changes
+        <Badge key={i} variant={a.outcome === 'refused' ? 'outline' : 'secondary'}>
+          {t(`ai.assistant.test.actions.${a.kind}`)}
+          {a.name ? `: ${a.name}` : ''}
+          {a.outcome === 'refused' ? ` · ${t('ai.assistant.test.refused')}` : ` · ${t('ai.assistant.test.simulated')}`}
+        </Badge>
+      ))}
       {result.sources.length > 0 ? (
         <span>
           {t('ai.copilot.sources')}: {result.sources.map((s) => s.title).join(', ')}

@@ -383,11 +383,15 @@ describe('AI settings (spec 0040 §9)', () => {
     const saved: Record<string, unknown>[] = [];
     const tests: Record<string, unknown>[] = [];
     server.use(
+      // Before base(): the first handler that matches answers.
+      http.get('*/api/v1/teams', () => HttpResponse.json({ items: [{ id: 't1', name: 'Ventas' }] })),
       ...base(),
       http.get('*/api/v1/ai/providers', () => HttpResponse.json({ items: [PROVIDER] })),
       http.get('*/api/v1/ai/models', () => HttpResponse.json({ items: [MODEL] })),
-      http.get('*/api/v1/attributes', () =>
-        HttpResponse.json({ items: [{ id: 'a1', model: 'contact', key: 'plan', name: 'Plan', type: 'text' }] }),
+      http.get('*/api/v1/attributes', ({ request }) =>
+        new URL(request.url).searchParams.get('model') === 'conversation'
+          ? HttpResponse.json({ items: [] })
+          : HttpResponse.json({ items: [{ id: 'a1', model: 'contact', key: 'plan', name: 'Plan', type: 'text' }] }),
       ),
       http.get('*/api/v1/ai/assistant', () =>
         HttpResponse.json({
@@ -415,6 +419,7 @@ describe('AI settings (spec 0040 §9)', () => {
               action: 'reply',
               text: 'Sí, enviamos a todo el país.',
               sources: [{ source_id: 's1', kind: 'faq', title: '¿Hacen envíos?' }],
+              actions: [{ kind: 'label', name: 'vip', outcome: 'simulated' }],
               cost_usd: 0.0003,
             })
           : HttpResponse.json({ action: 'handoff', reason: 'asked_human', sources: [], cost_usd: 0.0002 });
@@ -431,12 +436,20 @@ describe('AI settings (spec 0040 §9)', () => {
     await user.click(await screen.findByRole('checkbox', { name: 'Plan' }));
     await user.type(screen.getByLabelText('Qué no recordar'), 'Datos de salud');
     await user.type(screen.getByLabelText('Lo que recordaría de este cliente'), 'Tiene el plan Pro');
+    // Spec 0064: the actions, each with what it may use.
+    await user.click(screen.getByRole('checkbox', { name: 'Poner etiquetas' }));
+    expect(screen.getByText('Escribe al menos una etiqueta.')).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Etiquetas que puede poner'), 'Facturación, vip');
+    await user.click(screen.getByRole('checkbox', { name: 'Pasar a un equipo' }));
+    await user.click(await screen.findByRole('checkbox', { name: 'Ventas' }));
+    await user.type(screen.getByLabelText('Cuándo pasar a Ventas'), 'Si quiere comprar');
 
     // The test chat uses what is typed, before it is saved.
     await user.type(screen.getByLabelText('Pregunta como cliente'), '¿Hacen envíos?');
     await user.click(screen.getByRole('button', { name: 'Enviar' }));
     expect(await screen.findByText('Sí, enviamos a todo el país.')).toBeInTheDocument();
     expect(screen.getByText(/Fuentes: ¿Hacen envíos\?/)).toBeInTheDocument();
+    expect(screen.getByText('Etiqueta: vip · simulada')).toBeInTheDocument();
     expect(tests[0]).toMatchObject({
       assistant: { name: 'Lucía', enabled: true, max_replies: 5 },
       turns: [{ role: 'customer', text: '¿Hacen envíos?' }],
@@ -459,6 +472,12 @@ describe('AI settings (spec 0040 §9)', () => {
       memory_source: 'none',
       memory_avoid: 'Datos de salud',
       contact_attributes: ['plan'],
+      actions: {
+        labels: { enabled: true, allowed: ['facturación', 'vip'] },
+        teams: { enabled: true, allowed: [{ team_id: 't1', when: 'Si quiere comprar' }] },
+        handoff_note: { enabled: true },
+        resolve: { enabled: false, message: '' },
+      },
       version: 0,
     });
     expect(await screen.findByText('Cambios guardados.')).toBeInTheDocument();

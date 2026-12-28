@@ -61,7 +61,7 @@ func newAssistantWorld(t *testing.T, maxReplies string) *assistantWorld {
 func (w *assistantWorld) assistantMessages(conv string) []string {
 	w.e.T.Helper()
 	rows, err := w.e.DB.Pool.Query(context.Background(),
-		`SELECT body FROM messages WHERE conversation_id = $1 AND sender_type = 'assistant' ORDER BY seq`, conv)
+		`SELECT body FROM messages WHERE conversation_id = $1 AND sender_type = 'assistant' AND kind <> 'note' ORDER BY seq`, conv)
 	require.NoError(w.e.T, err)
 	defer rows.Close()
 	var out []string

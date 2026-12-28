@@ -263,6 +263,7 @@ func (e ConversationEventActorType) Valid() bool {
 // Defines values for ConversationEventKind.
 const (
 	ConversationEventKindAssigned           ConversationEventKind = "assigned"
+	ConversationEventKindAssistantAction    ConversationEventKind = "assistant_action"
 	ConversationEventKindAssistantHandoff   ConversationEventKind = "assistant_handoff"
 	ConversationEventKindAssistantStarted   ConversationEventKind = "assistant_started"
 	ConversationEventKindAssistantStopped   ConversationEventKind = "assistant_stopped"
@@ -291,6 +292,8 @@ const (
 func (e ConversationEventKind) Valid() bool {
 	switch e {
 	case ConversationEventKindAssigned:
+		return true
+	case ConversationEventKindAssistantAction:
 		return true
 	case ConversationEventKindAssistantHandoff:
 		return true
@@ -362,8 +365,10 @@ const (
 	ConversationEventReasonNoAnswer         ConversationEventReason = "no_answer"
 	ConversationEventReasonNoText           ConversationEventReason = "no_text"
 	ConversationEventReasonOwnerUnavailable ConversationEventReason = "owner_unavailable"
+	ConversationEventReasonRefused          ConversationEventReason = "refused"
 	ConversationEventReasonReplyLimit       ConversationEventReason = "reply_limit"
 	ConversationEventReasonStopped          ConversationEventReason = "stopped"
+	ConversationEventReasonTeam             ConversationEventReason = "team"
 	ConversationEventReasonUndeliverable    ConversationEventReason = "undeliverable"
 	ConversationEventReasonWindowClosed     ConversationEventReason = "window_closed"
 )
@@ -409,9 +414,13 @@ func (e ConversationEventReason) Valid() bool {
 		return true
 	case ConversationEventReasonOwnerUnavailable:
 		return true
+	case ConversationEventReasonRefused:
+		return true
 	case ConversationEventReasonReplyLimit:
 		return true
 	case ConversationEventReasonStopped:
+		return true
+	case ConversationEventReasonTeam:
 		return true
 	case ConversationEventReasonUndeliverable:
 		return true
@@ -1219,7 +1228,7 @@ type ConversationEvent struct {
 	Id     openapi_types.UUID    `json:"id"`
 	Kind   ConversationEventKind `json:"kind"`
 
-	// Reason Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5. Spec 0048: why the assistant handed over (no_answer, asked_human, reply_limit, ai_unavailable, window_closed, no_text) or who stopped it (agent_replied, stopped). Spec 0063: why a flow_ended happened (completed, handoff, assistant, no_answer, failed, loop, agent_replied, assigned, closed, stopped).
+	// Reason Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5. Spec 0048: why the assistant handed over (no_answer, asked_human, reply_limit, ai_unavailable, window_closed, no_text) or who stopped it (agent_replied, stopped). Spec 0063: why a flow_ended happened (completed, handoff, assistant, no_answer, failed, loop, agent_replied, assigned, closed, stopped). Spec 0064: team when the assistant handed it to a team, and refused for an assistant_action, whose fields are the kind of action and what it named.
 	Reason *ConversationEventReason `json:"reason,omitempty"`
 
 	// TargetId Who it was assigned or transferred to; for team_changed, the new team (null = taken out of its team); for macro_applied, the macro; for auto_assigned, who received it; for returned_to_queue, the previous owner; for automation_applied, the rule; for flow_started, the flow.
@@ -1232,7 +1241,7 @@ type ConversationEventActorType string
 // ConversationEventKind defines model for ConversationEvent.Kind.
 type ConversationEventKind string
 
-// ConversationEventReason Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5. Spec 0048: why the assistant handed over (no_answer, asked_human, reply_limit, ai_unavailable, window_closed, no_text) or who stopped it (agent_replied, stopped). Spec 0063: why a flow_ended happened (completed, handoff, assistant, no_answer, failed, loop, agent_replied, assigned, closed, stopped).
+// ConversationEventReason Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5. Spec 0048: why the assistant handed over (no_answer, asked_human, reply_limit, ai_unavailable, window_closed, no_text) or who stopped it (agent_replied, stopped). Spec 0063: why a flow_ended happened (completed, handoff, assistant, no_answer, failed, loop, agent_replied, assigned, closed, stopped). Spec 0064: team when the assistant handed it to a team, and refused for an assistant_action, whose fields are the kind of action and what it named.
 type ConversationEventReason string
 
 // ConversationEventList defines model for ConversationEventList.

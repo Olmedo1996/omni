@@ -39,6 +39,7 @@ const HANDOFF_REASONS = [
   'ai_unavailable',
   'window_closed',
   'no_text',
+  'team',
 ] as const;
 
 function handoffReason(r: Activity['reason']): (typeof HANDOFF_REASONS)[number] {
@@ -48,6 +49,16 @@ function handoffReason(r: Activity['reason']): (typeof HANDOFF_REASONS)[number] 
 function flowEndReason(r: Activity['reason']): FlowEndReason {
   return FLOW_END_REASONS.find((x) => x === r) ?? 'stopped';
 }
+
+const ACTION_KINDS = [
+  'add_tags',
+  'set_priority',
+  'set_attributes',
+  'label',
+  'priority',
+  'contact',
+  'attribute',
+] as const;
 
 const PRIORITY_NAMES = ['none', 'low', 'medium', 'high', 'urgent'] as const;
 
@@ -92,6 +103,12 @@ export function activityText(t: TFunction, a: Activity, names: ActivityNames): s
       return t('ai.thread.started', { actor: who });
     case 'assistant_handoff':
       return t(`ai.thread.handoff.${handoffReason(a.reason)}`);
+    // Spec 0064: the fields hold the kind of action and what it named.
+    case 'assistant_action': {
+      const kind = ACTION_KINDS.find((k) => k === a.fields[0]) ?? 'other';
+      const name = a.fields[1] ? ` «${a.fields[1]}»` : '';
+      return t('ai.thread.refused', { kind: t(`ai.thread.actionKinds.${kind}`), name });
+    }
     case 'assistant_stopped':
       return a.reason === 'agent_replied'
         ? t('ai.thread.stoppedReplied', { actor: who })

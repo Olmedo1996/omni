@@ -114,6 +114,8 @@ func (s *Service) mayHandOver(ctx context.Context, a Actor, c domain.Conversatio
 	switch {
 	case a.Manager:
 		return nil
+	case a.Assistant != nil && c.AssigneeID == nil:
+		return nil // the AI assistant hands the conversation it attends to a team (spec 0064)
 	case c.AssigneeID != nil && *c.AssigneeID == a.UserID:
 		return nil
 	case c.AssigneeID == nil:

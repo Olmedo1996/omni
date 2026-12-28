@@ -72,6 +72,12 @@ export function useContactAttributeChoices() {
   });
 }
 
+/** The teams or conversation attributes the assistant's actions may use (spec 0064). */
+export function useActionChoices(kind: 'teams' | 'conversation-attributes') {
+  const c = useContainer();
+  return useQuery({ queryKey: [...AI_KEY, 'choices', kind], queryFn: () => c.ai.listChoices(kind), staleTime: 60_000 });
+}
+
 export function useAiAssistant() {
   const c = useContainer();
   return useQuery({ queryKey: [...AI_KEY, 'assistant'], queryFn: () => c.ai.getAssistant(), staleTime: 30_000 });

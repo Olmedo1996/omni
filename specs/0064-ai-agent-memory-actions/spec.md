@@ -184,3 +184,13 @@ PR1 (memorias):
 - La memoria es una sección del formulario del asistente (no una pestaña aparte), así se guarda con el mismo **Guardar**. Las acciones tendrán la suya en la PR2.
 - **Borrar** oculta el recuerdo al momento y lo borra en el servidor a los 6 segundos, o al salir de la sección; **Deshacer** en ese tiempo no envía nada.
 - El chat de prueba toma un recuerdo por línea (hasta 30) y no muestra todavía cuáles usó: el modelo los recibe todos.
+
+PR2 (acciones incluidas):
+- El modelo propone las acciones dentro de la respuesta (`actions`), y los equipos por su número en la lista del prompt: nunca ve ids. omni comprueba cada una (`Permit`) y la lista del prompt no es la protección.
+- Hasta 5 acciones por turno, contando las que pide aunque no estén permitidas.
+- **Guardar datos del contacto** solo llena un campo vacío, por el mismo camino que el formulario del widget: un valor que ya tiene otro contacto se salta. Así la IA nunca pisa lo que escribió una persona.
+- Lo que no se pudo hacer queda en la línea de tiempo como `assistant_action` con motivo `refused` (el tipo y lo que nombró); lo que sí se hizo queda con los eventos de siempre (etiquetas, prioridad, atributos) a nombre del asistente.
+- Pasar a un equipo termina la atención con el motivo `team`. El asistente puede pasar a un equipo una conversación sin responsable aunque no tenga el permiso de reasignar.
+- Resolver usa el mismo camino que una persona; si un atributo obligatorio falta (spec 0053), la conversación pasa a las personas.
+- La nota al equipo está encendida por defecto (se guarda como `off`) y va como nota interna antes del traspaso.
+- En el chat de prueba todas las acciones incluidas se simulan y se muestran como «simulada» o «no permitida».

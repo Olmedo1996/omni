@@ -2,6 +2,7 @@ import type {
   Assistant,
   AssistantTestResult,
   AssistantTestTurn,
+  Choice,
   ContactAttributeChoice,
   CopilotTurn,
   FaqProposal,
@@ -75,6 +76,8 @@ export interface AiApiPort {
   ): Promise<AssistantTestResult>;
   /** The contact attributes the assistant may read (spec 0064 §9). */
   listContactAttributes(): Promise<ContactAttributeChoice[]>;
+  /** The teams and the conversation attributes the assistant's actions may use (spec 0064). */
+  listChoices(kind: 'teams' | 'conversation-attributes'): Promise<Choice[]>;
   /** What the AI read from the files of a conversation (spec 0054). */
   readings(conversationId: string): Promise<Reading[]>;
   /** «Transcribir» or «Reintentar» on an audio; the reading as it stands after the ask. */

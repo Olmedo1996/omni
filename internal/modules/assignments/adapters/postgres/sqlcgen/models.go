@@ -36,6 +36,7 @@ type AiAssistant struct {
 	MemorySource      string
 	MemoryAvoid       string
 	ContactAttributes []string
+	Actions           []byte
 }
 
 type AiModel struct {

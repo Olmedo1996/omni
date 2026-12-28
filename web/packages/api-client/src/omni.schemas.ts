@@ -1891,6 +1891,7 @@ export const ConversationEventKind = {
   tone_priority_raised: 'tone_priority_raised',
   flow_started: 'flow_started',
   flow_ended: 'flow_ended',
+  assistant_action: 'assistant_action',
 } as const;
 
 export type ConversationEventActorType = typeof ConversationEventActorType[keyof typeof ConversationEventActorType];
@@ -1906,7 +1907,7 @@ export const ConversationEventActorType = {
 } as const;
 
 /**
- * Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5. Spec 0048: why the assistant handed over (no_answer, asked_human, reply_limit, ai_unavailable, window_closed, no_text) or who stopped it (agent_replied, stopped). Spec 0063: why a flow_ended happened (completed, handoff, assistant, no_answer, failed, loop, agent_replied, assigned, closed, stopped).
+ * Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5. Spec 0048: why the assistant handed over (no_answer, asked_human, reply_limit, ai_unavailable, window_closed, no_text) or who stopped it (agent_replied, stopped). Spec 0063: why a flow_ended happened (completed, handoff, assistant, no_answer, failed, loop, agent_replied, assigned, closed, stopped). Spec 0064: team when the assistant handed it to a team, and refused for an assistant_action, whose fields are the kind of action and what it named.
  */
 export type ConversationEventReason = typeof ConversationEventReason[keyof typeof ConversationEventReason];
 
@@ -1935,6 +1936,8 @@ export const ConversationEventReason = {
   loop: 'loop',
   closed: 'closed',
   assigned: 'assigned',
+  team: 'team',
+  refused: 'refused',
 } as const;
 
 export interface ConversationEvent {
@@ -1956,7 +1959,7 @@ export interface ConversationEvent {
      * @nullable
      */
   target_id?: string | null;
-  /** Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5. Spec 0048: why the assistant handed over (no_answer, asked_human, reply_limit, ai_unavailable, window_closed, no_text) or who stopped it (agent_replied, stopped). Spec 0063: why a flow_ended happened (completed, handoff, assistant, no_answer, failed, loop, agent_replied, assigned, closed, stopped). */
+  /** Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5. Spec 0048: why the assistant handed over (no_answer, asked_human, reply_limit, ai_unavailable, window_closed, no_text) or who stopped it (agent_replied, stopped). Spec 0063: why a flow_ended happened (completed, handoff, assistant, no_answer, failed, loop, agent_replied, assigned, closed, stopped). Spec 0064: team when the assistant handed it to a team, and refused for an assistant_action, whose fields are the kind of action and what it named. */
   reason?: ConversationEventReason;
   /** Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values). Spec 0058. For tone_priority_raised, the priority before and after. Spec 0063. For flow_started, the name of the flow. */
   fields?: string[];
@@ -5361,6 +5364,66 @@ export interface UpdateReminderRequest {
   status?: UpdateReminderRequestStatus;
 }
 
+export interface AIActionToggle {
+  enabled: boolean;
+}
+
+export type AIAssistantActionsLabels = {
+  enabled: boolean;
+  /**
+     * @maxItems 50
+     * @items.maxLength 32
+     */
+  allowed: string[];
+};
+
+export type AIAssistantActionsConversationAttributes = {
+  enabled: boolean;
+  /**
+     * Keys of conversation attributes (spec 0038).
+     * @maxItems 20
+     * @items.maxLength 64
+     */
+  allowed: string[];
+};
+
+export type AIAssistantActionsTeamsAllowedItem = {
+  team_id: string;
+  /**
+     * When to hand over to this team, as the model reads it.
+     * @maxLength 200
+     */
+  when: string;
+};
+
+export type AIAssistantActionsTeams = {
+  enabled: boolean;
+  /** @maxItems 20 */
+  allowed: AIAssistantActionsTeamsAllowedItem[];
+};
+
+export type AIAssistantActionsResolve = {
+  enabled: boolean;
+  /**
+     * The goodbye sent before resolving; required when enabled.
+     * @maxLength 500
+     */
+  message: string;
+};
+
+/**
+ * What the assistant may do besides answering (spec 0064 §4.2), each off until turned on, with the values it may use. omni checks every action against them. Left out keeps the stored value.
+ */
+export interface AIAssistantActions {
+  labels: AIAssistantActionsLabels;
+  priority: AIActionToggle;
+  contact_fields: AIActionToggle;
+  conversation_attributes: AIAssistantActionsConversationAttributes;
+  teams: AIAssistantActionsTeams;
+  resolve: AIAssistantActionsResolve;
+  handoff_note: AIActionToggle;
+}
+
 /**
  * Which resolved conversations the AI learns from about the contact (spec 0064): none, the ones the assistant attended, or all. Left out keeps the stored value.
  */
@@ -5425,6 +5488,7 @@ export interface AIAssistant {
      * @items.maxLength 64
      */
   contact_attributes?: string[];
+  actions?: AIAssistantActions;
   /** False while the company never saved it. */
   readonly configured: boolean;
   /** 0 while the company never saved it. */
@@ -5467,6 +5531,37 @@ export interface AIAssistantTestRequest {
   memories?: string[];
 }
 
+export type AIAssistantTestActionKind = typeof AIAssistantTestActionKind[keyof typeof AIAssistantTestActionKind];
+
+
+export const AIAssistantTestActionKind = {
+  label: 'label',
+  priority: 'priority',
+  contact: 'contact',
+  attribute: 'attribute',
+  team: 'team',
+  resolve: 'resolve',
+  note: 'note',
+} as const;
+
+export type AIAssistantTestActionOutcome = typeof AIAssistantTestActionOutcome[keyof typeof AIAssistantTestActionOutcome];
+
+
+export const AIAssistantTestActionOutcome = {
+  simulated: 'simulated',
+  refused: 'refused',
+} as const;
+
+/**
+ * An action the assistant would take in the test chat; nothing changes (spec 0064).
+ */
+export interface AIAssistantTestAction {
+  kind: AIAssistantTestActionKind;
+  /** The label, priority, field, key, team or note it names. */
+  name: string;
+  outcome: AIAssistantTestActionOutcome;
+}
+
 export type AIAssistantTestAnswerAction = typeof AIAssistantTestAnswerAction[keyof typeof AIAssistantTestAnswerAction];
 
 
@@ -5481,6 +5576,7 @@ export type AIAssistantTestAnswerReason = typeof AIAssistantTestAnswerReason[key
 export const AIAssistantTestAnswerReason = {
   no_answer: 'no_answer',
   asked_human: 'asked_human',
+  team: 'team',
 } as const;
 
 /**
@@ -5491,6 +5587,8 @@ export interface AIAssistantTestAnswer {
   /** The reply, links not found in the sources removed. */
   text?: string;
   reason?: AIAssistantTestAnswerReason;
+  /** @maxItems 8 */
+  actions?: AIAssistantTestAction[];
   /** @maxItems 8 */
   sources: AIReplySource[];
   cost_usd: number;

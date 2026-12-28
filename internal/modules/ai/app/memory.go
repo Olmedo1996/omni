@@ -33,6 +33,9 @@ type Profiles interface {
 	// AssistantAttended reports whether the assistant attended the conversation since it
 	// was last opened.
 	AssistantAttended(ctx context.Context, conversation uuid.UUID) (bool, error)
+	// FillContact saves the contact's name, email or phone when it is empty and the value is
+	// valid and no other contact holds it; false when it saved nothing (spec 0064).
+	FillContact(ctx context.Context, contact uuid.UUID, field, value string) (bool, error)
 }
 
 // MemoryJobs queues the memory job of a resolved conversation, in the transaction of ctx.

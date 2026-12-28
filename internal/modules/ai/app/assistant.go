@@ -21,6 +21,7 @@ import (
 
 var (
 	assistantReplies, _  = meter.Int64Counter("omni.ai.assistant.replies", metric.WithDescription("Replies of the AI assistant to customers, by result."))
+	assistantActions, _  = meter.Int64Counter("omni.ai.assistant.actions", metric.WithDescription("Actions of the AI assistant in conversations, by kind and outcome."))
 	assistantHandoffs, _ = meter.Int64Counter("omni.ai.assistant.handoffs", metric.WithDescription("Conversations the AI assistant handed to people, by reason."))
 )
 
@@ -32,6 +33,7 @@ const (
 	ReasonUnavailable   = "ai_unavailable"
 	ReasonWindowClosed  = "window_closed"
 	ReasonNoText        = "no_text"
+	ReasonTeam          = "team"
 	assistantTestFeat   = domain.FeatureAssistant
 	assistantAnswerToks = 600
 )
@@ -55,6 +57,17 @@ type Attended interface {
 	Reply(ctx context.Context, name string, conversation uuid.UUID, fromSeq, seq int64, text, clientID string) error
 	// Handoff gives the conversation to the people, with message first when set.
 	Handoff(ctx context.Context, name string, conversation uuid.UUID, reason, message, clientID string) error
+	// Spec 0064. Act takes the permitted actions with the reply to the messages after fromSeq
+	// and records the refused ones (ErrNotAttended as for Reply); HandoffTo hands over with a
+	// note for the team and, for reason team, the team; Resolve says message and resolves.
+	Act(ctx context.Context, name string, conversation uuid.UUID, fromSeq int64, ok []domain.Permitted, refused []domain.ActionRequest) error
+	HandoffTo(ctx context.Context, name string, conversation uuid.UUID, reason, message, note string, team uuid.UUID, clientID string) error
+	Resolve(ctx context.Context, name string, conversation uuid.UUID, fromSeq, seq int64, message, clientID string) error
+}
+
+// Teams names the teams the assistant may hand over to (spec 0064), in the transaction of ctx.
+type Teams interface {
+	NamesOf(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error)
 }
 
 // Errors of Attended.Reply.
@@ -68,6 +81,9 @@ var (
 type AssistantJobs interface {
 	EnqueueAssistantReply(ctx context.Context, tenant, conversation uuid.UUID, seq int64) error
 }
+
+// UseTeams connects the teams module (spec 0064).
+func (s *Service) UseTeams(t Teams) { s.d.Teams = t }
 
 // UseAssistant connects the conversations module and the jobs, wired after this module.
 func (s *Service) UseAssistant(a Attended, j AssistantJobs) {
@@ -98,11 +114,26 @@ func (s *Service) SaveAssistant(ctx context.Context, in domain.Assistant, versio
 	in.Name, in.HandoffMessage = strings.TrimSpace(in.Name), strings.TrimSpace(in.HandoffMessage)
 	in.Guidelines, in.Guardrails = strings.TrimSpace(in.Guidelines), strings.TrimSpace(in.Guardrails)
 	in.MemoryAvoid = strings.TrimSpace(in.MemoryAvoid)
+	in.Actions = in.Actions.Normalize()
 	if err := in.Validate(); err != nil {
 		return domain.Assistant{}, err
 	}
 	var out domain.Assistant
 	err = s.d.Tx.WithTenant(ptenancy.WithTenantID(ctx, a.TenantID), func(ctx context.Context) error {
+		// Every team it may hand over to is a team of the company (spec 0064).
+		if len(in.Actions.Teams.Allowed) > 0 && s.d.Teams != nil {
+			ids := make([]uuid.UUID, len(in.Actions.Teams.Allowed))
+			for i, t := range in.Actions.Teams.Allowed {
+				ids[i] = t.TeamID
+			}
+			names, err := s.d.Teams.NamesOf(ctx, ids)
+			if err != nil {
+				return err
+			}
+			if len(names) != len(ids) {
+				return &domain.ValidationError{Fields: []domain.FieldError{{Field: "actions.teams", Code: "not_found"}}}
+			}
+		}
 		if in.ModelID != nil {
 			m, err := s.d.Repo.GetModel(ctx, *in.ModelID)
 			if errors.Is(err, domain.ErrNotFound) {
@@ -204,6 +235,7 @@ func (s *Service) assistantTurn(ctx context.Context, tenant, conversation uuid.U
 		p       plan
 		t       domain.Transcript
 		profile domain.Profile
+		teams   map[uuid.UUID]string
 		reason  string
 		wait    bool
 	)
@@ -251,7 +283,10 @@ func (s *Service) assistantTurn(ctx context.Context, tenant, conversation uuid.U
 		if t, err = s.transcript(ctx, conversation, domain.MaxContextMessages*2); err != nil {
 			return err
 		}
-		profile, err = s.profile(ctx, tenant, conversation)
+		if profile, err = s.profile(ctx, tenant, conversation); err != nil {
+			return err
+		}
+		teams, err = s.teamNames(ctx, a.Actions)
 		return err
 	})
 	if err == nil && wait {
@@ -269,7 +304,8 @@ func (s *Service) assistantTurn(ctx context.Context, tenant, conversation uuid.U
 	}
 	key := "assistant:" + conversation.String() + ":" + seq
 	sources, snippets := s.retrieve(ctx, domain.CustomerQuestion(t), key)
-	msgs := domain.AssistantMessages(a, profile, t, snippets)
+	a.Actions = withTeams(a.Actions, teams)
+	msgs := domain.AssistantMessagesWith(a, profile, t, snippets, func(id uuid.UUID) string { return teams[id] })
 	c := call{Feature: domain.FeatureAssistant, TenantID: tenant, ConversationID: &conversation, IdempotencyKey: key}
 	ans, err := s.run(ctx, c, p, chatText(msgs), func(ctx context.Context, tg Target) (Answer, error) {
 		return s.d.LLM.Chat(ctx, tg, msgs, assistantAnswerToks)
@@ -282,12 +318,31 @@ func (s *Service) assistantTurn(ctx context.Context, tenant, conversation uuid.U
 		return false, err
 	}
 	d := domain.ParseDecision(ans.Text)
+	if d.Resolve {
+		if !a.Actions.Resolve.Enabled {
+			return false, s.handoff(ctx, a, conversation, ReasonNoAnswer, seq)
+		}
+		err := s.d.Attended.Resolve(ctx, a.Name, conversation, st.AnsweredSeq, st.LastIncomingSeq, a.Actions.Resolve.Message, "assistant:"+seq)
+		if errors.Is(err, ErrNotAttended) {
+			return true, nil
+		}
+		return false, err
+	}
 	if d.Handoff {
-		return false, s.handoff(ctx, a, conversation, d.Reason, seq)
+		return false, s.handoffWith(ctx, a, conversation, d, seq)
 	}
 	text := domain.FilterLinks(d.Text, snippets)
 	if text == "" {
 		return false, s.handoff(ctx, a, conversation, ReasonNoAnswer, seq)
+	}
+	if len(d.Actions) > 0 {
+		err := s.act(ctx, a, conversation, st.AnsweredSeq, d.Actions)
+		if errors.Is(err, ErrNotAttended) {
+			return true, nil
+		}
+		if err != nil {
+			return false, err
+		}
 	}
 	err = s.d.Attended.Reply(ctx, a.Name, conversation, st.AnsweredSeq, st.LastIncomingSeq, text, "assistant:"+seq)
 	switch {
@@ -300,6 +355,98 @@ func (s *Service) assistantTurn(ctx context.Context, tenant, conversation uuid.U
 	}
 	assistantReplies.Add(ctx, 1, metric.WithAttributes(attribute.Int("sources", len(sources))))
 	return false, nil
+}
+
+// teamNames reads the names of the teams the assistant may hand over to, in the transaction
+// of ctx; nil when the action is off.
+func (s *Service) teamNames(ctx context.Context, acts domain.Actions) (map[uuid.UUID]string, error) {
+	if !acts.Teams.Enabled || s.d.Teams == nil {
+		return nil, nil
+	}
+	ids := make([]uuid.UUID, len(acts.Teams.Allowed))
+	for i, t := range acts.Teams.Allowed {
+		ids[i] = t.TeamID
+	}
+	return s.d.Teams.NamesOf(ctx, ids)
+}
+
+// withTeams keeps the teams that still exist; with none left, the action is off.
+func withTeams(acts domain.Actions, names map[uuid.UUID]string) domain.Actions {
+	if !acts.Teams.Enabled {
+		return acts
+	}
+	kept := make([]domain.TeamChoice, 0, len(acts.Teams.Allowed))
+	for _, t := range acts.Teams.Allowed {
+		if _, ok := names[t.TeamID]; ok {
+			kept = append(kept, t)
+		}
+	}
+	acts.Teams.Allowed = kept
+	acts.Teams.Enabled = len(kept) > 0
+	return acts
+}
+
+// handoffWith hands over as the decision says: to the team it chose when that is allowed,
+// with its note for the team unless the company turned the note off (spec 0064).
+func (s *Service) handoffWith(ctx context.Context, a domain.Assistant, conversation uuid.UUID, d domain.Decision, seq string) error {
+	reason, team := d.Reason, uuid.Nil
+	if reason == domain.HandoffTeam {
+		reason = ReasonNoAnswer
+		if a.Actions.Teams.Enabled && d.Team >= 1 && d.Team <= len(a.Actions.Teams.Allowed) {
+			reason, team = ReasonTeam, a.Actions.Teams.Allowed[d.Team-1].TeamID
+		}
+	}
+	note := ""
+	if !a.Actions.HandoffNote.Off {
+		note = d.Note
+	}
+	if note == "" && team == uuid.Nil {
+		return s.handoff(ctx, a, conversation, reason, seq)
+	}
+	if err := s.d.Attended.HandoffTo(ctx, a.Name, conversation, reason, a.HandoffMessage, note, team, "assistant-handoff:"+seq); err != nil {
+		return err
+	}
+	assistantHandoffs.Add(ctx, 1, metric.WithAttributes(attribute.String("reason", reason)))
+	s.d.Logger.LogAttrs(ctx, slog.LevelInfo, "ai assistant handoff", slog.String("conversation_id", conversation.String()), slog.String("reason", reason))
+	return nil
+}
+
+// act takes the actions the model asked for with its reply, checked against the settings:
+// contact details first (only the empty ones are filled), then the conversation's.
+func (s *Service) act(ctx context.Context, a domain.Assistant, conversation uuid.UUID, fromSeq int64, asked []domain.ActionRequest) error {
+	ok, refused := domain.Permit(a.Actions, asked)
+	conv := make([]domain.Permitted, 0, len(ok))
+	for _, p := range ok {
+		if p.Kind != domain.ActionContact {
+			conv = append(conv, p)
+			continue
+		}
+		filled := false
+		err := s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
+			if s.d.Profiles == nil {
+				return nil
+			}
+			contact, err := s.d.Profiles.ContactOf(ctx, conversation)
+			if err != nil {
+				return err
+			}
+			filled, err = s.d.Profiles.FillContact(ctx, contact, p.Field, p.Text())
+			return err
+		})
+		if err != nil && !errors.Is(err, domain.ErrNotFound) {
+			return err
+		}
+		if !filled {
+			refused = append(refused, p.ActionRequest)
+		}
+	}
+	for _, p := range conv {
+		assistantActions.Add(ctx, 1, metric.WithAttributes(attribute.String("kind", p.Kind), attribute.String("outcome", "done")))
+	}
+	for _, r := range refused {
+		assistantActions.Add(ctx, 1, metric.WithAttributes(attribute.String("kind", r.Kind), attribute.String("outcome", "refused")))
+	}
+	return s.d.Attended.Act(ctx, a.Name, conversation, fromSeq, conv, refused)
 }
 
 func (s *Service) handoff(ctx context.Context, a domain.Assistant, conversation uuid.UUID, reason, seq string) error {
@@ -316,6 +463,13 @@ type AssistantTest struct {
 	Decision domain.Decision
 	Sources  []Source
 	CostE8   int64
+	// Actions are what it would do besides answering (spec 0064); nothing changes.
+	Actions []TestAction
+}
+
+// TestAction is an action of the test chat: simulated, or refused by the settings.
+type TestAction struct {
+	Kind, Name, Outcome string
 }
 
 // TestAssistant answers the test chat with the settings as given, without saving them; it
@@ -352,16 +506,29 @@ func (s *Service) TestAssistant(ctx context.Context, in domain.Assistant, turns 
 	}
 	key := s.requestKey(assistantTestFeat, a.UserID, requestID)
 	c := call{Feature: domain.FeatureAssistant, TenantID: a.TenantID, UserID: &a.UserID, IdempotencyKey: key, Model: in.ModelID}
-	var p plan
+	var (
+		p     plan
+		teams map[uuid.UUID]string
+	)
 	if err := s.d.Tx.WithTenant(ptenancy.WithTenantID(ctx, a.TenantID), func(ctx context.Context) error {
 		var err error
-		p, err = s.prepare(ctx, c, nil)
-		return err
+		if p, err = s.prepare(ctx, c, nil); err != nil {
+			return err
+		}
+		if teams, err = s.teamNames(ctx, in.Actions); err != nil {
+			return err
+		}
+		// Like saving: a team that is not of the company is an invalid field.
+		if in.Actions.Teams.Enabled && len(teams) != len(in.Actions.Teams.Allowed) {
+			return &domain.ValidationError{Fields: []domain.FieldError{{Field: "actions.teams", Code: "not_found"}}}
+		}
+		return nil
 	}); err != nil {
 		return AssistantTest{}, err
 	}
+	in.Actions = withTeams(in.Actions, teams)
 	sources, snippets := s.retrieve(ptenancy.WithTenantID(ctx, a.TenantID), domain.CustomerQuestion(t), key)
-	msgs := domain.AssistantMessages(in, profile, t, snippets)
+	msgs := domain.AssistantMessagesWith(in, profile, t, snippets, func(id uuid.UUID) string { return teams[id] })
 	ans, err := s.run(ctx, c, p, chatText(msgs), func(ctx context.Context, tg Target) (Answer, error) {
 		return s.d.LLM.Chat(ctx, tg, msgs, assistantAnswerToks)
 	})
@@ -369,13 +536,48 @@ func (s *Service) TestAssistant(ctx context.Context, in domain.Assistant, turns 
 		return AssistantTest{}, err
 	}
 	d := domain.ParseDecision(ans.Text)
-	if !d.Handoff {
+	var acts []TestAction
+	switch {
+	case d.Resolve && in.Actions.Resolve.Enabled:
+		d = domain.Decision{Text: in.Actions.Resolve.Message}
+		acts = append(acts, TestAction{Kind: "resolve", Outcome: "simulated"})
+	case d.Resolve:
+		d = domain.Decision{Handoff: true, Reason: ReasonNoAnswer}
+	case d.Handoff:
+		if d.Reason == domain.HandoffTeam {
+			if in.Actions.Teams.Enabled && d.Team >= 1 && d.Team <= len(in.Actions.Teams.Allowed) {
+				acts = append(acts, TestAction{Kind: "team", Name: teams[in.Actions.Teams.Allowed[d.Team-1].TeamID], Outcome: "simulated"})
+			} else {
+				d.Reason = ReasonNoAnswer
+			}
+		}
+		if d.Note != "" && !in.Actions.HandoffNote.Off {
+			acts = append(acts, TestAction{Kind: "note", Name: d.Note, Outcome: "simulated"})
+		}
+	default:
 		d.Text = domain.FilterLinks(d.Text, snippets)
 		if d.Text == "" {
 			d = domain.Decision{Handoff: true, Reason: ReasonNoAnswer}
+			break
+		}
+		ok, refused := domain.Permit(in.Actions, d.Actions)
+		for _, p := range ok {
+			acts = append(acts, TestAction{Kind: p.Kind, Name: p.Name(), Outcome: "simulated"})
+		}
+		for _, r := range refused {
+			kind := r.Kind
+			switch kind {
+			case domain.ActionLabel, domain.ActionPriority, domain.ActionContact, domain.ActionAttribute:
+			default:
+				kind = domain.ActionLabel // an unknown kind shows as refused under the nearest one
+			}
+			acts = append(acts, TestAction{Kind: kind, Name: r.Name(), Outcome: "refused"})
 		}
 	}
-	return AssistantTest{Decision: d, Sources: refs(sources), CostE8: domain.CostE8(estimatedIn(ans, msgs), estimatedOut(ans), p.model.InputPriceMicros, p.model.OutputPriceMicros)}, nil
+	if len(acts) > 8 {
+		acts = acts[:8]
+	}
+	return AssistantTest{Decision: d, Actions: acts, Sources: refs(sources), CostE8: domain.CostE8(estimatedIn(ans, msgs), estimatedOut(ans), p.model.InputPriceMicros, p.model.OutputPriceMicros)}, nil
 }
 
 func estimatedIn(ans Answer, msgs []domain.Message) int {
