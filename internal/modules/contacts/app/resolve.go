@@ -261,7 +261,7 @@ func (s *Service) finish(ctx context.Context, c domain.Contact, h hints, result 
 		}
 		changed = true
 	}
-	if h.phoneProved && !(c.PhoneProved() && slices.Contains(c.ProvedBy, domain.ProvedByWhatsApp)) {
+	if h.phoneProved && (!c.PhoneProved() || !slices.Contains(c.ProvedBy, domain.ProvedByWhatsApp)) {
 		marked, err := s.provePhone(ctx, c, h.phone)
 		if err != nil {
 			return ResolveResult{}, err

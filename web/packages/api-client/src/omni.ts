@@ -7542,11 +7542,6 @@ export type listContactDuplicatesResponse200 = {
   status: 200
 }
 
-export type listContactDuplicatesResponse400 = {
-  data: ValidationFailedResponse
-  status: 400
-}
-
 export type listContactDuplicatesResponse401 = {
   data: UnauthorizedResponse
   status: 401
@@ -7557,6 +7552,11 @@ export type listContactDuplicatesResponse403 = {
   status: 403
 }
 
+export type listContactDuplicatesResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
 export type listContactDuplicatesResponse429 = {
   data: TooManyRequestsResponse
   status: 429
@@ -7565,7 +7565,7 @@ export type listContactDuplicatesResponse429 = {
 export type listContactDuplicatesResponseSuccess = (listContactDuplicatesResponse200) & {
   headers: Headers;
 };
-export type listContactDuplicatesResponseError = (listContactDuplicatesResponse400 | listContactDuplicatesResponse401 | listContactDuplicatesResponse403 | listContactDuplicatesResponse429) & {
+export type listContactDuplicatesResponseError = (listContactDuplicatesResponse401 | listContactDuplicatesResponse403 | listContactDuplicatesResponse422 | listContactDuplicatesResponse429) & {
   headers: Headers;
 };
 
@@ -7721,11 +7721,6 @@ export type putContactSettingsResponse200 = {
   status: 200
 }
 
-export type putContactSettingsResponse400 = {
-  data: ValidationFailedResponse
-  status: 400
-}
-
 export type putContactSettingsResponse401 = {
   data: UnauthorizedResponse
   status: 401
@@ -7741,10 +7736,15 @@ export type putContactSettingsResponse409 = {
   status: 409
 }
 
+export type putContactSettingsResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
 export type putContactSettingsResponseSuccess = (putContactSettingsResponse200) & {
   headers: Headers;
 };
-export type putContactSettingsResponseError = (putContactSettingsResponse400 | putContactSettingsResponse401 | putContactSettingsResponse403 | putContactSettingsResponse409) & {
+export type putContactSettingsResponseError = (putContactSettingsResponse401 | putContactSettingsResponse403 | putContactSettingsResponse409 | putContactSettingsResponse422) & {
   headers: Headers;
 };
 

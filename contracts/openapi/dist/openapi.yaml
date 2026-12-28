@@ -3877,12 +3877,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ContactDuplicatePage'
-        '400':
-          $ref: '#/components/responses/ValidationFailed'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/TenantForbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /api/v1/contacts/duplicates/{duplicate_id}/dismiss:
@@ -3953,8 +3953,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ContactSettings'
-        '400':
-          $ref: '#/components/responses/ValidationFailed'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -3965,6 +3963,8 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
   /api/v1/contacts/{id}/duplicates:
     get:
       operationId: listDuplicatesOfContact
