@@ -175,3 +175,14 @@ Decididas por mí el 2026-12-28 con la regla de Diego «Continúa automáticamen
 
 ## 15. Preguntas abiertas
 Ninguna.
+
+## 16. Notas de implementación
+
+PR 1 (teléfonos equivalentes, valores probados, posibles duplicados y unión automática):
+- Sin revisor diario: la migración anota como pares los duplicados que ya existían (fuente `scan`) y el índice único de `phone_key` impide que aparezcan nuevos. El revisor de §13 no hace falta.
+- Los pares de fuente `agent` (el 409 del formulario) no se guardan: esa transacción se revierte. El formulario ya ofrece «Unir con ese contacto» (spec 0037), así que la persona tiene el camino igual.
+- El ajuste «Unir solos los contactos con datos probados» está en la página **Contactos → Posibles duplicados**, no en Ajustes: es donde se ven los pares que afecta. Lo cambia quien tiene `tenant.update`; los demás lo ven sin poder cambiarlo.
+- Quién «tiene» el valor compartido se decide en la base (con `phone_key`), no en Go: solo la base sabe que dos formas del mismo número son una.
+- Las marcas de probado pasan al contacto que queda en cualquier unión, también las que hace una persona, si el valor que quedó es el probado.
+- Un contacto nuevo que llega por WhatsApp nace con su teléfono marcado como probado.
+- Deshacer una unión automática marca el par como «No son la misma persona»: no se vuelve a unir solo.

@@ -6,6 +6,7 @@ export const contacts = {
     title: 'Contacts',
     description: 'The people who write to your company, with their details and notes.',
     new: 'New contact',
+    duplicates: 'Possible duplicates',
     search: 'Search contacts',
     searchHint: 'By name, email or phone (at least 2 characters). Press / to jump to the search.',
     sort: 'Sort by',

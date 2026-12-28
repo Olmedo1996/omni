@@ -109,6 +109,13 @@ export function ContactsPage() {
   return (
     <PageContainer>
       <PageHeader title={t('contacts.list.title')} description={t('contacts.list.description')} />
+      {can('merge') ? (
+        <div>
+          <Link to="/contacts/duplicates" className="text-sm underline-offset-4 hover:underline">
+            {t('contacts.list.duplicates')}
+          </Link>
+        </div>
+      ) : null}
       {canWrite ? (
         <div>
           {creating ? (

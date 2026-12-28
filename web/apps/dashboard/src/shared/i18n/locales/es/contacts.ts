@@ -3,6 +3,7 @@ export const contacts = {
     title: 'Contactos',
     description: 'Las personas que escriben a tu empresa, con sus datos y sus notas.',
     new: 'Nuevo contacto',
+    duplicates: 'Posibles duplicados',
     search: 'Buscar contactos',
     searchHint: 'Por nombre, email o teléfono (mínimo 2 caracteres). Pulsa / para ir al buscador.',
     sort: 'Ordenar por',

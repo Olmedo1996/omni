@@ -36,11 +36,20 @@ import type {
   NotePage,
   PersonRef,
 } from '../domain/contact';
+import type {
+  ContactDuplicate,
+  ContactSettings,
+  DuplicateContact,
+  DuplicatePage,
+  DuplicateReason,
+  DuplicateSource,
+} from '../domain/duplicate';
 import {
   ActiveTenantChangedError,
   ContactDeletedError,
   ContactErasedError,
   ContactMergedError,
+  DuplicateClosedError,
   DuplicateContactError,
   DuplicateDeletedContactError,
   type FieldError,
@@ -87,6 +96,7 @@ const CODES: Record<string, () => Error> = {
   same_contact: () => new SameContactError(),
   merge_open_conversation: () => new MergeOpenConversationError(),
   merge_not_undoable: () => new MergeNotUndoableError(),
+  duplicate_closed: () => new DuplicateClosedError(),
 };
 
 /** Translates a failed response (problem+json) into a domain error. */
@@ -406,7 +416,8 @@ export class HttpContactsApiAdapter implements ContactsApiPort {
         id: m.id,
         mergedId: m.merged_id,
         mergedName: nullableStr(m.merged_name),
-        actor: toPerson(res, m.actor),
+        actor: m.actor ? toPerson(res, m.actor) : null,
+        automatic: m.automatic === true,
         createdAt: date(res, m.created_at),
         undoUntil: date(res, m.undo_until),
       };
@@ -424,4 +435,66 @@ export class HttpContactsApiAdapter implements ContactsApiPort {
       clearedFields: (d.cleared_fields as unknown[]).filter(str),
     };
   }
+
+  async listDuplicates(cursor: string | null): Promise<DuplicatePage> {
+    const q = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
+    const res = await customFetch<Res>(`/api/v1/contacts/duplicates${q}`);
+    ensureStatus(res, 200);
+    const d = res.data;
+    if (!isRec(d) || !Array.isArray(d.items) || typeof d.total !== 'number') throw bad(res);
+    return {
+      items: (d.items as unknown[]).map((x) => toDuplicate(res, x)),
+      total: d.total,
+      nextCursor: nullableStr(d.next_cursor),
+    };
+  }
+
+  async contactDuplicates(id: string): Promise<ContactDuplicate[]> {
+    const res = await customFetch<Res>(`/api/v1/contacts/${id}/duplicates`);
+    ensureStatus(res, 200);
+    return page(res).items.map((x) => toDuplicate(res, x));
+  }
+
+  async dismissDuplicate(duplicateId: string): Promise<void> {
+    const res = await customFetch<Res>(`/api/v1/contacts/duplicates/${duplicateId}/dismiss`, { method: 'POST' });
+    ensureStatus(res, 204);
+  }
+
+  async getSettings(): Promise<ContactSettings> {
+    const res = await customFetch<Res>('/api/v1/contacts/settings');
+    ensureStatus(res, 200);
+    return toSettings(res);
+  }
+
+  async saveSettings(settings: ContactSettings): Promise<ContactSettings> {
+    const res = await customFetch<Res>('/api/v1/contacts/settings', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ auto_merge: settings.autoMerge, version: settings.version }),
+    });
+    ensureStatus(res, 200);
+    return toSettings(res);
+  }
+}
+
+const REASONS: readonly DuplicateReason[] = ['phone', 'email'];
+const SOURCES: readonly DuplicateSource[] = ['channel', 'ai', 'widget', 'agent', 'scan'];
+
+function toDuplicate(res: Res, d: unknown): ContactDuplicate {
+  if (!isRec(d) || !str(d.id) || !str(d.value) || !Array.isArray(d.contacts) || d.contacts.length !== 2) throw bad(res);
+  const reason = REASONS.find((r) => r === d.reason);
+  const source = SOURCES.find((x) => x === d.source);
+  if (!reason || !source) throw bad(res);
+  const side = (c: unknown): DuplicateContact => {
+    if (!isRec(c) || !str(c.id)) throw bad(res);
+    return { id: c.id, name: nullableStr(c.name), email: nullableStr(c.email), phone: nullableStr(c.phone) };
+  };
+  const [a, b] = d.contacts as unknown[];
+  return { id: d.id, contacts: [side(a), side(b)], reason, value: d.value, source, createdAt: date(res, d.created_at) };
+}
+
+function toSettings(res: Res): ContactSettings {
+  const d = res.data;
+  if (!isRec(d) || typeof d.auto_merge !== 'boolean' || typeof d.version !== 'number') throw bad(res);
+  return { autoMerge: d.auto_merge, version: d.version };
 }

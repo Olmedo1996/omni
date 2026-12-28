@@ -48,7 +48,9 @@ export interface ContactMerge {
   id: string;
   mergedId: string;
   mergedName: string | null;
-  actor: PersonRef;
+  /** Who merged; null when omni merged on its own (spec 0065). */
+  actor: PersonRef | null;
+  automatic: boolean;
   createdAt: Date;
   undoUntil: Date;
 }

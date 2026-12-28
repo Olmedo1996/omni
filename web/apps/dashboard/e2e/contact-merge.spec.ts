@@ -58,3 +58,42 @@ test('an admin merges two contacts from the duplicate notice and undoes it', asy
   await expect(page.getByRole('heading', { name: otherName })).toBeVisible();
   await expect(page.getByLabel('Teléfono')).toHaveValue(phone);
 });
+
+// Spec 0065: an Argentine mobile written with 15 and the WhatsApp form of the same number are
+// one phone, and the possible duplicates page carries the automatic merge setting.
+test('equivalent phones are one contact and the duplicates page has the setting', async ({ page }) => {
+  const stamp = Date.now();
+  const number = String(stamp).slice(-8);
+  const name = `Cliente AR ${stamp}`;
+
+  await login(page);
+  await expect(page.getByRole('heading', { name: 'Bandeja' })).toBeVisible();
+  await useDemoCompany(page);
+
+  await page.goto('/contacts');
+  await page.getByRole('button', { name: 'Nuevo contacto' }).click();
+  await page.getByLabel('Nombre').fill(name);
+  await page.getByLabel('Teléfono').fill(`+54 11 15 ${number.slice(0, 4)}-${number.slice(4)}`);
+  await page.getByRole('button', { name: 'Crear contacto' }).click();
+  await expect(page.getByRole('heading', { name })).toBeVisible();
+
+  // The same number as WhatsApp writes it is refused, with the way to the other contact.
+  await page.goto('/contacts');
+  await page.getByRole('button', { name: 'Nuevo contacto' }).click();
+  await page.getByLabel('Nombre').fill(`${name} bis`);
+  await page.getByLabel('Teléfono').fill(`+54911${number}`);
+  await page.getByRole('button', { name: 'Crear contacto' }).click();
+  await expect(page.getByText('Ya hay otro contacto con ese email o teléfono.')).toBeVisible();
+
+  await page.goto('/contacts');
+  await page.getByRole('link', { name: 'Posibles duplicados' }).click();
+  await expect(page.getByRole('heading', { name: 'Posibles duplicados' })).toBeVisible();
+  const auto = page.getByRole('checkbox', { name: 'Unir solos los contactos con datos probados' });
+  await expect(auto).not.toBeChecked();
+  await auto.click();
+  await expect(auto).toBeChecked();
+  await page.reload();
+  await expect(auto).toBeChecked();
+  await auto.click();
+  await expect(auto).not.toBeChecked();
+});

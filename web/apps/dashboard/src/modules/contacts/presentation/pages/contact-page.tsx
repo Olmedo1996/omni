@@ -4,7 +4,7 @@ import { PageContainer, PageHeader } from '@omni/ui/components/page-header';
 import { SectionCard } from '@omni/ui/components/section-card';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AttributesSection } from '@/modules/attributes';
 import { ConsentSection } from '@/modules/campaigns';
@@ -15,12 +15,14 @@ import { useTranslateMessage } from '@/shared/i18n/message';
 import { useDocumentTitle } from '@/shared/i18n/use-document-title';
 
 import { type ContactFields, displayName } from '../../domain/contact';
+import { otherOf } from '../../domain/duplicate';
 import { DuplicateContactError, VersionConflictError } from '../../domain/errors';
 import { ContactActions } from '../components/contact-actions';
 import { ContactForm } from '../components/contact-form';
 import { HistoryPanel } from '../components/history-panel';
 import { MergePanel } from '../components/merge-panel';
 import { NotesPanel } from '../components/notes-panel';
+import { useContactDuplicates, useDismissDuplicate } from '../hooks/duplicate-queries';
 import { useMerges } from '../hooks/merge-queries';
 import { useContactAction, useMergeActions, useNoteActions, useUpdateContact } from '../hooks/mutations';
 import { useContactPermissions } from '../hooks/permissions';
@@ -45,7 +47,7 @@ function changes(current: ContactFields, next: ContactFields): Partial<ContactFi
 /** /contacts/$contactId (spec 0007 §8): details, channels, notes and history. */
 export function ContactPage() {
   const { contactId } = useParams({ strict: false }) as { contactId: string };
-  const { mergedFrom } = useSearch({ strict: false }) as { mergedFrom?: string };
+  const { mergedFrom, mergeWith } = useSearch({ strict: false }) as { mergedFrom?: string; mergeWith?: string };
   const { t } = useTranslation();
   const translate = useTranslateMessage();
   const navigate = useNavigate();
@@ -68,6 +70,15 @@ export function ContactPage() {
   const mergeFlow = useContactMerge(contactId);
   const { undo } = useMergeActions();
   const from = useContact(mergedFrom ?? '', mergedFrom !== undefined);
+  // Spec 0065: the possible duplicates of this contact, and the pair opened from their list.
+  const duplicates = useContactDuplicates(contactId, canMerge && live);
+  const dismiss = useDismissDuplicate();
+  const opened = useRef<string | null>(null);
+  useEffect(() => {
+    if (!mergeWith || !canMerge || !live || opened.current === mergeWith) return;
+    opened.current = mergeWith;
+    mergeFlow.start(mergeWith);
+  }, [mergeWith, canMerge, live, mergeFlow]);
   const mergedInto = contact.data?.mergedIntoId ?? null;
 
   // A merged contact leads to the one that stayed (spec 0037 §9).
@@ -174,6 +185,35 @@ export function ContactPage() {
         onRestore={() => actions.restore.mutate()}
         onErase={() => actions.erase.mutate(undefined, { onSuccess: () => void navigate({ to: '/contacts' }) })}
       />
+      {canMerge && live && (duplicates.data?.length ?? 0) > 0 ? (
+        <div role="status" className="flex flex-col gap-2 rounded-lg border p-3 text-sm">
+          {duplicates.data?.map((d) => {
+            const other = otherOf(d, c.id);
+            return (
+              <div key={d.id} className="flex flex-wrap items-center gap-2">
+                <span className="flex-1">
+                  {t(`contactMerge.duplicates.notice.${d.reason}`, {
+                    name: displayName(other) || t('contactMerge.unnamed'),
+                    value: d.value,
+                  })}
+                </span>
+                <Button type="button" size="sm" onClick={() => mergeFlow.start(other.id)}>
+                  {t('contactMerge.duplicates.review')}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={dismiss.isPending}
+                  onClick={() => dismiss.mutate(d.id)}
+                >
+                  {t('contactMerge.duplicates.dismiss')}
+                </Button>
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
       {canMerge && live ? (
         <div>
           <Button type="button" variant="outline" onClick={() => mergeFlow.start()}>
