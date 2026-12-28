@@ -285,9 +285,9 @@ type Deps struct {
 	ToneJobs ToneJobs
 	// Spec 0064: what omni knows of the customer and what the AI remembers, set with
 	// UseMemories; nil until then (then the AI reads only the conversation).
-	Profiles   Profiles
+	Profiles Profiles
 	// Redactor hides sensitive data (spec 0066); set late with UseRedactor.
-	Redactor Redactor
+	Redactor   Redactor
 	MemoryJobs MemoryJobs
 	// Teams names the teams the assistant may hand over to (spec 0064); nil offers none.
 	Teams Teams

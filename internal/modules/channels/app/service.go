@@ -3,10 +3,10 @@
 package app
 
 import (
-	"slices"
 	"context"
 	"log/slog"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
