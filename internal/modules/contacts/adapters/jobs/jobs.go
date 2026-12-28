@@ -4,6 +4,7 @@ package jobs
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/Olmedo1996/omni/internal/platform/jobs"
+	ptenancy "github.com/Olmedo1996/omni/internal/platform/tenancy"
 )
 
 // PurgeArgs is the daily purge of merge undo data (global: it visits each company).
@@ -66,10 +68,9 @@ func (AutoMergeArgs) Kind() string { return "contacts.auto_merge" }
 // TenantID is the company of the pair.
 func (a AutoMergeArgs) TenantID() uuid.UUID { return a.Tenant }
 
-// InsertOpts makes one job per pair at a time.
-func (AutoMergeArgs) InsertOpts() river.InsertOpts {
-	return river.InsertOpts{MaxAttempts: 5, UniqueOpts: river.UniqueOpts{ByArgs: true}}
-}
+// InsertOpts allows retries. AutoMerge locks the pair and skips one already decided, so a
+// second job of the same pair does nothing.
+func (AutoMergeArgs) InsertOpts() river.InsertOpts { return river.InsertOpts{MaxAttempts: 5} }
 
 // Inserter enqueues jobs in the transaction of the context (*jobs.Client).
 type Inserter interface {
@@ -96,8 +97,14 @@ type autoMergeWorker struct {
 }
 
 func (w *autoMergeWorker) Work(ctx context.Context, job *river.Job[AutoMergeArgs]) error {
+	// The company of the job is the one InsertTx wrote; args naming another are cancelled.
+	if got, ok := ptenancy.TenantID(ctx); !ok || got != job.Args.Tenant {
+		return river.JobCancel(errJobTenantMismatch)
+	}
 	return w.m.AutoMerge(ctx, job.Args.Duplicate)
 }
+
+var errJobTenantMismatch = errors.New("contacts: the job's company is not the one of its args")
 
 // AddAutoMergeWorker registers the worker of automatic merges.
 func AddAutoMergeWorker(ws *jobs.Workers, m AutoMerger) {
