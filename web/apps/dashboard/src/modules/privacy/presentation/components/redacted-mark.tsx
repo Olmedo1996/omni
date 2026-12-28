@@ -1,7 +1,7 @@
 import { LockIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import { useKindsText } from '../pages/found-kinds';
+import { useKindsText } from './kinds-text';
 
 /** «Datos ocultos: tarjeta» beside a message omni hid data in (spec 0066 §9). */
 export function RedactedMark({ kinds }: { kinds: readonly string[] }) {
