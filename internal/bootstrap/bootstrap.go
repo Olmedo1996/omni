@@ -154,6 +154,9 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		Pool: pool, Logger: logger, Tenancy: ten, Values: attributeValues{contacts: con, conversations: conv, inboxes: inb}, Jobs: jobsInserter(infra.Jobs),
 	})
 	con.UseAttributes(attr.Checker(), attr.Types())
+	if infra.Jobs != nil {
+		con.UseJobs(infra.Jobs) // spec 0065: the merges omni makes on its own
+	}
 	vws := views.New(views.Deps{Pool: pool, Logger: logger, Tenancy: ten, Limiter: limiter})
 	aim := ai.New(ai.Deps{
 		Pool: pool, Logger: logger, Tenancy: ten, Conversations: conv, Contacts: con, Keyring: cfg.Keyring,
@@ -498,6 +501,8 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	})
 	dl[webchat.Key] = wc.Deliverer()
 	wc.AddWorkers(ws)
+	// Spec 0065: the merges omni makes on its own run here and move what the API's merges move.
+	con.UseMergeParts(contactMergeConversations{conversations: conv, inboxes: inb}, contactMergeVisitors{webchat: wc})
 	// Notifications (spec 0030): the fan-out of what happened in conversations, the delayed
 	// email and the browser push.
 	pusher, err := notificationPusher(cfg)
@@ -510,6 +515,7 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	newSSO(cfg, pool, logger, ident, ten, nil).AddWorkers(ws)
 	replies.New(replies.Deps{Pool: pool, Logger: logger}).AddWorkers(ws) // the purge needs only the database
 	con.AddWorkers(ws)                                                   // spec 0037: the daily purge of merge undo data
+	con.UseJobs(inserter)                                                // spec 0065: the merges omni makes on its own
 	// AI (spec 0040): the daily purge of old usage, the classifications of rules below, and the
 	// embeddings of the knowledge base (spec 0041), whose jobs cut sources into pieces, fetch
 	// pages and embed the pieces.

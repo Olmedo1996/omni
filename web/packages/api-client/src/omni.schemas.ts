@@ -5001,6 +5001,87 @@ export interface MemoryUpdateRequest {
   version: number;
 }
 
+/**
+ * One of the two contacts of a possible duplicate (spec 0065).
+ */
+export interface DuplicateContact {
+  id: string;
+  /** @nullable */
+  name: string | null;
+  /** @nullable */
+  email: string | null;
+  /** @nullable */
+  phone: string | null;
+}
+
+export type ContactDuplicateReason = typeof ContactDuplicateReason[keyof typeof ContactDuplicateReason];
+
+
+export const ContactDuplicateReason = {
+  phone: 'phone',
+  email: 'email',
+} as const;
+
+/**
+ * Where the shared value came from; scan is a duplicate that existed before.
+ */
+export type ContactDuplicateSource = typeof ContactDuplicateSource[keyof typeof ContactDuplicateSource];
+
+
+export const ContactDuplicateSource = {
+  channel: 'channel',
+  ai: 'ai',
+  widget: 'widget',
+  agent: 'agent',
+  scan: 'scan',
+} as const;
+
+/**
+ * Two contacts that share a phone (in any of its forms) or an email (spec 0065).
+ */
+export interface ContactDuplicate {
+  id: string;
+  /**
+     * @minItems 2
+     * @maxItems 2
+     */
+  contacts: DuplicateContact[];
+  reason: ContactDuplicateReason;
+  /** The shared value, as the contact that could not take it had it. */
+  value: string;
+  /** Where the shared value came from; scan is a duplicate that existed before. */
+  source: ContactDuplicateSource;
+  created_at: string;
+}
+
+export interface ContactDuplicatePage {
+  items: ContactDuplicate[];
+  /** Open pairs of the company. */
+  total: number;
+  /** @nullable */
+  next_cursor: string | null;
+}
+
+/**
+ * The contact settings of the company (spec 0065).
+ */
+export interface ContactSettings {
+  /** Merge, without a person, two contacts whose shared phone or email both proved by a channel. */
+  auto_merge: boolean;
+  /** 0 until the settings were saved once. */
+  version: number;
+}
+
+export interface ContactSettingsInput {
+  auto_merge: boolean;
+  /** @minimum 0 */
+  version: number;
+}
+
+export interface ContactDuplicateList {
+  items: ContactDuplicate[];
+}
+
 export interface MergeSide {
   contact: Contact;
   conversations: number;
@@ -5057,7 +5138,10 @@ export interface ContactMerge {
   merged_id: string;
   /** @nullable */
   merged_name: string | null;
-  actor: UserRef;
+  /** Who merged; null when omni merged on its own (spec 0065). */
+  actor: UserRef | null;
+  /** omni merged the two because both had the same value proved by a channel (spec 0065). */
+  automatic: boolean;
   created_at: string;
   undo_until: string;
 }
@@ -7301,6 +7385,11 @@ export type ListContactNotesParams = {
 
 export type ListContactHistoryParams = {
   /** @maxLength 1024 */
+  cursor?: string;
+};
+
+export type ListContactDuplicatesParams = {
+  /** @maxLength 512 */
   cursor?: string;
 };
 

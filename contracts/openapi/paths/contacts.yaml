@@ -1111,3 +1111,145 @@ memory:
         $ref: ../responses/errors.yaml#/ActiveTenantChanged
       '503':
         $ref: ../responses/errors.yaml#/ServiceUnavailable
+contactDuplicates:
+  get:
+    operationId: listContactDuplicates
+    summary: The possible duplicates of the company
+    description: >-
+      Permission contacts.merge (spec 0065). Open pairs of active contacts that share a phone,
+      in any of its forms, or an email; newest first, 50 a page. Never by name.
+    tags:
+    - contacts
+    parameters:
+    - name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+        maxLength: 512
+    responses:
+      '200':
+        description: A page of pairs.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/contacts.yaml#/ContactDuplicatePage
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+contactDuplicatesOf:
+  get:
+    operationId: listDuplicatesOfContact
+    summary: The open possible duplicates of one contact
+    description: Permission contacts.merge (spec 0065), for the notice of the contact page.
+    tags:
+    - contacts
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: The pairs.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/contacts.yaml#/ContactDuplicateList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+dismissDuplicate:
+  post:
+    operationId: dismissContactDuplicate
+    summary: Mark a pair as not the same person
+    description: >-
+      Permission contacts.merge. Requires X-CSRF-Token (spec 0065). The pair is never suggested
+      again, even if the same value clashes later.
+    tags:
+    - contacts
+    parameters:
+    - name: duplicate_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '204':
+        description: Dismissed.
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        description: >-
+          Codes: duplicate_closed (dismissed or merged already). Also active_tenant_changed when X-Omni-Tenant names another company than the session's active one.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+contactSettings:
+  get:
+    operationId: getContactSettings
+    summary: The contact settings of the company
+    description: Permission contacts.read (spec 0065).
+    tags:
+    - contacts
+    responses:
+      '200':
+        description: The settings.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/contacts.yaml#/ContactSettings
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+  put:
+    operationId: putContactSettings
+    summary: Change the contact settings of the company
+    description: Permission tenant.update. Requires X-CSRF-Token (spec 0065).
+    tags:
+    - contacts
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/contacts.yaml#/ContactSettingsInput
+    responses:
+      '200':
+        description: The settings as saved.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/contacts.yaml#/ContactSettings
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        description: >-
+          Codes: version_conflict. Also active_tenant_changed when X-Omni-Tenant names another company than the session's active one.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem

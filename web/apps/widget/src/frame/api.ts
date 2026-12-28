@@ -100,7 +100,9 @@ export interface Api {
   /** The bytes of a file: the token goes in a header, so an <img> cannot ask for it itself. */
   content(id: string): Promise<Blob>;
   contact(fields: ContactFields, prechat: boolean): Promise<VisitorState>;
-  identify(user: { identifier: string; identifierHash: string } & ContactFields): Promise<VisitorState>;
+  identify(
+    user: { identifier: string; identifierHash: string; claimsHash?: string } & ContactFields,
+  ): Promise<VisitorState>;
   seen(seq: number): Promise<void>;
   typing(on: boolean): Promise<void>;
   /** Puts the visitor's reaction on an agent's message; '' takes it off (spec 0045). */
@@ -158,6 +160,7 @@ export function createApi(base: string, credentials: () => { key: string; token:
         name: u.name,
         email: u.email,
         phone: u.phone,
+        claims_hash: u.claimsHash,
       }),
     seen: (seq) => call('POST', '/seen', { seq }),
     typing: (on) => call('POST', '/typing', { typing: on }),

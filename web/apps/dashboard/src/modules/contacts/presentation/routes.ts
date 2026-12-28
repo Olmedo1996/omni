@@ -17,10 +17,16 @@ export function createContactsRoutes(parent: AnyRoute) {
     component: lazyRouteComponent(() => import('./pages/contacts-page'), 'ContactsPage'),
     validateSearch: (search: Record<string, unknown>) => contactsSearch.parse(search),
   });
+  // Spec 0065: before the detail route, which would take "duplicates" as an id.
+  const duplicates = createRoute({
+    getParentRoute: () => parent,
+    path: '/contacts/duplicates',
+    component: lazyRouteComponent(() => import('./pages/duplicates-page'), 'DuplicatesPage'),
+  });
   const detail = createRoute({
     getParentRoute: () => parent,
     path: '/contacts/$contactId',
     component: lazyRouteComponent(() => import('./pages/contact-page'), 'ContactPage'),
   });
-  return [list, detail] as const;
+  return [list, duplicates, detail] as const;
 }

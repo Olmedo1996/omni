@@ -40,22 +40,22 @@ func (e AppearanceImageKind) Valid() bool {
 
 // Defines values for ConsentEventSource.
 const (
-	Agent     ConsentEventSource = "agent"
-	Api       ConsentEventSource = "api"
-	EmailLink ConsentEventSource = "email_link"
-	Keyword   ConsentEventSource = "keyword"
+	ConsentEventSourceAgent     ConsentEventSource = "agent"
+	ConsentEventSourceApi       ConsentEventSource = "api"
+	ConsentEventSourceEmailLink ConsentEventSource = "email_link"
+	ConsentEventSourceKeyword   ConsentEventSource = "keyword"
 )
 
 // Valid indicates whether the value is a known member of the ConsentEventSource enum.
 func (e ConsentEventSource) Valid() bool {
 	switch e {
-	case Agent:
+	case ConsentEventSourceAgent:
 		return true
-	case Api:
+	case ConsentEventSourceApi:
 		return true
-	case EmailLink:
+	case ConsentEventSourceEmailLink:
 		return true
-	case Keyword:
+	case ConsentEventSourceKeyword:
 		return true
 	default:
 		return false
@@ -95,6 +95,51 @@ func (e ContactMarketingConsent) Valid() bool {
 	case ContactMarketingConsentRevoked:
 		return true
 	case ContactMarketingConsentUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ContactDuplicateReason.
+const (
+	Email ContactDuplicateReason = "email"
+	Phone ContactDuplicateReason = "phone"
+)
+
+// Valid indicates whether the value is a known member of the ContactDuplicateReason enum.
+func (e ContactDuplicateReason) Valid() bool {
+	switch e {
+	case Email:
+		return true
+	case Phone:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ContactDuplicateSource.
+const (
+	ContactDuplicateSourceAgent   ContactDuplicateSource = "agent"
+	ContactDuplicateSourceAi      ContactDuplicateSource = "ai"
+	ContactDuplicateSourceChannel ContactDuplicateSource = "channel"
+	ContactDuplicateSourceScan    ContactDuplicateSource = "scan"
+	ContactDuplicateSourceWidget  ContactDuplicateSource = "widget"
+)
+
+// Valid indicates whether the value is a known member of the ContactDuplicateSource enum.
+func (e ContactDuplicateSource) Valid() bool {
+	switch e {
+	case ContactDuplicateSourceAgent:
+		return true
+	case ContactDuplicateSourceAi:
+		return true
+	case ContactDuplicateSourceChannel:
+		return true
+	case ContactDuplicateSourceScan:
+		return true
+	case ContactDuplicateSourceWidget:
 		return true
 	default:
 		return false
@@ -148,16 +193,16 @@ func (e ContactEventKind) Valid() bool {
 
 // Defines values for ContactMemorySource.
 const (
-	Ai     ContactMemorySource = "ai"
-	Person ContactMemorySource = "person"
+	ContactMemorySourceAi     ContactMemorySource = "ai"
+	ContactMemorySourcePerson ContactMemorySource = "person"
 )
 
 // Valid indicates whether the value is a known member of the ContactMemorySource enum.
 func (e ContactMemorySource) Valid() bool {
 	switch e {
-	case Ai:
+	case ContactMemorySourceAi:
 		return true
-	case Person:
+	case ContactMemorySourcePerson:
 		return true
 	default:
 		return false
@@ -299,6 +344,40 @@ type Contact struct {
 // ContactMarketingConsent Spec 0059. Whether the contact accepts campaigns; revoked never receives one.
 type ContactMarketingConsent string
 
+// ContactDuplicate Two contacts that share a phone (in any of its forms) or an email (spec 0065).
+type ContactDuplicate struct {
+	Contacts  []DuplicateContact     `json:"contacts"`
+	CreatedAt time.Time              `json:"created_at"`
+	Id        openapi_types.UUID     `json:"id"`
+	Reason    ContactDuplicateReason `json:"reason"`
+
+	// Source Where the shared value came from; scan is a duplicate that existed before.
+	Source ContactDuplicateSource `json:"source"`
+
+	// Value The shared value, as the contact that could not take it had it.
+	Value string `json:"value"`
+}
+
+// ContactDuplicateReason defines model for ContactDuplicate.Reason.
+type ContactDuplicateReason string
+
+// ContactDuplicateSource Where the shared value came from; scan is a duplicate that existed before.
+type ContactDuplicateSource string
+
+// ContactDuplicateList defines model for ContactDuplicateList.
+type ContactDuplicateList struct {
+	Items []ContactDuplicate `json:"items"`
+}
+
+// ContactDuplicatePage defines model for ContactDuplicatePage.
+type ContactDuplicatePage struct {
+	Items      []ContactDuplicate `json:"items"`
+	NextCursor *string            `json:"next_cursor"`
+
+	// Total Open pairs of the company.
+	Total int64 `json:"total"`
+}
+
 // ContactEvent One entry of the history of a contact. It names the fields that changed, never their values.
 type ContactEvent struct {
 	// Actor Null when the system did it (message ingestion).
@@ -369,8 +448,11 @@ type ContactMemoryList struct {
 
 // ContactMerge A merge into this contact that can still be undone.
 type ContactMerge struct {
-	// Actor A person of the company as shown next to a block, a note or a history entry.
-	Actor      UserRef            `json:"actor"`
+	// Actor Who merged; null when omni merged on its own (spec 0065).
+	Actor *UserRef `json:"actor"`
+
+	// Automatic omni merged the two because both had the same value proved by a channel (spec 0065).
+	Automatic  bool               `json:"automatic"`
 	CreatedAt  time.Time          `json:"created_at"`
 	Id         openapi_types.UUID `json:"id"`
 	MergedId   openapi_types.UUID `json:"merged_id"`
@@ -405,6 +487,21 @@ type ContactRef struct {
 	Name *string            `json:"name"`
 }
 
+// ContactSettings The contact settings of the company (spec 0065).
+type ContactSettings struct {
+	// AutoMerge Merge, without a person, two contacts whose shared phone or email both proved by a channel.
+	AutoMerge bool `json:"auto_merge"`
+
+	// Version 0 until the settings were saved once.
+	Version int `json:"version"`
+}
+
+// ContactSettingsInput defines model for ContactSettingsInput.
+type ContactSettingsInput struct {
+	AutoMerge bool `json:"auto_merge"`
+	Version   int  `json:"version"`
+}
+
 // ContactSummary defines model for ContactSummary.
 type ContactSummary struct {
 	Blocked   bool               `json:"blocked"`
@@ -423,6 +520,14 @@ type CreateContactRequest struct {
 
 	// Phone Needs the country code (+34 600 123 456); separators are removed.
 	Phone *string `json:"phone,omitempty"`
+}
+
+// DuplicateContact One of the two contacts of a possible duplicate (spec 0065).
+type DuplicateContact struct {
+	Email *string            `json:"email"`
+	Id    openapi_types.UUID `json:"id"`
+	Name  *string            `json:"name"`
+	Phone *string            `json:"phone"`
 }
 
 // EraseContactRequest defines model for EraseContactRequest.
@@ -689,6 +794,11 @@ type ListContactsParams struct {
 // ListContactsParamsSort defines parameters for ListContacts.
 type ListContactsParamsSort string
 
+// ListContactDuplicatesParams defines parameters for ListContactDuplicates.
+type ListContactDuplicatesParams struct {
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // UpdateContactParams defines parameters for UpdateContact.
 type UpdateContactParams struct {
 	// IfMatch ETag of the version the client read, like "3" (quotes included). Required by the
@@ -715,6 +825,9 @@ type ListContactNotesParams struct {
 
 // CreateContactJSONRequestBody defines body for CreateContact for application/json ContentType.
 type CreateContactJSONRequestBody = CreateContactRequest
+
+// PutContactSettingsJSONRequestBody defines body for PutContactSettings for application/json ContentType.
+type PutContactSettingsJSONRequestBody = ContactSettingsInput
 
 // UpdateContactJSONRequestBody defines body for UpdateContact for application/json ContentType.
 type UpdateContactJSONRequestBody = UpdateContactRequest
@@ -754,6 +867,18 @@ type ServerInterface interface {
 	// CreateContact Create a contact by hand
 	// (POST /api/v1/contacts)
 	CreateContact(w http.ResponseWriter, r *http.Request)
+	// ListContactDuplicates The possible duplicates of the company
+	// (GET /api/v1/contacts/duplicates)
+	ListContactDuplicates(w http.ResponseWriter, r *http.Request, params ListContactDuplicatesParams)
+	// DismissContactDuplicate Mark a pair as not the same person
+	// (POST /api/v1/contacts/duplicates/{duplicate_id}/dismiss)
+	DismissContactDuplicate(w http.ResponseWriter, r *http.Request, duplicateId openapi_types.UUID)
+	// GetContactSettings The contact settings of the company
+	// (GET /api/v1/contacts/settings)
+	GetContactSettings(w http.ResponseWriter, r *http.Request)
+	// PutContactSettings Change the contact settings of the company
+	// (PUT /api/v1/contacts/settings)
+	PutContactSettings(w http.ResponseWriter, r *http.Request)
 	// DeleteContact Delete a contact
 	// (DELETE /api/v1/contacts/{id})
 	DeleteContact(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -775,6 +900,9 @@ type ServerInterface interface {
 	// ListContactConsentEvents The history of a contact's marketing consent
 	// (GET /api/v1/contacts/{id}/consent-events)
 	ListContactConsentEvents(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// ListDuplicatesOfContact The open possible duplicates of one contact
+	// (GET /api/v1/contacts/{id}/duplicates)
+	ListDuplicatesOfContact(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// EraseContact Erase the personal data of a contact
 	// (POST /api/v1/contacts/{id}/erase)
 	EraseContact(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -840,6 +968,30 @@ func (_ Unimplemented) CreateContact(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListContactDuplicates The possible duplicates of the company
+// (GET /api/v1/contacts/duplicates)
+func (_ Unimplemented) ListContactDuplicates(w http.ResponseWriter, r *http.Request, params ListContactDuplicatesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DismissContactDuplicate Mark a pair as not the same person
+// (POST /api/v1/contacts/duplicates/{duplicate_id}/dismiss)
+func (_ Unimplemented) DismissContactDuplicate(w http.ResponseWriter, r *http.Request, duplicateId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetContactSettings The contact settings of the company
+// (GET /api/v1/contacts/settings)
+func (_ Unimplemented) GetContactSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PutContactSettings Change the contact settings of the company
+// (PUT /api/v1/contacts/settings)
+func (_ Unimplemented) PutContactSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // DeleteContact Delete a contact
 // (DELETE /api/v1/contacts/{id})
 func (_ Unimplemented) DeleteContact(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
@@ -879,6 +1031,12 @@ func (_ Unimplemented) SetContactConsent(w http.ResponseWriter, r *http.Request,
 // ListContactConsentEvents The history of a contact's marketing consent
 // (GET /api/v1/contacts/{id}/consent-events)
 func (_ Unimplemented) ListContactConsentEvents(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListDuplicatesOfContact The open possible duplicates of one contact
+// (GET /api/v1/contacts/{id}/duplicates)
+func (_ Unimplemented) ListDuplicatesOfContact(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1112,6 +1270,93 @@ func (siw *ServerInterfaceWrapper) CreateContact(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// ListContactDuplicates operation middleware
+func (siw *ServerInterfaceWrapper) ListContactDuplicates(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListContactDuplicatesParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListContactDuplicates(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DismissContactDuplicate operation middleware
+func (siw *ServerInterfaceWrapper) DismissContactDuplicate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "duplicate_id" -------------
+	var duplicateId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "duplicate_id", chi.URLParam(r, "duplicate_id"), &duplicateId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "duplicate_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DismissContactDuplicate(w, r, duplicateId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetContactSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetContactSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetContactSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutContactSettings operation middleware
+func (siw *ServerInterfaceWrapper) PutContactSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutContactSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteContact operation middleware
 func (siw *ServerInterfaceWrapper) DeleteContact(w http.ResponseWriter, r *http.Request) {
 
@@ -1309,6 +1554,32 @@ func (siw *ServerInterfaceWrapper) ListContactConsentEvents(w http.ResponseWrite
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListContactConsentEvents(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListDuplicatesOfContact operation middleware
+func (siw *ServerInterfaceWrapper) ListDuplicatesOfContact(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDuplicatesOfContact(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2002,6 +2273,21 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/api/v1/contacts/{id}/history", wrapper.ListContactHistory)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/contacts/duplicates", wrapper.ListContactDuplicates)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/contacts/duplicates/{duplicate_id}/dismiss", wrapper.DismissContactDuplicate)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/contacts/settings", wrapper.GetContactSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/contacts/settings", wrapper.PutContactSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/contacts/{id}/duplicates", wrapper.ListDuplicatesOfContact)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/contacts/{id}/merge-preview", wrapper.PreviewContactMerge)
 	})
 	r.Group(func(r chi.Router) {
@@ -2309,6 +2595,341 @@ func (response CreateContact503ApplicationProblemPlusJSONResponse) VisitCreateCo
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListContactDuplicatesRequestObject struct {
+	Params ListContactDuplicatesParams
+}
+
+type ListContactDuplicatesResponseObject interface {
+	VisitListContactDuplicatesResponse(w http.ResponseWriter) error
+}
+
+type ListContactDuplicates200JSONResponse ContactDuplicatePage
+
+func (response ListContactDuplicates200JSONResponse) VisitListContactDuplicatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListContactDuplicates401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListContactDuplicates401ApplicationProblemPlusJSONResponse) VisitListContactDuplicatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListContactDuplicates403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListContactDuplicates403ApplicationProblemPlusJSONResponse) VisitListContactDuplicatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListContactDuplicates422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ListContactDuplicates422ApplicationProblemPlusJSONResponse) VisitListContactDuplicatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListContactDuplicates429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListContactDuplicates429ApplicationProblemPlusJSONResponse) VisitListContactDuplicatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DismissContactDuplicateRequestObject struct {
+	DuplicateId openapi_types.UUID `json:"duplicate_id"`
+}
+
+type DismissContactDuplicateResponseObject interface {
+	VisitDismissContactDuplicateResponse(w http.ResponseWriter) error
+}
+
+type DismissContactDuplicate204Response struct {
+}
+
+func (response DismissContactDuplicate204Response) VisitDismissContactDuplicateResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DismissContactDuplicate401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DismissContactDuplicate401ApplicationProblemPlusJSONResponse) VisitDismissContactDuplicateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DismissContactDuplicate403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DismissContactDuplicate403ApplicationProblemPlusJSONResponse) VisitDismissContactDuplicateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DismissContactDuplicate404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DismissContactDuplicate404ApplicationProblemPlusJSONResponse) VisitDismissContactDuplicateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DismissContactDuplicate409ApplicationProblemPlusJSONResponse Problem
+
+func (response DismissContactDuplicate409ApplicationProblemPlusJSONResponse) VisitDismissContactDuplicateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DismissContactDuplicate429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response DismissContactDuplicate429ApplicationProblemPlusJSONResponse) VisitDismissContactDuplicateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetContactSettingsRequestObject struct {
+}
+
+type GetContactSettingsResponseObject interface {
+	VisitGetContactSettingsResponse(w http.ResponseWriter) error
+}
+
+type GetContactSettings200JSONResponse ContactSettings
+
+func (response GetContactSettings200JSONResponse) VisitGetContactSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetContactSettings401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetContactSettings401ApplicationProblemPlusJSONResponse) VisitGetContactSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetContactSettings403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetContactSettings403ApplicationProblemPlusJSONResponse) VisitGetContactSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutContactSettingsRequestObject struct {
+	Body *PutContactSettingsJSONRequestBody
+}
+
+type PutContactSettingsResponseObject interface {
+	VisitPutContactSettingsResponse(w http.ResponseWriter) error
+}
+
+type PutContactSettings200JSONResponse ContactSettings
+
+func (response PutContactSettings200JSONResponse) VisitPutContactSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutContactSettings401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response PutContactSettings401ApplicationProblemPlusJSONResponse) VisitPutContactSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutContactSettings403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response PutContactSettings403ApplicationProblemPlusJSONResponse) VisitPutContactSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutContactSettings409ApplicationProblemPlusJSONResponse Problem
+
+func (response PutContactSettings409ApplicationProblemPlusJSONResponse) VisitPutContactSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutContactSettings422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response PutContactSettings422ApplicationProblemPlusJSONResponse) VisitPutContactSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -3294,6 +3915,76 @@ func (response ListContactConsentEvents503ApplicationProblemPlusJSONResponse) Vi
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDuplicatesOfContactRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type ListDuplicatesOfContactResponseObject interface {
+	VisitListDuplicatesOfContactResponse(w http.ResponseWriter) error
+}
+
+type ListDuplicatesOfContact200JSONResponse ContactDuplicateList
+
+func (response ListDuplicatesOfContact200JSONResponse) VisitListDuplicatesOfContactResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDuplicatesOfContact401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListDuplicatesOfContact401ApplicationProblemPlusJSONResponse) VisitListDuplicatesOfContactResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDuplicatesOfContact403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListDuplicatesOfContact403ApplicationProblemPlusJSONResponse) VisitListDuplicatesOfContactResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDuplicatesOfContact404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ListDuplicatesOfContact404ApplicationProblemPlusJSONResponse) VisitListDuplicatesOfContactResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -5411,6 +6102,18 @@ type StrictServerInterface interface {
 	// CreateContact Create a contact by hand
 	// (POST /api/v1/contacts)
 	CreateContact(ctx context.Context, request CreateContactRequestObject) (CreateContactResponseObject, error)
+	// ListContactDuplicates The possible duplicates of the company
+	// (GET /api/v1/contacts/duplicates)
+	ListContactDuplicates(ctx context.Context, request ListContactDuplicatesRequestObject) (ListContactDuplicatesResponseObject, error)
+	// DismissContactDuplicate Mark a pair as not the same person
+	// (POST /api/v1/contacts/duplicates/{duplicate_id}/dismiss)
+	DismissContactDuplicate(ctx context.Context, request DismissContactDuplicateRequestObject) (DismissContactDuplicateResponseObject, error)
+	// GetContactSettings The contact settings of the company
+	// (GET /api/v1/contacts/settings)
+	GetContactSettings(ctx context.Context, request GetContactSettingsRequestObject) (GetContactSettingsResponseObject, error)
+	// PutContactSettings Change the contact settings of the company
+	// (PUT /api/v1/contacts/settings)
+	PutContactSettings(ctx context.Context, request PutContactSettingsRequestObject) (PutContactSettingsResponseObject, error)
 	// DeleteContact Delete a contact
 	// (DELETE /api/v1/contacts/{id})
 	DeleteContact(ctx context.Context, request DeleteContactRequestObject) (DeleteContactResponseObject, error)
@@ -5432,6 +6135,9 @@ type StrictServerInterface interface {
 	// ListContactConsentEvents The history of a contact's marketing consent
 	// (GET /api/v1/contacts/{id}/consent-events)
 	ListContactConsentEvents(ctx context.Context, request ListContactConsentEventsRequestObject) (ListContactConsentEventsResponseObject, error)
+	// ListDuplicatesOfContact The open possible duplicates of one contact
+	// (GET /api/v1/contacts/{id}/duplicates)
+	ListDuplicatesOfContact(ctx context.Context, request ListDuplicatesOfContactRequestObject) (ListDuplicatesOfContactResponseObject, error)
 	// EraseContact Erase the personal data of a contact
 	// (POST /api/v1/contacts/{id}/erase)
 	EraseContact(ctx context.Context, request EraseContactRequestObject) (EraseContactResponseObject, error)
@@ -5574,6 +6280,113 @@ func (sh *strictHandler) CreateContact(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CreateContactResponseObject); ok {
 		if err := validResponse.VisitCreateContactResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListContactDuplicates operation middleware
+func (sh *strictHandler) ListContactDuplicates(w http.ResponseWriter, r *http.Request, params ListContactDuplicatesParams) {
+	var request ListContactDuplicatesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListContactDuplicates(ctx, request.(ListContactDuplicatesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListContactDuplicates")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListContactDuplicatesResponseObject); ok {
+		if err := validResponse.VisitListContactDuplicatesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DismissContactDuplicate operation middleware
+func (sh *strictHandler) DismissContactDuplicate(w http.ResponseWriter, r *http.Request, duplicateId openapi_types.UUID) {
+	var request DismissContactDuplicateRequestObject
+
+	request.DuplicateId = duplicateId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DismissContactDuplicate(ctx, request.(DismissContactDuplicateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DismissContactDuplicate")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DismissContactDuplicateResponseObject); ok {
+		if err := validResponse.VisitDismissContactDuplicateResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetContactSettings operation middleware
+func (sh *strictHandler) GetContactSettings(w http.ResponseWriter, r *http.Request) {
+	var request GetContactSettingsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetContactSettings(ctx, request.(GetContactSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetContactSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetContactSettingsResponseObject); ok {
+		if err := validResponse.VisitGetContactSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutContactSettings operation middleware
+func (sh *strictHandler) PutContactSettings(w http.ResponseWriter, r *http.Request) {
+	var request PutContactSettingsRequestObject
+
+	var body PutContactSettingsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PutContactSettings(ctx, request.(PutContactSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutContactSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutContactSettingsResponseObject); ok {
+		if err := validResponse.VisitPutContactSettingsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -5788,6 +6601,32 @@ func (sh *strictHandler) ListContactConsentEvents(w http.ResponseWriter, r *http
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListContactConsentEventsResponseObject); ok {
 		if err := validResponse.VisitListContactConsentEventsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListDuplicatesOfContact operation middleware
+func (sh *strictHandler) ListDuplicatesOfContact(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request ListDuplicatesOfContactRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListDuplicatesOfContact(ctx, request.(ListDuplicatesOfContactRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListDuplicatesOfContact")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListDuplicatesOfContactResponseObject); ok {
+		if err := validResponse.VisitListDuplicatesOfContactResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

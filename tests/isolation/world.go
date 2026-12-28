@@ -63,6 +63,8 @@ type Company struct {
 	// MergeableContactID can be merged into ContactID; MergedContactID was merged into
 	// ContactID by MergeID, which can still be undone (spec 0037).
 	MergeableContactID, MergedContactID, MergeID uuid.UUID
+	// DuplicateID is an open possible duplicate between two contacts of their own (spec 0065).
+	DuplicateID uuid.UUID
 	// ReceiptID is a pending webhook receipt of ConnectionID (spec 0010).
 	ReceiptID uuid.UUID
 	// FailedReceiptID is a failed receipt of ConnectionID, the one an administrator may replay (spec 0017).

@@ -32,6 +32,8 @@ const (
 	foreignKeyViolation = "23503"
 	emailIndex          = "contacts_unique_email"
 	phoneIndex          = "contacts_unique_phone"
+	// phoneKeyIndex holds every form of one number (spec 0065 §5.1).
+	phoneKeyIndex = "contacts_unique_phone_key"
 )
 
 // Repo is the contacts repository. It has no state: the transaction and the company are
@@ -89,7 +91,7 @@ func translate(what string, err error) error {
 		switch {
 		case pg.Code == uniqueViolation && pg.ConstraintName == emailIndex:
 			return domain.ErrDuplicateEmail
-		case pg.Code == uniqueViolation && pg.ConstraintName == phoneIndex:
+		case pg.Code == uniqueViolation && (pg.ConstraintName == phoneIndex || pg.ConstraintName == phoneKeyIndex):
 			return domain.ErrDuplicatePhone
 		case pg.Code == foreignKeyViolation && what == "insert identity" && strings.Contains(pg.ConstraintName, "connection"):
 			return domain.ErrConnectionNotInTenant
@@ -107,6 +109,7 @@ func toContact(c sqlcgen.Contact) domain.Contact {
 		MergedIntoID: c.MergedIntoID, MergedAt: c.MergedAt,
 		CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt, CustomAttributes: attrs(c.CustomAttributes),
 		MarketingConsent: c.MarketingConsent, MarketingConsentAt: c.MarketingConsentAt,
+		ProvedPhone: c.ProvedPhone, ProvedEmail: c.ProvedEmail, ProvedBy: c.ProvedBy,
 	}
 }
 

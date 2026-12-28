@@ -66,6 +66,7 @@ function as(role: 'admin' | 'supervisor' | 'agent') {
     http.get('*/api/v1/contacts/:id/notes', () => HttpResponse.json(empty)),
     http.get('*/api/v1/contacts/:id/history', () => HttpResponse.json(empty)),
     http.get('*/api/v1/contacts/:id/merges', () => HttpResponse.json({ items: [] })),
+    http.get('*/api/v1/contacts/:id/duplicates', () => HttpResponse.json({ items: [] })),
   ];
 }
 
@@ -213,5 +214,86 @@ describe('merging contacts (spec 0037)', () => {
     await waitFor(() => expect(undone).toBe(true));
     expect(await screen.findByText(/Unión deshecha/)).toBeInTheDocument();
     expect(screen.getByText(/Volvieron vacíos.*Teléfono/)).toBeInTheDocument();
+  });
+});
+
+const PAIR = {
+  id: 'd1',
+  contacts: [
+    { id: 'c1', name: 'Ana López', email: 'ana@example.com', phone: null },
+    { id: 'c2', name: 'Ana L.', email: null, phone: '+5491122334455' },
+  ],
+  reason: 'phone',
+  value: '+5491122334455',
+  source: 'widget',
+  created_at: '2026-12-01T10:00:00Z',
+};
+
+describe('possible duplicates (spec 0065)', () => {
+  it('lists the pairs, dismisses one and turns on the automatic merge', async () => {
+    let dismissed = false;
+    let saved: unknown;
+    server.use(
+      ...as('admin'),
+      http.get('*/api/v1/contacts/duplicates', () =>
+        HttpResponse.json(
+          dismissed ? { items: [], total: 0, next_cursor: null } : { items: [PAIR], total: 1, next_cursor: null },
+        ),
+      ),
+      http.post('*/api/v1/contacts/duplicates/d1/dismiss', () => {
+        dismissed = true;
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.get('*/api/v1/contacts/settings', () => HttpResponse.json({ auto_merge: false, version: 0 })),
+      http.put('*/api/v1/contacts/settings', async ({ request }) => {
+        saved = await request.json();
+        return HttpResponse.json({ auto_merge: true, version: 1 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/contacts/duplicates');
+    expect(await screen.findByText('1 par por revisar')).toBeInTheDocument();
+    expect(screen.getByText('Mismo teléfono: +5491122334455')).toBeInTheDocument();
+    expect(screen.getByText(/Lo dio en el chat web/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('checkbox', { name: 'Unir solos los contactos con datos probados' }));
+    await waitFor(() => expect(saved).toEqual({ auto_merge: true, version: 0 }));
+    await waitFor(() =>
+      expect(screen.getByRole('checkbox', { name: 'Unir solos los contactos con datos probados' })).toBeChecked(),
+    );
+
+    await user.click(screen.getByRole('button', { name: 'No son la misma persona' }));
+    expect(await screen.findByText('Nada por revisar')).toBeInTheDocument();
+  });
+
+  it('warns on the contact page and opens the merge with the other contact', async () => {
+    server.use(
+      // Before the empty default of as().
+      http.get('*/api/v1/contacts/c1/duplicates', () => HttpResponse.json({ items: [PAIR] })),
+      ...as('supervisor'),
+      http.get('*/api/v1/contacts/c1', () => HttpResponse.json(contact())),
+      http.get('*/api/v1/contacts/c1/merge-preview', ({ request }) => {
+        expect(new URL(request.url).searchParams.get('other')).toBe('c2');
+        return HttpResponse.json(PREVIEW);
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/contacts/c1');
+    expect(
+      await screen.findByText('Puede ser la misma persona que Ana L.: tienen el mismo teléfono (+5491122334455).'),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Revisar y unir' }));
+    const panel = await screen.findByRole('dialog');
+    expect(await within(panel).findByText('Conversaciones: 1')).toBeInTheDocument();
+  });
+
+  it('agents do not see the list', async () => {
+    server.use(
+      ...as('agent'),
+      http.get('*/api/v1/contacts/settings', () => HttpResponse.json({ auto_merge: false, version: 0 })),
+    );
+    renderApp('/contacts/duplicates');
+    expect(await screen.findByText('Necesitas el permiso de unir contactos para ver esta lista.')).toBeInTheDocument();
+    expect(await screen.findByRole('checkbox', { name: 'Unir solos los contactos con datos probados' })).toBeDisabled();
   });
 });

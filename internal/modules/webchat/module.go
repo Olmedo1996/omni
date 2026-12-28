@@ -123,8 +123,12 @@ func (a contactsAdapter) Resolve(ctx context.Context, connection uuid.UUID, exte
 	return toContact(res.Contact), nil
 }
 
-func (a contactsAdapter) SetFields(ctx context.Context, contact uuid.UUID, name, email, phone string) (app.Contact, error) {
-	c, err := a.m.SetChannelFields(ctx, contact, name, email, phone)
+func (a contactsAdapter) SetFields(ctx context.Context, contact uuid.UUID, name, email, phone string, proved bool) (app.Contact, error) {
+	cf := contacts.ChannelFields{Name: name, Email: email, Phone: phone, Source: contacts.SourceWidget}
+	if proved {
+		cf.ProvedBy = contacts.ProvedBySite
+	}
+	c, err := a.m.SetChannelFieldsFrom(ctx, contact, cf)
 	var ve *contacts.ValidationError
 	if errors.As(err, &ve) {
 		out := &domain.ValidationError{}

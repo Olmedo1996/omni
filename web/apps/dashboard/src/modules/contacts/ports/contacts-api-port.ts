@@ -8,6 +8,7 @@ import type {
   Note,
   NotePage,
 } from '../domain/contact';
+import type { ContactDuplicate, ContactSettings, DuplicatePage } from '../domain/duplicate';
 import type { ContactMerge, MergeInput, MergePreview, UndoMergeResult } from '../domain/merge';
 
 /**
@@ -37,4 +38,9 @@ export interface ContactsApiPort {
   merge(keptId: string, input: MergeInput): Promise<Contact>;
   listMerges(keptId: string): Promise<ContactMerge[]>;
   undoMerge(keptId: string, mergeId: string): Promise<UndoMergeResult>;
+  listDuplicates(cursor: string | null): Promise<DuplicatePage>;
+  contactDuplicates(id: string): Promise<ContactDuplicate[]>;
+  dismissDuplicate(duplicateId: string): Promise<void>;
+  getSettings(): Promise<ContactSettings>;
+  saveSettings(settings: ContactSettings): Promise<ContactSettings>;
 }

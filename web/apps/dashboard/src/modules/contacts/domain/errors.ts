@@ -82,6 +82,12 @@ export class MergeNotUndoableError extends ContactsError {
     super('MergeNotUndoableError', 'merge not undoable');
   }
 }
+/** The possible duplicate was already dismissed or merged (spec 0065). */
+export class DuplicateClosedError extends ContactsError {
+  constructor() {
+    super('DuplicateClosedError', 'duplicate closed');
+  }
+}
 /** The cursor is not valid any more (the secret rotated): start again from the first page. */
 export class InvalidCursorError extends ContactsError {
   constructor() {

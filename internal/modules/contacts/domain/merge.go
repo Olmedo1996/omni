@@ -159,9 +159,11 @@ type MergeUndo struct {
 // Merge is a merge of a contact into another (spec 0037).
 type Merge struct {
 	ID, KeptID, MergedID uuid.UUID
-	ActorID              uuid.UUID
-	CreatedAt            time.Time
-	UndoneAt             *time.Time
+	// ActorID is nil for a merge omni made on its own (Automatic, spec 0065).
+	ActorID   *uuid.UUID
+	Automatic bool
+	CreatedAt time.Time
+	UndoneAt  *time.Time
 	// Undo is nil once the merge expired, was undone or a contact was erased.
 	Undo *MergeUndo
 }

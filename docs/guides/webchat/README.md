@@ -83,6 +83,13 @@ Para sitios con usuarios propios: tu servidor firma el id del usuario con el sec
 4. Recarga: la conversación queda a nombre de Ana. Abre el mismo `index.html` en otro navegador: ve la misma conversación.
 5. Con **Seguridad → «Exigir visitantes identificados»**, una firma mala o ausente muestra «No pudimos verificar tu sesión».
 6. **Rotar el secreto**: el anterior sigue valiendo 24 horas, para que cambies tu servidor sin cortar a nadie.
+7. **Email y teléfono probados** (spec 0065): si tu sitio ya verificó el email o el teléfono del usuario, firma también esos datos y pásalos como `claimsHash`. Con eso cuentan como probados y omni puede unir el contacto con el de WhatsApp (ver `docs/guides/contacts/UNIFICATION.md`):
+   ```bash
+   node -e "console.log(require('crypto').createHmac('sha256', process.argv[1]).update('42\nana@example.com\n+5491122334455').digest('hex'))" '<secreto>'
+   ```
+   ```js
+   Omni.setUser({ identifier: '42', identifierHash: '<firma>', email: 'ana@example.com', phone: '+5491122334455', claimsHash: '<firma de los datos>' });
+   ```
 
 ## Paso 7 · Como en producción (opcional)
 

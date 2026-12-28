@@ -48,6 +48,8 @@ export interface User {
   name?: string;
   email?: string;
   phone?: string;
+  /** HMAC of identifier, email and phone, one per line: the site vouches for both (spec 0065). */
+  claimsHash?: string;
 }
 
 /** What the page tells the iframe. */

@@ -174,6 +174,8 @@ func RateLimits() map[string]ratelimit.Limit {
 		app.PolicyCreate: {Rate: 60, Period: time.Minute},
 		app.PolicyNote:   {Rate: 60, Period: time.Minute},
 		app.PolicyMerge:  {Rate: 20, Period: time.Minute},
+		// Spec 0065: listing and dismissing possible duplicates.
+		app.PolicyDuplicates: {Rate: 60, Period: time.Minute},
 	}
 }
 
@@ -209,8 +211,36 @@ func (m *Module) PurgeMergeUndo(ctx context.Context) (int64, error) {
 	return m.svc.PurgeMergeUndo(ctx, m.tx)
 }
 
-// AddWorkers registers the daily purge of merge undo data (spec 0037).
-func (m *Module) AddWorkers(ws *jobs.Workers) { contactsjobs.AddPurgeWorker(ws, m, m.logger) }
+// AddWorkers registers the daily purge of merge undo data (spec 0037) and the merges omni
+// makes on its own (spec 0065).
+func (m *Module) AddWorkers(ws *jobs.Workers) {
+	contactsjobs.AddPurgeWorker(ws, m, m.logger)
+	contactsjobs.AddAutoMergeWorker(ws, m.svc)
+}
+
+// UseJobs installs the queue of the merges omni makes on its own (spec 0065). Without it,
+// pairs only wait in the list.
+func (m *Module) UseJobs(j contactsjobs.Inserter) {
+	m.svc.UseJobs(contactsjobs.AutoMergeEnqueuer{Jobs: j})
+}
+
+// ChannelFields are the fields a contact gave through a channel with their source (spec 0065).
+type ChannelFields = app.ChannelFields
+
+// The sources of a possible duplicate and who proves a value (spec 0065).
+const (
+	SourceChannel    = domain.SourceChannel
+	SourceAI         = domain.SourceAI
+	SourceWidget     = domain.SourceWidget
+	ProvedBySite     = domain.ProvedBySite
+	ProvedByWhatsApp = domain.ProvedByWhatsApp
+)
+
+// SetChannelFieldsFrom fills the fields a contact gave through a channel; a value another
+// contact holds is skipped and the two become a possible duplicate.
+func (m *Module) SetChannelFieldsFrom(ctx context.Context, id uuid.UUID, cf ChannelFields) (Contact, error) {
+	return m.svc.SetChannelFieldsFrom(ctx, id, cf)
+}
 
 // PeriodicJobs are the module's scheduled jobs: the daily purge of merge undo data.
 func PeriodicJobs() []*river.PeriodicJob {

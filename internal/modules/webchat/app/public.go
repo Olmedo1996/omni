@@ -321,7 +321,7 @@ func (s *Service) UpdateContact(ctx context.Context, c Caller, in ContactInput) 
 			return err
 		}
 		if !contact.Blocked {
-			if _, err := s.d.Contacts.SetFields(ctx, contact.ID, in.Name, in.Email, in.Phone); err != nil {
+			if _, err := s.d.Contacts.SetFields(ctx, contact.ID, in.Name, in.Email, in.Phone, false); err != nil {
 				return err
 			}
 		}
@@ -349,9 +349,12 @@ func checkPrechat(st domain.Settings, in ContactInput) error {
 }
 
 // IdentifyInput is the user a site signed in its server: Hash is the HMAC of Identifier.
+// ClaimsHash, when given, signs Identifier, Email and Phone together (spec 0065): then the
+// email and phone count as proved by the site.
 type IdentifyInput struct {
 	Identifier, Hash   string
 	Name, Email, Phone string
+	ClaimsHash         string
 }
 
 // Identify links the visitor to the contact of a verified user of the site (W3). The
@@ -366,6 +369,9 @@ func (s *Service) Identify(ctx context.Context, c Caller, in IdentifyInput) (Vis
 	if !secrets.Verify(in.Identifier, in.Hash, s.d.Clock.Now()) {
 		return VisitorState{}, domain.ErrIdentityRequired
 	}
+	// A bad or missing claims signature leaves the email and phone as written, not refused.
+	proved := in.ClaimsHash != "" && (in.Email != "" || in.Phone != "") &&
+		secrets.VerifyClaims(in.Identifier, in.Email, in.Phone, in.ClaimsHash, s.d.Clock.Now())
 	var out VisitorState
 	err = s.visit(ctx, c, func(ctx context.Context, sc *scope) error {
 		id := in.Identifier
@@ -387,7 +393,7 @@ func (s *Service) Identify(ctx context.Context, c Caller, in IdentifyInput) (Vis
 			}
 		}
 		if in.Name != "" || in.Email != "" || in.Phone != "" {
-			if _, err := s.d.Contacts.SetFields(ctx, *sc.visitor.ContactID, in.Name, in.Email, in.Phone); err != nil {
+			if _, err := s.d.Contacts.SetFields(ctx, *sc.visitor.ContactID, in.Name, in.Email, in.Phone, proved); err != nil {
 				return err
 			}
 		}

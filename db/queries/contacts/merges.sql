@@ -7,7 +7,7 @@
 UPDATE contacts
 SET merged_into_id = @kept_id, merged_at = @now::timestamptz,
     email = NULL, phone = NULL,
-    deleted_at = @now::timestamptz, deleted_by = @actor_id,
+    deleted_at = @now::timestamptz, deleted_by = sqlc.narg('actor_id'),
     version = version + 1, updated_at = @now::timestamptz
 WHERE tenant_id = @tenant_id AND id = @id AND version = @version AND deleted_at IS NULL
 RETURNING *;
@@ -38,7 +38,8 @@ RETURNING *;
 SELECT EXISTS (SELECT 1 FROM contacts WHERE tenant_id = @tenant_id AND email = @email AND id <> @other_than)::bool;
 
 -- name: ContactHoldsPhone :one
-SELECT EXISTS (SELECT 1 FROM contacts WHERE tenant_id = @tenant_id AND phone = @phone AND id <> @other_than)::bool;
+SELECT EXISTS (SELECT 1 FROM contacts WHERE tenant_id = @tenant_id AND id <> @other_than
+    AND (phone = @phone OR phone_key = public.contact_phone_key(@phone)))::bool;
 
 -- name: MoveIdentities :many
 UPDATE contact_identities SET contact_id = @to_id
@@ -64,8 +65,9 @@ WHERE tenant_id = @tenant_id AND contact_id = @from_id AND id = ANY(@ids::uuid[]
 SELECT count(*)::int FROM contact_notes WHERE tenant_id = @tenant_id AND contact_id = @contact_id;
 
 -- name: InsertMerge :exec
-INSERT INTO contact_merges (id, tenant_id, kept_id, merged_id, actor_user_id, created_at, undo)
-VALUES (@id, @tenant_id, @kept_id, @merged_id, @actor_user_id, @now::timestamptz, @undo);
+-- A NULL actor is omni (spec 0065: automatic = true).
+INSERT INTO contact_merges (id, tenant_id, kept_id, merged_id, actor_user_id, automatic, created_at, undo)
+VALUES (@id, @tenant_id, @kept_id, @merged_id, sqlc.narg('actor_user_id'), @automatic, @now::timestamptz, @undo);
 
 -- name: GetMergeForUpdate :one
 SELECT * FROM contact_merges WHERE tenant_id = @tenant_id AND id = @id FOR UPDATE;
@@ -79,7 +81,7 @@ LIMIT 1;
 
 -- name: ListUndoableMerges :many
 -- The merges into @kept_id that can still be undone, newest first.
-SELECT id, merged_id, actor_user_id, created_at FROM contact_merges
+SELECT id, merged_id, actor_user_id, automatic, created_at FROM contact_merges
 WHERE tenant_id = @tenant_id AND kept_id = @kept_id AND undo IS NOT NULL AND undone_at IS NULL
   AND created_at > @since::timestamptz
 ORDER BY created_at DESC, id DESC;

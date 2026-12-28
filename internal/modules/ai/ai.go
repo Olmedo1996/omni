@@ -590,7 +590,7 @@ func (a profilesAdapter) FillContact(ctx context.Context, id uuid.UUID, field, v
 	default:
 		return false, nil
 	}
-	after, err := a.contacts.SetChannelFields(ctx, id, name, email, phone)
+	after, err := a.contacts.SetChannelFieldsFrom(ctx, id, contacts.ChannelFields{Name: name, Email: email, Phone: phone, Source: contacts.SourceAI})
 	var ve *contacts.ValidationError
 	if errors.As(err, &ve) {
 		return false, nil

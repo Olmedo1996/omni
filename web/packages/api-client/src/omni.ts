@@ -96,6 +96,8 @@ import type {
   ConflictResponse,
   ConsentEventList,
   Contact,
+  ContactDuplicateList,
+  ContactDuplicatePage,
   ContactEventList,
   ContactList,
   ContactMemory,
@@ -103,6 +105,8 @@ import type {
   ContactMergeList,
   ContactNote,
   ContactNoteList,
+  ContactSettings,
+  ContactSettingsInput,
   Conversation,
   ConversationCounts,
   ConversationEventList,
@@ -195,6 +199,7 @@ import type {
   ListAutomationRunsParams,
   ListCampaignRecipientsParams,
   ListCampaignsParams,
+  ListContactDuplicatesParams,
   ListContactHistoryParams,
   ListContactNotesParams,
   ListContactsParams,
@@ -7522,6 +7527,298 @@ export const listContactHistory = async (id: string,
     params?: ListContactHistoryParams, options?: Parameters<typeof customFetch>[1]): Promise<listContactHistoryResponse> => {
 
   return customFetch<listContactHistoryResponse>(getListContactHistoryUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listContactDuplicatesResponse200 = {
+  data: ContactDuplicatePage
+  status: 200
+}
+
+export type listContactDuplicatesResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listContactDuplicatesResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listContactDuplicatesResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type listContactDuplicatesResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listContactDuplicatesResponseSuccess = (listContactDuplicatesResponse200) & {
+  headers: Headers;
+};
+export type listContactDuplicatesResponseError = (listContactDuplicatesResponse401 | listContactDuplicatesResponse403 | listContactDuplicatesResponse422 | listContactDuplicatesResponse429) & {
+  headers: Headers;
+};
+
+export type listContactDuplicatesResponse = (listContactDuplicatesResponseSuccess | listContactDuplicatesResponseError)
+
+export const getListContactDuplicatesUrl = (params?: ListContactDuplicatesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/contacts/duplicates?${stringifiedParams}` : `/api/v1/contacts/duplicates`
+}
+
+/**
+ * Permission contacts.merge (spec 0065). Open pairs of active contacts that share a phone, in any of its forms, or an email; newest first, 50 a page. Never by name.
+ * @summary The possible duplicates of the company
+ */
+export const listContactDuplicates = async (params?: ListContactDuplicatesParams, options?: Parameters<typeof customFetch>[1]): Promise<listContactDuplicatesResponse> => {
+
+  return customFetch<listContactDuplicatesResponse>(getListContactDuplicatesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type dismissContactDuplicateResponse204 = {
+  data: void
+  status: 204
+}
+
+export type dismissContactDuplicateResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type dismissContactDuplicateResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type dismissContactDuplicateResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type dismissContactDuplicateResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type dismissContactDuplicateResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type dismissContactDuplicateResponseSuccess = (dismissContactDuplicateResponse204) & {
+  headers: Headers;
+};
+export type dismissContactDuplicateResponseError = (dismissContactDuplicateResponse401 | dismissContactDuplicateResponse403 | dismissContactDuplicateResponse404 | dismissContactDuplicateResponse409 | dismissContactDuplicateResponse429) & {
+  headers: Headers;
+};
+
+export type dismissContactDuplicateResponse = (dismissContactDuplicateResponseSuccess | dismissContactDuplicateResponseError)
+
+export const getDismissContactDuplicateUrl = (duplicateId: string,) => {
+
+
+
+
+  return `/api/v1/contacts/duplicates/${duplicateId}/dismiss`
+}
+
+/**
+ * Permission contacts.merge. Requires X-CSRF-Token (spec 0065). The pair is never suggested again, even if the same value clashes later.
+ * @summary Mark a pair as not the same person
+ */
+export const dismissContactDuplicate = async (duplicateId: string, options?: Parameters<typeof customFetch>[1]): Promise<dismissContactDuplicateResponse> => {
+
+  return customFetch<dismissContactDuplicateResponse>(getDismissContactDuplicateUrl(duplicateId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type getContactSettingsResponse200 = {
+  data: ContactSettings
+  status: 200
+}
+
+export type getContactSettingsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getContactSettingsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getContactSettingsResponseSuccess = (getContactSettingsResponse200) & {
+  headers: Headers;
+};
+export type getContactSettingsResponseError = (getContactSettingsResponse401 | getContactSettingsResponse403) & {
+  headers: Headers;
+};
+
+export type getContactSettingsResponse = (getContactSettingsResponseSuccess | getContactSettingsResponseError)
+
+export const getGetContactSettingsUrl = () => {
+
+
+
+
+  return `/api/v1/contacts/settings`
+}
+
+/**
+ * Permission contacts.read (spec 0065).
+ * @summary The contact settings of the company
+ */
+export const getContactSettings = async ( options?: Parameters<typeof customFetch>[1]): Promise<getContactSettingsResponse> => {
+
+  return customFetch<getContactSettingsResponse>(getGetContactSettingsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type putContactSettingsResponse200 = {
+  data: ContactSettings
+  status: 200
+}
+
+export type putContactSettingsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type putContactSettingsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type putContactSettingsResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type putContactSettingsResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type putContactSettingsResponseSuccess = (putContactSettingsResponse200) & {
+  headers: Headers;
+};
+export type putContactSettingsResponseError = (putContactSettingsResponse401 | putContactSettingsResponse403 | putContactSettingsResponse409 | putContactSettingsResponse422) & {
+  headers: Headers;
+};
+
+export type putContactSettingsResponse = (putContactSettingsResponseSuccess | putContactSettingsResponseError)
+
+export const getPutContactSettingsUrl = () => {
+
+
+
+
+  return `/api/v1/contacts/settings`
+}
+
+/**
+ * Permission tenant.update. Requires X-CSRF-Token (spec 0065).
+ * @summary Change the contact settings of the company
+ */
+export const putContactSettings = async (contactSettingsInput: ContactSettingsInput, options?: Parameters<typeof customFetch>[1]): Promise<putContactSettingsResponse> => {
+
+  return customFetch<putContactSettingsResponse>(getPutContactSettingsUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(contactSettingsInput)
+  }
+);}
+
+
+
+export type listDuplicatesOfContactResponse200 = {
+  data: ContactDuplicateList
+  status: 200
+}
+
+export type listDuplicatesOfContactResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listDuplicatesOfContactResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listDuplicatesOfContactResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type listDuplicatesOfContactResponseSuccess = (listDuplicatesOfContactResponse200) & {
+  headers: Headers;
+};
+export type listDuplicatesOfContactResponseError = (listDuplicatesOfContactResponse401 | listDuplicatesOfContactResponse403 | listDuplicatesOfContactResponse404) & {
+  headers: Headers;
+};
+
+export type listDuplicatesOfContactResponse = (listDuplicatesOfContactResponseSuccess | listDuplicatesOfContactResponseError)
+
+export const getListDuplicatesOfContactUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/contacts/${id}/duplicates`
+}
+
+/**
+ * Permission contacts.merge (spec 0065), for the notice of the contact page.
+ * @summary The open possible duplicates of one contact
+ */
+export const listDuplicatesOfContact = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<listDuplicatesOfContactResponse> => {
+
+  return customFetch<listDuplicatesOfContactResponse>(getListDuplicatesOfContactUrl(id),
   {
     ...options,
     method: 'GET'

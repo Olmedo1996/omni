@@ -42,7 +42,10 @@ export function HistoryPanel(props: HistoryPanelProps) {
       case 'attributes_changed':
         return t('attributes.history.changed', { fields: e.fields.join(', ') });
       case 'merged':
-        return t('contactMerge.history.merged', { name: other(e) });
+        // Spec 0065: a merge with no person is one omni made on its own.
+        return e.actor
+          ? t('contactMerge.history.merged', { name: other(e) })
+          : t('contactMerge.history.mergedAuto', { name: other(e) });
       case 'unmerged':
         return t('contactMerge.history.unmerged', { name: other(e) });
       default:

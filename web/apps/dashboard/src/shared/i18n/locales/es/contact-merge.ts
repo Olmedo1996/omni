@@ -34,6 +34,7 @@ export const contactMerge = {
   cleared: 'Volvieron vacíos porque otro contacto los tiene ahora: {{fields}}.',
   history: {
     merged: 'Se unió con {{name}}',
+    mergedAuto: 'Omni lo unió solo con {{name}}: tenían el mismo dato probado',
     unmerged: 'Se deshizo la unión con {{name}}',
     undo: 'Deshacer',
     undoTitle: 'Deshacer la unión',
@@ -41,7 +42,38 @@ export const contactMerge = {
     undoConfirm: 'Deshacer',
     cancel: 'Cancelar',
   },
+  duplicates: {
+    title: 'Posibles duplicados',
+    description:
+      'Contactos que comparten un teléfono (escrito de cualquier forma) o un email. Nunca solo por el nombre.',
+    back: 'Volver a contactos',
+    count_one: '{{count}} par por revisar',
+    count_other: '{{count}} pares por revisar',
+    review: 'Revisar y unir',
+    dismiss: 'No son la misma persona',
+    more: 'Ver más',
+    emptyTitle: 'Nada por revisar',
+    empty: 'Cuando dos contactos compartan un teléfono o un email, aparecen aquí.',
+    noPermission: 'Necesitas el permiso de unir contactos para ver esta lista.',
+    autoTitle: 'Unión automática',
+    auto: 'Unir solos los contactos con datos probados',
+    autoHint:
+      'Omni une dos contactos sin preguntarte solo cuando los dos probaron el mismo dato: el teléfono desde WhatsApp o el email y teléfono firmados por tu sitio. Siempre puedes deshacerlo durante 7 días.',
+    reason: { phone: 'Mismo teléfono: {{value}}', email: 'Mismo email: {{value}}' },
+    source: {
+      channel: 'Lo trajo un canal',
+      ai: 'Lo anotó la IA',
+      widget: 'Lo dio en el chat web',
+      agent: 'Lo escribió una persona',
+      scan: 'Ya estaba repetido',
+    },
+    notice: {
+      phone: 'Puede ser la misma persona que {{name}}: tienen el mismo teléfono ({{value}}).',
+      email: 'Puede ser la misma persona que {{name}}: tienen el mismo email ({{value}}).',
+    },
+  },
   errors: {
+    duplicateClosed: 'Ese par ya se revisó.',
     merged: 'Uno de los dos contactos ya se unió con otro.',
     same: 'No puedes unir un contacto consigo mismo.',
     openConversation: 'Los dos tienen una conversación abierta en la misma bandeja. Resuelve una antes de unirlos.',

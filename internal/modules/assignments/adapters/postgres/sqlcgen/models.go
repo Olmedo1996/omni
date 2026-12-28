@@ -481,6 +481,10 @@ type Contact struct {
 	CustomAttributes   []byte
 	MarketingConsent   string
 	MarketingConsentAt *time.Time
+	PhoneKey           pgtype.Text
+	ProvedPhone        pgtype.Text
+	ProvedEmail        pgtype.Text
+	ProvedBy           []string
 }
 
 type ContactConsentEvent struct {
@@ -492,6 +496,21 @@ type ContactConsentEvent struct {
 	ActorID   *uuid.UUID
 	Note      pgtype.Text
 	CreatedAt time.Time
+}
+
+type ContactDuplicate struct {
+	ID            uuid.UUID
+	TenantID      uuid.UUID
+	ContactLow    uuid.UUID
+	ContactHigh   uuid.UUID
+	Reason        string
+	Value         string
+	Source        string
+	ValueProvedBy pgtype.Text
+	State         string
+	CreatedAt     time.Time
+	DecidedAt     *time.Time
+	DecidedBy     *uuid.UUID
 }
 
 type ContactEvent struct {
@@ -534,11 +553,12 @@ type ContactMerge struct {
 	TenantID    uuid.UUID
 	KeptID      uuid.UUID
 	MergedID    uuid.UUID
-	ActorUserID uuid.UUID
+	ActorUserID *uuid.UUID
 	CreatedAt   time.Time
 	UndoneAt    *time.Time
 	UndoneBy    *uuid.UUID
 	Undo        []byte
+	Automatic   bool
 }
 
 type ContactNote struct {
@@ -549,6 +569,14 @@ type ContactNote struct {
 	Body         string
 	EditedAt     *time.Time
 	CreatedAt    time.Time
+}
+
+type ContactSetting struct {
+	TenantID  uuid.UUID
+	AutoMerge bool
+	Version   int32
+	UpdatedBy *uuid.UUID
+	UpdatedAt time.Time
 }
 
 type Conversation struct {

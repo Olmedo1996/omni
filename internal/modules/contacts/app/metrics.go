@@ -6,6 +6,8 @@ import (
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/metric"
+
+	"github.com/Olmedo1996/omni/internal/modules/contacts/domain"
 )
 
 var meter = otel.Meter("github.com/Olmedo1996/omni/internal/modules/contacts")
@@ -43,4 +45,24 @@ func (s *Service) countResolved(ctx context.Context, result string) {
 
 func (s *Service) countAction(ctx context.Context, action string) {
 	count(ctx, actionsTotal, attribute.String("action", action))
+}
+
+// Counters of spec 0065 §10: pairs noted and the merges omni made or left for a person.
+var (
+	duplicatesTotal = counter("omni.contacts.duplicates_recorded", "Possible duplicates noted, by reason and source.")
+	autoMergedTotal = counter("omni.contacts.auto_merged", "Pairs omni merged without a person.")
+	autoSkipTotal   = counter("omni.contacts.auto_merge_skipped", "Pairs omni left for a person, by reason.")
+)
+
+func (s *Service) countDuplicate(ctx context.Context, reason domain.DuplicateReason, src domain.DuplicateSource) {
+	count(ctx, duplicatesTotal, attribute.String("reason", string(reason)), attribute.String("source", string(src)))
+}
+
+// countAutoMerge counts a merge (skipped empty) or why it was left.
+func (s *Service) countAutoMerge(ctx context.Context, skipped string) {
+	if skipped == "" {
+		count(ctx, autoMergedTotal)
+		return
+	}
+	count(ctx, autoSkipTotal, attribute.String("reason", skipped))
 }

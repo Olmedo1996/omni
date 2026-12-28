@@ -31,17 +31,18 @@ func (q *Queries) ContactHoldsEmail(ctx context.Context, arg ContactHoldsEmailPa
 }
 
 const contactHoldsPhone = `-- name: ContactHoldsPhone :one
-SELECT EXISTS (SELECT 1 FROM contacts WHERE tenant_id = $1 AND phone = $2 AND id <> $3)::bool
+SELECT EXISTS (SELECT 1 FROM contacts WHERE tenant_id = $1 AND id <> $2
+    AND (phone = $3 OR phone_key = public.contact_phone_key($3)))::bool
 `
 
 type ContactHoldsPhoneParams struct {
 	TenantID  uuid.UUID
-	Phone     *string
 	OtherThan uuid.UUID
+	Phone     *string
 }
 
 func (q *Queries) ContactHoldsPhone(ctx context.Context, arg ContactHoldsPhoneParams) (bool, error) {
-	row := q.db.QueryRow(ctx, contactHoldsPhone, arg.TenantID, arg.Phone, arg.OtherThan)
+	row := q.db.QueryRow(ctx, contactHoldsPhone, arg.TenantID, arg.OtherThan, arg.Phone)
 	var column_1 bool
 	err := row.Scan(&column_1)
 	return column_1, err
@@ -80,7 +81,7 @@ func (q *Queries) ForgetMergeUndo(ctx context.Context, arg ForgetMergeUndoParams
 }
 
 const getMergeForUpdate = `-- name: GetMergeForUpdate :one
-SELECT id, tenant_id, kept_id, merged_id, actor_user_id, created_at, undone_at, undone_by, undo FROM contact_merges WHERE tenant_id = $1 AND id = $2 FOR UPDATE
+SELECT id, tenant_id, kept_id, merged_id, actor_user_id, created_at, undone_at, undone_by, undo, automatic FROM contact_merges WHERE tenant_id = $1 AND id = $2 FOR UPDATE
 `
 
 type GetMergeForUpdateParams struct {
@@ -101,13 +102,14 @@ func (q *Queries) GetMergeForUpdate(ctx context.Context, arg GetMergeForUpdatePa
 		&i.UndoneAt,
 		&i.UndoneBy,
 		&i.Undo,
+		&i.Automatic,
 	)
 	return i, err
 }
 
 const insertMerge = `-- name: InsertMerge :exec
-INSERT INTO contact_merges (id, tenant_id, kept_id, merged_id, actor_user_id, created_at, undo)
-VALUES ($1, $2, $3, $4, $5, $6::timestamptz, $7)
+INSERT INTO contact_merges (id, tenant_id, kept_id, merged_id, actor_user_id, automatic, created_at, undo)
+VALUES ($1, $2, $3, $4, $5, $6, $7::timestamptz, $8)
 `
 
 type InsertMergeParams struct {
@@ -115,11 +117,13 @@ type InsertMergeParams struct {
 	TenantID    uuid.UUID
 	KeptID      uuid.UUID
 	MergedID    uuid.UUID
-	ActorUserID uuid.UUID
+	ActorUserID *uuid.UUID
+	Automatic   bool
 	Now         time.Time
 	Undo        []byte
 }
 
+// A NULL actor is omni (spec 0065: automatic = true).
 func (q *Queries) InsertMerge(ctx context.Context, arg InsertMergeParams) error {
 	_, err := q.db.Exec(ctx, insertMerge,
 		arg.ID,
@@ -127,6 +131,7 @@ func (q *Queries) InsertMerge(ctx context.Context, arg InsertMergeParams) error 
 		arg.KeptID,
 		arg.MergedID,
 		arg.ActorUserID,
+		arg.Automatic,
 		arg.Now,
 		arg.Undo,
 	)
@@ -134,7 +139,7 @@ func (q *Queries) InsertMerge(ctx context.Context, arg InsertMergeParams) error 
 }
 
 const latestMergeOf = `-- name: LatestMergeOf :one
-SELECT id, tenant_id, kept_id, merged_id, actor_user_id, created_at, undone_at, undone_by, undo FROM contact_merges
+SELECT id, tenant_id, kept_id, merged_id, actor_user_id, created_at, undone_at, undone_by, undo, automatic FROM contact_merges
 WHERE tenant_id = $1 AND merged_id = $2 AND undone_at IS NULL
 ORDER BY created_at DESC, id DESC
 LIMIT 1
@@ -159,6 +164,7 @@ func (q *Queries) LatestMergeOf(ctx context.Context, arg LatestMergeOfParams) (C
 		&i.UndoneAt,
 		&i.UndoneBy,
 		&i.Undo,
+		&i.Automatic,
 	)
 	return i, err
 }
@@ -189,7 +195,7 @@ func (q *Queries) ListTenantIDsForMerges(ctx context.Context) ([]uuid.UUID, erro
 }
 
 const listUndoableMerges = `-- name: ListUndoableMerges :many
-SELECT id, merged_id, actor_user_id, created_at FROM contact_merges
+SELECT id, merged_id, actor_user_id, automatic, created_at FROM contact_merges
 WHERE tenant_id = $1 AND kept_id = $2 AND undo IS NOT NULL AND undone_at IS NULL
   AND created_at > $3::timestamptz
 ORDER BY created_at DESC, id DESC
@@ -204,7 +210,8 @@ type ListUndoableMergesParams struct {
 type ListUndoableMergesRow struct {
 	ID          uuid.UUID
 	MergedID    uuid.UUID
-	ActorUserID uuid.UUID
+	ActorUserID *uuid.UUID
+	Automatic   bool
 	CreatedAt   time.Time
 }
 
@@ -222,6 +229,7 @@ func (q *Queries) ListUndoableMerges(ctx context.Context, arg ListUndoableMerges
 			&i.ID,
 			&i.MergedID,
 			&i.ActorUserID,
+			&i.Automatic,
 			&i.CreatedAt,
 		); err != nil {
 			return nil, err
@@ -271,7 +279,7 @@ SET merged_into_id = $1, merged_at = $2::timestamptz,
     deleted_at = $2::timestamptz, deleted_by = $3,
     version = version + 1, updated_at = $2::timestamptz
 WHERE tenant_id = $4 AND id = $5 AND version = $6 AND deleted_at IS NULL
-RETURNING id, tenant_id, name, email, phone, version, blocked_at, blocked_by, block_reason, deleted_at, deleted_by, erased_at, created_by, created_at, updated_at, merged_into_id, merged_at, custom_attributes, marketing_consent, marketing_consent_at
+RETURNING id, tenant_id, name, email, phone, version, blocked_at, blocked_by, block_reason, deleted_at, deleted_by, erased_at, created_by, created_at, updated_at, merged_into_id, merged_at, custom_attributes, marketing_consent, marketing_consent_at, phone_key, proved_phone, proved_email, proved_by
 `
 
 type MergeAwayContactParams struct {
@@ -318,6 +326,10 @@ func (q *Queries) MergeAwayContact(ctx context.Context, arg MergeAwayContactPara
 		&i.CustomAttributes,
 		&i.MarketingConsent,
 		&i.MarketingConsentAt,
+		&i.PhoneKey,
+		&i.ProvedPhone,
+		&i.ProvedEmail,
+		&i.ProvedBy,
 	)
 	return i, err
 }
@@ -477,7 +489,7 @@ SET name = $1, email = $2, phone = $3,
     blocked_at = $4, blocked_by = $5, block_reason = $6,
     version = version + 1, updated_at = $7::timestamptz
 WHERE tenant_id = $8 AND id = $9 AND version = $10 AND deleted_at IS NULL
-RETURNING id, tenant_id, name, email, phone, version, blocked_at, blocked_by, block_reason, deleted_at, deleted_by, erased_at, created_by, created_at, updated_at, merged_into_id, merged_at, custom_attributes, marketing_consent, marketing_consent_at
+RETURNING id, tenant_id, name, email, phone, version, blocked_at, blocked_by, block_reason, deleted_at, deleted_by, erased_at, created_by, created_at, updated_at, merged_into_id, merged_at, custom_attributes, marketing_consent, marketing_consent_at, phone_key, proved_phone, proved_email, proved_by
 `
 
 type SetMergedContactParams struct {
@@ -530,6 +542,10 @@ func (q *Queries) SetMergedContact(ctx context.Context, arg SetMergedContactPara
 		&i.CustomAttributes,
 		&i.MarketingConsent,
 		&i.MarketingConsentAt,
+		&i.PhoneKey,
+		&i.ProvedPhone,
+		&i.ProvedEmail,
+		&i.ProvedBy,
 	)
 	return i, err
 }
@@ -541,7 +557,7 @@ SET merged_into_id = NULL, merged_at = NULL, deleted_at = NULL, deleted_by = NUL
     blocked_at = $4, blocked_by = $5, block_reason = $6,
     version = version + 1, updated_at = $7::timestamptz
 WHERE tenant_id = $8 AND id = $9 AND merged_into_id = $10 AND erased_at IS NULL
-RETURNING id, tenant_id, name, email, phone, version, blocked_at, blocked_by, block_reason, deleted_at, deleted_by, erased_at, created_by, created_at, updated_at, merged_into_id, merged_at, custom_attributes, marketing_consent, marketing_consent_at
+RETURNING id, tenant_id, name, email, phone, version, blocked_at, blocked_by, block_reason, deleted_at, deleted_by, erased_at, created_by, created_at, updated_at, merged_into_id, merged_at, custom_attributes, marketing_consent, marketing_consent_at, phone_key, proved_phone, proved_email, proved_by
 `
 
 type UnmergeContactParams struct {
@@ -594,6 +610,10 @@ func (q *Queries) UnmergeContact(ctx context.Context, arg UnmergeContactParams) 
 		&i.CustomAttributes,
 		&i.MarketingConsent,
 		&i.MarketingConsentAt,
+		&i.PhoneKey,
+		&i.ProvedPhone,
+		&i.ProvedEmail,
+		&i.ProvedBy,
 	)
 	return i, err
 }
