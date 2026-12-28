@@ -653,6 +653,30 @@ func (m *Module) SendSurvey(ctx context.Context, conversation uuid.UUID, text, c
 	return m.svc.SendSurvey(ctx, conversation, text, clientID)
 }
 
+// OrderLine is an order line of a conversation's history (spec 0067).
+type OrderLine = app.OrderLine
+
+// The kinds of an order line.
+const (
+	EventOrderSent      = app.EventOrderSent
+	EventOrderPaid      = app.EventOrderPaid
+	EventOrderCancelled = app.EventOrderCancelled
+)
+
+// OrderEvent records an order line in the transaction of ctx and announces the conversation.
+func (m *Module) OrderEvent(ctx context.Context, l OrderLine) error { return m.svc.OrderEvent(ctx, l) }
+
+// SendOrder sends the message of an order as the person of ctx, in the transaction of ctx
+// (spec 0067); problem names what the person can fix, with nothing sent.
+func (m *Module) SendOrder(ctx context.Context, conversation uuid.UUID, text, clientID string) (uuid.UUID, string, error) {
+	return m.svc.SendOrder(ctx, conversation, text, clientID)
+}
+
+// Visible returns the conversation when the person of ctx may see it, in the transaction of ctx.
+func (m *Module) Visible(ctx context.Context, conversation uuid.UUID) (Conversation, bool, error) {
+	return m.svc.Visible(ctx, conversation)
+}
+
 // CanSee reports whether the person of ctx may see the conversation, in the transaction of ctx.
 func (m *Module) CanSee(ctx context.Context, conversation uuid.UUID) (bool, error) {
 	return m.svc.CanSee(ctx, conversation)

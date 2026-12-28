@@ -74,6 +74,9 @@ export const apikeys = {
       'contact.created': 'Contacto nuevo',
       'contact.updated': 'Contacto cambiado',
       'csat.received': 'Calificación de una encuesta',
+      'order.sent': 'Pedido enviado',
+      'order.paid': 'Pedido pagado',
+      'order.cancelled': 'Pedido cancelado',
     },
     form: {
       createTitle: 'Nuevo webhook',

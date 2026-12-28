@@ -33,6 +33,7 @@ export const common = {
     campaigns: 'Campañas',
     pipeline: 'Embudo',
     pipelines: 'Embudos',
+    catalog: 'Catálogo',
     consent: 'Bajas y altas',
     reminders: 'Recordatorios',
     signIn: 'Inicio de sesión',

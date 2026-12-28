@@ -7,6 +7,7 @@ import { createAttributesRoutes } from '@/modules/attributes';
 import { createAuditRoutes } from '@/modules/audit';
 import { createAutomationsRoutes } from '@/modules/automations';
 import { createCampaignsPublicRoutes, createCampaignsRoutes } from '@/modules/campaigns';
+import { createCatalogRoutes } from '@/modules/catalog';
 import { createContactsRoutes } from '@/modules/contacts';
 import { createConversationsRoutes } from '@/modules/conversations';
 import { createCsatRoutes } from '@/modules/csat';
@@ -83,6 +84,7 @@ export const routeTree = rootRoute.addChildren([
         ...createPrivacyRoutes(tenancy.tenantLayout),
         ...createCampaignsRoutes(tenancy.tenantLayout),
         ...createDealsRoutes(tenancy.tenantLayout),
+        ...createCatalogRoutes(tenancy.tenantLayout),
         ...sso.settings(tenancy.tenantLayout),
         ...createContactsRoutes(tenancy.tenantLayout),
         ...createNotificationsRoutes(tenancy.tenantLayout),

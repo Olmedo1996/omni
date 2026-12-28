@@ -22,6 +22,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/audit"
 	"github.com/Olmedo1996/omni/internal/modules/automations"
 	"github.com/Olmedo1996/omni/internal/modules/campaigns"
+	"github.com/Olmedo1996/omni/internal/modules/catalog"
 	"github.com/Olmedo1996/omni/internal/modules/channels"
 	"github.com/Olmedo1996/omni/internal/modules/channels/email"
 	"github.com/Olmedo1996/omni/internal/modules/channels/email/oauth"
@@ -200,6 +201,8 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 	// Outgoing webhooks (spec 0043): conversations, contacts and ratings publish their events
 	// in the transaction of each change.
 	whk := newWebhooks(cfg, pool, logger, infra.Jobs, ten, inb)
+	// Spec 0067: the catalog and the orders a conversation sends.
+	ctl := catalog.New(catalog.Deps{Pool: pool, Logger: logger, Conversations: conv, Webhooks: whk.Publisher()})
 	wireWebhooks(whk, conv, con, csm)
 	aut.UseClassifier(aim) // spec 0040: the ai_classify action
 	slas := wireSLA(pool, logger, aut, conv)
@@ -290,7 +293,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 			kb.Public(knowledge.PublicOptions{
 				Limiter: limiter, TrustedProxies: cfg.TrustedProxies, PublicURL: cfg.Auth.PublicOrigin(), WidgetOrigin: cfg.Widget.Origin(),
 			})},
-	}, ident.Mount, ten.Mount, keys.Mount, adt.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, tms.Mount, rep.Mount, attr.Mount, vws.Mount, prv.Mount, aim.Mount, kb.Mount, aut.Mount, flw.Mount, srch.Mount, rpt.Mount, slas.Mount, csm.Mount, cmp.Mount, dls.Mount, whk.Mount, asg.Mount, wc.Panel(cfg.Widget.Origin()), sign.Mount, rt.Mount, ntf.Mount,
+	}, ident.Mount, ten.Mount, keys.Mount, adt.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, tms.Mount, rep.Mount, attr.Mount, vws.Mount, prv.Mount, aim.Mount, kb.Mount, aut.Mount, flw.Mount, srch.Mount, rpt.Mount, slas.Mount, csm.Mount, cmp.Mount, dls.Mount, ctl.Mount, whk.Mount, asg.Mount, wc.Panel(cfg.Widget.Origin()), sign.Mount, rt.Mount, ntf.Mount,
 		att.Routes(attachmentAccess{conversations: conv}, limiter, cfg.Storage.MapTilesURL)), nil
 }
 

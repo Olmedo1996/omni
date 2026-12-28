@@ -36,6 +36,7 @@ import {
   MailXIcon,
   MegaphoneIcon,
   MessageSquareTextIcon,
+  PackageIcon,
   PaletteIcon,
   PlugIcon,
   ScrollTextIcon,
@@ -90,6 +91,7 @@ const ICONS: Record<NavKey, LucideIcon> = {
   campaigns: MegaphoneIcon,
   pipeline: KanbanIcon,
   pipelines: ListOrderedIcon,
+  catalog: PackageIcon,
   consent: MailXIcon,
   settings: Settings2Icon,
   general: Building2Icon,
@@ -221,6 +223,7 @@ function AppSidebar() {
         // Every built-in role reads deals; a custom role says it in its permissions.
         canReadDeals: tenant.permissions ? hasPermission(tenant, 'deals.read') : true,
         canManageDeals: hasPermission(tenant, 'deals.manage'),
+        canManageCatalog: hasPermission(tenant, 'catalog.manage'),
       }
     : null;
   return (

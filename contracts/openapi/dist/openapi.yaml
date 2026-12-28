@@ -133,6 +133,10 @@ tags:
     description: |
       Campaigns (spec 0059): an approved WhatsApp template sent to a segment of contacts at a
       set pace, with consent, opt-out words and a report.
+  - name: catalog
+    description: |
+      Catalog and orders (spec 0067): the company's products and currency, orders of a
+      conversation that are sent with their summary and marked paid.
   - name: deals
     description: |
       Sales pipeline (spec 0060): pipelines with their stages, the Kanban board and deals of a
@@ -13042,6 +13046,527 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/catalog/settings:
+    get:
+      operationId: getCatalogSettings
+      summary: The catalog settings
+      description: The currency of the company (spec 0067). Without saved settings it is ARS. Permission conversations.read.
+      tags:
+        - catalog
+      responses:
+        '200':
+          description: The settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogSettings'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    put:
+      operationId: putCatalogSettings
+      summary: Change the catalog settings
+      description: 'The currency at the version read; orders already built keep theirs. Permission catalog.manage (admins). Requires X-CSRF-Token. Codes: version_conflict (409).'
+      tags:
+        - catalog
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CatalogSettings'
+      responses:
+        '200':
+          description: The settings as saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogSettings'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          description: 'Codes: version_conflict. Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/catalog/products:
+    get:
+      operationId: listProducts
+      summary: Products of the catalog
+      description: By name; q matches the name or the code. Permission conversations.read.
+      tags:
+        - catalog
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 120
+        - name: active
+          in: query
+          schema:
+            type: boolean
+        - name: cursor
+          in: query
+          schema:
+            type: string
+            maxLength: 400
+          description: next_cursor of the previous page.
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+      responses:
+        '200':
+          description: A page of products.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    post:
+      operationId: createProduct
+      summary: Add a product
+      description: 'Permission catalog.manage (admins). Requires X-CSRF-Token. Codes: sku_taken (409), too_many_products (422).'
+      tags:
+        - catalog
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductInput'
+      responses:
+        '201':
+          description: The product.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          description: 'Codes: sku_taken. Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/catalog/products/{id}:
+    patch:
+      operationId: updateProduct
+      summary: Change a product
+      description: 'At the version read; orders already built keep their copy. Permission catalog.manage. Requires X-CSRF-Token. Codes: version_conflict, sku_taken (409).'
+      tags:
+        - catalog
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductUpdate'
+      responses:
+        '200':
+          description: The product.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'Codes: version_conflict, sku_taken. Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      operationId: deleteProduct
+      summary: Delete a product
+      description: Orders keep their copy of its lines. Permission catalog.manage. Requires X-CSRF-Token.
+      tags:
+        - catalog
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/conversations/{id}/orders:
+    get:
+      operationId: listConversationOrders
+      summary: Orders of a conversation
+      description: Newest first, at most 100. A conversation out of the person's scope is 404. Permission conversations.read.
+      tags:
+        - catalog
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The orders.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    post:
+      operationId: createOrder
+      summary: Build an order
+      description: 'A draft with a copy of the lines (spec 0067). Permission conversations.write. Requires X-CSRF-Token. Codes: empty_order, invalid_total, product_inactive (422).'
+      tags:
+        - catalog
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderInput'
+      responses:
+        '201':
+          description: The order.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/contacts/{id}/orders:
+    get:
+      operationId: listContactOrders
+      summary: Orders of a contact
+      description: In the conversations the person sees, newest first, at most 100. Permission conversations.read.
+      tags:
+        - catalog
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The orders.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/orders/{id}:
+    get:
+      operationId: getOrder
+      summary: One order
+      description: Permission conversations.read.
+      tags:
+        - catalog
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The order.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    patch:
+      operationId: updateOrder
+      summary: Change an order
+      description: 'New lines and payment at the version read. A sent order that is not paid goes back to draft. Permission conversations.write. Requires X-CSRF-Token. Codes: version_conflict, order_closed (409); empty_order, invalid_total, product_inactive (422).'
+      tags:
+        - catalog
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderUpdate'
+      responses:
+        '200':
+          description: The order.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'Codes: version_conflict, order_closed. Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/orders/{id}/send:
+    post:
+      operationId: sendOrder
+      summary: Send an order
+      description: 'Sends the text as a message of the person and marks the order sent, at the version read; the same version again sends nothing more. Permission conversations.write. Requires X-CSRF-Token. Codes: version_conflict, order_closed (409); reply_window_closed, contact_blocked, conversation_resolved and the other reasons a reply cannot go (422).'
+      tags:
+        - catalog
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderSendRequest'
+      responses:
+        '200':
+          description: The order, sent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'Codes: version_conflict, order_closed. Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/orders/{id}/cancel:
+    post:
+      operationId: cancelOrder
+      summary: Cancel an order
+      description: 'An order that is not paid. Its creator may, and so may orders.manage. Requires X-CSRF-Token. Codes: order_closed (409).'
+      tags:
+        - catalog
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The order, cancelled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'Codes: order_closed. Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/orders/{id}/mark-paid:
+    post:
+      operationId: markOrderPaid
+      summary: Mark an order paid
+      description: 'By hand, with an optional note. Permission orders.manage (admins and supervisors). Requires X-CSRF-Token. Codes: order_closed (409).'
+      tags:
+        - catalog
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderMarkPaidRequest'
+      responses:
+        '200':
+          description: The order, paid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'Codes: order_closed. Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/deals:
     post:
       operationId: createDeal
@@ -14709,6 +15234,7 @@ components:
         - campaigns.manage
         - deals.manage
         - messages.redact
+        - orders.manage
     CustomRoleRef:
       type: object
       description: The custom role of a member (spec 0056); their role is then agent.
@@ -16087,6 +16613,9 @@ components:
             - flow_started
             - flow_ended
             - assistant_action
+            - order_sent
+            - order_paid
+            - order_cancelled
         actor_type:
           type: string
           enum:
@@ -16148,7 +16677,7 @@ components:
         fields:
           type: array
           x-omitempty: true
-          description: Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values). Spec 0058. For tone_priority_raised, the priority before and after. Spec 0063. For flow_started, the name of the flow.
+          description: Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values). Spec 0058. For tone_priority_raised, the priority before and after. Spec 0063. For flow_started, the name of the flow. Spec 0067. For order_sent, order_paid and order_cancelled, the order's number (target_id is the order).
           items:
             type: string
         active_count:
@@ -18437,6 +18966,305 @@ components:
                 format: date
               views:
                 type: integer
+    CatalogSettings:
+      type: object
+      required:
+        - currency
+        - version
+      properties:
+        currency:
+          type: string
+          pattern: ^[A-Za-z]{3}$
+          description: ISO 4217 code.
+        version:
+          type: integer
+          description: 0 until saved once.
+    ProductInput:
+      type: object
+      required:
+        - name
+        - price_minor
+      properties:
+        name:
+          type: string
+          maxLength: 480
+        sku:
+          type: string
+          maxLength: 240
+          nullable: true
+        description:
+          type: string
+          maxLength: 4000
+        price_minor:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 1000000000000
+          description: In the minor unit of the currency (cents).
+        active:
+          type: boolean
+          default: true
+    ProductUpdate:
+      allOf:
+        - $ref: '#/components/schemas/ProductInput'
+        - type: object
+          required:
+            - version
+          properties:
+            version:
+              type: integer
+    Product:
+      type: object
+      required:
+        - id
+        - name
+        - description
+        - price_minor
+        - active
+        - version
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        sku:
+          type: string
+          nullable: true
+        description:
+          type: string
+        price_minor:
+          type: integer
+          format: int64
+        active:
+          type: boolean
+        version:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    ProductPage:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Product'
+        next_cursor:
+          type: string
+    OrderLineInput:
+      type: object
+      required:
+        - kind
+      properties:
+        kind:
+          type: string
+          enum:
+            - product
+            - shipping
+            - discount
+        product_id:
+          type: string
+          format: uuid
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 9999
+        label:
+          type: string
+          maxLength: 480
+        amount_minor:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 1000000000000
+      description: A product with its quantity, or a shipping or discount line with its label and amount.
+    OrderPayment:
+      type: object
+      required:
+        - method
+      properties:
+        method:
+          type: string
+          enum:
+            - none
+            - link
+        url:
+          type: string
+          maxLength: 2000
+          description: An https address, for the method link.
+    OrderInput:
+      type: object
+      required:
+        - lines
+        - payment
+      properties:
+        lines:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/OrderLineInput'
+        payment:
+          $ref: '#/components/schemas/OrderPayment'
+    OrderUpdate:
+      allOf:
+        - $ref: '#/components/schemas/OrderInput'
+        - type: object
+          required:
+            - version
+          properties:
+            version:
+              type: integer
+    OrderSendRequest:
+      type: object
+      required:
+        - text
+        - version
+      properties:
+        text:
+          type: string
+          maxLength: 16000
+          description: 'At most 4000 characters: the message the customer gets.'
+        version:
+          type: integer
+    OrderMarkPaidRequest:
+      type: object
+      properties:
+        note:
+          type: string
+          maxLength: 2000
+          description: At most 500 characters, such as the number of a receipt.
+    OrderLine:
+      type: object
+      required:
+        - kind
+        - name
+        - unit_minor
+        - quantity
+        - amount_minor
+      properties:
+        kind:
+          type: string
+          enum:
+            - product
+            - shipping
+            - discount
+        product_id:
+          type: string
+          format: uuid
+          nullable: true
+        name:
+          type: string
+        sku:
+          type: string
+          nullable: true
+        unit_minor:
+          type: integer
+          format: int64
+        quantity:
+          type: integer
+        amount_minor:
+          type: integer
+          format: int64
+          description: Negative for a discount.
+    Order:
+      type: object
+      required:
+        - id
+        - conversation_id
+        - contact_id
+        - number
+        - status
+        - currency
+        - total_minor
+        - payment
+        - lines
+        - version
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        conversation_id:
+          type: string
+          format: uuid
+        contact_id:
+          type: string
+          format: uuid
+        number:
+          type: integer
+          format: int64
+        status:
+          type: string
+          enum:
+            - draft
+            - sent
+            - paid
+            - cancelled
+            - expired
+        currency:
+          type: string
+        total_minor:
+          type: integer
+          format: int64
+        payment:
+          $ref: '#/components/schemas/OrderPayment'
+        message_id:
+          type: string
+          format: uuid
+          nullable: true
+        sent_at:
+          type: string
+          format: date-time
+          nullable: true
+        paid_at:
+          type: string
+          format: date-time
+          nullable: true
+        paid_by:
+          type: string
+          format: uuid
+          nullable: true
+        paid_note:
+          type: string
+          nullable: true
+        cancelled_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_by:
+          type: string
+          format: uuid
+          nullable: true
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderLine'
+        version:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    OrderList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Order'
     PrivacyRule:
       type: string
       description: A built-in rule that hides sensitive data (spec 0066).
@@ -23029,6 +23857,9 @@ components:
         - contact.created
         - contact.updated
         - csat.received
+        - order.sent
+        - order.paid
+        - order.cancelled
     WebhookDelivery:
       type: object
       description: One event sent to the webhook. A redelivery keeps its id and body.

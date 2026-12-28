@@ -108,6 +108,9 @@ const (
 	MessageCreated            WebhookEvent = "message.created"
 	MessageDeleted            WebhookEvent = "message.deleted"
 	MessageUpdated            WebhookEvent = "message.updated"
+	OrderCancelled            WebhookEvent = "order.cancelled"
+	OrderPaid                 WebhookEvent = "order.paid"
+	OrderSent                 WebhookEvent = "order.sent"
 )
 
 // Valid indicates whether the value is a known member of the WebhookEvent enum.
@@ -130,6 +133,12 @@ func (e WebhookEvent) Valid() bool {
 	case MessageDeleted:
 		return true
 	case MessageUpdated:
+		return true
+	case OrderCancelled:
+		return true
+	case OrderPaid:
+		return true
+	case OrderSent:
 		return true
 	default:
 		return false

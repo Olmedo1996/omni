@@ -19,7 +19,8 @@ export type GrantablePermission =
   | 'campaigns.read'
   | 'campaigns.manage'
   | 'deals.manage'
-  | 'messages.redact';
+  | 'messages.redact'
+  | 'orders.manage';
 
 export const GRANTABLE: readonly GrantablePermission[] = [
   'conversations.reassign',
@@ -34,6 +35,7 @@ export const GRANTABLE: readonly GrantablePermission[] = [
   'campaigns.manage',
   'deals.manage',
   'messages.redact',
+  'orders.manage',
 ];
 
 export const isGrantable = (p: unknown): p is GrantablePermission => GRANTABLE.some((g) => g === p);
@@ -87,6 +89,7 @@ export const BUILTIN_EXTRAS: Record<Role, readonly GrantablePermission[]> = {
     'knowledge.manage',
     'campaigns.read',
     'messages.redact',
+    'orders.manage',
   ],
   agent: [],
 };

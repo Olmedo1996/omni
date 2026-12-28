@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ConversationCopilot } from '@/modules/ai';
 import { AttributesSection } from '@/modules/attributes';
+import { OrdersSection } from '@/modules/catalog';
 import { CONTACTS_KEY, contactDisplayName, MemoriesSection, useContact } from '@/modules/contacts';
 import { ConversationCsat } from '@/modules/csat';
 import { DealsSection } from '@/modules/deals';
@@ -46,6 +47,7 @@ export function ContactPanel({ conversation, onResolved }: { conversation: Conve
       <RemindersSection key={`reminders-${conversation.id}`} c={conversation} user={user} />
       <ConversationMemories key={`memories-${conversation.contactId}`} c={conversation} user={user} />
       <ConversationDeals key={`deals-${conversation.id}`} c={conversation} user={user} />
+      <ConversationOrders key={`orders-${conversation.id}`} c={conversation} user={user} />
       <ConversationCsat key={`csat-${conversation.id}`} conversationId={conversation.id} />
       <ConversationAttributes c={conversation} user={user} />
       <ConversationMacros key={conversation.id} conversationId={conversation.id} onResolved={onResolved} />
@@ -126,6 +128,30 @@ function ConversationDeals({ c, user }: { c: Conversation; user: string }) {
     <DealsSection
       contactId={c.contactId}
       contactName={contact ? contactDisplayName(contact) : ''}
+      conversationId={c.id}
+      frame={(title, count, body) => (
+        <PanelSection
+          title={title}
+          open={open}
+          onOpenChange={setOpen}
+          aside={
+            count === null ? null : (
+              <span className="text-xs font-normal tabular-nums text-muted-foreground">{count}</span>
+            )
+          }
+        >
+          {body}
+        </PanelSection>
+      )}
+    />
+  );
+}
+
+/** The orders of this conversation (spec 0067 §9): «Nuevo pedido», also with Alt+P. */
+function ConversationOrders({ c, user }: { c: Conversation; user: string }) {
+  const [open, setOpen] = usePanelSection(user, 'orders');
+  return (
+    <OrdersSection
       conversationId={c.id}
       frame={(title, count, body) => (
         <PanelSection

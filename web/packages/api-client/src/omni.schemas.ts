@@ -759,6 +759,7 @@ export const GrantablePermission = {
   campaignsmanage: 'campaigns.manage',
   dealsmanage: 'deals.manage',
   messagesredact: 'messages.redact',
+  ordersmanage: 'orders.manage',
 } as const;
 
 export interface CustomRole {
@@ -1893,6 +1894,9 @@ export const ConversationEventKind = {
   flow_started: 'flow_started',
   flow_ended: 'flow_ended',
   assistant_action: 'assistant_action',
+  order_sent: 'order_sent',
+  order_paid: 'order_paid',
+  order_cancelled: 'order_cancelled',
 } as const;
 
 export type ConversationEventActorType = typeof ConversationEventActorType[keyof typeof ConversationEventActorType];
@@ -1966,7 +1970,7 @@ export interface ConversationEvent {
   target_id?: string | null;
   /** Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5. Spec 0048: why the assistant handed over (no_answer, asked_human, reply_limit, ai_unavailable, window_closed, no_text) or who stopped it (agent_replied, stopped). Spec 0063: why a flow_ended happened (completed, handoff, assistant, no_answer, failed, loop, agent_replied, assigned, closed, stopped). Spec 0064: team when the assistant handed it to a team, action_failed after two failed calls to the company's systems, and for an assistant_action, whose fields are the kind of action and what it named, refused or what came of an external action (done, confirmed, failed, unconfirmed). */
   reason?: ConversationEventReason;
-  /** Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values). Spec 0058. For tone_priority_raised, the priority before and after. Spec 0063. For flow_started, the name of the flow. */
+  /** Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values). Spec 0058. For tone_priority_raised, the priority before and after. Spec 0063. For flow_started, the name of the flow. Spec 0067. For order_sent, order_paid and order_cancelled, the order's number (target_id is the order). */
   fields?: string[];
   /**
      * Spec 0027. For auto_assigned, how many open or pending conversations the person had when receiving it.
@@ -3758,6 +3762,196 @@ export interface KnowledgeSourceStats {
   /** Share of yes, 0 to 100; absent without votes. */
   helpful?: number;
   days: KnowledgeSourceStatsDaysItem[];
+}
+
+export interface CatalogSettings {
+  /**
+     * ISO 4217 code.
+     * @pattern ^[A-Za-z]{3}$
+     */
+  currency: string;
+  /** 0 until saved once. */
+  version: number;
+}
+
+export interface ProductInput {
+  /** @maxLength 480 */
+  name: string;
+  /**
+     * @maxLength 240
+     * @nullable
+     */
+  sku?: string | null;
+  /** @maxLength 4000 */
+  description?: string;
+  /**
+     * In the minor unit of the currency (cents).
+     * @minimum 0
+     * @maximum 1000000000000
+     */
+  price_minor: number;
+  active?: boolean;
+}
+
+export type ProductUpdate = ProductInput & {
+  version: number;
+};
+
+export interface Product {
+  id: string;
+  name: string;
+  /** @nullable */
+  sku?: string | null;
+  description: string;
+  price_minor: number;
+  active: boolean;
+  version: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProductPage {
+  items: Product[];
+  next_cursor?: string;
+}
+
+export type OrderLineInputKind = typeof OrderLineInputKind[keyof typeof OrderLineInputKind];
+
+
+export const OrderLineInputKind = {
+  product: 'product',
+  shipping: 'shipping',
+  discount: 'discount',
+} as const;
+
+/**
+ * A product with its quantity, or a shipping or discount line with its label and amount.
+ */
+export interface OrderLineInput {
+  kind: OrderLineInputKind;
+  product_id?: string;
+  /**
+     * @minimum 1
+     * @maximum 9999
+     */
+  quantity?: number;
+  /** @maxLength 480 */
+  label?: string;
+  /**
+     * @minimum 1
+     * @maximum 1000000000000
+     */
+  amount_minor?: number;
+}
+
+export type OrderPaymentMethod = typeof OrderPaymentMethod[keyof typeof OrderPaymentMethod];
+
+
+export const OrderPaymentMethod = {
+  none: 'none',
+  link: 'link',
+} as const;
+
+export interface OrderPayment {
+  method: OrderPaymentMethod;
+  /**
+     * An https address, for the method link.
+     * @maxLength 2000
+     */
+  url?: string;
+}
+
+export interface OrderInput {
+  /** @maxItems 50 */
+  lines: OrderLineInput[];
+  payment: OrderPayment;
+}
+
+export type OrderUpdate = OrderInput & {
+  version: number;
+};
+
+export interface OrderSendRequest {
+  /**
+     * At most 4000 characters: the message the customer gets.
+     * @maxLength 16000
+     */
+  text: string;
+  version: number;
+}
+
+export interface OrderMarkPaidRequest {
+  /**
+     * At most 500 characters, such as the number of a receipt.
+     * @maxLength 2000
+     */
+  note?: string;
+}
+
+export type OrderLineKind = typeof OrderLineKind[keyof typeof OrderLineKind];
+
+
+export const OrderLineKind = {
+  product: 'product',
+  shipping: 'shipping',
+  discount: 'discount',
+} as const;
+
+export interface OrderLine {
+  kind: OrderLineKind;
+  /** @nullable */
+  product_id?: string | null;
+  name: string;
+  /** @nullable */
+  sku?: string | null;
+  unit_minor: number;
+  quantity: number;
+  /** Negative for a discount. */
+  amount_minor: number;
+}
+
+export type OrderStatus = typeof OrderStatus[keyof typeof OrderStatus];
+
+
+export const OrderStatus = {
+  draft: 'draft',
+  sent: 'sent',
+  paid: 'paid',
+  cancelled: 'cancelled',
+  expired: 'expired',
+} as const;
+
+export interface Order {
+  id: string;
+  conversation_id: string;
+  contact_id: string;
+  number: number;
+  status: OrderStatus;
+  currency: string;
+  total_minor: number;
+  payment: OrderPayment;
+  /** @nullable */
+  message_id?: string | null;
+  /** @nullable */
+  sent_at?: string | null;
+  /** @nullable */
+  paid_at?: string | null;
+  /** @nullable */
+  paid_by?: string | null;
+  /** @nullable */
+  paid_note?: string | null;
+  /** @nullable */
+  cancelled_at?: string | null;
+  /** @nullable */
+  created_by?: string | null;
+  lines: OrderLine[];
+  version: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface OrderList {
+  items: Order[];
 }
 
 /**
@@ -6635,6 +6829,9 @@ export const WebhookEvent = {
   contactcreated: 'contact.created',
   contactupdated: 'contact.updated',
   csatreceived: 'csat.received',
+  ordersent: 'order.sent',
+  orderpaid: 'order.paid',
+  ordercancelled: 'order.cancelled',
 } as const;
 
 export type WebhookDeliveryStatus = typeof WebhookDeliveryStatus[keyof typeof WebhookDeliveryStatus];
@@ -8114,6 +8311,22 @@ export type ListStageDealsParams = {
    * @maxLength 100
    */
   q?: string;
+  cursor?: string;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+};
+
+export type ListProductsParams = {
+  /** @maxLength 120 */
+  q?: string;
+  active?: boolean;
+  /**
+   * next_cursor of the previous page.
+   * @maxLength 400
+   */
   cursor?: string;
   /**
    * @minimum 1

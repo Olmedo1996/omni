@@ -278,6 +278,9 @@ const (
 	ConversationEventKindFlowEnded          ConversationEventKind = "flow_ended"
 	ConversationEventKindFlowStarted        ConversationEventKind = "flow_started"
 	ConversationEventKindMacroApplied       ConversationEventKind = "macro_applied"
+	ConversationEventKindOrderCancelled     ConversationEventKind = "order_cancelled"
+	ConversationEventKindOrderPaid          ConversationEventKind = "order_paid"
+	ConversationEventKindOrderSent          ConversationEventKind = "order_sent"
 	ConversationEventKindReopened           ConversationEventKind = "reopened"
 	ConversationEventKindResolved           ConversationEventKind = "resolved"
 	ConversationEventKindReturnedToQueue    ConversationEventKind = "returned_to_queue"
@@ -322,6 +325,12 @@ func (e ConversationEventKind) Valid() bool {
 	case ConversationEventKindFlowStarted:
 		return true
 	case ConversationEventKindMacroApplied:
+		return true
+	case ConversationEventKindOrderCancelled:
+		return true
+	case ConversationEventKindOrderPaid:
+		return true
+	case ConversationEventKindOrderSent:
 		return true
 	case ConversationEventKindReopened:
 		return true
@@ -1244,7 +1253,7 @@ type ConversationEvent struct {
 	ActorType  ConversationEventActorType `json:"actor_type"`
 	CreatedAt  time.Time                  `json:"created_at"`
 
-	// Fields Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values). Spec 0058. For tone_priority_raised, the priority before and after. Spec 0063. For flow_started, the name of the flow.
+	// Fields Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values). Spec 0058. For tone_priority_raised, the priority before and after. Spec 0063. For flow_started, the name of the flow. Spec 0067. For order_sent, order_paid and order_cancelled, the order's number (target_id is the order).
 	Fields *[]string             `json:"fields,omitempty"`
 	Id     openapi_types.UUID    `json:"id"`
 	Kind   ConversationEventKind `json:"kind"`

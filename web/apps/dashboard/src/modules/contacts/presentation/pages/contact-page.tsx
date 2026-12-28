@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AttributesSection } from '@/modules/attributes';
 import { ConsentSection } from '@/modules/campaigns';
+import { OrdersSection } from '@/modules/catalog';
 import { ContactConversationsSection } from '@/modules/conversations';
 import { DealsSection } from '@/modules/deals';
 import { useCurrentUser } from '@/modules/identity';
@@ -296,6 +297,13 @@ export function ContactPage() {
         <DealsSection
           contactId={c.id}
           contactName={displayName(c)}
+          frame={(title, _count, body) => <SectionCard title={title}>{body}</SectionCard>}
+        />
+      ) : null}
+
+      {!c.erased ? (
+        <OrdersSection
+          contactId={c.id}
           frame={(title, _count, body) => <SectionCard title={title}>{body}</SectionCard>}
         />
       ) : null}

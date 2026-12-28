@@ -121,6 +121,14 @@ export function activityText(t: TFunction, a: Activity, names: ActivityNames): s
       return a.reason === 'agent_replied'
         ? t('ai.thread.stoppedReplied', { actor: who })
         : t('ai.thread.stopped', { actor: who, context });
+    // Spec 0067: the fields hold the order's number; its texts load with the inbox.
+    case 'order_sent':
+    case 'order_paid':
+    case 'order_cancelled':
+      return t(context === 'you' ? `catalog.thread.${a.kind}_you` : `catalog.thread.${a.kind}`, {
+        actor: who,
+        number: a.fields[0] ?? '?',
+      });
     // Spec 0063: a flow attended the conversation; flow_started carries its name.
     case 'flow_started':
       return t('flows.activity.started', { name: a.fields[0] ?? '' });

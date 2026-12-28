@@ -13,6 +13,7 @@ export type NavTo =
   | '/campaigns'
   | '/pipeline'
   | '/settings/pipelines'
+  | '/settings/catalog'
   | '/settings/consent'
   | '/settings/general'
   | '/settings/appearance'
@@ -46,6 +47,7 @@ export type NavKey =
   | 'campaigns'
   | 'pipeline'
   | 'pipelines'
+  | 'catalog'
   | 'consent'
   | 'settings'
   | 'general'
@@ -110,6 +112,8 @@ export interface NavCompany {
   /** deals.read and deals.manage (spec 0060). */
   canReadDeals?: boolean;
   canManageDeals?: boolean;
+  /** catalog.manage (spec 0067). */
+  canManageCatalog?: boolean;
 }
 
 /** The section an address belongs to: it marks the rail and picks the column. */
@@ -219,10 +223,13 @@ export function settingsGroups(company: NavCompany | null): NavGroup[] {
       entries: [...only({ to: '/settings/ai', key: 'ai' }), { to: '/settings/knowledge', key: 'knowledge' }],
     },
     { key: 'integrations', entries: only({ to: '/settings/integrations', key: 'integrations' }) },
-    // The pipelines and their stages (spec 0060), for who manages them.
+    // The pipelines and their stages (spec 0060) and the catalog (spec 0067), for who manages them.
     {
       key: 'sales',
-      entries: company.canManageDeals ? [{ to: '/settings/pipelines', key: 'pipelines' } as const] : [],
+      entries: [
+        ...(company.canManageDeals ? [{ to: '/settings/pipelines', key: 'pipelines' } as const] : []),
+        ...(company.canManageCatalog ? [{ to: '/settings/catalog', key: 'catalog' } as const] : []),
+      ],
     },
     account,
   ];

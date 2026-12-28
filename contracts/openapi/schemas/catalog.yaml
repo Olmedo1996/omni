@@ -1,0 +1,285 @@
+CatalogSettings:
+  type: object
+  required:
+  - currency
+  - version
+  properties:
+    currency:
+      type: string
+      pattern: ^[A-Za-z]{3}$
+      description: ISO 4217 code.
+    version:
+      type: integer
+      description: 0 until saved once.
+ProductInput:
+  type: object
+  required:
+  - name
+  - price_minor
+  properties:
+    name:
+      type: string
+      maxLength: 480
+    sku:
+      type: string
+      maxLength: 240
+      nullable: true
+    description:
+      type: string
+      maxLength: 4000
+    price_minor:
+      type: integer
+      format: int64
+      minimum: 0
+      maximum: 1000000000000
+      description: In the minor unit of the currency (cents).
+    active:
+      type: boolean
+      default: true
+ProductUpdate:
+  allOf:
+  - $ref: '#/ProductInput'
+  - type: object
+    required:
+    - version
+    properties:
+      version:
+        type: integer
+Product:
+  type: object
+  required:
+  - id
+  - name
+  - description
+  - price_minor
+  - active
+  - version
+  - created_at
+  - updated_at
+  properties:
+    id: &id002
+      type: string
+      format: uuid
+    name:
+      type: string
+    sku:
+      type: string
+      nullable: true
+    description:
+      type: string
+    price_minor:
+      type: integer
+      format: int64
+    active:
+      type: boolean
+    version:
+      type: integer
+    created_at: &id001
+      type: string
+      format: date-time
+    updated_at: *id001
+ProductPage:
+  type: object
+  required:
+  - items
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/Product'
+    next_cursor:
+      type: string
+OrderLineInput:
+  type: object
+  required:
+  - kind
+  properties:
+    kind:
+      type: string
+      enum:
+      - product
+      - shipping
+      - discount
+    product_id: *id002
+    quantity:
+      type: integer
+      minimum: 1
+      maximum: 9999
+    label:
+      type: string
+      maxLength: 480
+    amount_minor:
+      type: integer
+      format: int64
+      minimum: 1
+      maximum: 1000000000000
+  description: A product with its quantity, or a shipping or discount line with its label and amount.
+OrderPayment:
+  type: object
+  required:
+  - method
+  properties:
+    method:
+      type: string
+      enum:
+      - none
+      - link
+    url:
+      type: string
+      maxLength: 2000
+      description: An https address, for the method link.
+OrderInput:
+  type: object
+  required:
+  - lines
+  - payment
+  properties:
+    lines:
+      type: array
+      maxItems: 50
+      items:
+        $ref: '#/OrderLineInput'
+    payment:
+      $ref: '#/OrderPayment'
+OrderUpdate:
+  allOf:
+  - $ref: '#/OrderInput'
+  - type: object
+    required:
+    - version
+    properties:
+      version:
+        type: integer
+OrderSendRequest:
+  type: object
+  required:
+  - text
+  - version
+  properties:
+    text:
+      type: string
+      maxLength: 16000
+      description: 'At most 4000 characters: the message the customer gets.'
+    version:
+      type: integer
+OrderMarkPaidRequest:
+  type: object
+  properties:
+    note:
+      type: string
+      maxLength: 2000
+      description: At most 500 characters, such as the number of a receipt.
+OrderLine:
+  type: object
+  required:
+  - kind
+  - name
+  - unit_minor
+  - quantity
+  - amount_minor
+  properties:
+    kind:
+      type: string
+      enum:
+      - product
+      - shipping
+      - discount
+    product_id:
+      type: string
+      format: uuid
+      nullable: true
+    name:
+      type: string
+    sku:
+      type: string
+      nullable: true
+    unit_minor:
+      type: integer
+      format: int64
+    quantity:
+      type: integer
+    amount_minor:
+      type: integer
+      format: int64
+      description: Negative for a discount.
+Order:
+  type: object
+  required:
+  - id
+  - conversation_id
+  - contact_id
+  - number
+  - status
+  - currency
+  - total_minor
+  - payment
+  - lines
+  - version
+  - created_at
+  - updated_at
+  properties:
+    id: *id002
+    conversation_id: *id002
+    contact_id: *id002
+    number:
+      type: integer
+      format: int64
+    status:
+      type: string
+      enum:
+      - draft
+      - sent
+      - paid
+      - cancelled
+      - expired
+    currency:
+      type: string
+    total_minor:
+      type: integer
+      format: int64
+    payment:
+      $ref: '#/OrderPayment'
+    message_id:
+      type: string
+      format: uuid
+      nullable: true
+    sent_at:
+      type: string
+      format: date-time
+      nullable: true
+    paid_at:
+      type: string
+      format: date-time
+      nullable: true
+    paid_by:
+      type: string
+      format: uuid
+      nullable: true
+    paid_note:
+      type: string
+      nullable: true
+    cancelled_at:
+      type: string
+      format: date-time
+      nullable: true
+    created_by:
+      type: string
+      format: uuid
+      nullable: true
+    lines:
+      type: array
+      items:
+        $ref: '#/OrderLine'
+    version:
+      type: integer
+    created_at: *id001
+    updated_at: *id001
+OrderList:
+  type: object
+  required:
+  - items
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/Order'

@@ -30,6 +30,14 @@ describe('staleKeys', () => {
       ['attributes'],
       ['views'],
       ['deals'],
+      ['catalog'],
+    ]);
+  });
+
+  it('a conversation change refetches its orders (spec 0067)', () => {
+    expect(staleKeys(JSON.stringify({ v: 1, type: 'conversation.updated', conversation_id: C }))).toContainEqual([
+      'catalog',
+      'orders',
     ]);
   });
 

@@ -126,6 +126,14 @@ const (
 // hand. Administrators and supervisors; a custom role can add it.
 const PermMessagesRedact Permission = "messages.redact"
 
+// The permissions of spec 0067: catalog.manage (administrators) changes the products, the
+// currency and later the payment providers; orders.manage (administrators and supervisors;
+// grantable) marks an order paid by hand and cancels any order.
+const (
+	PermCatalogManage Permission = "catalog.manage"
+	PermOrdersManage  Permission = "orders.manage"
+)
+
 var permissions = map[Role]map[Permission]bool{
 	RoleAdmin: {
 		PermTenantRead: true, PermMembersRead: true, PermTenantUpdate: true,
@@ -137,6 +145,7 @@ var permissions = map[Role]map[Permission]bool{
 		PermTeamsRead: true, PermTeamsManage: true,
 		PermAuthSettingsManage: true, PermAutomationsManage: true, PermReportsRead: true,
 		PermSLAManage: true, PermSLAApply: true, PermAttributesManage: true, PermAIManage: true, PermKnowledgeManage: true, PermIntegrationsManage: true, PermAuditRead: true, PermPrivacyManage: true, PermMessagesRedact: true,
+		PermCatalogManage: true, PermOrdersManage: true,
 		PermRepliesRead: true, PermRepliesWriteOwn: true, PermRepliesManage: true,
 		PermCampaignsManage: true, PermCampaignsRead: true,
 		PermDealsRead: true, PermDealsWrite: true, PermDealsManage: true,
@@ -148,7 +157,7 @@ var permissions = map[Role]map[Permission]bool{
 		PermTeamsRead:   true,
 		PermRepliesRead: true, PermRepliesWriteOwn: true, PermRepliesManage: true,
 		PermReportsRead: true, PermSLAApply: true, PermKnowledgeManage: true,
-		PermCampaignsRead: true, PermMessagesRedact: true,
+		PermCampaignsRead: true, PermMessagesRedact: true, PermOrdersManage: true,
 		PermDealsRead: true, PermDealsWrite: true,
 	},
 	RoleAgent: {

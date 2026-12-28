@@ -1,0 +1,276 @@
+import { getGetMeMockHandler } from '@omni/api-client/msw';
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { HttpResponse, http } from 'msw';
+import { setupServer } from 'msw/node';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+
+import { realtimeHandler } from '@/test/realtime-handler';
+import { renderApp } from '@/test/render-app';
+
+// Spec 0067 §9 in the panel: the catalog in Settings with a new product, the orders of a contact,
+// and an order sent with its message and marked paid.
+
+const ME = {
+  id: '0193a6a4-0000-7000-8000-000000000002',
+  email: 'bruno@example.com',
+  display_name: 'Bruno Díaz',
+  locale: 'es' as const,
+  time_zone: 'UTC',
+  email_verified: true,
+};
+const ACME = '0193a6a4-0000-7000-8000-00000000ac00';
+const CONTACT = '0193a6a4-0000-7000-8000-0000000c0001';
+const CONV = '0193a6a4-0000-7000-8000-0000000c1001';
+const SHIRT = '0193a6a4-0000-7000-8000-0000000a0001';
+const ORDER = '0193a6a4-0000-7000-8000-0000000b0001';
+
+const shirt = {
+  id: SHIRT,
+  name: 'Remera azul',
+  sku: 'REM-1',
+  description: '',
+  price_minor: 1_000_000,
+  active: true,
+  version: 1,
+  created_at: '2027-01-10T10:00:00Z',
+  updated_at: '2027-01-10T10:00:00Z',
+};
+
+const order = (over: Record<string, unknown> = {}) => ({
+  id: ORDER,
+  conversation_id: CONV,
+  contact_id: CONTACT,
+  number: 7,
+  status: 'draft',
+  currency: 'ARS',
+  total_minor: 2_150_000,
+  payment: { method: 'link', url: 'https://pago.example.com/l/abc' },
+  message_id: null,
+  sent_at: null,
+  paid_at: null,
+  paid_by: null,
+  paid_note: null,
+  cancelled_at: null,
+  created_by: ME.id,
+  lines: [
+    {
+      kind: 'product',
+      product_id: SHIRT,
+      name: 'Remera azul',
+      sku: 'REM-1',
+      unit_minor: 1_000_000,
+      quantity: 2,
+      amount_minor: 2_000_000,
+    },
+    { kind: 'shipping', name: 'Envío', unit_minor: 150_000, quantity: 1, amount_minor: 150_000 },
+  ],
+  version: 1,
+  created_at: '2027-01-10T10:00:00Z',
+  updated_at: '2027-01-10T10:00:00Z',
+  ...over,
+});
+
+function base() {
+  return [
+    realtimeHandler,
+    getGetMeMockHandler(ME),
+    http.get('*/api/v1/me/tenants', () =>
+      HttpResponse.json({
+        items: [{ id: ACME, name: 'Acme', role: 'admin', last_used_at: null }],
+        active_tenant_id: ACME,
+      }),
+    ),
+    http.get('*/api/v1/tenant', () =>
+      HttpResponse.json({
+        id: ACME,
+        name: 'Acme',
+        default_locale: 'es',
+        time_zone: 'UTC',
+        version: 1,
+        my_role: 'admin',
+      }),
+    ),
+    http.get('*/api/v1/teams', () => HttpResponse.json({ items: [] })),
+    http.get('*/api/v1/views', () => HttpResponse.json({ items: [] })),
+    http.get('*/api/v1/custom-attributes', () => HttpResponse.json({ items: [] })),
+    http.get('*/api/v1/notifications/unread-count', () => HttpResponse.json({ count: 0 })),
+    http.get('*/api/v1/catalog/settings', () => HttpResponse.json({ currency: 'ARS', version: 1 })),
+    http.get('*/api/v1/catalog/products', () => HttpResponse.json({ items: [shirt], next_cursor: null })),
+  ];
+}
+
+function contactPage() {
+  return [
+    http.get(`*/api/v1/contacts/${CONTACT}`, () =>
+      HttpResponse.json({
+        id: CONTACT,
+        name: 'Beto Ruiz',
+        email: 'beto@example.com',
+        phone: null,
+        blocked: false,
+        deleted: false,
+        created_at: '2026-12-01T10:00:00Z',
+        erased: false,
+        version: 1,
+        identities: [],
+        updated_at: '2026-12-01T10:00:00Z',
+      }),
+    ),
+    http.get(`*/api/v1/contacts/${CONTACT}/notes`, () => HttpResponse.json({ items: [], next_cursor: null })),
+    http.get(`*/api/v1/contacts/${CONTACT}/history`, () => HttpResponse.json({ items: [], next_cursor: null })),
+    http.get(`*/api/v1/contacts/${CONTACT}/deals`, () => HttpResponse.json({ items: [] })),
+  ];
+}
+
+const server = setupServer();
+beforeAll(() => server.listen());
+afterEach(() => {
+  server.resetHandlers();
+  localStorage.clear();
+});
+afterAll(() => server.close());
+
+describe('Catalog settings (spec 0067 §9)', () => {
+  it('lists the products and creates one from its side panel', async () => {
+    let sent: Record<string, unknown> | undefined;
+    server.use(
+      ...base(),
+      http.post('*/api/v1/catalog/products', async ({ request }) => {
+        sent = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json(
+          { ...shirt, id: 'new', name: 'Gorra', sku: null, price_minor: 150_050 },
+          { status: 201 },
+        );
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/settings/catalog');
+    const row = await screen.findByTestId('product-row');
+    expect(row).toHaveTextContent('Remera azul');
+    expect(row).toHaveTextContent('REM-1');
+    expect(row).toHaveTextContent(/10\.000/);
+
+    await user.click(screen.getByRole('button', { name: 'Nuevo producto' }));
+    const panel = await screen.findByRole('dialog');
+    await user.click(within(panel).getByRole('button', { name: 'Crear producto' }));
+    expect(within(panel).getByText('Escribe un nombre.')).toBeInTheDocument();
+    await user.type(within(panel).getByLabelText('Nombre'), 'Gorra');
+    await user.type(within(panel).getByLabelText('Precio'), '1.500,50');
+    await user.click(within(panel).getByRole('button', { name: 'Crear producto' }));
+    await screen.findByTestId('product-row');
+    expect(sent).toEqual({ name: 'Gorra', sku: null, description: '', price_minor: 150_050, active: true });
+  });
+});
+
+describe('Catalog currency (spec 0067 §9)', () => {
+  it('saves the currency and keeps the notice on screen', async () => {
+    let sent: Record<string, unknown> | undefined;
+    server.use(
+      ...base(),
+      http.put('*/api/v1/catalog/settings', async ({ request }) => {
+        sent = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ currency: 'USD', version: 2 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/settings/catalog');
+    await user.click(await screen.findByRole('combobox', { name: 'Moneda de la empresa' }));
+    await user.click(await screen.findByRole('option', { name: 'USD' }));
+    await user.click(screen.getByRole('button', { name: 'Guardar moneda' }));
+    expect(await screen.findByText('Moneda guardada.')).toBeInTheDocument();
+    expect(sent).toEqual({ currency: 'USD', version: 1 });
+  });
+});
+
+describe('Orders (spec 0067 §9)', () => {
+  it('sends an order with the message the person checked, then marks it paid', async () => {
+    let current = order();
+    let text: unknown;
+    let note: unknown;
+    server.use(
+      ...base(),
+      ...contactPage(),
+      http.get(`*/api/v1/contacts/${CONTACT}/orders`, () => HttpResponse.json({ items: [current] })),
+      http.get(`*/api/v1/orders/${ORDER}`, () => HttpResponse.json(current)),
+      http.post(`*/api/v1/orders/${ORDER}/send`, async ({ request }) => {
+        text = ((await request.json()) as Record<string, unknown>).text;
+        current = order({ status: 'sent', sent_at: '2027-01-10T11:00:00Z', version: 2 });
+        return HttpResponse.json(current);
+      }),
+      http.post(`*/api/v1/orders/${ORDER}/mark-paid`, async ({ request }) => {
+        note = ((await request.json()) as Record<string, unknown>).note;
+        current = order({
+          status: 'paid',
+          sent_at: '2027-01-10T11:00:00Z',
+          paid_at: '2027-01-10T12:00:00Z',
+          paid_note: 'Comprobante 991',
+          version: 3,
+        });
+        return HttpResponse.json(current);
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(`/contacts/${CONTACT}`);
+    const row = await screen.findByTestId('order-row');
+    expect(row).toHaveTextContent(/Pedido #7.*21\.500.*Borrador/);
+
+    await user.click(row);
+    const sheet = await screen.findByRole('dialog');
+    expect(within(sheet).getAllByTestId('order-line')).toHaveLength(2);
+    await user.click(within(sheet).getByRole('button', { name: 'Revisar y enviar' }));
+    const preview = await screen.findByLabelText('Mensaje');
+    expect((preview as HTMLTextAreaElement).value.split('\n')[0]).toBe('Pedido #7');
+    expect((preview as HTMLTextAreaElement).value).toContain('Pagar: https://pago.example.com/l/abc');
+    await user.click(screen.getByRole('button', { name: 'Enviar al cliente' }));
+    await screen.findByRole('button', { name: 'Marcar pagado' });
+    expect(String(text)).toMatch(/^Pedido #7\n2 × Remera azul: .*20\.000/);
+
+    await user.click(screen.getByRole('button', { name: 'Marcar pagado' }));
+    await user.type(await screen.findByLabelText('Nota (opcional)'), 'Comprobante 991');
+    await user.click(screen.getAllByRole('button', { name: 'Marcar pagado' }).at(-1) as HTMLElement);
+    expect(await screen.findByText(/Comprobante 991/)).toBeInTheDocument();
+    expect(note).toBe('Comprobante 991');
+  });
+
+  it('saves a changed draft before showing its message, and keeps the notices', async () => {
+    let current = order();
+    let patched: Record<string, unknown> | undefined;
+    server.use(
+      ...base(),
+      ...contactPage(),
+      http.get(`*/api/v1/contacts/${CONTACT}/orders`, () => HttpResponse.json({ items: [current] })),
+      http.get(`*/api/v1/orders/${ORDER}`, () => HttpResponse.json(current)),
+      http.patch(`*/api/v1/orders/${ORDER}`, async ({ request }) => {
+        patched = (await request.json()) as Record<string, unknown>;
+        current = order({ total_minor: 3_150_000, version: current.version + 1 });
+        return HttpResponse.json(current);
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(`/contacts/${CONTACT}`);
+    await user.click(await screen.findByTestId('order-row'));
+    const sheet = await screen.findByRole('dialog');
+    await user.click(within(sheet).getByRole('button', { name: 'Uno más de Remera azul' }));
+    await user.click(within(sheet).getByRole('button', { name: 'Guardar borrador' }));
+    expect(await screen.findByText('Borrador guardado.')).toBeInTheDocument();
+    expect(patched?.version).toBe(1);
+
+    await user.click(screen.getByRole('button', { name: 'Uno más de Remera azul' }));
+    await user.click(screen.getByRole('button', { name: 'Revisar y enviar' }));
+    expect(await screen.findByLabelText('Mensaje')).toBeInTheDocument();
+    expect(patched?.version).toBe(2);
+  });
+
+  it('shows that there are no orders yet', async () => {
+    server.use(
+      ...base(),
+      ...contactPage(),
+      http.get(`*/api/v1/contacts/${CONTACT}/orders`, () => HttpResponse.json({ items: [] })),
+    );
+    renderApp(`/contacts/${CONTACT}`);
+    expect(await screen.findByText('Todavía no hay pedidos')).toBeInTheDocument();
+    // A contact page has no conversation to order in.
+    expect(screen.queryByRole('button', { name: 'Nuevo pedido' })).not.toBeInTheDocument();
+  });
+});

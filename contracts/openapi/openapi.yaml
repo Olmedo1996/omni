@@ -133,6 +133,10 @@ tags:
     description: |
       Campaigns (spec 0059): an approved WhatsApp template sent to a segment of contacts at a
       set pace, with consent, opt-out words and a report.
+  - name: catalog
+    description: |
+      Catalog and orders (spec 0067): the company's products and currency, orders of a
+      conversation that are sent with their summary and marked paid.
   - name: deals
     description: |
       Sales pipeline (spec 0060): pipelines with their stages, the Kanban board and deals of a
@@ -669,6 +673,24 @@ paths:
     $ref: "./paths/deals.yaml#/pipelineBoard"
   /api/v1/stages/{stage}/deals:
     $ref: "./paths/deals.yaml#/stageDeals"
+  /api/v1/catalog/settings:
+    $ref: "./paths/catalog.yaml#/settings"
+  /api/v1/catalog/products:
+    $ref: "./paths/catalog.yaml#/products"
+  /api/v1/catalog/products/{id}:
+    $ref: "./paths/catalog.yaml#/product"
+  /api/v1/conversations/{id}/orders:
+    $ref: "./paths/catalog.yaml#/conversationOrders"
+  /api/v1/contacts/{id}/orders:
+    $ref: "./paths/catalog.yaml#/contactOrders"
+  /api/v1/orders/{id}:
+    $ref: "./paths/catalog.yaml#/order"
+  /api/v1/orders/{id}/send:
+    $ref: "./paths/catalog.yaml#/orderSend"
+  /api/v1/orders/{id}/cancel:
+    $ref: "./paths/catalog.yaml#/orderCancel"
+  /api/v1/orders/{id}/mark-paid:
+    $ref: "./paths/catalog.yaml#/orderMarkPaid"
   /api/v1/deals:
     $ref: "./paths/deals.yaml#/deals"
   /api/v1/deals/{id}:
@@ -1143,6 +1165,34 @@ components:
       $ref: "./schemas/knowledge.yaml#/OrderKnowledgeCategoriesRequest"
     KnowledgeSourceStats:
       $ref: "./schemas/knowledge.yaml#/KnowledgeSourceStats"
+    CatalogSettings:
+      $ref: "./schemas/catalog.yaml#/CatalogSettings"
+    ProductInput:
+      $ref: "./schemas/catalog.yaml#/ProductInput"
+    ProductUpdate:
+      $ref: "./schemas/catalog.yaml#/ProductUpdate"
+    Product:
+      $ref: "./schemas/catalog.yaml#/Product"
+    ProductPage:
+      $ref: "./schemas/catalog.yaml#/ProductPage"
+    OrderLineInput:
+      $ref: "./schemas/catalog.yaml#/OrderLineInput"
+    OrderPayment:
+      $ref: "./schemas/catalog.yaml#/OrderPayment"
+    OrderInput:
+      $ref: "./schemas/catalog.yaml#/OrderInput"
+    OrderUpdate:
+      $ref: "./schemas/catalog.yaml#/OrderUpdate"
+    OrderSendRequest:
+      $ref: "./schemas/catalog.yaml#/OrderSendRequest"
+    OrderMarkPaidRequest:
+      $ref: "./schemas/catalog.yaml#/OrderMarkPaidRequest"
+    OrderLine:
+      $ref: "./schemas/catalog.yaml#/OrderLine"
+    Order:
+      $ref: "./schemas/catalog.yaml#/Order"
+    OrderList:
+      $ref: "./schemas/catalog.yaml#/OrderList"
     PrivacyRule:
       $ref: "./schemas/privacy.yaml#/PrivacyRule"
     PrivacyCustomRule:
