@@ -2,6 +2,7 @@ import type {
   Assistant,
   AssistantTestResult,
   AssistantTestTurn,
+  ContactAttributeChoice,
   CopilotTurn,
   FaqProposal,
   Model,
@@ -69,7 +70,11 @@ export interface AiApiPort {
     turns: AssistantTestTurn[],
     requestId: string,
     signal?: AbortSignal,
+    /** Spec 0064: what the AI would remember of the test customer. */
+    memories?: string[],
   ): Promise<AssistantTestResult>;
+  /** The contact attributes the assistant may read (spec 0064 §9). */
+  listContactAttributes(): Promise<ContactAttributeChoice[]>;
   /** What the AI read from the files of a conversation (spec 0054). */
   readings(conversationId: string): Promise<Reading[]>;
   /** «Transcribir» or «Reintentar» on an audio; the reading as it stands after the ask. */

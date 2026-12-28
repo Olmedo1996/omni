@@ -148,6 +148,7 @@ describe('/contacts', () => {
 describe('/contacts/$contactId', () => {
   const empty = () => [
     http.get('*/api/v1/contacts/c1/notes', () => HttpResponse.json({ items: [NOTE], next_cursor: null })),
+    http.get('*/api/v1/contacts/c1/memories', () => HttpResponse.json({ items: [] })),
     http.get('*/api/v1/contacts/c1/history', () =>
       HttpResponse.json({
         items: [
@@ -206,6 +207,81 @@ describe('/contacts/$contactId', () => {
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
     }
   });
+
+  it('shows what the AI remembers, edits it with its version, adds one and deletes with undo', async () => {
+    const memory = (over: Record<string, unknown> = {}) => ({
+      id: 'm1',
+      text: 'Tiene el plan Pro',
+      source: 'ai',
+      updated_by: null,
+      conversation_id: 'v1',
+      version: 1,
+      created_at: '2026-12-02T10:00:00Z',
+      updated_at: '2026-12-02T10:00:00Z',
+      ...over,
+    });
+    let items = [memory()];
+    const sent: { method: string; body?: unknown }[] = [];
+    server.use(
+      // Before empty(): the first handler that matches answers.
+      http.get('*/api/v1/contacts/c1/memories', () => HttpResponse.json({ items })),
+      ...as('agent'),
+      ...empty(),
+      http.get('*/api/v1/contacts/c1', () => HttpResponse.json(full())),
+      http.patch('*/api/v1/contacts/c1/memories/m1', async ({ request }) => {
+        const body = (await request.json()) as { text: string };
+        sent.push({ method: 'PATCH', body });
+        items = [
+          memory({
+            text: body.text,
+            source: 'person',
+            version: 2,
+            updated_by: { user_id: ME.id, display_name: 'Ana' },
+          }),
+        ];
+        return HttpResponse.json(items[0]);
+      }),
+      http.post('*/api/v1/contacts/c1/memories', async ({ request }) => {
+        const body = (await request.json()) as { text: string };
+        sent.push({ method: 'POST', body });
+        const m = memory({ id: 'm2', text: body.text, source: 'person', conversation_id: null });
+        items = [m, ...items];
+        return HttpResponse.json(m, { status: 201 });
+      }),
+      http.delete('*/api/v1/contacts/c1/memories/m2', () => {
+        sent.push({ method: 'DELETE' });
+        items = items.filter((m) => m.id !== 'm2');
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/contacts/c1');
+    expect(await screen.findByText('Tiene el plan Pro')).toBeInTheDocument();
+    expect(screen.getByText('IA')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Editar «Tiene el plan Pro»' }));
+    const edit = screen.getByLabelText('Editar recuerdo');
+    await user.clear(edit);
+    await user.type(edit, 'Tiene el plan Max{Enter}');
+    expect(await screen.findByText('Tiene el plan Max')).toBeInTheDocument();
+    expect(sent[0]).toEqual({ method: 'PATCH', body: { text: 'Tiene el plan Max', version: 1 } });
+    expect(screen.getByText('Equipo')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Agregar' }));
+    await user.type(screen.getByLabelText('Nuevo recuerdo'), 'Prefiere WhatsApp{Enter}');
+    expect(await screen.findByText('Prefiere WhatsApp')).toBeInTheDocument();
+    expect(sent[1]).toEqual({ method: 'POST', body: { text: 'Prefiere WhatsApp' } });
+
+    // Deleting hides it with an undo; undoing sends nothing.
+    await user.click(screen.getByRole('button', { name: 'Borrar «Prefiere WhatsApp»' }));
+    expect(screen.queryByText('Prefiere WhatsApp')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Deshacer' }));
+    expect(screen.getByText('Prefiere WhatsApp')).toBeInTheDocument();
+    // Deleting again goes to the server once the undo is gone.
+    await user.click(screen.getByRole('button', { name: 'Borrar «Prefiere WhatsApp»' }));
+    await waitFor(() => expect(sent.at(-1)).toEqual({ method: 'DELETE' }), { timeout: 8000 });
+    expect(sent.filter((x) => x.method === 'DELETE')).toHaveLength(1);
+  }, 15000);
 
   it('a supervisor blocks with a reason; the notice shows who and why', async () => {
     const bodies: unknown[] = [];

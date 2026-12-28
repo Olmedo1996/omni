@@ -1,17 +1,21 @@
 import {
   blockContact,
   createContact,
+  createContactMemory,
   createContactNote,
   deleteContact,
+  deleteContactMemory,
   deleteContactNote,
   eraseContact,
   getContact,
   listContactHistory,
+  listContactMemories,
   listContactNotes,
   listContacts,
   restoreContact,
   unblockContact,
   updateContact,
+  updateContactMemory,
   updateContactNote,
 } from '@omni/api-client';
 import { customFetch } from '@omni/api-client/custom-fetch';
@@ -27,6 +31,7 @@ import type {
   EventKind,
   HistoryPage,
   Identity,
+  Memory,
   Note,
   NotePage,
   PersonRef,
@@ -189,6 +194,20 @@ function toNote(res: Res, n: unknown): Note {
   };
 }
 
+function toMemory(res: Res, m: unknown): Memory {
+  if (!isRec(m) || !str(m.id) || !str(m.text) || typeof m.version !== 'number') throw bad(res);
+  return {
+    id: m.id,
+    text: m.text,
+    source: m.source === 'person' ? 'person' : 'ai',
+    updatedBy: m.updated_by ? toPerson(res, m.updated_by) : null,
+    conversationId: nullableStr(m.conversation_id),
+    version: m.version,
+    createdAt: date(res, m.created_at),
+    updatedAt: date(res, m.updated_at),
+  };
+}
+
 const KINDS: readonly EventKind[] = [
   'created',
   'updated',
@@ -296,6 +315,28 @@ export class HttpContactsApiAdapter implements ContactsApiPort {
 
   async deleteNote(id: string, noteId: string): Promise<void> {
     ensureStatus(await deleteContactNote(id, noteId), 204);
+  }
+
+  async listMemories(id: string): Promise<Memory[]> {
+    const res = await listContactMemories(id);
+    ensureStatus(res, 200);
+    return page(res).items.map((m) => toMemory(res, m));
+  }
+
+  async addMemory(id: string, text: string): Promise<Memory> {
+    const res = await createContactMemory(id, { text });
+    ensureStatus(res, 201);
+    return toMemory(res, res.data);
+  }
+
+  async editMemory(id: string, memoryId: string, text: string, version: number): Promise<Memory> {
+    const res = await updateContactMemory(id, memoryId, { text, version });
+    ensureStatus(res, 200);
+    return toMemory(res, res.data);
+  }
+
+  async deleteMemory(id: string, memoryId: string): Promise<void> {
+    ensureStatus(await deleteContactMemory(id, memoryId), 204);
   }
 
   async listHistory(id: string, cursor: string | null): Promise<HistoryPage> {

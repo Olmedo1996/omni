@@ -26,6 +26,7 @@ import { useContactAction, useMergeActions, useNoteActions, useUpdateContact } f
 import { useContactPermissions } from '../hooks/permissions';
 import { CONTACTS_KEY, useContact, useHistory, useNotes } from '../hooks/queries';
 import { useContactMerge } from '../hooks/use-contact-merge';
+import { MemoriesSection } from '../lazy-parts';
 import { useDateText } from '../view-models/dates';
 import { errorMessage, fieldErrors } from '../view-models/messages';
 
@@ -266,6 +267,14 @@ export function ContactPage() {
             </ul>
           )}
         </SectionCard>
+      ) : null}
+
+      {!c.erased ? (
+        <MemoriesSection
+          contactId={c.id}
+          canChange={editable}
+          frame={(title, _count, body) => <SectionCard title={title}>{body}</SectionCard>}
+        />
       ) : null}
 
       {!c.erased ? (

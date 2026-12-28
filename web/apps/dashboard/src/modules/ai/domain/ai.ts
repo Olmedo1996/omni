@@ -351,12 +351,37 @@ export interface Assistant {
   /** A chat model; null uses the model of «Sugerir respuesta». */
   modelId: string | null;
   maxReplies: number;
+  /** Spec 0064: which resolved conversations the AI learns memories from. */
+  memorySource: MemorySource;
+  /** What the AI must not remember, in the admin's words. */
+  memoryAvoid: string;
+  /** The keys of the contact attributes the assistant and the copilot read. */
+  contactAttributes: string[];
   /** False while the company never saved it. */
   configured: boolean;
   version: number;
 }
 
-export const ASSISTANT_LIMITS = { name: 60, rules: 2000, handoff: 500, minReplies: 1, maxReplies: 20 } as const;
+export const ASSISTANT_LIMITS = {
+  name: 60,
+  rules: 2000,
+  handoff: 500,
+  minReplies: 1,
+  maxReplies: 20,
+  memoryAvoid: 1000,
+  contactAttributes: 20,
+  testMemories: 30,
+} as const;
+
+/** Spec 0064: none learns nothing, assistant only from conversations the AI answered, all from every one. */
+export const MEMORY_SOURCES = ['none', 'assistant', 'all'] as const;
+export type MemorySource = (typeof MEMORY_SOURCES)[number];
+
+/** A contact attribute the assistant may read: its key and its name. */
+export interface ContactAttributeChoice {
+  key: string;
+  name: string;
+}
 
 /** Why the assistant hands a conversation over in the test chat. */
 export type HandoffReason = 'no_answer' | 'asked_human';

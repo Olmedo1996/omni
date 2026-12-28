@@ -256,6 +256,11 @@ export function toAssistant(d: unknown): Assistant {
     handoffMessage: str(r.handoff_message),
     modelId: typeof r.model_id === 'string' && r.model_id !== '' ? r.model_id : null,
     maxReplies: num(r.max_replies) || 5,
+    memorySource: r.memory_source === 'assistant' || r.memory_source === 'all' ? r.memory_source : 'none',
+    memoryAvoid: str(r.memory_avoid),
+    contactAttributes: Array.isArray(r.contact_attributes)
+      ? r.contact_attributes.filter((k) => typeof k === 'string')
+      : [],
     configured: r.configured === true,
     version: num(r.version),
   };
@@ -269,6 +274,9 @@ const assistantBody = (a: Assistant) => ({
   handoff_message: a.handoffMessage.trim(),
   model_id: a.modelId,
   max_replies: a.maxReplies,
+  memory_source: a.memorySource,
+  memory_avoid: a.memoryAvoid.trim(),
+  contact_attributes: a.contactAttributes,
   version: a.version,
 });
 
@@ -444,6 +452,13 @@ export class HttpAiApiAdapter implements AiApiPort {
     return { question: str(r.question), answer: str(r.answer) };
   }
 
+  async listContactAttributes() {
+    return items((await ok(call('/api/v1/attributes?model=contact', 'GET'))).data).flatMap((d) => {
+      const r = isRec(d) ? d : {};
+      return typeof r.key === 'string' && r.key !== '' ? [{ key: r.key, name: str(r.name) || r.key }] : [];
+    });
+  }
+
   async getAssistant() {
     return toAssistant((await ok(call('/api/v1/ai/assistant', 'GET'))).data);
   }
@@ -452,8 +467,14 @@ export class HttpAiApiAdapter implements AiApiPort {
     return toAssistant((await ok(call('/api/v1/ai/assistant', 'PUT', assistantBody(a)))).data);
   }
 
-  async testAssistant(a: Assistant, turns: AssistantTestTurn[], requestId: string, signal?: AbortSignal) {
-    const body = { assistant: assistantBody(a), turns, request_id: requestId };
+  async testAssistant(
+    a: Assistant,
+    turns: AssistantTestTurn[],
+    requestId: string,
+    signal?: AbortSignal,
+    memories: string[] = [],
+  ) {
+    const body = { assistant: assistantBody(a), turns, memories, request_id: requestId };
     return toAssistantTest((await ok(call('/api/v1/ai/assistant/test', 'POST', body, signal))).data);
   }
 }

@@ -21,7 +21,8 @@
 // board, its settings, the contact page and the conversation panel, and the comments of posts
 // (spec 0061) with the inbox, and the messages with options (spec 0062) with the inbox, the
 // saved replies and the rules, and the conversation flows (spec 0063) with Automations, their
-// builder and the inbox (the flow notice).
+// builder and the inbox (the flow notice), and what the AI remembers of a contact (spec 0064)
+// with the contact page and the conversation panel.
 // 0041) with its own page. Satisfaction surveys (spec 0042) load with the inbox settings, the
 // reports, the conversation and the public survey page.
 // The page imports `loadLazyTexts` from this file's module and calls it at module level, so
@@ -47,6 +48,7 @@ import { flows as enFlows } from './locales/en/flows';
 import { inboxHealth as enInboxHealth } from './locales/en/inbox-health';
 import { inboxes as enInboxes } from './locales/en/inboxes';
 import { knowledge as enKnowledge } from './locales/en/knowledge';
+import { memories as enMemories } from './locales/en/memories';
 import { messageChanges as enMessageChanges } from './locales/en/message-changes';
 import { mfa as enMfa } from './locales/en/mfa';
 import { notifications as enNotifications } from './locales/en/notifications';
@@ -80,6 +82,7 @@ import { flows as esFlows } from './locales/es/flows';
 import { inboxHealth as esInboxHealth } from './locales/es/inbox-health';
 import { inboxes as esInboxes } from './locales/es/inboxes';
 import { knowledge as esKnowledge } from './locales/es/knowledge';
+import { memories as esMemories } from './locales/es/memories';
 import { messageChanges as esMessageChanges } from './locales/es/message-changes';
 import { mfa as esMfa } from './locales/es/mfa';
 import { notifications as esNotifications } from './locales/es/notifications';
@@ -129,6 +132,7 @@ export const lazyTexts = {
     appearance: esAppearance,
     campaigns: esCampaigns,
     deals: esDeals,
+    memories: esMemories,
     comments: esComments,
     options: esOptions,
     flows: esFlows,
@@ -164,6 +168,7 @@ export const lazyTexts = {
     appearance: enAppearance,
     campaigns: enCampaigns,
     deals: enDeals,
+    memories: enMemories,
     comments: enComments,
     options: enOptions,
     flows: enFlows,

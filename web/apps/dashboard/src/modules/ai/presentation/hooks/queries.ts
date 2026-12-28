@@ -62,6 +62,16 @@ export function useCopilotHistory(conversationId: string, enabled = true) {
 }
 
 /** The assistant that answers customers (spec 0048), for its settings tab. */
+/** The contact attributes the assistant may read (spec 0064), for its Memoria settings. */
+export function useContactAttributeChoices() {
+  const c = useContainer();
+  return useQuery({
+    queryKey: [...AI_KEY, 'contact-attributes'],
+    queryFn: () => c.ai.listContactAttributes(),
+    staleTime: 60_000,
+  });
+}
+
 export function useAiAssistant() {
   const c = useContainer();
   return useQuery({ queryKey: [...AI_KEY, 'assistant'], queryFn: () => c.ai.getAssistant(), staleTime: 30_000 });

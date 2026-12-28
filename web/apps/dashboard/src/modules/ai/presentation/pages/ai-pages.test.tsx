@@ -386,6 +386,9 @@ describe('AI settings (spec 0040 §9)', () => {
       ...base(),
       http.get('*/api/v1/ai/providers', () => HttpResponse.json({ items: [PROVIDER] })),
       http.get('*/api/v1/ai/models', () => HttpResponse.json({ items: [MODEL] })),
+      http.get('*/api/v1/attributes', () =>
+        HttpResponse.json({ items: [{ id: 'a1', model: 'contact', key: 'plan', name: 'Plan', type: 'text' }] }),
+      ),
       http.get('*/api/v1/ai/assistant', () =>
         HttpResponse.json({
           enabled: false,
@@ -424,6 +427,10 @@ describe('AI settings (spec 0040 §9)', () => {
     await user.clear(name);
     await user.type(name, 'Lucía');
     await user.click(screen.getByRole('checkbox', { name: 'Asistente activo' }));
+    // Spec 0064: what it reads of the contact and what it would remember of the test customer.
+    await user.click(await screen.findByRole('checkbox', { name: 'Plan' }));
+    await user.type(screen.getByLabelText('Qué no recordar'), 'Datos de salud');
+    await user.type(screen.getByLabelText('Lo que recordaría de este cliente'), 'Tiene el plan Pro');
 
     // The test chat uses what is typed, before it is saved.
     await user.type(screen.getByLabelText('Pregunta como cliente'), '¿Hacen envíos?');
@@ -433,6 +440,7 @@ describe('AI settings (spec 0040 §9)', () => {
     expect(tests[0]).toMatchObject({
       assistant: { name: 'Lucía', enabled: true, max_replies: 5 },
       turns: [{ role: 'customer', text: '¿Hacen envíos?' }],
+      memories: ['Tiene el plan Pro'],
     });
     await user.type(screen.getByLabelText('Pregunta como cliente'), 'Quiero una persona');
     await user.click(screen.getByRole('button', { name: 'Enviar' }));
@@ -443,7 +451,16 @@ describe('AI settings (spec 0040 §9)', () => {
 
     await user.click(screen.getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(saved).toHaveLength(1));
-    expect(saved[0]).toMatchObject({ enabled: true, name: 'Lucía', model_id: null, max_replies: 5, version: 0 });
+    expect(saved[0]).toMatchObject({
+      enabled: true,
+      name: 'Lucía',
+      model_id: null,
+      max_replies: 5,
+      memory_source: 'none',
+      memory_avoid: 'Datos de salud',
+      contact_attributes: ['plan'],
+      version: 0,
+    });
     expect(await screen.findByText('Cambios guardados.')).toBeInTheDocument();
   });
 });

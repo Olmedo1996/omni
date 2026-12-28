@@ -181,3 +181,6 @@ PR1 (memorias):
 - El chat de prueba del asistente recibe las memorias en la petición; no lee ni escribe las de un contacto real.
 - Un `PUT` del asistente sin los campos de memoria conserva lo guardado, así los clientes viejos no la apagan sin querer.
 - Al unir contactos, las memorias pasan al que queda y vuelven al deshacer; al borrar del todo un contacto se borran sus memorias.
+- La memoria es una sección del formulario del asistente (no una pestaña aparte), así se guarda con el mismo **Guardar**. Las acciones tendrán la suya en la PR2.
+- **Borrar** oculta el recuerdo al momento y lo borra en el servidor a los 6 segundos, o al salir de la sección; **Deshacer** en ese tiempo no envía nada.
+- El chat de prueba toma un recuerdo por línea (hasta 30) y no muestra todavía cuáles usó: el modelo los recibe todos.

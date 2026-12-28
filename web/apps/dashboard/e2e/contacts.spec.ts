@@ -63,6 +63,22 @@ test('an admin manages a contact from creation to restoring it; an agent cannot 
   await page.getByRole('button', { name: 'Añadir nota' }).click();
   await expect(page.getByText('Prefiere que le escriban por la tarde')).toBeVisible();
 
+  // What the AI remembers (spec 0064): the team adds, edits and deletes with undo.
+  const memories = page.getByRole('region', { name: 'Lo que recuerda la IA' });
+  await expect(memories.getByText('Todavía no recuerda nada de este contacto.')).toBeVisible();
+  await memories.getByRole('button', { name: 'Agregar' }).click();
+  await memories.getByLabel('Nuevo recuerdo').fill('Tiene el plan Pro');
+  await memories.getByRole('button', { name: 'Guardar' }).click();
+  await expect(memories.getByText('Tiene el plan Pro')).toBeVisible();
+  await expect(memories.getByText('Equipo')).toBeVisible();
+  await memories.getByRole('button', { name: 'Editar «Tiene el plan Pro»' }).click();
+  await memories.getByLabel('Editar recuerdo').fill('Tiene el plan Max');
+  await memories.getByRole('button', { name: 'Guardar' }).click();
+  await expect(memories.getByText('Tiene el plan Max')).toBeVisible();
+  await memories.getByRole('button', { name: 'Borrar «Tiene el plan Max»' }).click();
+  await memories.getByRole('button', { name: 'Deshacer' }).click();
+  await expect(memories.getByText('Tiene el plan Max')).toBeVisible();
+
   // The history names the fields, never the values.
   await expect(page.getByText(/Datos cambiados: nombre/)).toBeVisible();
 

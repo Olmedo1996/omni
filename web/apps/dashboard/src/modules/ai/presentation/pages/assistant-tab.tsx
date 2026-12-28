@@ -16,10 +16,12 @@ import {
   type AssistantTestResult,
   type AssistantTestTurn,
   assistantProblems,
+  MEMORY_SOURCES,
+  type MemorySource,
   withTurn,
 } from '../../domain/ai';
 import { useSaveAssistant, useTestAssistant } from '../hooks/mutations';
-import { useAiAssistant, useAiModels, useAiProviders } from '../hooks/queries';
+import { useAiAssistant, useAiModels, useAiProviders, useContactAttributeChoices } from '../hooks/queries';
 import { usd } from '../view-models/format';
 import { errorText } from '../view-models/messages';
 import { Loading } from './loading';
@@ -140,6 +142,7 @@ function AssistantForm({ initial, version }: { initial: Assistant; version: numb
             />
           </div>
         </SectionCard>
+        <MemorySettings form={form} set={set} />
         {save.error ? <FormError message={errorText(t, save.error)} /> : null}
         {notice ? <FormStatus>{notice}</FormStatus> : null}
         <div className="flex justify-end">
@@ -150,6 +153,64 @@ function AssistantForm({ initial, version }: { initial: Assistant; version: numb
       </form>
       <TestChat assistant={form} disabled={problems.length > 0} />
     </div>
+  );
+}
+
+/** What the AI remembers of customers (spec 0064 §9), saved with the rest of the assistant. */
+function MemorySettings({
+  form,
+  set,
+}: {
+  form: Assistant;
+  set: <K extends keyof Assistant>(k: K, v: Assistant[K]) => void;
+}) {
+  const { t } = useTranslation();
+  const choices = useContactAttributeChoices().data ?? [];
+  const picked = new Set(form.contactAttributes);
+  const full = picked.size >= ASSISTANT_LIMITS.contactAttributes;
+  // A key whose attribute was deleted stays saved until unticked; it is not shown.
+  const toggle = (key: string, on: boolean) =>
+    set('contactAttributes', on ? [...form.contactAttributes, key] : form.contactAttributes.filter((k) => k !== key));
+  return (
+    <SectionCard title={t('ai.assistant.memory')}>
+      <div className="flex flex-col gap-4">
+        <p className="text-xs text-muted-foreground">{t('ai.assistant.memoryIntro')}</p>
+        <SelectField
+          id="assistant-memory-source"
+          label={t('ai.assistant.memorySource')}
+          value={form.memorySource}
+          onValueChange={(v) => set('memorySource', v as MemorySource)}
+          options={MEMORY_SOURCES.map((v) => ({ value: v, label: t(`ai.assistant.memorySources.${v}`) }))}
+        />
+        <LongText
+          id="assistant-memory-avoid"
+          label={t('ai.assistant.memoryAvoid')}
+          hint={t('ai.assistant.memoryAvoidHint')}
+          value={form.memoryAvoid}
+          max={ASSISTANT_LIMITS.memoryAvoid}
+          onChange={(v) => set('memoryAvoid', v)}
+        />
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1 text-sm font-medium">{t('ai.assistant.contactAttributes')}</legend>
+          <p className="text-xs text-muted-foreground">{t('ai.assistant.contactAttributesHint')}</p>
+          {choices.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{t('ai.assistant.noContactAttributes')}</p>
+          ) : (
+            choices.map((c) => (
+              <CheckboxField
+                key={c.key}
+                id={`assistant-attr-${c.key}`}
+                label={c.name}
+                checked={picked.has(c.key)}
+                disabled={full && !picked.has(c.key)}
+                onCheckedChange={(v) => toggle(c.key, v)}
+              />
+            ))
+          )}
+          {full ? <p className="text-xs text-muted-foreground">{t('ai.assistant.tooManyAttributes')}</p> : null}
+        </fieldset>
+      </div>
+    </SectionCard>
   );
 }
 
@@ -193,6 +254,7 @@ function TestChat({ assistant, disabled }: { assistant: Assistant; disabled: boo
   const test = useTestAssistant();
   const [lines, setLines] = useState<Line[]>([]);
   const [draft, setDraft] = useState('');
+  const [memoryText, setMemoryText] = useState('');
   const handedOver = lines.some((l) => l.result?.action === 'handoff');
 
   const ask = (e: FormEvent) => {
@@ -205,8 +267,13 @@ function TestChat({ assistant, disabled }: { assistant: Assistant; disabled: boo
     );
     setLines((ls) => [...ls, { turn: { role: 'customer', text } }]);
     setDraft('');
+    const memories = memoryText
+      .split('\n')
+      .map((m) => m.trim())
+      .filter((m) => m !== '')
+      .slice(0, ASSISTANT_LIMITS.testMemories);
     test.mutate(
-      { assistant, turns },
+      { assistant, turns, memories },
       {
         onSuccess: (r) =>
           setLines((ls) => [
@@ -224,6 +291,14 @@ function TestChat({ assistant, disabled }: { assistant: Assistant; disabled: boo
     <SectionCard title={t('ai.assistant.test.title')}>
       <div className="flex flex-col gap-3">
         <p className="text-xs text-muted-foreground">{t('ai.assistant.test.hint')}</p>
+        <LongText
+          id="assistant-test-memories"
+          label={t('ai.assistant.testMemories')}
+          hint={t('ai.assistant.testMemoriesHint')}
+          value={memoryText}
+          max={ASSISTANT_LIMITS.testMemories * 301}
+          onChange={setMemoryText}
+        />
         <ol className="flex max-h-96 flex-col gap-2 overflow-y-auto" aria-label={t('ai.assistant.test.title')}>
           {lines.map((l, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: the chat only grows until it is cleared

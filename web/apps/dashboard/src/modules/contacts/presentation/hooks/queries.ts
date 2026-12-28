@@ -39,6 +39,17 @@ export function useNotes(id: string, enabled: boolean) {
   });
 }
 
+/** What the AI remembers of the contact (spec 0064), read again each time the section opens. */
+export function useMemories(id: string, enabled: boolean) {
+  const c = useContainer();
+  return useQuery({
+    queryKey: [...CONTACTS_KEY, 'memories', id],
+    queryFn: () => c.contacts.listMemories(id),
+    refetchOnMount: 'always',
+    enabled,
+  });
+}
+
 export function useHistory(id: string) {
   const c = useContainer();
   return useInfiniteQuery({

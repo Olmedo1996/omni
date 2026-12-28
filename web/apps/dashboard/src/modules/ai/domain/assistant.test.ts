@@ -10,6 +10,9 @@ const OK: Assistant = {
   handoffMessage: 'Te paso con una persona.',
   modelId: null,
   maxReplies: 5,
+  memorySource: 'none',
+  memoryAvoid: '',
+  contactAttributes: [],
   configured: true,
   version: 1,
 };
