@@ -10,6 +10,7 @@ import { ComposerAiMenu, FileReading } from '@/modules/ai';
 import { useContact } from '@/modules/contacts';
 import { useCurrentUser } from '@/modules/identity';
 import { useInbox } from '@/modules/inboxes';
+import { useKindsText } from '@/modules/privacy';
 import { buildReplyValues, ComposerReplyMenu, SaveReplyDialog, useUnresolvedLabels } from '@/modules/replies';
 import { useTeams } from '@/modules/teams';
 import { useActiveTenant } from '@/modules/tenancy';
@@ -188,6 +189,7 @@ function OpenConversation({
   // The message the composer answers (spec 0055); kept per conversation.
   const [quoting, setQuoting] = useState<{ conversation: string; draft: ReplyDraft } | null>(null);
   const [notice, setNotice] = useState('');
+  const kindsText = useKindsText();
   const focusId = (useSearch({ strict: false }) as { msg?: string }).msg;
   const { mutate: markRead } = useMarkRead(id);
   const { mutate: setReaction } = useSetReaction(id);
@@ -339,7 +341,12 @@ function OpenConversation({
         hint={hint}
         openReplies={openReplies}
         compose={compose}
-        send={(m) => send.mutateAsync(m)}
+        send={async (m) => {
+          const sent = await send.mutateAsync(m);
+          // Spec 0066: say what omni hid before it went out.
+          if (sent.redactions?.length) setNotice(t('privacy.sentNotice', { kinds: kindsText(sent.redactions) }));
+          return sent;
+        }}
         replyTo={
           quoting && quoting.conversation === id
             ? { draft: quoting.draft, name: senderName(t, quoting.draft, people, me) }

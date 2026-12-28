@@ -336,6 +336,8 @@ export interface Message {
   deletedAt?: Date | null;
   deletedBy?: string | null;
   deletedByContact?: boolean;
+  /** The kinds of data omni hid before storing the text (spec 0066), never the data. */
+  redactions?: string[];
   /** Where a public comment was written (spec 0061); absent for any other message. */
   comment?: MessageComment | null;
   /** On omni's answer to a comment: how it went out. */

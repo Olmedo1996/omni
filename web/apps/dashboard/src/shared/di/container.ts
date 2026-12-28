@@ -109,6 +109,7 @@ import type { WebchatApiPort } from '@/modules/inboxes/ports/webchat-api-port';
 import type { WebhooksApiPort } from '@/modules/inboxes/ports/webhooks-api-port';
 import type { KnowledgeApiPort } from '@/modules/knowledge/ports/knowledge-api-port';
 import type { NotificationsApiPort } from '@/modules/notifications/ports/notifications-api-port';
+import type { PrivacyApiPort } from '@/modules/privacy/ports/privacy-api-port';
 import type { RemindersApiPort } from '@/modules/reminders/ports/reminders-api-port';
 import type { RepliesApiPort } from '@/modules/replies/ports/replies-api-port';
 import type { ReportsApiPort } from '@/modules/reports/ports/reports-api-port';
@@ -218,6 +219,8 @@ export interface Container {
   apiKeys: ApiKeysApiPort;
   /** The company audit log (spec 0050): plain reads, admins only. */
   audit: AuditApiPort;
+  /** The rules that hide sensitive data (spec 0066), admins only. */
+  privacy: PrivacyApiPort;
   /** Campaigns, their report, opt-out words and the consent of contacts (spec 0059). */
   campaigns: CampaignsApiPort;
   /** Pipelines, their board and the deals (spec 0060). */
@@ -360,6 +363,7 @@ export interface ContainerPorts {
   appearanceApi: AppearanceApiPort;
   apiKeysApi: ApiKeysApiPort;
   auditApi: AuditApiPort;
+  privacyApi: PrivacyApiPort;
   campaignsApi: CampaignsApiPort;
   dealsApi: DealsApiPort;
   flowsApi: FlowsApiPort;
@@ -452,6 +456,11 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
       overrides.auditApi ??
       lazyPort(() =>
         import('@/modules/audit/adapters/http-audit-api-adapter').then((m) => new m.HttpAuditApiAdapter()),
+      ),
+    privacyApi:
+      overrides.privacyApi ??
+      lazyPort(() =>
+        import('@/modules/privacy/adapters/http-privacy-api-adapter').then((m) => new m.HttpPrivacyApiAdapter()),
       ),
     campaignsApi:
       overrides.campaignsApi ??
@@ -556,6 +565,7 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
     appearance: ports.appearanceApi,
     apiKeys: ports.apiKeysApi,
     audit: ports.auditApi,
+    privacy: ports.privacyApi,
     campaigns: ports.campaignsApi,
     deals: ports.dealsApi,
     flows: ports.flowsApi,

@@ -30,6 +30,7 @@ export type NavTo =
   | '/settings/audit'
   | '/settings/knowledge'
   | '/settings/security/sign-in'
+  | '/settings/security/sensitive-data'
   | '/settings/notifications'
   | '/settings/profile';
 
@@ -50,6 +51,7 @@ export type NavKey =
   | 'general'
   | 'appearance'
   | 'signIn'
+  | 'sensitiveData'
   | 'inboxes'
   | 'attributes'
   | 'sla'
@@ -174,6 +176,8 @@ export function settingsGroups(company: NavCompany | null): NavGroup[] {
         // Only admins change the company's look (spec 0057 §3).
         ...only({ to: '/settings/appearance', key: 'appearance' }),
         ...only({ to: '/settings/security/sign-in', key: 'signIn' }),
+        // What omni hides before it stores a text (spec 0066), for admins.
+        ...only({ to: '/settings/security/sensitive-data', key: 'sensitiveData' }),
       ],
     },
     {
