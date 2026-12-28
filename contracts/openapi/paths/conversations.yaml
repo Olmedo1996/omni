@@ -814,6 +814,57 @@ conversationMessageVersions:
         $ref: ../responses/errors.yaml#/TooManyRequests
       '503':
         $ref: ../responses/errors.yaml#/ServiceUnavailable
+conversationMessageRedact:
+  post:
+    operationId: redactConversationMessage
+    summary: Hide data in a message by hand
+    description: >-
+      Spec 0066 §4.5. Permission messages.redact (administrators and supervisors; custom roles can add it). Hides the
+      chosen characters of the text (ranges count characters, end excluded) or all of it, and deletes the chosen
+      files of the message. The earlier texts of the message, its email HTML and the text the channel's receipt kept
+      go too. It cannot be undone, and what was already sent to the contact or to another system stays there. 422
+      invalid_range when a range is outside the text or nothing was chosen; 422 file_not_in_message when a file is not
+      one of the message.
+    tags:
+    - conversations
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: message_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/conversations.yaml#/RedactMessageRequest
+    responses:
+      '200':
+        description: The message as it is now.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/conversations.yaml#/Message
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
 claimConversation:
   post:
     operationId: claimConversation

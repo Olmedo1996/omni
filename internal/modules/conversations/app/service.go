@@ -29,6 +29,8 @@ type Actor struct {
 	Rule *Automation
 	// Assistant is set when the AI assistant writes (spec 0048): UserID is uuid.Nil.
 	Assistant *AssistantActor
+	// CanRedact: the person may hide data in a stored message by hand (messages.redact, spec 0066).
+	CanRedact bool
 }
 
 // Scope is the conversation scope of a custom role (spec 0056 §5).
@@ -397,6 +399,9 @@ type Service struct {
 	types   customattrs.Types
 	// webhooks hears conversation and message events (spec 0043); set with UseWebhooks.
 	webhooks Webhooks
+	// receipts hides in the channel's receipts what a person hid by hand (spec 0066); set with
+	// UseReceipts.
+	receipts Receipts
 }
 
 // NewService returns the service.

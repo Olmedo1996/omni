@@ -2,7 +2,11 @@ package isolation
 
 import (
 	"fmt"
+	"net/http"
 
+	"github.com/google/uuid"
+
+	"github.com/Olmedo1996/omni/internal/platform/id"
 	"github.com/Olmedo1996/omni/tests/testkit"
 )
 
@@ -18,6 +22,16 @@ func privacyModule() Module {
 				Body: func(c Company) map[string]any {
 					return map[string]any{"rules": []string{"card"}, "custom": []map[string]string{{"name": c.Mark + " rule", "pattern": "ISO-[0-9]{4}"}}, "version": 1}
 				}},
+			// Hiding by hand (spec 0066 §4.5): a message of another company is a 404, and a
+			// file of another company is not one of the message.
+			{ID: "redactConversationMessage", Class: Tenant, PathIDs: map[string]Ref{
+				"id":         Ref(func(c Company) uuid.UUID { return c.ConversationID }),
+				"message_id": Ref(func(c Company) uuid.UUID { return c.RedactMessageID })},
+				BodyIDs: map[string]Ref{"attachment_ids[]": Ref(func(c Company) uuid.UUID { return c.RedactFileID })},
+				Body: func(c Company) map[string]any {
+					return map[string]any{"all_text": true, "attachment_ids": []string{c.RedactFileID.String()}}
+				},
+				Rejections: map[string]Rejection{"attachment_ids[]": {Status: http.StatusUnprocessableEntity, Code: "file_not_in_message"}}},
 			{ID: "testPrivacyRules", Class: Tenant, ReadOnly: "tries rules on a text and stores nothing",
 				Body: func(c Company) map[string]any {
 					return map[string]any{"text": c.Mark + " 4509 9535 6623 3704", "rules": []string{"card"}, "custom": []map[string]string{}}
@@ -29,4 +43,13 @@ func privacyModule() Module {
 func seedPrivacy(e *testkit.Env, c *Company) {
 	e.Exec(`INSERT INTO privacy_settings (tenant_id, rules, custom, updated_by) VALUES ($1, '{card}', $2::jsonb, $3)`,
 		c.ID, fmt.Sprintf(`[{"id":"r1","name":%q,"pattern":"ISO-[0-9]{4}"}]`, c.Mark+" rule"), c.AdminID)
+	// A message of the contact with a file and a text to hide by hand.
+	c.RedactMessageID, c.RedactFileID = id.New(), id.New()
+	e.Exec(`INSERT INTO messages (id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, client_message_id, delivery_status)
+		VALUES ($1, $2, $3, (SELECT last_seq + 1 FROM conversations WHERE id = $3), 'incoming', 'message', $4, 'contact', $5, 'none')`,
+		c.RedactMessageID, c.ID, c.ConversationID, "mi pin "+c.Mark, "iso-redact-"+c.Mark)
+	e.Exec(`UPDATE conversations SET last_seq = last_seq + 1 WHERE id = $1`, c.ConversationID)
+	e.Exec(`INSERT INTO attachments (id, tenant_id, conversation_id, message_id, position, uploaded_by_type, kind, filename, content_type, size_bytes, status)
+		VALUES ($1, $2, $3, $4, 0, 'provider', 'document', $5, 'application/pdf', 10, 'ready')`,
+		c.RedactFileID, c.ID, c.ConversationID, c.RedactMessageID, c.Mark+" dni.pdf")
 }

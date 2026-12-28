@@ -100,6 +100,8 @@ const (
 	PermAuditRead = domain.PermAuditRead
 	// PermPrivacyManage: spec 0066, admins only.
 	PermPrivacyManage = domain.PermPrivacyManage
+	// PermMessagesRedact: spec 0066 §4.5, admins and supervisors; grantable.
+	PermMessagesRedact = domain.PermMessagesRedact
 )
 
 // PermAuthSettingsManage lets a role manage how people sign in to the company (spec 0022).

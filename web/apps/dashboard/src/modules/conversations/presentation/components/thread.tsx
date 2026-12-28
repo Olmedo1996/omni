@@ -520,7 +520,10 @@ function Bubble({
   const [editing, setEditing] = useState(false);
   const deleted = Boolean(m.deletedAt) || m.contentType === 'deleted';
   const changes = actions.changes;
-  const changeable = !deleted && changes !== undefined && (changes.canEdit(m) || changes.canDelete(m));
+  const changeable =
+    !deleted &&
+    changes !== undefined &&
+    (changes.canEdit(m) || changes.canDelete(m) || changes.onStartRedact !== undefined);
   const replyable = !deleted && actions.onReply !== undefined;
   return (
     <div

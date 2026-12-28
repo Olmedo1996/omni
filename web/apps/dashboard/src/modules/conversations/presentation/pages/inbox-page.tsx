@@ -10,10 +10,10 @@ import { ComposerAiMenu, FileReading } from '@/modules/ai';
 import { useContact } from '@/modules/contacts';
 import { useCurrentUser } from '@/modules/identity';
 import { useInbox } from '@/modules/inboxes';
-import { useKindsText } from '@/modules/privacy';
+import { RedactMessageDialog, useKindsText } from '@/modules/privacy';
 import { buildReplyValues, ComposerReplyMenu, SaveReplyDialog, useUnresolvedLabels } from '@/modules/replies';
 import { useTeams } from '@/modules/teams';
-import { useActiveTenant } from '@/modules/tenancy';
+import { useActiveTenant, useCan } from '@/modules/tenancy';
 import { loadLazyTexts } from '@/shared/i18n/lazy-texts';
 import { useDocumentTitle } from '@/shared/i18n/use-document-title';
 import { isNextOnResolve } from '@/shared/preferences/next-on-resolve';
@@ -39,6 +39,7 @@ import {
   emailDefaults,
   type InboxSearch,
   lastContactSeq,
+  type Message,
   type OutgoingMessage,
   parseTeamScope,
   type ReplyDraft,
@@ -60,6 +61,7 @@ import {
   useDeleteMessage,
   useEditMessage,
   useMarkRead,
+  useRedactMessage,
   useReplyComment,
   useSendMessage,
   useSetCommentHidden,
@@ -195,6 +197,10 @@ function OpenConversation({
   const { mutate: setReaction } = useSetReaction(id);
   const editMessage = useEditMessage(id);
   const { mutate: deleteMessage } = useDeleteMessage(id);
+  const redactMessage = useRedactMessage(id);
+  const canRedact = useCan('messages.redact');
+  // The message whose data the person hides by hand (spec 0066 §4.5), kept per conversation.
+  const [redacting, setRedacting] = useState<{ conversation: string; m: Message } | null>(null);
   const replyComment = useReplyComment(id);
   const { mutate: setCommentHidden } = useSetCommentHidden(id);
   const admin = useActiveTenant().data?.role === 'admin';
@@ -290,6 +296,7 @@ function OpenConversation({
             }),
           versions: (m) => <MessageVersions conversationId={c.id} messageId={m.id} />,
           seesRetracted: admin,
+          onStartRedact: canRedact ? (m) => setRedacting({ conversation: id, m }) : undefined,
         }}
         comments={{
           onReply: async (m, kind, body, clientId) => {
@@ -320,6 +327,24 @@ function OpenConversation({
             ),
           onReact: (m, emoji) =>
             setReaction({ messageId: m.id, emoji }, { onError: () => setNotice(t('conversations.reactions.error')) }),
+        }}
+      />
+      <RedactMessageDialog
+        text={redacting?.conversation === id ? redacting.m.body : ''}
+        files={
+          redacting?.conversation === id ? redacting.m.attachments.map((f) => ({ id: f.id, name: f.filename })) : []
+        }
+        open={redacting?.conversation === id}
+        onOpenChange={(open) => (open ? undefined : setRedacting(null))}
+        onRedact={async (choice) => {
+          if (!redacting) return;
+          try {
+            await redactMessage.mutateAsync({ messageId: redacting.m.id, redaction: choice });
+            setNotice(t('conversations.changes.redacted'));
+          } catch (err) {
+            setNotice(errorMessage(t, err));
+            throw err;
+          }
         }}
       />
       <SaveReplyDialog

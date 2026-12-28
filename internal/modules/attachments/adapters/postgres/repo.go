@@ -131,6 +131,13 @@ func (Repo) DeleteForMessage(ctx context.Context, tenant, message uuid.UUID) err
 	return err
 }
 
+// DeleteFilesOfMessage implements app.Repository.
+func (Repo) DeleteFilesOfMessage(ctx context.Context, tenant, message uuid.UUID, ids []uuid.UUID) (int64, error) {
+	return run(ctx, "delete files of message", func(ctx context.Context, q *sqlcgen.Queries) (int64, error) {
+		return q.DeleteFilesOfMessage(ctx, sqlcgen.DeleteFilesOfMessageParams{TenantID: tenant, MessageID: &message, Ids: ids})
+	})
+}
+
 // MarkReady implements app.Repository.
 func (Repo) MarkReady(ctx context.Context, tenant, id uuid.UUID, r app.Ready, now time.Time) (bool, error) {
 	n, err := run(ctx, "mark ready", func(ctx context.Context, q *sqlcgen.Queries) (int64, error) {

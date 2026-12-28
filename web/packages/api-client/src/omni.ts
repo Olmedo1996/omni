@@ -280,6 +280,7 @@ import type {
   PushUnsubscribeRequest,
   PutAIPromptRequest,
   ReconnectInboxRequest,
+  RedactMessageRequest,
   Reminder,
   ReminderList,
   ReminderPage,
@@ -11371,6 +11372,78 @@ export const listConversationMessageVersions = async (id: string,
     method: 'GET'
 
 
+  }
+);}
+
+
+
+export type redactConversationMessageResponse200 = {
+  data: Message
+  status: 200
+}
+
+export type redactConversationMessageResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type redactConversationMessageResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type redactConversationMessageResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type redactConversationMessageResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type redactConversationMessageResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type redactConversationMessageResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type redactConversationMessageResponseSuccess = (redactConversationMessageResponse200) & {
+  headers: Headers;
+};
+export type redactConversationMessageResponseError = (redactConversationMessageResponse401 | redactConversationMessageResponse403 | redactConversationMessageResponse404 | redactConversationMessageResponse422 | redactConversationMessageResponse429 | redactConversationMessageResponse503) & {
+  headers: Headers;
+};
+
+export type redactConversationMessageResponse = (redactConversationMessageResponseSuccess | redactConversationMessageResponseError)
+
+export const getRedactConversationMessageUrl = (id: string,
+    messageId: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/messages/${messageId}/redact`
+}
+
+/**
+ * Spec 0066 §4.5. Permission messages.redact (administrators and supervisors; custom roles can add it). Hides the chosen characters of the text (ranges count characters, end excluded) or all of it, and deletes the chosen files of the message. The earlier texts of the message, its email HTML and the text the channel's receipt kept go too. It cannot be undone, and what was already sent to the contact or to another system stays there. 422 invalid_range when a range is outside the text or nothing was chosen; 422 file_not_in_message when a file is not one of the message.
+ * @summary Hide data in a message by hand
+ */
+export const redactConversationMessage = async (id: string,
+    messageId: string,
+    redactMessageRequest: RedactMessageRequest, options?: Parameters<typeof customFetch>[1]): Promise<redactConversationMessageResponse> => {
+
+  return customFetch<redactConversationMessageResponse>(getRedactConversationMessageUrl(id,messageId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(redactMessageRequest)
   }
 );}
 

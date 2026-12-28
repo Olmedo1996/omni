@@ -114,4 +114,28 @@ func TestSensitiveData_Telegram(t *testing.T) {
 	require.Equal(t, "perdón, mi clave: ********", edited.Body)
 	require.ElementsMatch(t, []string{"card", "secret"}, edited.Redactions)
 	require.Zero(t, w.e.Count(`SELECT count(*) FROM messages WHERE tenant_id = $1 AND body LIKE '%otra99%'`, w.tenant))
+
+	// By hand: an agent may not; an admin hides part of the text, and the earlier texts, the
+	// receipts' text and the audit say so.
+	ownVersions := w.e.Count(`SELECT count(*) FROM message_versions WHERE message_id = $1`, first.ID)
+	require.Positive(t, ownVersions, "the contact's edit kept the earlier text")
+	redact := "/api/v1/conversations/" + conv + "/messages/" + first.ID + "/redact"
+	require.Equal(t, http.StatusForbidden, agent.Do(http.MethodPost, redact, `{"all_text":true}`).Code)
+	require.Equal(t, "invalid_range", testkit.Code(t, w.admin.Do(http.MethodPost, redact, `{}`), http.StatusUnprocessableEntity))
+	require.Equal(t, "invalid_range", testkit.Code(t, w.admin.Do(http.MethodPost, redact, `{"ranges":[{"start":0,"end":999}]}`), http.StatusUnprocessableEntity))
+	require.Equal(t, "file_not_in_message", testkit.Code(t, w.admin.Do(http.MethodPost, redact,
+		`{"attachment_ids":["0190c7a0-0000-7000-8000-000000000001"]}`), http.StatusUnprocessableEntity))
+	hidden := testkit.Decode[redactedMsg](t, w.admin.Do(http.MethodPost, redact, `{"ranges":[{"start":0,"end":6}]}`), http.StatusOK)
+	require.Equal(t, "******, mi clave: ********", hidden.Body)
+	require.ElementsMatch(t, []string{"card", "secret", "manual"}, hidden.Redactions)
+	require.Zero(t, w.e.Count(`SELECT count(*) FROM message_versions WHERE message_id = $1`, first.ID))
+	require.Zero(t, w.e.Count(`SELECT count(*) FROM webhook_receipts WHERE tenant_id = $1 AND event::text LIKE '%perdón%'`, w.tenant))
+	require.Positive(t, w.e.Count(`SELECT count(*) FROM webhook_receipts WHERE tenant_id = $1 AND event->>'text' = $2`, w.tenant, hidden.Body))
+	require.Equal(t, 1, w.e.Count(`SELECT count(*) FROM audit_events WHERE tenant_id = $1 AND action = 'messages.redacted'`, w.tenant))
+	// Hiding the same again changes nothing and writes no second audit entry.
+	again := testkit.Decode[redactedMsg](t, w.admin.Do(http.MethodPost, redact, `{"ranges":[{"start":0,"end":6}]}`), http.StatusOK)
+	require.Equal(t, hidden.Body, again.Body)
+	require.Equal(t, 1, w.e.Count(`SELECT count(*) FROM audit_events WHERE tenant_id = $1 AND action = 'messages.redacted'`, w.tenant))
+	all := testkit.Decode[redactedMsg](t, w.admin.Do(http.MethodPost, redact, `{"all_text":true}`), http.StatusOK)
+	require.Equal(t, "********", all.Body)
 }

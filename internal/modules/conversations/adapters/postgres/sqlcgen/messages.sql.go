@@ -149,6 +149,22 @@ func (q *Queries) ClaimPrivateReply(ctx context.Context, arg ClaimPrivateReplyPa
 	return result.RowsAffected(), nil
 }
 
+const clearMessageEmailHTML = `-- name: ClearMessageEmailHTML :exec
+UPDATE message_emails SET html = NULL, has_remote_images = false
+WHERE tenant_id = $1 AND message_id = $2
+`
+
+type ClearMessageEmailHTMLParams struct {
+	TenantID  uuid.UUID
+	MessageID uuid.UUID
+}
+
+// The HTML of a mail whose text was hidden by hand goes: the text is what stays.
+func (q *Queries) ClearMessageEmailHTML(ctx context.Context, arg ClearMessageEmailHTMLParams) error {
+	_, err := q.db.Exec(ctx, clearMessageEmailHTML, arg.TenantID, arg.MessageID)
+	return err
+}
+
 const deleteMessageContent = `-- name: DeleteMessageContent :one
 UPDATE messages SET body = '', content_type = 'deleted',
     location_latitude = NULL, location_longitude = NULL, location_name = NULL, location_address = NULL,
@@ -1543,6 +1559,77 @@ func (q *Queries) QuotedMessages(ctx context.Context, arg QuotedMessagesParams) 
 		return nil, err
 	}
 	return items, nil
+}
+
+const redactMessage = `-- name: RedactMessage :one
+UPDATE messages SET body = $1, redactions = $2::text[], edit_version = edit_version + 1,
+    updated_at = $3::timestamptz
+WHERE tenant_id = $4 AND id = $5
+RETURNING id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids, sender_label, format, reply_to_message_id, reply_to_provider_id, edit_version, edited_at, deleted_at, deleted_by, deleted_by_contact, comment_reply, chosen_option_key, chosen_option_title, redactions
+`
+
+type RedactMessageParams struct {
+	Body       string
+	Redactions []string
+	Now        time.Time
+	TenantID   uuid.UUID
+	ID         uuid.UUID
+}
+
+// A person hid data in the message by hand (spec 0066 §4.5): its new text and the whole list
+// of hidden kinds. edit_version moves on, so an edit read before fails with a conflict.
+func (q *Queries) RedactMessage(ctx context.Context, arg RedactMessageParams) (Message, error) {
+	row := q.db.QueryRow(ctx, redactMessage,
+		arg.Body,
+		arg.Redactions,
+		arg.Now,
+		arg.TenantID,
+		arg.ID,
+	)
+	var i Message
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.ConversationID,
+		&i.Seq,
+		&i.Direction,
+		&i.Kind,
+		&i.Body,
+		&i.SenderType,
+		&i.SenderID,
+		&i.ClientMessageID,
+		&i.ConnectionID,
+		&i.ProviderMessageID,
+		&i.DeliveryStatus,
+		&i.FailureCode,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.ContentType,
+		&i.TemplateName,
+		&i.TemplateLanguage,
+		&i.TemplateVariables,
+		&i.PricingCategory,
+		&i.Billable,
+		&i.LocationLatitude,
+		&i.LocationLongitude,
+		&i.LocationName,
+		&i.LocationAddress,
+		&i.MentionIds,
+		&i.SenderLabel,
+		&i.Format,
+		&i.ReplyToMessageID,
+		&i.ReplyToProviderID,
+		&i.EditVersion,
+		&i.EditedAt,
+		&i.DeletedAt,
+		&i.DeletedBy,
+		&i.DeletedByContact,
+		&i.CommentReply,
+		&i.ChosenOptionKey,
+		&i.ChosenOptionTitle,
+		&i.Redactions,
+	)
+	return i, err
 }
 
 const replaceUnsupported = `-- name: ReplaceUnsupported :one

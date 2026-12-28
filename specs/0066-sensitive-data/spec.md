@@ -182,3 +182,14 @@ PR 1 (reglas, ajustes y ocultar al recibir y al guardar):
 - Un mensaje que el proveedor reenvía como contenido real después de haberlo mandado como «no soportado» se oculta igual, pero no guarda la marca: es un caso raro y no deja el dato a la vista.
 - El aviso del composer se muestra en el mismo lugar que los demás avisos de la bandeja, con los nombres de lo que se ocultó.
 - La E2E corre en una empresa propia: unas reglas guardadas en la empresa demo cambiarían los textos que esperan las demás pruebas.
+
+PR 2 (ocultar a mano):
+- La segunda entrega se parte en dos: ocultar a mano (esta) y revisar el historial (la siguiente), para que cada una se pruebe sola.
+- Los rangos cuentan caracteres (puntos de código), no bytes ni unidades UTF-16; el panel convierte la selección del navegador.
+- Cada carácter de un rango queda `*` salvo los espacios y saltos de línea, como hacen las reglas; «Todo el texto» queda `********`.
+- Ocultar a mano también sube `edit_version`, así una edición que se leyó antes falla con conflicto en vez de devolver el texto.
+- El recibo del canal se busca por el id del mensaje en el proveedor (o el id del evento cuando el mensaje no tiene uno) en la conexión de la bandeja; un recibo ya purgado por retención no cambia nada.
+- Un archivo que no es del mensaje es `422 file_not_in_message` (no `attachment_not_available`, que es de los envíos).
+- Ocultar lo que ya estaba oculto no cambia nada ni escribe otra entrada en la auditoría.
+- La pantalla no tiene prueba de pantalla de punta a punta: la cubren la prueba completa del servidor con Telegram falso y una prueba del diálogo en el panel.
+

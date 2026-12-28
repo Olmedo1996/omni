@@ -381,6 +381,13 @@ export interface MessageEdit {
   editVersion: number;
 }
 
+/** What a person hides in a message by hand (spec 0066 §4.5): parts of its text in characters, all of it, files. */
+export interface MessageRedaction {
+  ranges: readonly { start: number; end: number }[];
+  allText: boolean;
+  attachmentIds: readonly string[];
+}
+
 /** Whether the channel's time to change the message is still open (no limit when unknown). */
 function withinWindow(m: Message, channel: ChannelFeatures | undefined, now: Date): boolean {
   const hours = channel?.editWindowHours;

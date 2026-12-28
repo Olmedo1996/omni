@@ -59,6 +59,7 @@ export const roles = {
     'campaigns.read': 'Ver las campañas y sus informes',
     'campaigns.manage': 'Crear, programar y cancelar campañas',
     'deals.manage': 'Crear y cambiar embudos de ventas y sus etapas',
+    'messages.redact': 'Ocultar datos de un mensaje a mano',
   },
   scopes: {
     all: 'Todas las de sus bandejas',

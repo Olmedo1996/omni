@@ -59,6 +59,9 @@ type MessageRepository interface {
 	Edit(ctx context.Context, id uuid.UUID, version int32, body string, format domain.BodyFormat, redactions []string, now time.Time) (domain.Message, error)
 	DeleteContent(ctx context.Context, id uuid.UUID, by *uuid.UUID, now time.Time) (domain.Message, bool, error)
 	InsertVersion(ctx context.Context, message uuid.UUID, v domain.Version) error
+	// Redact stores what a person hid by hand (spec 0066 §4.5): the new text, the whole list of
+	// hidden kinds, no earlier texts, and no mail HTML when clearHTML.
+	Redact(ctx context.Context, id uuid.UUID, body string, redactions []string, clearHTML bool, now time.Time) (domain.Message, error)
 	Versions(ctx context.Context, message uuid.UUID, admin bool) ([]domain.Version, error)
 	// SetContentType changes what a message holds (an outgoing message takes the kind of its first file).
 	SetContentType(ctx context.Context, id uuid.UUID, contentType string, now time.Time) error

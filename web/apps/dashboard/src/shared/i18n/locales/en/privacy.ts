@@ -55,4 +55,17 @@ export const privacy: typeof es = {
   messageMark: 'Hidden data: {{kinds}}',
   messageMarkHint: 'omni hid this data before it stored the message. The original was not stored.',
   sentNotice: 'omni hid data before sending it: {{kinds}}.',
+  manual: {
+    title: 'Hide data',
+    warning:
+      'What you hide is deleted from omni for good, with its earlier versions. If it was already sent to the customer or another system, it stays there.',
+    textLabel: 'Text of the message: select what you want to hide',
+    addSelection: 'Hide the selection',
+    clearSelection: 'Start over',
+    allText: 'The whole text',
+    preview: 'It will look like this',
+    files: 'Files to delete',
+    cancel: 'Cancel',
+    confirm: 'Hide',
+  },
 };

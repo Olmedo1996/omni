@@ -96,6 +96,10 @@ func (r *fakeRepo) ListByMessages(_ context.Context, _ uuid.UUID, messages []uui
 	return out, nil
 }
 
+func (r *fakeRepo) DeleteFilesOfMessage(context.Context, uuid.UUID, uuid.UUID, []uuid.UUID) (int64, error) {
+	return 0, nil
+}
+
 func (r *fakeRepo) DeleteForMessage(_ context.Context, _ uuid.UUID, message uuid.UUID) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()

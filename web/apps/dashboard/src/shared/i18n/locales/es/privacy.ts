@@ -54,4 +54,17 @@ export const privacy = {
   messageMark: 'Datos ocultos: {{kinds}}',
   messageMarkHint: 'omni ocultó estos datos antes de guardar el mensaje. El original no se guardó.',
   sentNotice: 'omni ocultó datos antes de enviarlo: {{kinds}}.',
+  manual: {
+    title: 'Ocultar datos',
+    warning:
+      'Lo que ocultes se borra de omni para siempre, también sus versiones anteriores. Si ya se envió al cliente o a otro sistema, allí sigue igual.',
+    textLabel: 'Texto del mensaje: selecciona lo que quieras ocultar',
+    addSelection: 'Ocultar lo seleccionado',
+    clearSelection: 'Empezar de nuevo',
+    allText: 'Todo el texto',
+    preview: 'Así quedará',
+    files: 'Archivos que se borran',
+    cancel: 'Cancelar',
+    confirm: 'Ocultar',
+  },
 };

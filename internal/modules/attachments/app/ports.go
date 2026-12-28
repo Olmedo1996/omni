@@ -52,6 +52,9 @@ type Repository interface {
 	ListByMessages(ctx context.Context, tenant uuid.UUID, messages []uuid.UUID) ([]domain.Attachment, error)
 	// DeleteForMessage removes the files of a message (spec 0055).
 	DeleteForMessage(ctx context.Context, tenant, message uuid.UUID) error
+	// DeleteFilesOfMessage removes the files ids of a message (spec 0066 §4.5) and returns how
+	// many it removed.
+	DeleteFilesOfMessage(ctx context.Context, tenant, message uuid.UUID, ids []uuid.UUID) (int64, error)
 	// MarkReady and MarkFailed change a pending attachment and report whether they did.
 	MarkReady(ctx context.Context, tenant, id uuid.UUID, r Ready, now time.Time) (bool, error)
 	MarkFailed(ctx context.Context, tenant, id uuid.UUID, reason string, now time.Time) (bool, error)

@@ -59,6 +59,7 @@ export const roles = {
     'campaigns.read': 'See campaigns and their reports',
     'campaigns.manage': 'Create, schedule and cancel campaigns',
     'deals.manage': 'Create and change sales pipelines and their stages',
+    'messages.redact': 'Hide data in a message by hand',
   },
   scopes: {
     all: 'All of their inboxes',

@@ -216,3 +216,19 @@ func (Diagnostics) Replay(ctx context.Context, connection, receipt uuid.UUID) (i
 	}
 	return 0, domain.ErrReceiptNotReplayable
 }
+
+// ScrubReceipts implements app.Repository.
+func (Repo) ScrubReceipts(ctx context.Context, connection uuid.UUID, providerMessageID, text string) error {
+	q, tenant, err := querier(ctx)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, QueryTimeout)
+	defer cancel()
+	if _, err := q.ScrubReceiptText(ctx, sqlcgen.ScrubReceiptTextParams{
+		Text: text, TenantID: tenant, ConnectionID: connection, MessageID: providerMessageID,
+	}); err != nil {
+		return fmt.Errorf("channels: scrub receipts: %w", err)
+	}
+	return nil
+}

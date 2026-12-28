@@ -125,6 +125,10 @@ func (f conversationFiles) RemoveForMessage(ctx context.Context, tenant, message
 	return f.attachments.RemoveForMessage(ctx, tenant, message)
 }
 
+func (f conversationFiles) RemoveFiles(ctx context.Context, tenant, message uuid.UUID, ids []uuid.UUID) (int64, error) {
+	return f.attachments.RemoveFiles(ctx, tenant, message, ids)
+}
+
 func toFiles(list []attachments.Attachment) []conversations.File {
 	out := make([]conversations.File, len(list))
 	for i, a := range list {

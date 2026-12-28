@@ -181,6 +181,12 @@ func (m *Module) RemoveForMessage(ctx context.Context, tenant, message uuid.UUID
 	return m.svc.RemoveForMessage(ctx, tenant, message)
 }
 
+// RemoveFiles deletes files of a message a person hid by hand (spec 0066 §4.5), in the
+// transaction of ctx, and returns how many were the message's.
+func (m *Module) RemoveFiles(ctx context.Context, tenant, message uuid.UUID, ids []uuid.UUID) (int64, error) {
+	return m.svc.RemoveFiles(ctx, tenant, message, ids)
+}
+
 // Open prepares the download of an attachment; check says whether the person may see it.
 func (m *Module) Open(ctx context.Context, tenant, id uuid.UUID, rng string, check func(ctx context.Context, a Attachment) error) (Content, error) {
 	return m.svc.Open(ctx, tenant, id, rng, check)
