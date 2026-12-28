@@ -149,7 +149,7 @@ var permissions = map[Role]map[Permission]bool{
 		PermRepliesRead: true, PermRepliesWriteOwn: true, PermRepliesManage: true,
 		PermReportsRead: true, PermSLAApply: true, PermKnowledgeManage: true,
 		PermCampaignsRead: true, PermMessagesRedact: true,
-		PermDealsRead:     true, PermDealsWrite: true,
+		PermDealsRead: true, PermDealsWrite: true,
 	},
 	RoleAgent: {
 		PermTenantRead: true, PermMembersRead: true, PermInboxesRead: true,
