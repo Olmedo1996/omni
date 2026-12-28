@@ -543,11 +543,15 @@ function Outcome({ result, lang }: { result: AssistantTestResult; lang: string }
         <Badge variant="outline">{t(`ai.assistant.test.reasons.${result.reason}`)}</Badge>
       ) : null}
       {result.actions.map((a, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: the list of one answer never changes
-        <Badge key={i} variant={a.outcome === 'refused' ? 'outline' : 'secondary'}>
+        <Badge
+          // biome-ignore lint/suspicious/noArrayIndexKey: the list of one answer never changes
+          key={i}
+          variant={a.outcome === 'refused' || a.outcome === 'failed' ? 'outline' : 'secondary'}
+          title={a.result || undefined}
+        >
           {t(`ai.assistant.test.actions.${a.kind}`)}
           {a.name ? `: ${a.name}` : ''}
-          {a.outcome === 'refused' ? ` · ${t('ai.assistant.test.refused')}` : ` · ${t('ai.assistant.test.simulated')}`}
+          {` · ${t(`ai.assistant.test.${a.outcome}`)}`}
         </Badge>
       ))}
       {result.sources.length > 0 ? (

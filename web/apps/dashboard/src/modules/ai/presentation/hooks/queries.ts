@@ -99,3 +99,9 @@ export function useReadings(conversationId: string, enabled = true) {
       q.state.data?.some((r) => r.status === 'pending' || r.status === 'running') ? 5_000 : false,
   });
 }
+
+/** The external actions of the assistant (spec 0064 §4.3). */
+export function useExternalActions() {
+  const c = useContainer();
+  return useQuery({ queryKey: [...AI_KEY, 'external'], queryFn: () => c.ai.listExternal(), staleTime: 30_000 });
+}

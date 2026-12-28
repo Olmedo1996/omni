@@ -503,6 +503,14 @@ paths:
     $ref: "./paths/ai.yaml#/assistant"
   /api/v1/ai/assistant/test:
     $ref: "./paths/ai.yaml#/assistantTest"
+  /api/v1/ai/actions:
+    $ref: "./paths/ai.yaml#/externalActions"
+  /api/v1/ai/actions/{id}:
+    $ref: "./paths/ai.yaml#/externalAction"
+  /api/v1/ai/actions/{id}/test:
+    $ref: "./paths/ai.yaml#/externalActionTest"
+  /api/v1/ai/actions/{id}/rotate-secret:
+    $ref: "./paths/ai.yaml#/externalActionRotate"
   /api/v1/ai/prompts:
     $ref: "./paths/ai.yaml#/prompts"
   /api/v1/ai/prompts/{key}:

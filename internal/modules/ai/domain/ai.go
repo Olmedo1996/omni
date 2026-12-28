@@ -214,6 +214,7 @@ var (
 	// ErrJobTenantMismatch: a job's company is not the one of its context.
 	ErrJobTenantMismatch = errors.New("ai: job company mismatch")
 	ErrNameTaken         = errors.New("ai: name taken")
+	ErrActionNameTaken   = errors.New("ai: external action name taken")
 	ErrModelTaken        = errors.New("ai: model already added")
 	ErrVersion           = errors.New("ai: version mismatch")
 	ErrNotConfigured     = errors.New("ai: feature has no model")

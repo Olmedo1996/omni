@@ -21,6 +21,46 @@ type AgentAvailability struct {
 	UpdatedAt          time.Time
 }
 
+type AiAction struct {
+	ID           uuid.UUID
+	TenantID     uuid.UUID
+	Name         string
+	Description  string
+	Method       string
+	Url          string
+	AuthKind     string
+	AuthHeader   string
+	AuthSealed   []byte
+	AuthKeyID    pgtype.Int2
+	Headers      []byte
+	Params       []byte
+	Identity     string
+	Body         string
+	Fields       []string
+	SecretSealed []byte
+	SecretKeyID  int16
+	Enabled      bool
+	LastCalledAt *time.Time
+	LastStatus   string
+	Version      int32
+	CreatedBy    *uuid.UUID
+	UpdatedBy    *uuid.UUID
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+}
+
+type AiActionConfirmation struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	ConversationID uuid.UUID
+	ActionID       uuid.UUID
+	Input          []byte
+	AskedSeq       int64
+	State          string
+	CreatedAt      time.Time
+	DecidedAt      *time.Time
+}
+
 type AiAssistant struct {
 	TenantID          uuid.UUID
 	Enabled           bool

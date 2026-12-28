@@ -734,13 +734,18 @@ AIAssistantTestAction:
   properties:
     kind:
       type: string
-      enum: [label, priority, contact, attribute, team, resolve, note]
+      enum: [label, priority, contact, attribute, team, resolve, note, external]
     name:
       type: string
-      description: 'The label, priority, field, key, team or note it names.'
+      description: 'The label, priority, field, key, team or note it names; for external, the action.'
     outcome:
       type: string
-      enum: [simulated, refused]
+      description: 'An external action that reads is called for real (done or failed); one that changes something is simulated.'
+      enum: [simulated, refused, done, failed]
+    result:
+      type: string
+      maxLength: 2000
+      description: 'For external: what the AI read of the answer.'
 
 AIAssistantTestAnswer:
   type: object
@@ -755,7 +760,7 @@ AIAssistantTestAnswer:
       description: 'The reply, links not found in the sources removed.'
     reason:
       type: string
-      enum: [no_answer, asked_human, team]
+      enum: [no_answer, asked_human, team, action_failed]
     actions:
       type: array
       maxItems: 8
@@ -822,3 +827,201 @@ AIReadingRequest:
   properties:
     kind:
       $ref: '#/AIReadingKind'
+
+AIExternalHeader:
+  type: object
+  required: [name, value]
+  properties:
+    name:
+      type: string
+      maxLength: 64
+    value:
+      type: string
+      maxLength: 1024
+
+AIExternalParam:
+  type: object
+  description: 'A value the action asks of the customer, put in the address or the body as {{name}}.'
+  required: [name, type, required]
+  properties:
+    name:
+      type: string
+      pattern: '^[a-z][a-z0-9_]{0,31}$'
+    type:
+      type: string
+      enum: [text, number, boolean]
+    description:
+      type: string
+      maxLength: 200
+    required:
+      type: boolean
+
+AIExternalAuth:
+  type: object
+  required: [kind]
+  properties:
+    kind:
+      type: string
+      enum: [none, bearer, header, basic]
+    header:
+      type: string
+      maxLength: 64
+      description: 'The header of kind header.'
+    credential:
+      type: string
+      maxLength: 2048
+      description: 'Write only: the token, key or user:password. Leave it out to keep the saved one.'
+    has_credential:
+      type: boolean
+      readOnly: true
+
+AIExternalActionInput:
+  type: object
+  description: 'An external action of the assistant (spec 0064 §4.3).'
+  required: [name, description, method, url, auth, headers, params, identity, body, fields, enabled]
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 60
+    description:
+      type: string
+      minLength: 1
+      maxLength: 500
+      description: 'When to use it: what the AI reads.'
+    method:
+      type: string
+      enum: [GET, POST]
+      description: 'GET reads; POST changes something and runs only after the customer says yes.'
+    url:
+      type: string
+      maxLength: 2048
+      description: 'HTTPS, with {{name}} of the params and {{contact.phone}} or {{contact.identifier}}.'
+    auth:
+      $ref: '#/AIExternalAuth'
+    headers:
+      type: array
+      maxItems: 8
+      items:
+        $ref: '#/AIExternalHeader'
+    params:
+      type: array
+      maxItems: 10
+      items:
+        $ref: '#/AIExternalParam'
+    identity:
+      type: string
+      enum: [none, phone, identifier]
+      description: 'What omni puts from the channel; email gives none.'
+    body:
+      type: string
+      maxLength: 4000
+      description: 'For POST: JSON once each {{name}} becomes its value in JSON. Empty sends the values as an object.'
+    fields:
+      type: array
+      maxItems: 20
+      description: 'The fields of the answer the AI reads, as paths (order.status, items.0.name). Empty reads the answer cut.'
+      items:
+        type: string
+        maxLength: 100
+    enabled:
+      type: boolean
+
+AIExternalAction:
+  allOf:
+  - $ref: '#/AIExternalActionInput'
+  - type: object
+    required: [id, version, last_status, created_at, updated_at]
+    properties:
+      id:
+        type: string
+        format: uuid
+      version:
+        type: integer
+        format: int32
+      last_called_at:
+        type: string
+        format: date-time
+      last_status:
+        type: string
+        description: 'The HTTP status of the last call, or its error code; empty before the first.'
+      created_at:
+        type: string
+        format: date-time
+      updated_at:
+        type: string
+        format: date-time
+
+AIExternalActionList:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/AIExternalAction'
+
+UpdateAIExternalActionRequest:
+  allOf:
+  - $ref: '#/AIExternalActionInput'
+  - type: object
+    required: [version]
+    properties:
+      version:
+        type: integer
+        format: int32
+
+AIExternalActionCreated:
+  type: object
+  required: [action, signing_secret]
+  properties:
+    action:
+      $ref: '#/AIExternalAction'
+    signing_secret:
+      type: string
+      description: 'Shown this once: the secret of X-Omni-Signature.'
+
+AIExternalActionTestRequest:
+  type: object
+  required: [input]
+  properties:
+    input:
+      type: object
+      additionalProperties: true
+      description: 'Example values of the params.'
+    phone:
+      type: string
+      maxLength: 64
+      description: 'Example of {{contact.phone}}.'
+    identifier:
+      type: string
+      maxLength: 255
+      description: 'Example of {{contact.identifier}}.'
+
+AIExternalActionTestResult:
+  type: object
+  required: [ok, status, duration_ms, result, body]
+  properties:
+    ok:
+      type: boolean
+    status:
+      type: string
+      description: 'The HTTP status, or an error code: timeout, tls, dns, private_network, connection_failed, too_large, redirect, invalid_response, rate_limited.'
+    duration_ms:
+      type: integer
+    result:
+      type: string
+      description: 'What the AI would read.'
+    body:
+      type: string
+      description: 'The answer, cut to 16 KB, to choose its fields.'
+    problem:
+      type: object
+      description: 'An example value that is missing or of the wrong type; no call was made.'
+      required: [field, code]
+      properties:
+        field:
+          type: string
+        code:
+          type: string
+          enum: [required, type, length]

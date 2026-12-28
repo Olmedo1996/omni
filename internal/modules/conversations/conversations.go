@@ -803,6 +803,12 @@ func (m *Module) ContactOf(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 	return m.svc.ContactOf(ctx, id)
 }
 
+// InboxAndContact are the inbox and the contact of a conversation, in the transaction of ctx
+// (spec 0064).
+func (m *Module) InboxAndContact(ctx context.Context, id uuid.UUID) (inbox, contact uuid.UUID, err error) {
+	return m.svc.InboxAndContact(ctx, id)
+}
+
 // AssistantAttended reports whether the AI assistant attended the conversation since it was
 // last created or reopened, in the transaction of ctx (spec 0064).
 func (m *Module) AssistantAttended(ctx context.Context, id uuid.UUID) (bool, error) {
@@ -863,6 +869,21 @@ func (m *Module) AssistantHandoffTo(ctx context.Context, id uuid.UUID, reason, m
 // WithAssistant).
 func (m *Module) AssistantResolve(ctx context.Context, id uuid.UUID, fromSeq, seq int64, message, clientID string) error {
 	return m.svc.AssistantResolve(ctx, id, fromSeq, seq, message, clientID)
+}
+
+// AssistantOutcome is what came of an external action of the assistant (spec 0064 §4.3).
+type AssistantOutcome = app.AssistantOutcome
+
+// AssistantRecord puts what came of the external actions on the timeline (ctx from
+// WithAssistant).
+func (m *Module) AssistantRecord(ctx context.Context, id uuid.UUID, outcomes []AssistantOutcome) error {
+	return m.svc.AssistantRecord(ctx, id, outcomes)
+}
+
+// AssistantAsk sends the assistant's question with choices as its reply (ctx from
+// WithAssistant); fallback follows the question where the channel shows no choices.
+func (m *Module) AssistantAsk(ctx context.Context, id uuid.UUID, fromSeq, seq int64, body string, choices []string, fallback, clientID string) error {
+	return m.svc.AssistantAsk(ctx, id, fromSeq, seq, body, choices, fallback, clientID)
 }
 
 // CampaignSend is one message of a campaign (spec 0059).

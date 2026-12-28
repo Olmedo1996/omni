@@ -55,7 +55,10 @@ type Assistant struct {
 	MemoryAvoid       string
 	ContactAttributes []string
 	// Actions are what it may do besides answering (spec 0064 §4.2).
-	Actions   Actions
+	Actions Actions
+	// External are the external actions it may use in this turn (spec 0064 §4.3): read with
+	// the turn, never saved with the assistant.
+	External  []ExternalAction
 	Version   int32
 	UpdatedBy *uuid.UUID
 	UpdatedAt time.Time
@@ -129,6 +132,8 @@ type Decision struct {
 	Team    int
 	Resolve bool
 	Note    string
+	// Calls are the external actions it asked to use instead of answering (spec 0064 §4.3).
+	Calls []ExternalCall
 }
 
 // Reasons a decision hands over for.
@@ -175,6 +180,7 @@ func AssistantMessagesWith(a Assistant, p Profile, t Transcript, snippets []Snip
 		b.WriteString("\n\nWhat not to answer, from the company (hand over instead):\n" + g)
 	}
 	b.WriteString(ActionsPrompt(a.Actions, teamName))
+	b.WriteString(ExternalPrompt(a.External))
 	msgs := []Message{{Role: "system", Content: b.String()}}
 	if pr := p.Render(); pr != "" {
 		msgs = append(msgs, Message{Role: "user", Content: pr})
@@ -191,11 +197,16 @@ func ParseDecision(answer string) Decision {
 		return Decision{Handoff: true, Reason: HandoffNoAnswer}
 	}
 	var raw struct {
-		Action  string `json:"action"`
-		Text    string `json:"text"`
-		Reason  string `json:"reason"`
-		Team    int    `json:"team"`
-		Note    string `json:"note"`
+		Action string `json:"action"`
+		Text   string `json:"text"`
+		Reason string `json:"reason"`
+		Team   int    `json:"team"`
+		Note   string `json:"note"`
+		Calls  []struct {
+			Action  int            `json:"action"`
+			Input   map[string]any `json:"input"`
+			Confirm string         `json:"confirm"`
+		} `json:"calls"`
 		Actions []struct {
 			Kind  string          `json:"kind"`
 			Field string          `json:"field"`
@@ -224,6 +235,17 @@ func ParseDecision(answer string) Decision {
 		return d
 	case "resolve":
 		return Decision{Resolve: true}
+	case "call":
+		var d Decision
+		for _, c := range raw.Calls {
+			if c.Action > 0 && len(d.Calls) < MaxExternalCallsTurn {
+				d.Calls = append(d.Calls, ExternalCall{Action: c.Action, Input: c.Input,
+					Confirm: truncate(strings.TrimSpace(c.Confirm), MaxConfirmQuestion)})
+			}
+		}
+		if len(d.Calls) > 0 {
+			return d
+		}
 	case "handoff":
 		switch strings.TrimSpace(raw.Reason) {
 		case HandoffAskedHuman:

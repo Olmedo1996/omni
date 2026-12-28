@@ -1907,7 +1907,7 @@ export const ConversationEventActorType = {
 } as const;
 
 /**
- * Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5. Spec 0048: why the assistant handed over (no_answer, asked_human, reply_limit, ai_unavailable, window_closed, no_text) or who stopped it (agent_replied, stopped). Spec 0063: why a flow_ended happened (completed, handoff, assistant, no_answer, failed, loop, agent_replied, assigned, closed, stopped). Spec 0064: team when the assistant handed it to a team, and refused for an assistant_action, whose fields are the kind of action and what it named.
+ * Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5. Spec 0048: why the assistant handed over (no_answer, asked_human, reply_limit, ai_unavailable, window_closed, no_text) or who stopped it (agent_replied, stopped). Spec 0063: why a flow_ended happened (completed, handoff, assistant, no_answer, failed, loop, agent_replied, assigned, closed, stopped). Spec 0064: team when the assistant handed it to a team, action_failed after two failed calls to the company's systems, and for an assistant_action, whose fields are the kind of action and what it named, refused or what came of an external action (done, confirmed, failed, unconfirmed).
  */
 export type ConversationEventReason = typeof ConversationEventReason[keyof typeof ConversationEventReason];
 
@@ -1938,6 +1938,10 @@ export const ConversationEventReason = {
   assigned: 'assigned',
   team: 'team',
   refused: 'refused',
+  done: 'done',
+  confirmed: 'confirmed',
+  unconfirmed: 'unconfirmed',
+  action_failed: 'action_failed',
 } as const;
 
 export interface ConversationEvent {
@@ -1959,7 +1963,7 @@ export interface ConversationEvent {
      * @nullable
      */
   target_id?: string | null;
-  /** Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5. Spec 0048: why the assistant handed over (no_answer, asked_human, reply_limit, ai_unavailable, window_closed, no_text) or who stopped it (agent_replied, stopped). Spec 0063: why a flow_ended happened (completed, handoff, assistant, no_answer, failed, loop, agent_replied, assigned, closed, stopped). Spec 0064: team when the assistant handed it to a team, and refused for an assistant_action, whose fields are the kind of action and what it named. */
+  /** Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5. Spec 0048: why the assistant handed over (no_answer, asked_human, reply_limit, ai_unavailable, window_closed, no_text) or who stopped it (agent_replied, stopped). Spec 0063: why a flow_ended happened (completed, handoff, assistant, no_answer, failed, loop, agent_replied, assigned, closed, stopped). Spec 0064: team when the assistant handed it to a team, action_failed after two failed calls to the company's systems, and for an assistant_action, whose fields are the kind of action and what it named, refused or what came of an external action (done, confirmed, failed, unconfirmed). */
   reason?: ConversationEventReason;
   /** Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values). Spec 0058. For tone_priority_raised, the priority before and after. Spec 0063. For flow_started, the name of the flow. */
   fields?: string[];
@@ -5542,14 +5546,20 @@ export const AIAssistantTestActionKind = {
   team: 'team',
   resolve: 'resolve',
   note: 'note',
+  external: 'external',
 } as const;
 
+/**
+ * An external action that reads is called for real (done or failed); one that changes something is simulated.
+ */
 export type AIAssistantTestActionOutcome = typeof AIAssistantTestActionOutcome[keyof typeof AIAssistantTestActionOutcome];
 
 
 export const AIAssistantTestActionOutcome = {
   simulated: 'simulated',
   refused: 'refused',
+  done: 'done',
+  failed: 'failed',
 } as const;
 
 /**
@@ -5557,9 +5567,15 @@ export const AIAssistantTestActionOutcome = {
  */
 export interface AIAssistantTestAction {
   kind: AIAssistantTestActionKind;
-  /** The label, priority, field, key, team or note it names. */
+  /** The label, priority, field, key, team or note it names; for external, the action. */
   name: string;
+  /** An external action that reads is called for real (done or failed); one that changes something is simulated. */
   outcome: AIAssistantTestActionOutcome;
+  /**
+     * For external: what the AI read of the answer.
+     * @maxLength 2000
+     */
+  result?: string;
 }
 
 export type AIAssistantTestAnswerAction = typeof AIAssistantTestAnswerAction[keyof typeof AIAssistantTestAnswerAction];
@@ -5577,6 +5593,7 @@ export const AIAssistantTestAnswerReason = {
   no_answer: 'no_answer',
   asked_human: 'asked_human',
   team: 'team',
+  action_failed: 'action_failed',
 } as const;
 
 /**
@@ -5592,6 +5609,199 @@ export interface AIAssistantTestAnswer {
   /** @maxItems 8 */
   sources: AIReplySource[];
   cost_usd: number;
+}
+
+export type AIExternalAuthKind = typeof AIExternalAuthKind[keyof typeof AIExternalAuthKind];
+
+
+export const AIExternalAuthKind = {
+  none: 'none',
+  bearer: 'bearer',
+  header: 'header',
+  basic: 'basic',
+} as const;
+
+export interface AIExternalAuth {
+  kind: AIExternalAuthKind;
+  /**
+     * The header of kind header.
+     * @maxLength 64
+     */
+  header?: string;
+  /**
+     * Write only: the token, key or user:password. Leave it out to keep the saved one.
+     * @maxLength 2048
+     */
+  credential?: string;
+  readonly has_credential?: boolean;
+}
+
+export interface AIExternalHeader {
+  /** @maxLength 64 */
+  name: string;
+  /** @maxLength 1024 */
+  value: string;
+}
+
+export type AIExternalParamType = typeof AIExternalParamType[keyof typeof AIExternalParamType];
+
+
+export const AIExternalParamType = {
+  text: 'text',
+  number: 'number',
+  boolean: 'boolean',
+} as const;
+
+/**
+ * A value the action asks of the customer, put in the address or the body as {{name}}.
+ */
+export interface AIExternalParam {
+  /** @pattern ^[a-z][a-z0-9_]{0,31}$ */
+  name: string;
+  type: AIExternalParamType;
+  /** @maxLength 200 */
+  description?: string;
+  required: boolean;
+}
+
+/**
+ * GET reads; POST changes something and runs only after the customer says yes.
+ */
+export type AIExternalActionInputMethod = typeof AIExternalActionInputMethod[keyof typeof AIExternalActionInputMethod];
+
+
+export const AIExternalActionInputMethod = {
+  GET: 'GET',
+  POST: 'POST',
+} as const;
+
+/**
+ * What omni puts from the channel; email gives none.
+ */
+export type AIExternalActionInputIdentity = typeof AIExternalActionInputIdentity[keyof typeof AIExternalActionInputIdentity];
+
+
+export const AIExternalActionInputIdentity = {
+  none: 'none',
+  phone: 'phone',
+  identifier: 'identifier',
+} as const;
+
+/**
+ * An external action of the assistant (spec 0064 §4.3).
+ */
+export interface AIExternalActionInput {
+  /**
+     * @minLength 1
+     * @maxLength 60
+     */
+  name: string;
+  /**
+     * When to use it: what the AI reads.
+     * @minLength 1
+     * @maxLength 500
+     */
+  description: string;
+  /** GET reads; POST changes something and runs only after the customer says yes. */
+  method: AIExternalActionInputMethod;
+  /**
+     * HTTPS, with {{name}} of the params and {{contact.phone}} or {{contact.identifier}}.
+     * @maxLength 2048
+     */
+  url: string;
+  auth: AIExternalAuth;
+  /** @maxItems 8 */
+  headers: AIExternalHeader[];
+  /** @maxItems 10 */
+  params: AIExternalParam[];
+  /** What omni puts from the channel; email gives none. */
+  identity: AIExternalActionInputIdentity;
+  /**
+     * For POST: JSON once each {{name}} becomes its value in JSON. Empty sends the values as an object.
+     * @maxLength 4000
+     */
+  body: string;
+  /**
+     * The fields of the answer the AI reads, as paths (order.status, items.0.name). Empty reads the answer cut.
+     * @maxItems 20
+     * @items.maxLength 100
+     */
+  fields: string[];
+  enabled: boolean;
+}
+
+export type AIExternalAction = AIExternalActionInput & {
+  id: string;
+  version: number;
+  last_called_at?: string;
+  /** The HTTP status of the last call, or its error code; empty before the first. */
+  last_status: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export interface AIExternalActionList {
+  items: AIExternalAction[];
+}
+
+export interface AIExternalActionCreated {
+  action: AIExternalAction;
+  /** Shown this once: the secret of X-Omni-Signature. */
+  signing_secret: string;
+}
+
+export type UpdateAIExternalActionRequest = AIExternalActionInput & {
+  version: number;
+};
+
+/**
+ * Example values of the params.
+ */
+export type AIExternalActionTestRequestInput = { [key: string]: unknown };
+
+export interface AIExternalActionTestRequest {
+  /** Example values of the params. */
+  input: AIExternalActionTestRequestInput;
+  /**
+     * Example of {{contact.phone}}.
+     * @maxLength 64
+     */
+  phone?: string;
+  /**
+     * Example of {{contact.identifier}}.
+     * @maxLength 255
+     */
+  identifier?: string;
+}
+
+export type AIExternalActionTestResultProblemCode = typeof AIExternalActionTestResultProblemCode[keyof typeof AIExternalActionTestResultProblemCode];
+
+
+export const AIExternalActionTestResultProblemCode = {
+  required: 'required',
+  type: 'type',
+  length: 'length',
+} as const;
+
+/**
+ * An example value that is missing or of the wrong type; no call was made.
+ */
+export type AIExternalActionTestResultProblem = {
+  field: string;
+  code: AIExternalActionTestResultProblemCode;
+};
+
+export interface AIExternalActionTestResult {
+  ok: boolean;
+  /** The HTTP status, or an error code: timeout, tls, dns, private_network, connection_failed, too_large, redirect, invalid_response, rate_limited. */
+  status: string;
+  duration_ms: number;
+  /** What the AI would read. */
+  result: string;
+  /** The answer, cut to 16 KB, to choose its fields. */
+  body: string;
+  /** An example value that is missing or of the wrong type; no call was made. */
+  problem?: AIExternalActionTestResultProblem;
 }
 
 /**

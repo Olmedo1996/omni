@@ -32,7 +32,7 @@ func newAssistantWorld(t *testing.T, maxReplies string) *assistantWorld {
 	srv := httptest.NewServer(fake)
 	t.Cleanup(srv.Close)
 	w := &assistantWorld{automationWorld: newAutomationWorld(t, func(c *config.Config) {
-		c.AI = config.AI{AllowPrivateNetwork: true, Timeout: 5 * time.Second}
+		c.AI = config.AI{AllowPrivateNetwork: true, ActionsAllowPrivateNetwork: true, Timeout: 5 * time.Second}
 	}), fake: fake}
 	p := testkit.Decode[aiProvider](t, w.admin.Do(http.MethodPost, "/api/v1/ai/providers",
 		`{"kind":"openai_compatible","name":"Fake","base_url":"`+srv.URL+`/v1","api_key":"`+aitest.Key+`"}`), http.StatusCreated)

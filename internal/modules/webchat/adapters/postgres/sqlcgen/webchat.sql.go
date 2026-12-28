@@ -579,6 +579,29 @@ func (q *Queries) TouchVisitor(ctx context.Context, arg TouchVisitorParams) (Wid
 	return i, err
 }
 
+const verifiedIdentifierOfContact = `-- name: VerifiedIdentifierOfContact :one
+SELECT verified_identifier::text FROM widget_visitors
+WHERE tenant_id = $1 AND connection_id = $2 AND contact_id = $3
+  AND verified_identifier IS NOT NULL AND revoked_at IS NULL
+ORDER BY last_active_at DESC
+LIMIT 1
+`
+
+type VerifiedIdentifierOfContactParams struct {
+	TenantID     uuid.UUID
+	ConnectionID uuid.UUID
+	ContactID    *uuid.UUID
+}
+
+// Spec 0064: the identifier the company's site signed for the contact's newest verified
+// visitor on the connection; the AI's external actions trust only this one.
+func (q *Queries) VerifiedIdentifierOfContact(ctx context.Context, arg VerifiedIdentifierOfContactParams) (string, error) {
+	row := q.db.QueryRow(ctx, verifiedIdentifierOfContact, arg.TenantID, arg.ConnectionID, arg.ContactID)
+	var verified_identifier string
+	err := row.Scan(&verified_identifier)
+	return verified_identifier, err
+}
+
 const visitorByToken = `-- name: VisitorByToken :one
 SELECT id, tenant_id, connection_id, contact_id, token_hash, verified_identifier, origin, page_url, locale, browser, expires_at, revoked_at, online_until, created_at, last_active_at FROM widget_visitors
 WHERE tenant_id = $1 AND token_hash = $2 AND revoked_at IS NULL AND expires_at > $3

@@ -208,3 +208,79 @@ func (s *Service) AssistantResolve(ctx context.Context, id uuid.UUID, fromSeq, s
 		return s.trigger(ctx, c.InboxID, nil)
 	})
 }
+
+// AssistantOutcome is what came of an external action of the AI assistant (spec 0064 §4.3):
+// done, confirmed, failed or unconfirmed.
+type AssistantOutcome struct {
+	Name, Outcome string
+}
+
+// AssistantRecord puts what came of the external actions on the timeline, as the assistant,
+// while it attends the conversation (ErrNotAttended otherwise).
+func (s *Service) AssistantRecord(ctx context.Context, id uuid.UUID, outcomes []AssistantOutcome) error {
+	if _, ok := AssistantOf(ctx); !ok {
+		return domain.ErrForbidden
+	}
+	a, err := s.d.Auth.Write(ctx)
+	if err != nil {
+		return err
+	}
+	return s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
+		c, err := s.d.Repo.Lock(ctx, id)
+		if err != nil {
+			return err
+		}
+		if c.AssistantSince == nil {
+			return domain.ErrNotAttended
+		}
+		for _, o := range outcomes {
+			if !domain.ValidAssistantOutcome(o.Outcome) {
+				return domain.ErrInvalidMessage
+			}
+			fields := []string{"external"}
+			if n := clip(strings.TrimSpace(o.Name), 64); n != "" {
+				fields = append(fields, n)
+			}
+			if err := s.d.Repo.InsertEvent(ctx, a.stamp(domain.Event{
+				ID: s.d.IDs.New(), ConversationID: id, Kind: domain.EventAssistantAction,
+				Reason: o.Outcome, Fields: fields, CreatedAt: s.d.Clock.Now(),
+			})); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// AssistantAsk sends the assistant's question with choices (spec 0064 §4.3: Sí and No) as the
+// reply to the contact's messages after fromSeq and up to seq, like AssistantReply. A channel
+// that shows no choices gets the question with fallback after it.
+func (s *Service) AssistantAsk(ctx context.Context, id uuid.UUID, fromSeq, seq int64, body string, choices []string, fallback, clientID string) error {
+	if _, ok := AssistantOf(ctx); !ok {
+		return domain.ErrForbidden
+	}
+	return s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
+		c, err := s.d.Repo.Lock(ctx, id)
+		if err != nil {
+			return err
+		}
+		if c.AssistantSince == nil || c.AssistantSeq != fromSeq {
+			return domain.ErrNotAttended
+		}
+		items := make([]domain.OptionInput, len(choices))
+		for i, t := range choices {
+			items[i] = domain.OptionInput{Title: t}
+		}
+		in := SendInput{Kind: domain.KindMessage, Body: body, ClientMessageID: clientID, Options: &domain.OptionsInput{Items: items}}
+		_, _, err = s.Send(ctx, id, in)
+		if errors.Is(err, domain.ErrOptionsNotAllowed) {
+			in.Options, in.Body = nil, strings.TrimSpace(body)+"\n\n"+fallback
+			_, _, err = s.Send(ctx, id, in)
+		}
+		if err != nil {
+			return err
+		}
+		_, err = s.d.Repo.AssistantReplied(ctx, id, seq, s.d.Clock.Now())
+		return err
+	})
+}

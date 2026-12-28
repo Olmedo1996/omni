@@ -65,5 +65,5 @@ El proveedor falso responde como asistente así: si el cliente pide «humano» o
 
 ## Qué falta (llega después)
 
-- Herramientas (consultar pedidos, crear tickets) y resolver solo.
+- Las acciones incluidas y externas ya están: mira [ACTIONS.md](./ACTIONS.md) y [EXTERNAL_ACTIONS.md](./EXTERNAL_ACTIONS.md).
 - La memoria del contacto ya está: mira [MEMORY.md](./MEMORY.md).

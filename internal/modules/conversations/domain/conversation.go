@@ -241,6 +241,24 @@ const (
 // AssistantActionRefused is the Reason of an EventAssistantAction.
 const AssistantActionRefused = "refused"
 
+// Reasons of an EventAssistantAction for an external action (spec 0064 §4.3): what came of the
+// call. Its fields are ["external", name].
+const (
+	AssistantActionDone        = "done"
+	AssistantActionConfirmed   = "confirmed"
+	AssistantActionFailed      = "failed"
+	AssistantActionUnconfirmed = "unconfirmed"
+)
+
+// ValidAssistantOutcome reports whether r is what came of an external action.
+func ValidAssistantOutcome(r string) bool {
+	switch r {
+	case AssistantActionDone, AssistantActionConfirmed, AssistantActionFailed, AssistantActionUnconfirmed:
+		return true
+	}
+	return false
+}
+
 // Why a flow stopped attending a conversation (spec 0063).
 const (
 	FlowCompleted    = "completed"
@@ -276,12 +294,14 @@ const (
 	AssistantStoppedByUser = "stopped"
 	// AssistantTeam: it handed the conversation to a team (spec 0064).
 	AssistantTeam = "team"
+	// AssistantActionFailedTwice: two calls to the company's systems failed in a turn.
+	AssistantActionFailedTwice = "action_failed"
 )
 
 // ValidAssistantReason reports whether r is a reason the assistant hands over for.
 func ValidAssistantReason(r string) bool {
 	switch r {
-	case AssistantNoAnswer, AssistantAskedHuman, AssistantReplyLimit, AssistantUnavailable, AssistantWindowClosed, AssistantNoText, AssistantTeam:
+	case AssistantNoAnswer, AssistantAskedHuman, AssistantReplyLimit, AssistantUnavailable, AssistantWindowClosed, AssistantNoText, AssistantTeam, AssistantActionFailedTwice:
 		return true
 	}
 	return false

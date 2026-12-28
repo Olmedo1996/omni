@@ -49,4 +49,4 @@ El proveedor falso, como asistente: «etiqueta X» pide esa etiqueta, «urgente�
 
 ## Qué falta (llega después)
 
-- Acciones externas (consultar pedidos, agendar turnos) con firma y confirmación del cliente.
+- Las acciones externas ya están: mira [EXTERNAL_ACTIONS.md](./EXTERNAL_ACTIONS.md).

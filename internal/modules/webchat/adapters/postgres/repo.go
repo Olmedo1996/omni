@@ -179,6 +179,15 @@ func (Repo) LatestPage(ctx context.Context, connection, contact uuid.UUID) (stri
 	})
 }
 
+// VerifiedIdentifier implements app.Repository.
+func (Repo) VerifiedIdentifier(ctx context.Context, connection, contact uuid.UUID) (string, error) {
+	return run(ctx, "verified identifier", func(ctx context.Context, q *sqlcgen.Queries, tenant uuid.UUID) (string, error) {
+		return q.VerifiedIdentifierOfContact(ctx, sqlcgen.VerifiedIdentifierOfContactParams{
+			TenantID: tenant, ConnectionID: connection, ContactID: &contact,
+		})
+	})
+}
+
 // VisitorOf implements app.Repository.
 func (Repo) VisitorOf(ctx context.Context, connection, contact uuid.UUID, now time.Time) (app.VisitorPresence, error) {
 	return run(ctx, "visitor of contact", func(ctx context.Context, q *sqlcgen.Queries, tenant uuid.UUID) (app.VisitorPresence, error) {

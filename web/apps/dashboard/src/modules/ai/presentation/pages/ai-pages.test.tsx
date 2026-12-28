@@ -482,4 +482,82 @@ describe('AI settings (spec 0040 §9)', () => {
     });
     expect(await screen.findByText('Cambios guardados.')).toBeInTheDocument();
   });
+
+  it('creates an external action, shows its secret once and picks a field from a test call (spec 0064 PR3)', async () => {
+    const created: Record<string, unknown>[] = [];
+    const tests: Record<string, unknown>[] = [];
+    const ACTION = {
+      id: '0193a6a4-0000-7000-8000-0000000a5001',
+      name: 'Estado del pedido',
+      description: 'Cuando el cliente pregunta por su pedido',
+      method: 'GET',
+      url: 'https://api.acme.example/orders/{{pedido}}',
+      auth: { kind: 'bearer', has_credential: true },
+      headers: [],
+      params: [{ name: 'pedido', type: 'text', description: 'Número de pedido', required: true }],
+      identity: 'phone',
+      body: '',
+      fields: [],
+      enabled: true,
+      version: 1,
+      last_called_at: null,
+      last_status: '',
+    };
+    server.use(
+      ...base(),
+      http.get('*/api/v1/ai/providers', () => HttpResponse.json({ items: [PROVIDER] })),
+      http.get('*/api/v1/ai/models', () => HttpResponse.json({ items: [MODEL] })),
+      http.get('*/api/v1/ai/actions', () => HttpResponse.json({ items: created.length > 0 ? [ACTION] : [] })),
+      http.post('*/api/v1/ai/actions', async ({ request }) => {
+        created.push((await request.json()) as Record<string, unknown>);
+        return HttpResponse.json({ action: ACTION, signing_secret: 'omsec_test123' }, { status: 201 });
+      }),
+      http.post('*/api/v1/ai/actions/:id/test', async ({ request }) => {
+        tests.push((await request.json()) as Record<string, unknown>);
+        return HttpResponse.json({
+          ok: true,
+          status: '200',
+          duration_ms: 42,
+          result: '{"order":{"status":"enviado"}}',
+          body: '{"order":{"status":"enviado","eta":"mañana"}}',
+        });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/settings/ai');
+    await user.click(await screen.findByRole('tab', { name: 'Acciones externas' }));
+    expect(await screen.findByText('Sin acciones externas')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Nueva acción' }));
+
+    await user.click(screen.getByRole('button', { name: 'Guardar' }));
+    expect(screen.getByText('Escribe un nombre de hasta 60 caracteres.')).toBeInTheDocument();
+    expect(created).toHaveLength(0);
+
+    await user.type(screen.getByLabelText('Nombre'), 'Estado del pedido');
+    await user.type(screen.getByLabelText('Cuándo usarla'), 'Cuando el cliente pregunta por su pedido');
+    // userEvent reads { as the start of a key: {{ types one.
+    // The address starts with https:// already.
+    await user.type(screen.getByLabelText('Dirección (URL)'), 'api.acme.example/orders/{{{{pedido}}');
+    await user.click(screen.getByRole('button', { name: 'Guardar' }));
+    expect(screen.getByText('La dirección o el cuerpo usa un dato que no está en la lista.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Agregar dato' }));
+    await user.type(screen.getByLabelText('Nombre del dato 1'), 'pedido');
+    await user.click(screen.getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(created).toHaveLength(1));
+    expect(created[0]).toMatchObject({
+      name: 'Estado del pedido',
+      method: 'GET',
+      url: 'https://api.acme.example/orders/{{pedido}}',
+      params: [{ name: 'pedido', type: 'text', required: true }],
+    });
+    expect(await screen.findByText('omsec_test123')).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('Ejemplo de pedido'), 'A-1');
+    await user.type(screen.getByLabelText('Teléfono de ejemplo'), '+595981000000');
+    await user.click(screen.getByRole('button', { name: 'Probar' }));
+    expect(await screen.findByText('Estado: 200 · 42 ms')).toBeInTheDocument();
+    expect(tests[0]).toMatchObject({ input: { pedido: 'A-1' }, phone: '+595981000000' });
+    await user.click(screen.getByRole('button', { name: 'order.eta' }));
+    expect(screen.getByLabelText('Campos que lee la IA')).toHaveValue('order.eta');
+  });
 });

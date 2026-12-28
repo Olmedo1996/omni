@@ -15,6 +15,12 @@ import type {
   AICopilotAnswer,
   AICopilotHistory,
   AICopilotRequest,
+  AIExternalAction,
+  AIExternalActionCreated,
+  AIExternalActionInput,
+  AIExternalActionList,
+  AIExternalActionTestRequest,
+  AIExternalActionTestResult,
   AIFAQProposal,
   AIModel,
   AIModelList,
@@ -335,6 +341,7 @@ import type {
   UnauthorizedResponse,
   UndoMergeResult,
   UnreadCount,
+  UpdateAIExternalActionRequest,
   UpdateAIModelRequest,
   UpdateAIProviderRequest,
   UpdateAttributeRequest,
@@ -16488,6 +16495,421 @@ export const testAIAssistant = async (aIAssistantTestRequest: NonReadonly<AIAssi
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(aIAssistantTestRequest)
+  }
+);}
+
+
+
+export type listAIExternalActionsResponse200 = {
+  data: AIExternalActionList
+  status: 200
+}
+
+export type listAIExternalActionsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listAIExternalActionsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listAIExternalActionsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listAIExternalActionsResponseSuccess = (listAIExternalActionsResponse200) & {
+  headers: Headers;
+};
+export type listAIExternalActionsResponseError = (listAIExternalActionsResponse401 | listAIExternalActionsResponse403 | listAIExternalActionsResponse409) & {
+  headers: Headers;
+};
+
+export type listAIExternalActionsResponse = (listAIExternalActionsResponseSuccess | listAIExternalActionsResponseError)
+
+export const getListAIExternalActionsUrl = () => {
+
+
+
+
+  return `/api/v1/ai/actions`
+}
+
+/**
+ * Permission ai.manage (admins). Spec 0064 §4.3. Credentials and secrets are never returned.
+ * @summary External actions of the assistant
+ */
+export const listAIExternalActions = async ( options?: Parameters<typeof customFetch>[1]): Promise<listAIExternalActionsResponse> => {
+
+  return customFetch<listAIExternalActionsResponse>(getListAIExternalActionsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createAIExternalActionResponse201 = {
+  data: AIExternalActionCreated
+  status: 201
+}
+
+export type createAIExternalActionResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type createAIExternalActionResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type createAIExternalActionResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type createAIExternalActionResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type createAIExternalActionResponseSuccess = (createAIExternalActionResponse201) & {
+  headers: Headers;
+};
+export type createAIExternalActionResponseError = (createAIExternalActionResponse401 | createAIExternalActionResponse403 | createAIExternalActionResponse409 | createAIExternalActionResponse422) & {
+  headers: Headers;
+};
+
+export type createAIExternalActionResponse = (createAIExternalActionResponseSuccess | createAIExternalActionResponseError)
+
+export const getCreateAIExternalActionUrl = () => {
+
+
+
+
+  return `/api/v1/ai/actions`
+}
+
+/**
+ * Permission ai.manage (admins). At most 20 per company. The signing secret is returned this once. Codes: ai_name_taken (409). Requires X-CSRF-Token.
+ * @summary Add an external action
+ */
+export const createAIExternalAction = async (aIExternalActionInput: NonReadonly<AIExternalActionInput>, options?: Parameters<typeof customFetch>[1]): Promise<createAIExternalActionResponse> => {
+
+  return customFetch<createAIExternalActionResponse>(getCreateAIExternalActionUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(aIExternalActionInput)
+  }
+);}
+
+
+
+export type getAIExternalActionResponse200 = {
+  data: AIExternalAction
+  status: 200
+}
+
+export type getAIExternalActionResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getAIExternalActionResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getAIExternalActionResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type getAIExternalActionResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getAIExternalActionResponseSuccess = (getAIExternalActionResponse200) & {
+  headers: Headers;
+};
+export type getAIExternalActionResponseError = (getAIExternalActionResponse401 | getAIExternalActionResponse403 | getAIExternalActionResponse404 | getAIExternalActionResponse409) & {
+  headers: Headers;
+};
+
+export type getAIExternalActionResponse = (getAIExternalActionResponseSuccess | getAIExternalActionResponseError)
+
+export const getGetAIExternalActionUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/ai/actions/${id}`
+}
+
+/**
+ * Permission ai.manage (admins).
+ * @summary An external action
+ */
+export const getAIExternalAction = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<getAIExternalActionResponse> => {
+
+  return customFetch<getAIExternalActionResponse>(getGetAIExternalActionUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type updateAIExternalActionResponse200 = {
+  data: AIExternalAction
+  status: 200
+}
+
+export type updateAIExternalActionResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type updateAIExternalActionResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type updateAIExternalActionResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type updateAIExternalActionResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type updateAIExternalActionResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type updateAIExternalActionResponseSuccess = (updateAIExternalActionResponse200) & {
+  headers: Headers;
+};
+export type updateAIExternalActionResponseError = (updateAIExternalActionResponse401 | updateAIExternalActionResponse403 | updateAIExternalActionResponse404 | updateAIExternalActionResponse409 | updateAIExternalActionResponse422) & {
+  headers: Headers;
+};
+
+export type updateAIExternalActionResponse = (updateAIExternalActionResponseSuccess | updateAIExternalActionResponseError)
+
+export const getUpdateAIExternalActionUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/ai/actions/${id}`
+}
+
+/**
+ * Permission ai.manage (admins). At the version read; a credential left out is kept. Codes: version_conflict, ai_name_taken (409). Requires X-CSRF-Token.
+ * @summary Change an external action
+ */
+export const updateAIExternalAction = async (id: string,
+    updateAIExternalActionRequest: NonReadonly<UpdateAIExternalActionRequest>, options?: Parameters<typeof customFetch>[1]): Promise<updateAIExternalActionResponse> => {
+
+  return customFetch<updateAIExternalActionResponse>(getUpdateAIExternalActionUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateAIExternalActionRequest)
+  }
+);}
+
+
+
+export type deleteAIExternalActionResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteAIExternalActionResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type deleteAIExternalActionResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type deleteAIExternalActionResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type deleteAIExternalActionResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type deleteAIExternalActionResponseSuccess = (deleteAIExternalActionResponse204) & {
+  headers: Headers;
+};
+export type deleteAIExternalActionResponseError = (deleteAIExternalActionResponse401 | deleteAIExternalActionResponse403 | deleteAIExternalActionResponse404 | deleteAIExternalActionResponse409) & {
+  headers: Headers;
+};
+
+export type deleteAIExternalActionResponse = (deleteAIExternalActionResponseSuccess | deleteAIExternalActionResponseError)
+
+export const getDeleteAIExternalActionUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/ai/actions/${id}`
+}
+
+/**
+ * Permission ai.manage (admins). A question waiting for the customer's yes goes with it. Requires X-CSRF-Token.
+ * @summary Delete an external action
+ */
+export const deleteAIExternalAction = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<deleteAIExternalActionResponse> => {
+
+  return customFetch<deleteAIExternalActionResponse>(getDeleteAIExternalActionUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type testAIExternalActionResponse200 = {
+  data: AIExternalActionTestResult
+  status: 200
+}
+
+export type testAIExternalActionResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type testAIExternalActionResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type testAIExternalActionResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type testAIExternalActionResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type testAIExternalActionResponseSuccess = (testAIExternalActionResponse200) & {
+  headers: Headers;
+};
+export type testAIExternalActionResponseError = (testAIExternalActionResponse401 | testAIExternalActionResponse403 | testAIExternalActionResponse404 | testAIExternalActionResponse409) & {
+  headers: Headers;
+};
+
+export type testAIExternalActionResponse = (testAIExternalActionResponseSuccess | testAIExternalActionResponseError)
+
+export const getTestAIExternalActionUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/ai/actions/${id}/test`
+}
+
+/**
+ * Permission ai.manage (admins). Calls the company's system for real with example values, signed like the assistant's calls; a POST changes something there. A failure of the call is a 200 with ok false. Requires X-CSRF-Token.
+ * @summary Test an external action
+ */
+export const testAIExternalAction = async (id: string,
+    aIExternalActionTestRequest: AIExternalActionTestRequest, options?: Parameters<typeof customFetch>[1]): Promise<testAIExternalActionResponse> => {
+
+  return customFetch<testAIExternalActionResponse>(getTestAIExternalActionUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(aIExternalActionTestRequest)
+  }
+);}
+
+
+
+export type rotateAIExternalActionSecretResponse200 = {
+  data: AIExternalActionCreated
+  status: 200
+}
+
+export type rotateAIExternalActionSecretResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type rotateAIExternalActionSecretResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type rotateAIExternalActionSecretResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type rotateAIExternalActionSecretResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type rotateAIExternalActionSecretResponseSuccess = (rotateAIExternalActionSecretResponse200) & {
+  headers: Headers;
+};
+export type rotateAIExternalActionSecretResponseError = (rotateAIExternalActionSecretResponse401 | rotateAIExternalActionSecretResponse403 | rotateAIExternalActionSecretResponse404 | rotateAIExternalActionSecretResponse409) & {
+  headers: Headers;
+};
+
+export type rotateAIExternalActionSecretResponse = (rotateAIExternalActionSecretResponseSuccess | rotateAIExternalActionSecretResponseError)
+
+export const getRotateAIExternalActionSecretUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/ai/actions/${id}/rotate-secret`
+}
+
+/**
+ * Permission ai.manage (admins). Returned this once; the old secret stops at once. Requires X-CSRF-Token.
+ * @summary New signing secret for an external action
+ */
+export const rotateAIExternalActionSecret = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<rotateAIExternalActionSecretResponse> => {
+
+  return customFetch<rotateAIExternalActionSecretResponse>(getRotateAIExternalActionSecretUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
   }
 );}
 

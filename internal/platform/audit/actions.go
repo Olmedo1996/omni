@@ -17,6 +17,7 @@ const (
 	TargetAIProvider = "ai_provider"
 	TargetAIModel    = "ai_model"
 	TargetAIPrompt   = "ai_prompt"
+	TargetAIAction   = "ai_action"
 	TargetHelpCenter = "help_center"
 	TargetContact    = "contact"
 	TargetBulk       = "bulk_operation"
@@ -108,16 +109,20 @@ var Actions = map[string]string{
 	"attribute.updated": TargetAttribute,
 	"attribute.deleted": TargetAttribute,
 
-	"ai.provider_created":  TargetAIProvider,
-	"ai.provider_updated":  TargetAIProvider,
-	"ai.provider_deleted":  TargetAIProvider,
-	"ai.model_created":     TargetAIModel,
-	"ai.model_updated":     TargetAIModel,
-	"ai.model_deleted":     TargetAIModel,
-	"ai.prompt_reset":      TargetAIPrompt,
-	"ai.prompt_changed":    TargetAIPrompt,
-	"ai.settings_changed":  TargetCompany,
-	"ai.assistant_changed": TargetCompany,
+	"ai.action_created":        TargetAIAction,
+	"ai.action_updated":        TargetAIAction,
+	"ai.action_deleted":        TargetAIAction,
+	"ai.action_secret_rotated": TargetAIAction,
+	"ai.provider_created":      TargetAIProvider,
+	"ai.provider_updated":      TargetAIProvider,
+	"ai.provider_deleted":      TargetAIProvider,
+	"ai.model_created":         TargetAIModel,
+	"ai.model_updated":         TargetAIModel,
+	"ai.model_deleted":         TargetAIModel,
+	"ai.prompt_reset":          TargetAIPrompt,
+	"ai.prompt_changed":        TargetAIPrompt,
+	"ai.settings_changed":      TargetCompany,
+	"ai.assistant_changed":     TargetCompany,
 
 	"help_center.changed":   TargetHelpCenter,
 	"csat.settings_changed": TargetInbox,

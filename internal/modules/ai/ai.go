@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 
+	"github.com/Olmedo1996/omni/internal/modules/ai/adapters/call"
 	aihttp "github.com/Olmedo1996/omni/internal/modules/ai/adapters/http"
 	aijobs "github.com/Olmedo1996/omni/internal/modules/ai/adapters/jobs"
 	"github.com/Olmedo1996/omni/internal/modules/ai/adapters/llm"
@@ -35,6 +36,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/platform/httpx"
 	"github.com/Olmedo1996/omni/internal/platform/id"
 	"github.com/Olmedo1996/omni/internal/platform/jobs"
+	"github.com/Olmedo1996/omni/internal/platform/ratelimit"
 	ptenancy "github.com/Olmedo1996/omni/internal/platform/tenancy"
 	"github.com/Olmedo1996/omni/internal/platform/tx"
 )
@@ -368,6 +370,27 @@ func (a attendedAdapter) Handoff(ctx context.Context, name string, id uuid.UUID,
 // UseTeams names the teams the assistant may hand a conversation to (spec 0064).
 func (m *Module) UseTeams(t app.Teams) { m.svc.UseTeams(t) }
 
+// Identities reads the customer's identity on the channel of a conversation (spec 0064 §5.4).
+type Identities = app.Identities
+
+// Identity is the customer's identity on the channel; empty when the channel gives none.
+type Identity = domain.Identity
+
+// Limiter counts the calls of each company (*ratelimit.KeyedLimiter).
+type Limiter = app.Limiter
+
+// UseExternal connects the assistant's external actions (spec 0064 §4.3): the identity of the
+// channel, the limit of calls and whether they may reach private networks
+// (AI_ACTIONS_ALLOW_PRIVATE_NETWORK).
+func (m *Module) UseExternal(ids Identities, l Limiter, allowPrivate bool) {
+	m.svc.UseExternal(postgres.Repo{}, call.New(allowPrivate), l, ids, allowPrivate)
+}
+
+// RateLimits are the module's limits: the calls of the external actions per company.
+func RateLimits() map[string]ratelimit.Limit {
+	return map[string]ratelimit.Limit{app.RateLimitPolicy: {Rate: domain.ExternalCallsPerMinute, Period: time.Minute}}
+}
+
 // PeriodicJobs are the module's scheduled jobs: the daily purge of usage older than 13 months.
 func PeriodicJobs() []*river.PeriodicJob {
 	return []*river.PeriodicJob{aijobs.PurgePeriodicJob(), aijobs.PurgeCopilotPeriodicJob()}
@@ -635,6 +658,39 @@ func (a attendedAdapter) Resolve(ctx context.Context, name string, id uuid.UUID,
 		return app.ErrNotAttended
 	case errors.Is(err, conversations.ErrReplyWindowClosed):
 		return app.ErrWindowClosed
+	}
+	return err
+}
+
+// Ask implements app.Attended (spec 0064 §4.3): the question for the customer's yes.
+func (a attendedAdapter) Ask(ctx context.Context, name string, id uuid.UUID, fromSeq, seq int64, text string, choices []string, clientID string) error {
+	ctx, err := a.as(ctx, name)
+	if err != nil {
+		return err
+	}
+	err = a.m.AssistantAsk(ctx, id, fromSeq, seq, text, choices, domain.ConfirmFallback, clientID)
+	switch {
+	case errors.Is(err, conversations.ErrNotAttended), errors.Is(err, conversations.ErrNotFound):
+		return app.ErrNotAttended
+	case errors.Is(err, conversations.ErrReplyWindowClosed):
+		return app.ErrWindowClosed
+	}
+	return err
+}
+
+// Record implements app.Attended: what came of the external actions, on the timeline.
+func (a attendedAdapter) Record(ctx context.Context, name string, id uuid.UUID, records []app.ActionRecord) error {
+	ctx, err := a.as(ctx, name)
+	if err != nil {
+		return err
+	}
+	out := make([]conversations.AssistantOutcome, len(records))
+	for i, r := range records {
+		out[i] = conversations.AssistantOutcome{Name: r.Name, Outcome: r.Outcome}
+	}
+	err = a.m.AssistantRecord(ctx, id, out)
+	if errors.Is(err, conversations.ErrNotAttended) || errors.Is(err, conversations.ErrNotFound) {
+		return app.ErrNotAttended
 	}
 	return err
 }

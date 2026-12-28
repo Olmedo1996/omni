@@ -914,3 +914,204 @@ attachmentReading:
           application/problem+json:
             schema:
               $ref: ../schemas/problem.yaml#/Problem
+
+externalActions:
+  get:
+    operationId: listAIExternalActions
+    summary: External actions of the assistant
+    description: Permission ai.manage (admins). Spec 0064 §4.3. Credentials and secrets are never returned.
+    tags:
+    - ai
+    responses:
+      '200':
+        description: The actions.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/ai.yaml#/AIExternalActionList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+  post:
+    operationId: createAIExternalAction
+    summary: Add an external action
+    description: 'Permission ai.manage (admins). At most 20 per company. The signing secret is returned this once. Codes: ai_name_taken (409). Requires X-CSRF-Token.'
+    tags:
+    - ai
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/ai.yaml#/AIExternalActionInput
+    responses:
+      '201':
+        description: The action and its signing secret.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/ai.yaml#/AIExternalActionCreated
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+externalAction:
+  get:
+    operationId: getAIExternalAction
+    summary: An external action
+    description: Permission ai.manage (admins).
+    tags:
+    - ai
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: The action.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/ai.yaml#/AIExternalAction
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+  put:
+    operationId: updateAIExternalAction
+    summary: Change an external action
+    description: 'Permission ai.manage (admins). At the version read; a credential left out is kept. Codes: version_conflict, ai_name_taken (409). Requires X-CSRF-Token.'
+    tags:
+    - ai
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/ai.yaml#/UpdateAIExternalActionRequest
+    responses:
+      '200':
+        description: The action.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/ai.yaml#/AIExternalAction
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+  delete:
+    operationId: deleteAIExternalAction
+    summary: Delete an external action
+    description: Permission ai.manage (admins). A question waiting for the customer's yes goes with it. Requires X-CSRF-Token.
+    tags:
+    - ai
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '204':
+        description: Deleted.
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+externalActionTest:
+  post:
+    operationId: testAIExternalAction
+    summary: Test an external action
+    description: 'Permission ai.manage (admins). Calls the company''s system for real with example values, signed like the assistant''s calls; a POST changes something there. A failure of the call is a 200 with ok false. Requires X-CSRF-Token.'
+    tags:
+    - ai
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/ai.yaml#/AIExternalActionTestRequest
+    responses:
+      '200':
+        description: What the call found.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/ai.yaml#/AIExternalActionTestResult
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+externalActionRotate:
+  post:
+    operationId: rotateAIExternalActionSecret
+    summary: New signing secret for an external action
+    description: Permission ai.manage (admins). Returned this once; the old secret stops at once. Requires X-CSRF-Token.
+    tags:
+    - ai
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: The action and its new signing secret.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/ai.yaml#/AIExternalActionCreated
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged

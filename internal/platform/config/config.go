@@ -480,6 +480,10 @@ type AI struct {
 	AllowPrivateNetwork bool
 	// Timeout bounds one call (AI_TIMEOUT, default 30s, 5s to 5m).
 	Timeout time.Duration
+	// ActionsAllowPrivateNetwork lets the assistant's external actions (spec 0064) call http
+	// and addresses in a private network (AI_ACTIONS_ALLOW_PRIVATE_NETWORK, default false): a
+	// local test server.
+	ActionsAllowPrivateNetwork bool
 }
 
 // Webhooks configures the outgoing webhooks (spec 0043). Each company's destinations and
@@ -509,6 +513,13 @@ func loadAI(cfg *Config, getenv func(string) string) error {
 			return fmt.Errorf("config: AI_ALLOW_PRIVATE_NETWORK %q is not true or false", v)
 		}
 		cfg.AI.AllowPrivateNetwork = b
+	}
+	if v := strings.TrimSpace(getenv("AI_ACTIONS_ALLOW_PRIVATE_NETWORK")); v != "" {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			return fmt.Errorf("config: AI_ACTIONS_ALLOW_PRIVATE_NETWORK %q is not true or false", v)
+		}
+		cfg.AI.ActionsAllowPrivateNetwork = b
 	}
 	if v := strings.TrimSpace(getenv("AI_TIMEOUT")); v != "" {
 		d, err := time.ParseDuration(v)

@@ -63,6 +63,10 @@ type Attended interface {
 	Act(ctx context.Context, name string, conversation uuid.UUID, fromSeq int64, ok []domain.Permitted, refused []domain.ActionRequest) error
 	HandoffTo(ctx context.Context, name string, conversation uuid.UUID, reason, message, note string, team uuid.UUID, clientID string) error
 	Resolve(ctx context.Context, name string, conversation uuid.UUID, fromSeq, seq int64, message, clientID string) error
+	// Spec 0064 §4.3. Ask sends a question with choices as the reply (ErrNotAttended as for
+	// Reply); Record puts what came of the external actions on the timeline while it attends.
+	Ask(ctx context.Context, name string, conversation uuid.UUID, fromSeq, seq int64, text string, choices []string, clientID string) error
+	Record(ctx context.Context, name string, conversation uuid.UUID, records []ActionRecord) error
 }
 
 // Teams names the teams the assistant may hand over to (spec 0064), in the transaction of ctx.
@@ -238,6 +242,8 @@ func (s *Service) assistantTurn(ctx context.Context, tenant, conversation uuid.U
 		teams   map[uuid.UUID]string
 		reason  string
 		wait    bool
+		ident   domain.Identity
+		pending *domain.Confirmation
 	)
 	err := s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
 		var err error
@@ -286,8 +292,30 @@ func (s *Service) assistantTurn(ctx context.Context, tenant, conversation uuid.U
 		if profile, err = s.profile(ctx, tenant, conversation); err != nil {
 			return err
 		}
-		teams, err = s.teamNames(ctx, a.Actions)
-		return err
+		if teams, err = s.teamNames(ctx, a.Actions); err != nil {
+			return err
+		}
+		// Spec 0064 §4.3: the external actions this channel can use, and a question that
+		// waits for the customer's yes.
+		if s.d.External == nil {
+			return nil
+		}
+		if s.d.Identities != nil {
+			if ident, err = s.d.Identities.Identity(ctx, conversation); err != nil {
+				return err
+			}
+		}
+		if a.External, err = s.offered(ctx, tenant, ident); err != nil {
+			return err
+		}
+		conf, err := s.d.External.PendingConfirmation(ctx, tenant, conversation)
+		switch {
+		case err == nil:
+			pending = &conf
+		case !errors.Is(err, domain.ErrNotFound):
+			return err
+		}
+		return nil
 	})
 	if err == nil && wait {
 		return false, domain.ErrAssistantWait
@@ -303,21 +331,63 @@ func (s *Service) assistantTurn(ctx context.Context, tenant, conversation uuid.U
 		return false, s.handoff(ctx, a, conversation, reason, seq)
 	}
 	key := "assistant:" + conversation.String() + ":" + seq
+	// The customer's answer to a question for their yes comes first (spec 0064 §4.3).
+	var ext externalTurn
+	if pending != nil {
+		if ext, err = s.confirmPending(ctx, tenant, conversation, *pending, a.External, ident, t); err != nil {
+			return false, err
+		}
+	}
 	sources, snippets := s.retrieve(ctx, domain.CustomerQuestion(t), key)
 	a.Actions = withTeams(a.Actions, teams)
 	msgs := domain.AssistantMessagesWith(a, profile, t, snippets, func(id uuid.UUID) string { return teams[id] })
 	c := call{Feature: domain.FeatureAssistant, TenantID: tenant, ConversationID: &conversation, IdempotencyKey: key}
-	ans, err := s.run(ctx, c, p, chatText(msgs), func(ctx context.Context, tg Target) (Answer, error) {
-		return s.d.LLM.Chat(ctx, tg, msgs, assistantAnswerToks)
-	})
+	ask := func(msgs []domain.Message, key string) (domain.Decision, error) {
+		c.IdempotencyKey = key
+		ans, err := s.run(ctx, c, p, chatText(msgs), func(ctx context.Context, tg Target) (Answer, error) {
+			return s.d.LLM.Chat(ctx, tg, msgs, assistantAnswerToks)
+		})
+		if err != nil {
+			return domain.Decision{}, err
+		}
+		return domain.ParseDecision(ans.Text), nil
+	}
+	var d domain.Decision
+	if len(ext.results) > 0 {
+		d, err = ask(domain.WithResults(msgs, ext.results), key+":results")
+	} else {
+		d, err = ask(msgs, key)
+		if err == nil && len(d.Calls) > 0 {
+			if ext, err = s.runCalls(ctx, a, tenant, conversation, st, d.Calls, ident); err == nil {
+				switch {
+				case ext.retry:
+					return true, nil
+				case ext.closed:
+					return false, s.handoff(ctx, a, conversation, ReasonWindowClosed, seq)
+				case ext.asked:
+					s.record(ctx, a, conversation, ext.records)
+					return false, nil
+				case ext.failures >= domain.MaxExternalFailures:
+					s.record(ctx, a, conversation, ext.records)
+					return false, s.handoff(ctx, a, conversation, domain.ReasonActionFailed, seq)
+				}
+				d, err = ask(domain.WithResults(msgs, ext.results), key+":results")
+			}
+		}
+	}
 	var pe *domain.ProviderError
 	if errors.As(err, &pe) {
+		s.record(ctx, a, conversation, ext.records)
 		return false, s.handoff(ctx, a, conversation, ReasonUnavailable, seq)
 	}
 	if err != nil {
 		return false, err
 	}
-	d := domain.ParseDecision(ans.Text)
+	s.record(ctx, a, conversation, ext.records)
+	if len(d.Calls) > 0 {
+		// It asked again after the results: what it could not settle goes to the people.
+		d = domain.Decision{Handoff: true, Reason: ReasonNoAnswer}
+	}
 	if d.Resolve {
 		if !a.Actions.Resolve.Enabled {
 			return false, s.handoff(ctx, a, conversation, ReasonNoAnswer, seq)
@@ -355,6 +425,17 @@ func (s *Service) assistantTurn(ctx context.Context, tenant, conversation uuid.U
 	}
 	assistantReplies.Add(ctx, 1, metric.WithAttributes(attribute.Int("sources", len(sources))))
 	return false, nil
+}
+
+// record puts what came of the external actions on the timeline; a failure to record is
+// logged, as the reply matters more.
+func (s *Service) record(ctx context.Context, a domain.Assistant, conversation uuid.UUID, records []ActionRecord) {
+	if len(records) == 0 {
+		return
+	}
+	if err := s.d.Attended.Record(ctx, a.Name, conversation, records); err != nil && !errors.Is(err, ErrNotAttended) {
+		s.d.Logger.LogAttrs(ctx, slog.LevelWarn, "ai assistant: record actions failed", slog.String("conversation_id", conversation.String()), slog.String("error", err.Error()))
+	}
 }
 
 // teamNames reads the names of the teams the assistant may hand over to, in the transaction
@@ -470,6 +551,8 @@ type AssistantTest struct {
 // TestAction is an action of the test chat: simulated, or refused by the settings.
 type TestAction struct {
 	Kind, Name, Outcome string
+	// Result is what the AI read of an external action that was called (spec 0064 §4.3).
+	Result string
 }
 
 // TestAssistant answers the test chat with the settings as given, without saving them; it
@@ -507,8 +590,9 @@ func (s *Service) TestAssistant(ctx context.Context, in domain.Assistant, turns 
 	key := s.requestKey(assistantTestFeat, a.UserID, requestID)
 	c := call{Feature: domain.FeatureAssistant, TenantID: a.TenantID, UserID: &a.UserID, IdempotencyKey: key, Model: in.ModelID}
 	var (
-		p     plan
-		teams map[uuid.UUID]string
+		p        plan
+		teams    map[uuid.UUID]string
+		external []domain.ExternalAction
 	)
 	if err := s.d.Tx.WithTenant(ptenancy.WithTenantID(ctx, a.TenantID), func(ctx context.Context) error {
 		var err error
@@ -522,11 +606,14 @@ func (s *Service) TestAssistant(ctx context.Context, in domain.Assistant, turns 
 		if in.Actions.Teams.Enabled && len(teams) != len(in.Actions.Teams.Allowed) {
 			return &domain.ValidationError{Fields: []domain.FieldError{{Field: "actions.teams", Code: "not_found"}}}
 		}
-		return nil
+		// The test chat has no channel: an action that needs the customer's identity is left out.
+		external, err = s.offered(ctx, a.TenantID, domain.Identity{})
+		return err
 	}); err != nil {
 		return AssistantTest{}, err
 	}
 	in.Actions = withTeams(in.Actions, teams)
+	in.External = external
 	sources, snippets := s.retrieve(ptenancy.WithTenantID(ctx, a.TenantID), domain.CustomerQuestion(t), key)
 	msgs := domain.AssistantMessagesWith(in, profile, t, snippets, func(id uuid.UUID) string { return teams[id] })
 	ans, err := s.run(ctx, c, p, chatText(msgs), func(ctx context.Context, tg Target) (Answer, error) {
@@ -535,8 +622,28 @@ func (s *Service) TestAssistant(ctx context.Context, in domain.Assistant, turns 
 	if err != nil {
 		return AssistantTest{}, err
 	}
+	cost := domain.CostE8(estimatedIn(ans, msgs), estimatedOut(ans), p.model.InputPriceMicros, p.model.OutputPriceMicros)
 	d := domain.ParseDecision(ans.Text)
 	var acts []TestAction
+	// Spec 0064 §4.3: the reads are called for real, a change is only simulated.
+	if len(d.Calls) > 0 {
+		var results []domain.ExternalResult
+		results, acts, d = s.testCalls(ctx, a.TenantID, in, d)
+		if len(results) > 0 {
+			msgs2 := domain.WithResults(msgs, results)
+			c.IdempotencyKey = key + ":results"
+			ans2, err := s.run(ctx, c, p, chatText(msgs2), func(ctx context.Context, tg Target) (Answer, error) {
+				return s.d.LLM.Chat(ctx, tg, msgs2, assistantAnswerToks)
+			})
+			if err != nil {
+				return AssistantTest{}, err
+			}
+			cost += domain.CostE8(estimatedIn(ans2, msgs2), estimatedOut(ans2), p.model.InputPriceMicros, p.model.OutputPriceMicros)
+			if d = domain.ParseDecision(ans2.Text); len(d.Calls) > 0 {
+				d = domain.Decision{Handoff: true, Reason: ReasonNoAnswer}
+			}
+		}
+	}
 	switch {
 	case d.Resolve && in.Actions.Resolve.Enabled:
 		d = domain.Decision{Text: in.Actions.Resolve.Message}
@@ -577,7 +684,59 @@ func (s *Service) TestAssistant(ctx context.Context, in domain.Assistant, turns 
 	if len(acts) > 8 {
 		acts = acts[:8]
 	}
-	return AssistantTest{Decision: d, Actions: acts, Sources: refs(sources), CostE8: domain.CostE8(estimatedIn(ans, msgs), estimatedOut(ans), p.model.InputPriceMicros, p.model.OutputPriceMicros)}, nil
+	return AssistantTest{Decision: d, Actions: acts, Sources: refs(sources), CostE8: cost}, nil
+}
+
+// testCalls runs the calls of the test chat: reads for real, at most 3; a change is simulated
+// and its question becomes the reply. A decision is returned when the turn ends here.
+func (s *Service) testCalls(ctx context.Context, tenant uuid.UUID, in domain.Assistant, d domain.Decision) ([]domain.ExternalResult, []TestAction, domain.Decision) {
+	var (
+		results []domain.ExternalResult
+		acts    []TestAction
+	)
+	for _, c := range d.Calls {
+		if c.Action < 1 || c.Action > len(in.External) || !in.External[c.Action-1].Changes() {
+			continue
+		}
+		act := in.External[c.Action-1]
+		q := strings.TrimSpace(c.Confirm)
+		if q == "" {
+			q = "¿Confirmas que use «" + act.Name + "»?"
+		}
+		if _, err := act.CheckInput(c.Input); err != nil {
+			acts = append(acts, TestAction{Kind: domain.ActionExternal, Name: act.Name, Outcome: domain.OutcomeFailed})
+			return []domain.ExternalResult{{Name: act.Name, Failed: true}}, acts, d
+		}
+		acts = append(acts, TestAction{Kind: domain.ActionExternal, Name: act.Name, Outcome: domain.OutcomeSimulated, Result: q})
+		return nil, acts, domain.Decision{Text: q + " (" + strings.Join(domain.ConfirmChoices, " / ") + ")"}
+	}
+	tctx := ptenancy.WithTenantID(ctx, tenant)
+	for i, c := range d.Calls {
+		if i >= domain.MaxExternalCallsTurn || c.Action < 1 || c.Action > len(in.External) {
+			continue
+		}
+		act := in.External[c.Action-1]
+		input, err := act.CheckInput(c.Input)
+		var sealed domain.ExternalSealed
+		if err == nil {
+			err = s.d.Tx.WithTenant(tctx, func(ctx context.Context) error {
+				_, sealed, err = s.d.External.GetExternal(ctx, tenant, act.ID)
+				return err
+			})
+		}
+		ok, text := false, ""
+		if err == nil {
+			_, text, ok = s.callExternal(tctx, tenant, act, sealed, input, domain.Identity{}, "test:"+s.d.IDs.New().String())
+		}
+		if !ok {
+			results = append(results, domain.ExternalResult{Name: act.Name, Failed: true})
+			acts = append(acts, TestAction{Kind: domain.ActionExternal, Name: act.Name, Outcome: domain.OutcomeFailed})
+			continue
+		}
+		results = append(results, domain.ExternalResult{Name: act.Name, Text: text})
+		acts = append(acts, TestAction{Kind: domain.ActionExternal, Name: act.Name, Outcome: domain.OutcomeDone, Result: text})
+	}
+	return results, acts, d
 }
 
 func estimatedIn(ans Answer, msgs []domain.Message) int {

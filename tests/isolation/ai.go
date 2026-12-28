@@ -39,6 +39,7 @@ func aiModule() Module {
 	provider := Ref(func(c Company) uuid.UUID { return c.AIProviderID })
 	model := Ref(func(c Company) uuid.UUID { return c.AIModelID })
 	team := Ref(func(c Company) uuid.UUID { return c.TeamID })
+	action := Ref(func(c Company) uuid.UUID { return c.AIActionID })
 	conversation := Ref(func(c Company) uuid.UUID { return c.ConversationID })
 	featureModels, featureRejections := map[string]Ref{}, map[string]Rejection{}
 	for _, f := range []string{"rewrite", "summary", "reply", "copilot", "classify", "tone", "embedding", "transcription", "vision"} {
@@ -114,6 +115,20 @@ func aiModule() Module {
 			}, ReadOnly: "a test chat sends nothing and saves no settings; only its usage is recorded",
 				Rejections: map[string]Rejection{"assistant.model_id": {Status: 422, Code: "ai_not_configured"},
 					"assistant.actions.teams.allowed[].team_id": {Status: 422, Code: "validation_failed"}}},
+			// Spec 0064 §4.3: the external actions of the assistant.
+			{ID: "listAIExternalActions", Class: Tenant},
+			{ID: "createAIExternalAction", Class: Tenant, Body: func(c Company) map[string]any { return externalBody(c, "new") }},
+			{ID: "getAIExternalAction", Class: Tenant, PathIDs: map[string]Ref{"id": action}},
+			{ID: "updateAIExternalAction", Class: Tenant, PathIDs: map[string]Ref{"id": action}, Body: func(c Company) map[string]any {
+				b := externalBody(c, "changed")
+				b["version"] = 1
+				return b
+			}},
+			{ID: "deleteAIExternalAction", Class: Tenant, PathIDs: map[string]Ref{"id": action}},
+			{ID: "testAIExternalAction", Class: Tenant, PathIDs: map[string]Ref{"id": action},
+				Body:     func(Company) map[string]any { return map[string]any{"input": map[string]any{"order": "1"}} },
+				ReadOnly: "the seeded secret cannot be opened, so the test fails before any call and records nothing"},
+			{ID: "rotateAIExternalActionSecret", Class: Tenant, PathIDs: map[string]Ref{"id": action}},
 		},
 		Jobs: []Job{
 			{Kind: "ai.purge_usage", Class: SystemJob}, {Kind: "ai.purge_copilot", Class: SystemJob},
@@ -195,6 +210,21 @@ func seedAI(e *testkit.Env, c *Company) {
 		VALUES ($1, $2, 48, $3, $4, 'pending', now(), 1, 1)`, c.AssistantConversationID, c.ID, c.InboxID, contact)
 	e.Exec(`INSERT INTO messages (id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, client_message_id, delivery_status)
 		VALUES ($1, $2, $3, 1, 'incoming', 'message', $4, 'contact', $5, 'none')`, id.New(), c.ID, c.AssistantConversationID, "Do you ship abroad? "+c.Mark, "iso-assistant-"+c.Mark)
+	// Spec 0064 §4.3: an external action and a question waiting for the customer's yes. The
+	// secret is not a sealed one, so no test call goes out.
+	c.AIActionID = id.New()
+	e.Exec(`INSERT INTO ai_actions (id, tenant_id, name, description, method, url, params, fields, secret_sealed, secret_key_id, created_by, updated_by)
+		VALUES ($1, $2, $3, $4, 'GET', 'https://actions.example/orders/{{order}}', '[{"name":"order","type":"text","required":true}]', '{status}', '\x00', 1, $5, $5)`,
+		c.AIActionID, c.ID, c.Mark+" order status", "Where is an order "+c.Mark, c.AdminID)
+	e.Exec(`INSERT INTO ai_action_confirmations (id, tenant_id, conversation_id, action_id, input, asked_seq)
+		VALUES ($1, $2, $3, $4, $5, 1)`, id.New(), c.ID, c.AssistantConversationID, c.AIActionID, `{"order":"`+c.Mark+`"}`)
+}
+
+func externalBody(c Company, name string) map[string]any {
+	return map[string]any{"name": c.Mark + " " + name, "description": "Order status " + c.Mark, "method": "GET",
+		"url": "https://actions.example/orders/{{order}}", "auth": map[string]any{"kind": "none"}, "headers": []any{},
+		"params": []any{map[string]any{"name": "order", "type": "text", "required": true}}, "identity": "none", "body": "",
+		"fields": []any{"status"}, "enabled": true}
 }
 
 func assistantBody(c Company) map[string]any {
