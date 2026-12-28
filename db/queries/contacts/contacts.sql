@@ -23,14 +23,22 @@ SELECT * FROM contacts WHERE tenant_id = @tenant_id AND id = @id FOR NO KEY UPDA
 SELECT * FROM contacts WHERE tenant_id = @tenant_id AND id = @id FOR SHARE;
 
 -- name: FindContactByPhoneForUpdate :one
--- Includes deleted contacts: they keep their phone.
-SELECT * FROM contacts WHERE tenant_id = @tenant_id AND phone = @phone FOR NO KEY UPDATE;
+-- Includes deleted contacts: they keep their phone. Any form of the number matches (spec
+-- 0065 §5.1); the one written the same way wins, then the oldest.
+SELECT * FROM contacts
+WHERE tenant_id = @tenant_id AND (phone = @phone OR phone_key = public.contact_phone_key(@phone))
+ORDER BY (phone = @phone) DESC, created_at, id
+LIMIT 1
+FOR NO KEY UPDATE;
 
 -- name: FindContactByEmailForUpdate :one
 SELECT * FROM contacts WHERE tenant_id = @tenant_id AND email = @email FOR NO KEY UPDATE;
 
 -- name: FindContactByPhone :one
-SELECT * FROM contacts WHERE tenant_id = @tenant_id AND phone = @phone;
+SELECT * FROM contacts
+WHERE tenant_id = @tenant_id AND (phone = @phone OR phone_key = public.contact_phone_key(@phone))
+ORDER BY (phone = @phone) DESC, created_at, id
+LIMIT 1;
 
 -- name: FindContactByEmail :one
 SELECT * FROM contacts WHERE tenant_id = @tenant_id AND email = @email;

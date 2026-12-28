@@ -340,6 +340,8 @@ type identifyRequest struct {
 	Name           string `json:"name"`
 	Email          string `json:"email"`
 	Phone          string `json:"phone"`
+	// ClaimsHash signs identifier, email and phone together (spec 0065).
+	ClaimsHash string `json:"claims_hash"`
 }
 
 func (s *Server) identify(w http.ResponseWriter, r *http.Request) {
@@ -353,6 +355,7 @@ func (s *Server) identify(w http.ResponseWriter, r *http.Request) {
 	}
 	st, err := s.Svc.Identify(r.Context(), c, app.IdentifyInput{
 		Identifier: in.Identifier, Hash: in.IdentifierHash, Name: in.Name, Email: in.Email, Phone: in.Phone,
+		ClaimsHash: in.ClaimsHash,
 	})
 	if errors.Is(err, domain.ErrIdentityRequired) {
 		rejected(r.Context(), "hmac")

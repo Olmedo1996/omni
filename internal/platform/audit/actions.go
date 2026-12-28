@@ -133,6 +133,9 @@ var Actions = map[string]string{
 	"contact.memory_added":   TargetContact,
 	"contact.memory_changed": TargetContact,
 	"contact.memory_deleted": TargetContact,
+	// Spec 0065: possible duplicates and the setting that merges proved pairs alone.
+	"contact.duplicate_dismissed":    TargetContact,
+	"contact.auto_merge_changed":     TargetCompany,
 
 	"bulk.applied": TargetBulk,
 

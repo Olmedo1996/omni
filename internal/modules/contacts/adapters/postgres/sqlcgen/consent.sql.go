@@ -89,7 +89,7 @@ UPDATE contacts
 SET marketing_consent = $1, marketing_consent_at = $2::timestamptz,
     version = version + 1, updated_at = $2::timestamptz
 WHERE tenant_id = $3 AND id = $4 AND deleted_at IS NULL AND marketing_consent <> $1
-RETURNING id, tenant_id, name, email, phone, version, blocked_at, blocked_by, block_reason, deleted_at, deleted_by, erased_at, created_by, created_at, updated_at, merged_into_id, merged_at, custom_attributes, marketing_consent, marketing_consent_at
+RETURNING id, tenant_id, name, email, phone, version, blocked_at, blocked_by, block_reason, deleted_at, deleted_by, erased_at, created_by, created_at, updated_at, merged_into_id, merged_at, custom_attributes, marketing_consent, marketing_consent_at, phone_key, proved_phone, proved_email, proved_by
 `
 
 type SetContactConsentParams struct {
@@ -131,6 +131,10 @@ func (q *Queries) SetContactConsent(ctx context.Context, arg SetContactConsentPa
 		&i.CustomAttributes,
 		&i.MarketingConsent,
 		&i.MarketingConsentAt,
+		&i.PhoneKey,
+		&i.ProvedPhone,
+		&i.ProvedEmail,
+		&i.ProvedBy,
 	)
 	return i, err
 }

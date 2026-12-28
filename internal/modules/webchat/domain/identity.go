@@ -35,11 +35,33 @@ type Secrets struct {
 	PreviousUntil time.Time
 }
 
+// ClaimsMessage is what a site signs to vouch for the email and phone of its user too
+// (spec 0065 §7): the identifier, the email and the phone, one per line.
+func ClaimsMessage(identifier, email, phone string) string {
+	return identifier + "\n" + email + "\n" + phone
+}
+
+// VerifyClaims reports whether hash signs the identifier, email and phone together, as
+// Verify does for the identifier alone.
+func (s Secrets) VerifyClaims(identifier, email, phone, hash string, now time.Time) bool {
+	if !ValidIdentifier(identifier) {
+		return false
+	}
+	return s.verify(ClaimsMessage(identifier, email, phone), hash, now)
+}
+
 // Verify reports whether hash signs identifier with the current secret, or with the
 // previous one while its grace lasts. The comparison takes constant time.
 func (s Secrets) Verify(identifier, hash string, now time.Time) bool {
+	if !ValidIdentifier(identifier) {
+		return false
+	}
+	return s.verify(identifier, hash, now)
+}
+
+func (s Secrets) verify(message, hash string, now time.Time) bool {
 	got, err := hex.DecodeString(strings.ToLower(strings.TrimSpace(hash)))
-	if err != nil || len(got) != sha256.Size || !ValidIdentifier(identifier) {
+	if err != nil || len(got) != sha256.Size {
 		return false
 	}
 	candidates := []string{s.Current}
@@ -51,7 +73,7 @@ func (s Secrets) Verify(identifier, hash string, now time.Time) bool {
 		if secret == "" {
 			continue
 		}
-		want, _ := hex.DecodeString(Sign(secret, identifier))
+		want, _ := hex.DecodeString(Sign(secret, message))
 		if hmac.Equal(got, want) {
 			ok = true
 		}

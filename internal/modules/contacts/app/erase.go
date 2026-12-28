@@ -52,6 +52,10 @@ func (s *Service) Erase(ctx context.Context, id uuid.UUID, confirm bool) error {
 			return err
 		}
 		// The undo data of its merges holds its personal data (spec 0037 §5.8).
+		// Its pairs hold its phone or email (spec 0065).
+		if err := s.d.Repo.DeleteDuplicatesOfContact(ctx, id); err != nil {
+			return err
+		}
 		if err := s.d.Repo.ForgetMergeUndo(ctx, id); err != nil {
 			return err
 		}

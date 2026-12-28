@@ -19,12 +19,13 @@ type Perm int
 
 // The permissions of spec 0007 §3.
 const (
-	PermRead   Perm = iota // contacts.read
-	PermWrite              // contacts.write
-	PermBlock              // contacts.block
-	PermDelete             // contacts.delete
-	PermErase              // contacts.erase
-	PermMerge              // contacts.merge (spec 0037)
+	PermRead     Perm = iota // contacts.read
+	PermWrite                // contacts.write
+	PermBlock                // contacts.block
+	PermDelete               // contacts.delete
+	PermErase                // contacts.erase
+	PermMerge                // contacts.merge (spec 0037)
+	PermSettings             // tenant.update: the contact settings of the company (spec 0065)
 )
 
 // Actor is the person of the request in their active company. CanSeeDeleted is true when
@@ -241,6 +242,7 @@ type Repository interface {
 	DeleteNotes(ctx context.Context, contactID uuid.UUID) error
 
 	MemoryRepository
+	DuplicateRepository
 
 	InsertEvent(ctx context.Context, n NewEvent) error
 
@@ -282,15 +284,19 @@ type ContactValues struct {
 
 // NewMerge is a merge to record.
 type NewMerge struct {
-	ID, KeptID, MergedID, ActorID uuid.UUID
-	Undo                          domain.MergeUndo
-	Now                           time.Time
+	ID, KeptID, MergedID uuid.UUID
+	// ActorID is nil when omni merges on its own (spec 0065).
+	ActorID *uuid.UUID
+	Undo    domain.MergeUndo
+	Now     time.Time
 }
 
 // UndoableMerge is a merge into a contact that can still be undone.
 type UndoableMerge struct {
-	ID, MergedID, ActorID uuid.UUID
-	CreatedAt             time.Time
+	ID, MergedID uuid.UUID
+	ActorID      *uuid.UUID
+	Automatic    bool
+	CreatedAt    time.Time
 }
 
 // MovedIdentity is an identity that went back to its contact on undo.
@@ -300,7 +306,7 @@ type MovedIdentity struct{ ID, ConnectionID uuid.UUID }
 type MergeRepository interface {
 	// MergeAway marks the contact merged into keptID (deleted, no email or phone). false:
 	// its version moved or it is deleted.
-	MergeAway(ctx context.Context, id uuid.UUID, version int, keptID, actor uuid.UUID, now time.Time) (domain.Contact, bool, error)
+	MergeAway(ctx context.Context, id uuid.UUID, version int, keptID uuid.UUID, actor *uuid.UUID, now time.Time) (domain.Contact, bool, error)
 	// SetMerged writes fields and block on the kept contact. false: version moved or deleted;
 	// ErrDuplicateEmail/ErrDuplicatePhone in a savepoint, as UpdateContact.
 	SetMerged(ctx context.Context, v ContactValues) (domain.Contact, bool, error)
@@ -357,4 +363,57 @@ type InboxRef struct {
 type MergeVisitors interface {
 	MoveAll(ctx context.Context, from, to uuid.UUID) ([]uuid.UUID, error)
 	MoveBack(ctx context.Context, ids []uuid.UUID, from, to uuid.UUID) error
+}
+
+// NewDuplicate is a pair to note (spec 0065): Low and High in the order of domain.Pair.
+type NewDuplicate struct {
+	Low, High uuid.UUID
+	Reason    domain.DuplicateReason
+	Value     string
+	Source    domain.DuplicateSource
+	// ProvedBy is what proved the value on the contact that could not take it ("" if none).
+	ProvedBy string
+	Now      time.Time
+}
+
+// DuplicateRow is an open pair with the two contacts as the list shows them.
+type DuplicateRow struct {
+	domain.Duplicate
+	LowName, LowEmail, LowPhone    *string
+	HighName, HighEmail, HighPhone *string
+}
+
+// DuplicateRepository is the persistence of possible duplicates and the contact settings
+// (spec 0065), in the transaction of ctx.
+type DuplicateRepository interface {
+	// InsertDuplicate notes a pair; an open one that exists gains the proof if it had none.
+	// found is false when the pair was dismissed or merged; inserted is true for a new pair.
+	InsertDuplicate(ctx context.Context, n NewDuplicate) (d domain.Duplicate, found, inserted bool, err error)
+	GetDuplicateForUpdate(ctx context.Context, id uuid.UUID) (domain.Duplicate, error)
+	GetPairForUpdate(ctx context.Context, low, high uuid.UUID) (domain.Duplicate, error)
+	// ListOpenDuplicates lists open pairs of active contacts, newest first; contact narrows
+	// them to the pairs of one contact.
+	ListOpenDuplicates(ctx context.Context, after *PageAfter, contact *uuid.UUID, limit int) ([]DuplicateRow, error)
+	CountOpenDuplicates(ctx context.Context) (int64, error)
+	// DecideDuplicate is false when the pair is no longer open.
+	DecideDuplicate(ctx context.Context, id uuid.UUID, state domain.DuplicateState, by *uuid.UUID, now time.Time) (domain.Duplicate, bool, error)
+	SetPairState(ctx context.Context, low, high uuid.UUID, state domain.DuplicateState, by *uuid.UUID, now time.Time) error
+	// DuplicatesOfContact are the pairs of contact other than its pair with kept.
+	DuplicatesOfContact(ctx context.Context, contact, kept uuid.UUID) ([]domain.Duplicate, error)
+	DeleteDuplicate(ctx context.Context, id uuid.UUID) error
+	DeleteDuplicatesOfContact(ctx context.Context, contact uuid.UUID) error
+	PurgeDecidedDuplicates(ctx context.Context, before time.Time) (int64, error)
+	// ContactSettings are the settings of the company; zero (AutoMerge off, version 0) without a row.
+	ContactSettings(ctx context.Context) (domain.Settings, error)
+	// SaveContactSettings is false when the version moved.
+	SaveContactSettings(ctx context.Context, autoMerge bool, version int, by uuid.UUID, now time.Time) (domain.Settings, bool, error)
+	// SetProvedPhone marks phone as proved by `by` when it is the contact's phone, in any form.
+	SetProvedPhone(ctx context.Context, id uuid.UUID, phone, by string) error
+	SetProvedEmail(ctx context.Context, id uuid.UUID, email, by string) error
+	CountAutoMergesSince(ctx context.Context, since time.Time) (int64, error)
+}
+
+// AutoMergeEnqueuer queues, in the transaction of ctx, the merge omni makes of a pair.
+type AutoMergeEnqueuer interface {
+	EnqueueAutoMerge(ctx context.Context, tenant, duplicate uuid.UUID) error
 }

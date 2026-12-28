@@ -97,6 +97,9 @@ type (
 		ExternalID   string
 		ProfileName  string
 		MatchPhone   string
+		// PhoneProved: the provider gives the phone its sender writes from (WhatsApp), so the
+		// phone is proved (spec 0065).
+		PhoneProved bool
 		// MatchEmail is the sender's address of an email (spec 0035): it finds a contact
 		// created by hand with that email.
 		MatchEmail string

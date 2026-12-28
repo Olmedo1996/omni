@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -19,6 +20,9 @@ type ResolveInput struct {
 	// MatchPhone and MatchEmail are hints to find a contact that was created by hand: a
 	// WhatsApp message brings a phone, an email message an email. Invalid ones are ignored.
 	MatchPhone, MatchEmail string
+	// PhoneProved says the channel proves MatchPhone (WhatsApp: the number is the identity,
+	// spec 0065 §4.2). Only then is it marked proved on the contact.
+	PhoneProved bool
 	// ProfileName is the name the provider shows; it fills the name only if there is none.
 	ProfileName string
 	// InboundAt is when the contact wrote, as the provider says (zero: not a message). It
@@ -52,6 +56,7 @@ func (s *Service) ResolveByIdentity(ctx context.Context, in ResolveInput) (Resol
 	h := hints{name: profileName(in.ProfileName)}
 	if p, err := domain.NormalizePhone(in.MatchPhone); err == nil {
 		h.phone = p
+		h.phoneProved = in.PhoneProved && p != ""
 	}
 	if e, err := domain.NormalizeEmail(in.MatchEmail); err == nil {
 		h.email = e
@@ -70,7 +75,10 @@ func (s *Service) ResolveByIdentity(ctx context.Context, in ResolveInput) (Resol
 	return ResolveResult{}, domain.ErrConflictUnresolved
 }
 
-type hints struct{ phone, email, name string }
+type hints struct {
+	phone, email, name string
+	phoneProved        bool
+}
 
 func profileName(raw string) string {
 	n, _ := domain.CleanProfileName(raw)
@@ -127,6 +135,13 @@ func (s *Service) resolveOnce(ctx context.Context, in ResolveInput, h hints) (re
 			ID: s.d.IDs.New(), ContactID: c.ID, Event: domain.Event{Kind: domain.EventCreated}, Now: s.d.Clock.Now(),
 		}); err != nil {
 			return err
+		}
+		// The phone WhatsApp wrote from is proved from the start (spec 0065).
+		if h.phoneProved && c.Phone != nil {
+			if err := s.d.Repo.SetProvedPhone(ctx, c.ID, *c.Phone, domain.ProvedByWhatsApp); err != nil {
+				return err
+			}
+			c.ProvedPhone, c.ProvedBy = c.Phone, []string{domain.ProvedByWhatsApp}
 		}
 		created = c
 		return nil
@@ -246,6 +261,13 @@ func (s *Service) finish(ctx context.Context, c domain.Contact, h hints, result 
 		}
 		changed = true
 	}
+	if h.phoneProved && !(c.PhoneProved() && slices.Contains(c.ProvedBy, domain.ProvedByWhatsApp)) {
+		marked, err := s.provePhone(ctx, c, h.phone)
+		if err != nil {
+			return ResolveResult{}, err
+		}
+		changed = changed || marked
+	}
 	if changed {
 		fresh, err := s.d.Repo.GetContact(ctx, c.ID, LockNone)
 		if err != nil {
@@ -255,6 +277,22 @@ func (s *Service) finish(ctx context.Context, c domain.Contact, h hints, result 
 	}
 	s.countResolved(ctx, result)
 	return res, nil
+}
+
+// provePhone marks the phone WhatsApp proved on the contact it wrote to, when that contact
+// holds it in any form; when another contact holds it, the two are a possible duplicate
+// (spec 0065). It reports whether the contact changed.
+func (s *Service) provePhone(ctx context.Context, c domain.Contact, phone string) (bool, error) {
+	holder, err := s.d.Repo.LookupByPhone(ctx, phone)
+	switch {
+	case errors.Is(err, domain.ErrNotFound):
+		return false, nil
+	case err != nil:
+		return false, err
+	case holder.ID == c.ID:
+		return true, s.d.Repo.SetProvedPhone(ctx, c.ID, phone, domain.ProvedByWhatsApp)
+	}
+	return false, s.noteDuplicate(ctx, c, holder, domain.DuplicateByPhone, phone, domain.SourceChannel, domain.ProvedByWhatsApp)
 }
 
 // IsBlocked reports whether the contact is blocked. It runs in the transaction of ctx and

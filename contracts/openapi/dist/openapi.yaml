@@ -3856,6 +3856,142 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/contacts/duplicates:
+    get:
+      operationId: listContactDuplicates
+      summary: The possible duplicates of the company
+      description: Permission contacts.merge (spec 0065). Open pairs of active contacts that share a phone, in any of its forms, or an email; newest first, 50 a page. Never by name.
+      tags:
+        - contacts
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 512
+      responses:
+        '200':
+          description: A page of pairs.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactDuplicatePage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/v1/contacts/duplicates/{duplicate_id}/dismiss:
+    post:
+      operationId: dismissContactDuplicate
+      summary: Mark a pair as not the same person
+      description: Permission contacts.merge. Requires X-CSRF-Token (spec 0065). The pair is never suggested again, even if the same value clashes later.
+      tags:
+        - contacts
+      parameters:
+        - name: duplicate_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Dismissed.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'Codes: duplicate_closed (dismissed or merged already). Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/v1/contacts/settings:
+    get:
+      operationId: getContactSettings
+      summary: The contact settings of the company
+      description: Permission contacts.read (spec 0065).
+      tags:
+        - contacts
+      responses:
+        '200':
+          description: The settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactSettings'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+    put:
+      operationId: putContactSettings
+      summary: Change the contact settings of the company
+      description: Permission tenant.update. Requires X-CSRF-Token (spec 0065).
+      tags:
+        - contacts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContactSettingsInput'
+      responses:
+        '200':
+          description: The settings as saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactSettings'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          description: 'Codes: version_conflict. Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/contacts/{id}/duplicates:
+    get:
+      operationId: listDuplicatesOfContact
+      summary: The open possible duplicates of one contact
+      description: Permission contacts.merge (spec 0065), for the notice of the contact page.
+      tags:
+        - contacts
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The pairs.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactDuplicateList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/v1/contacts/{id}/merge-preview:
     get:
       operationId: previewContactMerge
@@ -20012,6 +20148,118 @@ components:
         name:
           type: string
           nullable: true
+    DuplicateContact:
+      type: object
+      description: One of the two contacts of a possible duplicate (spec 0065).
+      required:
+        - id
+        - name
+        - email
+        - phone
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          nullable: true
+        email:
+          type: string
+          nullable: true
+        phone:
+          type: string
+          nullable: true
+    ContactDuplicate:
+      type: object
+      description: Two contacts that share a phone (in any of its forms) or an email (spec 0065).
+      required:
+        - id
+        - contacts
+        - reason
+        - value
+        - source
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        contacts:
+          type: array
+          minItems: 2
+          maxItems: 2
+          items:
+            $ref: '#/components/schemas/DuplicateContact'
+        reason:
+          type: string
+          enum:
+            - phone
+            - email
+        value:
+          type: string
+          description: The shared value, as the contact that could not take it had it.
+        source:
+          type: string
+          enum:
+            - channel
+            - ai
+            - widget
+            - agent
+            - scan
+          description: Where the shared value came from; scan is a duplicate that existed before.
+        created_at:
+          type: string
+          format: date-time
+    ContactDuplicatePage:
+      type: object
+      required:
+        - items
+        - total
+        - next_cursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContactDuplicate'
+        total:
+          type: integer
+          format: int64
+          description: Open pairs of the company.
+        next_cursor:
+          type: string
+          nullable: true
+    ContactSettings:
+      type: object
+      description: The contact settings of the company (spec 0065).
+      required:
+        - auto_merge
+        - version
+      properties:
+        auto_merge:
+          type: boolean
+          description: Merge, without a person, two contacts whose shared phone or email both proved by a channel.
+        version:
+          type: integer
+          description: 0 until the settings were saved once.
+    ContactSettingsInput:
+      type: object
+      required:
+        - auto_merge
+        - version
+      properties:
+        auto_merge:
+          type: boolean
+        version:
+          type: integer
+          minimum: 0
+    ContactDuplicateList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContactDuplicate'
     MergeSide:
       type: object
       required:
@@ -20105,6 +20353,7 @@ components:
         - merged_id
         - merged_name
         - actor
+        - automatic
         - created_at
         - undo_until
       properties:
@@ -20118,7 +20367,13 @@ components:
           type: string
           nullable: true
         actor:
-          $ref: '#/components/schemas/UserRef'
+          description: Who merged; null when omni merged on its own (spec 0065).
+          allOf:
+            - $ref: '#/components/schemas/UserRef'
+          nullable: true
+        automatic:
+          type: boolean
+          description: omni merged the two because both had the same value proved by a channel (spec 0065).
         created_at:
           type: string
           format: date-time

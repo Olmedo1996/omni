@@ -305,6 +305,14 @@ paths:
     $ref: "./paths/contacts.yaml#/memory"
   /api/v1/contacts/{id}/history:
     $ref: "./paths/contacts.yaml#/history"
+  /api/v1/contacts/duplicates:
+    $ref: "./paths/contacts.yaml#/contactDuplicates"
+  /api/v1/contacts/duplicates/{duplicate_id}/dismiss:
+    $ref: "./paths/contacts.yaml#/dismissDuplicate"
+  /api/v1/contacts/settings:
+    $ref: "./paths/contacts.yaml#/contactSettings"
+  /api/v1/contacts/{id}/duplicates:
+    $ref: "./paths/contacts.yaml#/contactDuplicatesOf"
   /api/v1/contacts/{id}/merge-preview:
     $ref: "./paths/contacts.yaml#/mergePreview"
   /api/v1/contacts/{id}/merge:

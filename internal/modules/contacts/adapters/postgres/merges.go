@@ -15,10 +15,10 @@ import (
 )
 
 // MergeAway implements app.MergeRepository.
-func (Repo) MergeAway(ctx context.Context, id uuid.UUID, version int, keptID, actor uuid.UUID, now time.Time) (domain.Contact, bool, error) {
+func (Repo) MergeAway(ctx context.Context, id uuid.UUID, version int, keptID uuid.UUID, actor *uuid.UUID, now time.Time) (domain.Contact, bool, error) {
 	c, err := run(ctx, "merge away contact", func(ctx context.Context, q *sqlcgen.Queries, tenant uuid.UUID) (domain.Contact, error) {
 		r, err := q.MergeAwayContact(ctx, sqlcgen.MergeAwayContactParams{
-			TenantID: tenant, ID: id, Version: int32(version), KeptID: &keptID, ActorID: &actor, Now: now, //nolint:gosec // versions are small
+			TenantID: tenant, ID: id, Version: int32(version), KeptID: &keptID, ActorID: actor, Now: now, //nolint:gosec // versions are small
 		})
 		return toContact(r), err
 	})
@@ -113,14 +113,14 @@ func (Repo) InsertMerge(ctx context.Context, m app.NewMerge) error {
 	}
 	_, err = run(ctx, "insert merge", func(ctx context.Context, q *sqlcgen.Queries, tenant uuid.UUID) (struct{}, error) {
 		return struct{}{}, q.InsertMerge(ctx, sqlcgen.InsertMergeParams{
-			ID: m.ID, TenantID: tenant, KeptID: m.KeptID, MergedID: m.MergedID, ActorUserID: m.ActorID, Now: m.Now, Undo: undo,
+			ID: m.ID, TenantID: tenant, KeptID: m.KeptID, MergedID: m.MergedID, ActorUserID: m.ActorID, Automatic: m.ActorID == nil, Now: m.Now, Undo: undo,
 		})
 	})
 	return err
 }
 
 func toMerge(r sqlcgen.ContactMerge) (domain.Merge, error) {
-	m := domain.Merge{ID: r.ID, KeptID: r.KeptID, MergedID: r.MergedID, ActorID: r.ActorUserID, CreatedAt: r.CreatedAt, UndoneAt: r.UndoneAt}
+	m := domain.Merge{ID: r.ID, KeptID: r.KeptID, MergedID: r.MergedID, ActorID: r.ActorUserID, Automatic: r.Automatic, CreatedAt: r.CreatedAt, UndoneAt: r.UndoneAt}
 	if len(r.Undo) > 0 {
 		var u domain.MergeUndo
 		if err := json.Unmarshal(r.Undo, &u); err != nil {
@@ -160,7 +160,7 @@ func (Repo) ListUndoableMerges(ctx context.Context, keptID uuid.UUID, since time
 	})
 	out := make([]app.UndoableMerge, len(rows))
 	for i, r := range rows {
-		out[i] = app.UndoableMerge{ID: r.ID, MergedID: r.MergedID, ActorID: r.ActorUserID, CreatedAt: r.CreatedAt}
+		out[i] = app.UndoableMerge{ID: r.ID, MergedID: r.MergedID, ActorID: r.ActorUserID, Automatic: r.Automatic, CreatedAt: r.CreatedAt}
 	}
 	return out, err
 }

@@ -23,6 +23,8 @@ var tenancyPerm = map[app.Perm]tenancy.Permission{
 	app.PermDelete: tenancy.PermContactsDelete,
 	app.PermErase:  tenancy.PermContactsErase,
 	app.PermMerge:  tenancy.PermContactsMerge,
+	// Spec 0065: the contact settings are company settings.
+	app.PermSettings: tenancy.PermTenantUpdate,
 }
 
 func (authAdapter) Authorize(ctx context.Context, p app.Perm) (app.Actor, error) {

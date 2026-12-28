@@ -405,7 +405,7 @@ MergeInput:
 ContactMerge:
   type: object
   description: A merge into this contact that can still be undone.
-  required: [id, merged_id, merged_name, actor, created_at, undo_until]
+  required: [id, merged_id, merged_name, actor, automatic, created_at, undo_until]
   properties:
     id:
       type: string
@@ -417,7 +417,13 @@ ContactMerge:
       type: string
       nullable: true
     actor:
-      $ref: "#/UserRef"
+      description: Who merged; null when omni merged on its own (spec 0065).
+      allOf:
+      - $ref: "#/UserRef"
+      nullable: true
+    automatic:
+      type: boolean
+      description: omni merged the two because both had the same value proved by a channel (spec 0065).
     created_at:
       type: string
       format: date-time
@@ -493,3 +499,91 @@ ConsentEventList:
       type: array
       items:
         $ref: "#/ConsentEvent"
+
+DuplicateContact:
+  type: object
+  description: One of the two contacts of a possible duplicate (spec 0065).
+  required: [id, name, email, phone]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+      nullable: true
+    email:
+      type: string
+      nullable: true
+    phone:
+      type: string
+      nullable: true
+ContactDuplicate:
+  type: object
+  description: Two contacts that share a phone (in any of its forms) or an email (spec 0065).
+  required: [id, contacts, reason, value, source, created_at]
+  properties:
+    id:
+      type: string
+      format: uuid
+    contacts:
+      type: array
+      minItems: 2
+      maxItems: 2
+      items:
+        $ref: "#/DuplicateContact"
+    reason:
+      type: string
+      enum: [phone, email]
+    value:
+      type: string
+      description: The shared value, as the contact that could not take it had it.
+    source:
+      type: string
+      enum: [channel, ai, widget, agent, scan]
+      description: Where the shared value came from; scan is a duplicate that existed before.
+    created_at:
+      type: string
+      format: date-time
+ContactDuplicatePage:
+  type: object
+  required: [items, total, next_cursor]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: "#/ContactDuplicate"
+    total:
+      type: integer
+      format: int64
+      description: Open pairs of the company.
+    next_cursor:
+      type: string
+      nullable: true
+ContactDuplicateList:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: "#/ContactDuplicate"
+ContactSettings:
+  type: object
+  description: The contact settings of the company (spec 0065).
+  required: [auto_merge, version]
+  properties:
+    auto_merge:
+      type: boolean
+      description: Merge, without a person, two contacts whose shared phone or email both proved by a channel.
+    version:
+      type: integer
+      description: 0 until the settings were saved once.
+ContactSettingsInput:
+  type: object
+  required: [auto_merge, version]
+  properties:
+    auto_merge:
+      type: boolean
+    version:
+      type: integer
+      minimum: 0

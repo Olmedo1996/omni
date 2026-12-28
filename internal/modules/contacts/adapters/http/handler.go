@@ -47,6 +47,11 @@ type UseCases interface {
 	Merge(ctx context.Context, keptID uuid.UUID, in app.MergeInput) (app.ContactView, error)
 	UndoMerge(ctx context.Context, keptID, mergeID uuid.UUID) (app.UndoResult, error)
 	Merges(ctx context.Context, keptID uuid.UUID) ([]app.MergeView, error)
+	ListDuplicates(ctx context.Context, cursor string) (app.DuplicatePage, error)
+	ContactDuplicates(ctx context.Context, contactID uuid.UUID) ([]app.DuplicateView, error)
+	DismissDuplicate(ctx context.Context, id uuid.UUID) error
+	Settings(ctx context.Context) (domain.Settings, error)
+	SaveSettings(ctx context.Context, autoMerge bool, version int) (domain.Settings, error)
 }
 
 // Server implements the generated StrictServerInterface for the contacts tag.
@@ -121,6 +126,7 @@ func ToHTTP(err error) error {
 		{domain.ErrContactMerged, http.StatusConflict, "contact_merged", "The contact was merged into another one."},
 		{domain.ErrSameContact, http.StatusUnprocessableEntity, "same_contact", "A contact cannot be merged with itself."},
 		{domain.ErrMergeNotUndoable, http.StatusConflict, "merge_not_undoable", "This merge can no longer be undone."},
+		{domain.ErrDuplicateClosed, http.StatusConflict, "duplicate_closed", "This pair was already decided."},
 	} {
 		if errors.Is(err, m.err) {
 			return httpx.NewError(m.status, m.code, m.detail)
@@ -549,7 +555,10 @@ func (s *Server) ListContactMerges(ctx context.Context, req ListContactMergesReq
 	for i, m := range ms {
 		out.Items[i] = ContactMerge{
 			Id: m.ID, MergedId: m.MergedID, MergedName: m.MergedName, CreatedAt: m.CreatedAt, UndoUntil: m.UndoUntil,
-			Actor: UserRef{UserId: m.ActorID, DisplayName: m.ActorName},
+			Automatic: m.Automatic,
+		}
+		if m.ActorID != nil {
+			out.Items[i].Actor = &UserRef{UserId: *m.ActorID, DisplayName: m.ActorName}
 		}
 	}
 	return out, nil
@@ -566,4 +575,74 @@ func (s *Server) UndoContactMerge(ctx context.Context, req UndoContactMergeReque
 		cleared = []string{}
 	}
 	return UndoContactMerge200JSONResponse{Kept: toContact(r.Kept), Restored: toContact(r.Restored), ClearedFields: cleared}, nil
+}
+
+// ListContactDuplicates implements GET /api/v1/contacts/duplicates (spec 0065).
+func (s *Server) ListContactDuplicates(ctx context.Context, req ListContactDuplicatesRequestObject) (ListContactDuplicatesResponseObject, error) {
+	cursor := ""
+	if req.Params.Cursor != nil {
+		cursor = *req.Params.Cursor
+	}
+	p, err := s.uc.ListDuplicates(ctx, cursor)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	out := ListContactDuplicates200JSONResponse{Items: toDuplicates(p.Items), Total: p.Total}
+	if p.NextCursor != "" {
+		out.NextCursor = &p.NextCursor
+	}
+	return out, nil
+}
+
+// ListDuplicatesOfContact implements GET /api/v1/contacts/{id}/duplicates (spec 0065).
+func (s *Server) ListDuplicatesOfContact(ctx context.Context, req ListDuplicatesOfContactRequestObject) (ListDuplicatesOfContactResponseObject, error) {
+	ds, err := s.uc.ContactDuplicates(ctx, req.Id)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return ListDuplicatesOfContact200JSONResponse{Items: toDuplicates(ds)}, nil
+}
+
+// DismissContactDuplicate implements POST /api/v1/contacts/duplicates/{duplicate_id}/dismiss.
+func (s *Server) DismissContactDuplicate(ctx context.Context, req DismissContactDuplicateRequestObject) (DismissContactDuplicateResponseObject, error) {
+	if err := s.uc.DismissDuplicate(ctx, req.DuplicateId); err != nil {
+		return nil, ToHTTP(err)
+	}
+	return DismissContactDuplicate204Response{}, nil
+}
+
+// GetContactSettings implements GET /api/v1/contacts/settings (spec 0065).
+func (s *Server) GetContactSettings(ctx context.Context, _ GetContactSettingsRequestObject) (GetContactSettingsResponseObject, error) {
+	st, err := s.uc.Settings(ctx)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return GetContactSettings200JSONResponse{AutoMerge: st.AutoMerge, Version: st.Version}, nil
+}
+
+// PutContactSettings implements PUT /api/v1/contacts/settings (spec 0065).
+func (s *Server) PutContactSettings(ctx context.Context, req PutContactSettingsRequestObject) (PutContactSettingsResponseObject, error) {
+	if req.Body == nil {
+		return nil, httpx.NewError(http.StatusUnprocessableEntity, httpx.CodeValidationFailed, "A body is required.")
+	}
+	st, err := s.uc.SaveSettings(ctx, req.Body.AutoMerge, req.Body.Version)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return PutContactSettings200JSONResponse{AutoMerge: st.AutoMerge, Version: st.Version}, nil
+}
+
+func toDuplicates(ds []app.DuplicateView) []ContactDuplicate {
+	out := make([]ContactDuplicate, len(ds))
+	for i, d := range ds {
+		cs := make([]DuplicateContact, 2)
+		for j, c := range d.Contacts {
+			cs[j] = DuplicateContact{Id: c.ID, Name: c.Name, Email: c.Email, Phone: c.Phone}
+		}
+		out[i] = ContactDuplicate{
+			Id: d.ID, Contacts: cs, Reason: ContactDuplicateReason(d.Reason), Value: d.Value,
+			Source: ContactDuplicateSource(d.Source), CreatedAt: d.CreatedAt,
+		}
+	}
+	return out
 }

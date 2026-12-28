@@ -56,10 +56,12 @@ type UndoResult struct {
 type MergeView struct {
 	ID, MergedID uuid.UUID
 	MergedName   *string
-	ActorID      uuid.UUID
-	ActorName    string
-	CreatedAt    time.Time
-	UndoUntil    time.Time
+	// ActorID is nil for a merge omni made on its own.
+	ActorID   *uuid.UUID
+	Automatic bool
+	ActorName string
+	CreatedAt time.Time
+	UndoUntil time.Time
 }
 
 func (s *Service) allowMerge(ctx context.Context, a Actor) error {
@@ -147,7 +149,6 @@ func (s *Service) Merge(ctx context.Context, keptID uuid.UUID, in MergeInput) (C
 		return ContactView{}, err
 	}
 	var out ContactView
-	var mergeID uuid.UUID
 	err = s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
 		kept, other, err := s.lockPair(ctx, keptID, in.OtherID)
 		if err != nil {
@@ -155,7 +156,7 @@ func (s *Service) Merge(ctx context.Context, keptID uuid.UUID, in MergeInput) (C
 		}
 		// A repeated request: the merge it asked for is already done.
 		if other.IsMerged() && *other.MergedIntoID == kept.ID {
-			if m, err := s.d.Repo.LatestMergeOf(ctx, other.ID); err == nil && m.KeptID == kept.ID && m.ActorID == a.UserID {
+			if m, err := s.d.Repo.LatestMergeOf(ctx, other.ID); err == nil && m.KeptID == kept.ID && m.ActorID != nil && *m.ActorID == a.UserID {
 				out, err = s.view(ctx, kept)
 				return err
 			}
@@ -178,61 +179,9 @@ func (s *Service) Merge(ctx context.Context, keptID uuid.UUID, in MergeInput) (C
 			return &domain.OpenConversationError{InboxIDs: ids}
 		}
 		now := s.now()
-		fields, changed := domain.MergedFields(kept, other, in.Picks)
-		undo := domain.MergeUndo{Kept: domain.StateOf(kept), Merged: domain.StateOf(other)}
-
-		// The other first: it frees its email and phone for the kept one.
-		if _, ok, err := s.d.Repo.MergeAway(ctx, other.ID, other.Version, kept.ID, a.UserID, now); err != nil {
-			return err
-		} else if !ok {
-			return domain.ErrVersionConflict
-		}
-		values := ContactValues{
-			ID: kept.ID, Version: kept.Version, Name: fields.Name, Email: fields.Email, Phone: fields.Phone,
-			BlockedAt: kept.BlockedAt, BlockedBy: kept.BlockedBy, BlockReason: kept.BlockReason, Now: now,
-		}
-		if !kept.IsBlocked() && other.IsBlocked() {
-			values.BlockedAt, values.BlockedBy, values.BlockReason = other.BlockedAt, other.BlockedBy, other.BlockReason
-			changed = append(changed, "blocked")
-		}
-		stored, ok, err := s.d.Repo.SetMerged(ctx, values)
+		actor := a.UserID
+		stored, _, changed, err := s.mergeLocked(ctx, &actor, kept, other, in.Picks, now)
 		if err != nil {
-			return err
-		}
-		if !ok {
-			return domain.ErrVersionConflict
-		}
-		if attrs, took := domain.MergedAttributes(kept, other); took {
-			if err := s.d.Repo.ReplaceAttributes(ctx, kept.ID, attrs); err != nil {
-				return err
-			}
-			stored.CustomAttributes = attrs
-			changed = append(changed, "custom_attributes")
-		}
-		if undo.Identities, err = s.d.Repo.MoveIdentities(ctx, other.ID, kept.ID); err != nil {
-			return err
-		}
-		if undo.Notes, err = s.d.Repo.MoveNotes(ctx, other.ID, kept.ID); err != nil {
-			return err
-		}
-		if undo.Memories, err = s.d.Repo.MoveMemories(ctx, other.ID, kept.ID); err != nil {
-			return err
-		}
-		if undo.Conversations, err = s.d.Conversations.MoveAll(ctx, other.ID, kept.ID); err != nil {
-			return err
-		}
-		if s.d.Visitors != nil {
-			if undo.Visitors, err = s.d.Visitors.MoveAll(ctx, other.ID, kept.ID); err != nil {
-				return err
-			}
-		}
-		mergeID = s.d.IDs.New()
-		if err := s.d.Repo.InsertMerge(ctx, NewMerge{
-			ID: mergeID, KeptID: kept.ID, MergedID: other.ID, ActorID: a.UserID, Undo: undo, Now: now,
-		}); err != nil {
-			return err
-		}
-		if err := s.mergeEvents(ctx, domain.EventMerged, a.UserID, mergeID, kept.ID, other.ID, changed, now); err != nil {
 			return err
 		}
 		// Names of fields only: a contact's data stays out of the log, which outlives an erasure.
@@ -248,6 +197,76 @@ func (s *Service) Merge(ctx context.Context, keptID uuid.UUID, in MergeInput) (C
 		s.countAction(ctx, ActionMerge)
 	}
 	return out, err
+}
+
+// mergeLocked merges other into kept, both already locked and checked: the moves, the undo
+// data, the history and the duplicate pairs (spec 0065). A nil actor is omni.
+func (s *Service) mergeLocked(ctx context.Context, actor *uuid.UUID, kept, other domain.Contact, picks domain.MergePicks, now time.Time) (domain.Contact, uuid.UUID, []string, error) {
+	fields, changed := domain.MergedFields(kept, other, picks)
+	undo := domain.MergeUndo{Kept: domain.StateOf(kept), Merged: domain.StateOf(other)}
+
+	// The other first: it frees its email and phone for the kept one.
+	if _, ok, err := s.d.Repo.MergeAway(ctx, other.ID, other.Version, kept.ID, actor, now); err != nil {
+		return domain.Contact{}, uuid.Nil, nil, err
+	} else if !ok {
+		return domain.Contact{}, uuid.Nil, nil, domain.ErrVersionConflict
+	}
+	values := ContactValues{
+		ID: kept.ID, Version: kept.Version, Name: fields.Name, Email: fields.Email, Phone: fields.Phone,
+		BlockedAt: kept.BlockedAt, BlockedBy: kept.BlockedBy, BlockReason: kept.BlockReason, Now: now,
+	}
+	if !kept.IsBlocked() && other.IsBlocked() {
+		values.BlockedAt, values.BlockedBy, values.BlockReason = other.BlockedAt, other.BlockedBy, other.BlockReason
+		changed = append(changed, "blocked")
+	}
+	stored, ok, err := s.d.Repo.SetMerged(ctx, values)
+	if err != nil {
+		return domain.Contact{}, uuid.Nil, nil, err
+	}
+	if !ok {
+		return domain.Contact{}, uuid.Nil, nil, domain.ErrVersionConflict
+	}
+	if attrs, took := domain.MergedAttributes(kept, other); took {
+		if err := s.d.Repo.ReplaceAttributes(ctx, kept.ID, attrs); err != nil {
+			return domain.Contact{}, uuid.Nil, nil, err
+		}
+		stored.CustomAttributes = attrs
+		changed = append(changed, "custom_attributes")
+	}
+	if undo.Identities, err = s.d.Repo.MoveIdentities(ctx, other.ID, kept.ID); err != nil {
+		return domain.Contact{}, uuid.Nil, nil, err
+	}
+	if undo.Notes, err = s.d.Repo.MoveNotes(ctx, other.ID, kept.ID); err != nil {
+		return domain.Contact{}, uuid.Nil, nil, err
+	}
+	if undo.Memories, err = s.d.Repo.MoveMemories(ctx, other.ID, kept.ID); err != nil {
+		return domain.Contact{}, uuid.Nil, nil, err
+	}
+	if undo.Conversations, err = s.d.Conversations.MoveAll(ctx, other.ID, kept.ID); err != nil {
+		return domain.Contact{}, uuid.Nil, nil, err
+	}
+	if s.d.Visitors != nil {
+		if undo.Visitors, err = s.d.Visitors.MoveAll(ctx, other.ID, kept.ID); err != nil {
+			return domain.Contact{}, uuid.Nil, nil, err
+		}
+	}
+	mergeID := s.d.IDs.New()
+	if err := s.d.Repo.InsertMerge(ctx, NewMerge{
+		ID: mergeID, KeptID: kept.ID, MergedID: other.ID, ActorID: actor, Undo: undo, Now: now,
+	}); err != nil {
+		return domain.Contact{}, uuid.Nil, nil, err
+	}
+	if err := s.mergeEvents(ctx, domain.EventMerged, actor, mergeID, kept.ID, other.ID, changed, now); err != nil {
+		return domain.Contact{}, uuid.Nil, nil, err
+	}
+	// A value the kept contact took keeps the proof it had (spec 0065).
+	if err := s.carryProofs(ctx, kept, other); err != nil {
+		return domain.Contact{}, uuid.Nil, nil, err
+	}
+	if err := s.mergePairs(ctx, actor, kept.ID, other.ID, now); err != nil {
+		return domain.Contact{}, uuid.Nil, nil, err
+	}
+	return stored, mergeID, changed, nil
 }
 
 // lockPair locks both contacts FOR NO KEY UPDATE in id order, so two merges of the same pair
@@ -270,16 +289,16 @@ func (s *Service) lockPair(ctx context.Context, keptID, otherID uuid.UUID) (kept
 
 // mergeEvents writes the history entry on both contacts: the kept one lists the fields that
 // changed, the other none. Names only, never values.
-func (s *Service) mergeEvents(ctx context.Context, kind domain.EventKind, actor, mergeID, keptID, otherID uuid.UUID, fields []string, now time.Time) error {
+func (s *Service) mergeEvents(ctx context.Context, kind domain.EventKind, actor *uuid.UUID, mergeID, keptID, otherID uuid.UUID, fields []string, now time.Time) error {
 	if err := s.d.Repo.InsertEvent(ctx, NewEvent{
 		ID: s.d.IDs.New(), ContactID: keptID, Event: domain.Event{Kind: kind, Fields: fields},
-		ActorID: &actor, Now: now, OtherContactID: &otherID, MergeID: &mergeID,
+		ActorID: actor, Now: now, OtherContactID: &otherID, MergeID: &mergeID,
 	}); err != nil {
 		return err
 	}
 	return s.d.Repo.InsertEvent(ctx, NewEvent{
 		ID: s.d.IDs.New(), ContactID: otherID, Event: domain.Event{Kind: kind},
-		ActorID: &actor, Now: now, OtherContactID: &keptID, MergeID: &mergeID,
+		ActorID: actor, Now: now, OtherContactID: &keptID, MergeID: &mergeID,
 	})
 }
 
@@ -318,6 +337,7 @@ func (s *Service) UndoMerge(ctx context.Context, keptID, mergeID uuid.UUID) (Und
 			return domain.ErrMergeNotUndoable
 		}
 		u := *m.Undo
+		undoer := a.UserID
 		if ok, err := s.d.Repo.MarkMergeUndone(ctx, m.ID, a.UserID, now.Add(-domain.MergeUndoWindow), now); err != nil {
 			return err
 		} else if !ok {
@@ -394,8 +414,16 @@ func (s *Service) UndoMerge(ctx context.Context, keptID, mergeID uuid.UUID) (Und
 				return err
 			}
 		}
-		if err := s.mergeEvents(ctx, domain.EventUnmerged, a.UserID, m.ID, kept.ID, merged.ID, nil, now); err != nil {
+		if err := s.mergeEvents(ctx, domain.EventUnmerged, &undoer, m.ID, kept.ID, merged.ID, nil, now); err != nil {
 			return err
+		}
+		// Undoing a merge omni made says they are not the same person: it is not made again
+		// (spec 0065 §4). A merge a person made leaves its pair as it was.
+		if m.Automatic {
+			low, high := domain.Pair(kept.ID, merged.ID)
+			if err := s.d.Repo.SetPairState(ctx, low, high, domain.DuplicateDismissed, &undoer, now); err != nil {
+				return err
+			}
 		}
 		if err := audit.Record(ctx, audit.Event{Action: "contact.merge_undone", TargetType: audit.TargetContact, TargetID: kept.ID,
 			Changes: []audit.Change{{Field: "merged_contact_id", Old: merged.ID.String()}}}); err != nil {
@@ -448,7 +476,9 @@ func (s *Service) Merges(ctx context.Context, keptID uuid.UUID) ([]MergeView, er
 		}
 		actors := make([]uuid.UUID, 0, len(ms))
 		for _, m := range ms {
-			actors = append(actors, m.ActorID)
+			if m.ActorID != nil {
+				actors = append(actors, *m.ActorID)
+			}
 		}
 		users, err := s.d.Users.UsersByIDsTx(ctx, actors)
 		if err != nil {
@@ -459,10 +489,12 @@ func (s *Service) Merges(ctx context.Context, keptID uuid.UUID) ([]MergeView, er
 			if err != nil {
 				return err
 			}
-			out = append(out, MergeView{
-				ID: m.ID, MergedID: m.MergedID, MergedName: merged.Name, ActorID: m.ActorID, ActorName: users[m.ActorID].DisplayName,
-				CreatedAt: m.CreatedAt, UndoUntil: m.CreatedAt.Add(domain.MergeUndoWindow),
-			})
+			v := MergeView{ID: m.ID, MergedID: m.MergedID, MergedName: merged.Name, ActorID: m.ActorID, Automatic: m.Automatic,
+				CreatedAt: m.CreatedAt, UndoUntil: m.CreatedAt.Add(domain.MergeUndoWindow)}
+			if m.ActorID != nil {
+				v.ActorName = users[*m.ActorID].DisplayName
+			}
+			out = append(out, v)
 		}
 		return nil
 	})
@@ -486,6 +518,11 @@ func (s *Service) PurgeMergeUndo(ctx context.Context, global TxGlobal) (int64, e
 		err := s.d.Tx.WithTenant(ptenancy.WithTenantID(ctx, t), func(ctx context.Context) error {
 			n, err := s.d.Repo.PurgeMergeUndo(ctx, before)
 			total += n
+			if err != nil {
+				return err
+			}
+			// Decided pairs are kept a year (spec 0065 §8).
+			_, err = s.d.Repo.PurgeDecidedDuplicates(ctx, s.now().Add(-domain.DuplicateRetention))
 			return err
 		})
 		if err != nil {

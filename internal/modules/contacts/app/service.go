@@ -36,6 +36,9 @@ type Deps struct {
 	// set late with UseAttributes, nil until then (changing values is then refused).
 	Attributes customattrs.Checker
 	Types      customattrs.Types
+	// AutoMerges queues the merges omni makes on its own (spec 0065); set late with UseJobs.
+	// Without it, pairs only wait in the list.
+	AutoMerges AutoMergeEnqueuer
 }
 
 // Service holds the contact use cases, one file each.
@@ -48,5 +51,8 @@ func NewService(d Deps) *Service { return &Service{d: d} }
 func (s *Service) UseMergeParts(c MergeConversations, v MergeVisitors) {
 	s.d.Conversations, s.d.Visitors = c, v
 }
+
+// UseJobs installs the queue of automatic merges (spec 0065).
+func (s *Service) UseJobs(e AutoMergeEnqueuer) { s.d.AutoMerges = e }
 
 func (s *Service) now() time.Time { return s.d.Clock.Now() }

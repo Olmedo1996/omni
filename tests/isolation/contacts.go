@@ -4,7 +4,9 @@ import (
 	"fmt"
 
 	"github.com/google/uuid"
+	"github.com/riverqueue/river"
 
+	cjobs "github.com/Olmedo1996/omni/internal/modules/contacts/adapters/jobs"
 	"github.com/Olmedo1996/omni/internal/platform/id"
 	"github.com/Olmedo1996/omni/tests/testkit"
 )
@@ -19,6 +21,7 @@ func contactsModule() Module {
 	deleted := Ref(func(c Company) uuid.UUID { return c.DeletedContactID })
 	mergeable := Ref(func(c Company) uuid.UUID { return c.MergeableContactID })
 	merge := Ref(func(c Company) uuid.UUID { return c.MergeID })
+	duplicate := Ref(func(c Company) uuid.UUID { return c.DuplicateID })
 	// The seeded contact is at version 1.
 	ifMatch := func(Company) map[string]string { return map[string]string{"If-Match": `"1"`} }
 
@@ -68,9 +71,21 @@ func contactsModule() Module {
 			}},
 			{ID: "listContactConsentEvents", Class: Tenant, PathIDs: map[string]Ref{"id": contact}},
 			{ID: "undoContactMerge", Class: Tenant, PathIDs: map[string]Ref{"id": contact, "merge_id": merge}},
+			// Spec 0065: possible duplicates and the contact settings.
+			{ID: "listContactDuplicates", Class: Tenant, Plain: map[string]string{"cursor": ""}},
+			{ID: "listDuplicatesOfContact", Class: Tenant, PathIDs: map[string]Ref{"id": contact}},
+			{ID: "dismissContactDuplicate", Class: Tenant, PathIDs: map[string]Ref{"duplicate_id": duplicate}},
+			{ID: "getContactSettings", Class: Tenant},
+			{ID: "putContactSettings", Class: Tenant,
+				Body: func(Company) map[string]any { return map[string]any{"auto_merge": true, "version": 1} }},
 		},
 		Jobs: []Job{
 			{Kind: "contacts.purge_merge_undo", Class: SystemJob},
+			// A merge job that names another company's pair finds nothing to merge.
+			{Kind: "contacts.auto_merge", Class: TenantJob, NoEmail: true,
+				Args: func(argsTenant uuid.UUID, object Company) river.JobArgs {
+					return cjobs.AutoMergeArgs{Tenant: argsTenant, Duplicate: object.DuplicateID}
+				}},
 		},
 	}
 }
@@ -105,4 +120,17 @@ func seedContacts(e *testkit.Env, c *Company) {
 		c.Mark+" contact", c.Mark+" merged contact")
 	e.Exec(`INSERT INTO contact_merges (id, tenant_id, kept_id, merged_id, actor_user_id, undo) VALUES ($1, $2, $3, $4, $5, $6)`,
 		c.MergeID, c.ID, c.ContactID, c.MergedContactID, c.AdminID, undo)
+	// Spec 0065: an open pair of two contacts of their own, and the contact settings.
+	a, b := id.New(), id.New()
+	for _, x := range []uuid.UUID{a, b} {
+		e.Exec(`INSERT INTO contacts (id, tenant_id, name, created_by) VALUES ($1, $2, $3, $4)`, x, c.ID, c.Mark+" twin contact", c.AdminID)
+	}
+	low, high := a, b
+	if low.String() > high.String() {
+		low, high = high, low
+	}
+	c.DuplicateID = id.New()
+	e.Exec(`INSERT INTO contact_duplicates (id, tenant_id, contact_low, contact_high, reason, value, source) VALUES ($1, $2, $3, $4, 'email', $5, 'scan')`,
+		c.DuplicateID, c.ID, low, high, "twin-"+c.DuplicateID.String()+"@example.test")
+	e.Exec(`INSERT INTO contact_settings (tenant_id, auto_merge, updated_by) VALUES ($1, false, $2)`, c.ID, c.AdminID)
 }

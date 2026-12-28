@@ -84,3 +84,13 @@ func TestFrameAncestors(t *testing.T) {
 		t.Fatalf("got %q, want %q", got, want)
 	}
 }
+
+func TestSecretsVerifyClaims(t *testing.T) {
+	now := time.Now()
+	s := domain.Secrets{Current: "new"}
+	hash := domain.Sign("new", domain.ClaimsMessage("user-1", "ana@example.com", "+5491122334455"))
+	require.True(t, s.VerifyClaims("user-1", "ana@example.com", "+5491122334455", hash, now))
+	require.False(t, s.VerifyClaims("user-1", "otra@example.com", "+5491122334455", hash, now), "another email")
+	require.False(t, s.VerifyClaims("user-1", "ana@example.com", "", hash, now), "phone left out")
+	require.False(t, s.Verify("user-1", hash, now), "the claims hash does not sign the identifier alone")
+}

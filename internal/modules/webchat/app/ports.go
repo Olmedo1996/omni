@@ -123,7 +123,8 @@ type Contacts interface {
 	Resolve(ctx context.Context, connection uuid.UUID, externalID string) (Contact, error)
 	// SetFields fills name, email and phone, skipping a value another contact holds. Invalid
 	// values are a *domain.ValidationError.
-	SetFields(ctx context.Context, contact uuid.UUID, name, email, phone string) (Contact, error)
+	// proved marks the email and phone as proved by the site (its signed claims, spec 0065).
+	SetFields(ctx context.Context, contact uuid.UUID, name, email, phone string, proved bool) (Contact, error)
 	// Link adds an identity to the contact, or returns the contact that already has it.
 	Link(ctx context.Context, contact, connection uuid.UUID, externalID string) (Contact, error)
 	Get(ctx context.Context, contact uuid.UUID) (Contact, error)

@@ -69,7 +69,7 @@ var _ channels.Contacts = channelContacts{}
 func (c channelContacts) ResolveByIdentity(ctx context.Context, in channels.ResolveInput) (channels.Resolved, error) {
 	res, err := c.contacts.ResolveByIdentity(ctx, contacts.ResolveInput{
 		ConnectionID: in.ConnectionID, ExternalID: in.ExternalID, ProfileName: in.ProfileName,
-		MatchPhone: in.MatchPhone, MatchEmail: in.MatchEmail, InboundAt: in.InboundAt,
+		MatchPhone: in.MatchPhone, PhoneProved: in.PhoneProved, MatchEmail: in.MatchEmail, InboundAt: in.InboundAt,
 	})
 	if err != nil {
 		return channels.Resolved{}, err

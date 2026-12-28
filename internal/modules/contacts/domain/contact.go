@@ -60,6 +60,10 @@ type Contact struct {
 	// granted or revoked; MarketingConsentAt is when it last changed.
 	MarketingConsent   string
 	MarketingConsentAt *time.Time
+	// ProvedPhone and ProvedEmail are the values a channel proved (spec 0065 §5.2); a mark
+	// counts only while it equals the current value. ProvedBy says which channels proved them.
+	ProvedPhone, ProvedEmail *string
+	ProvedBy                 []string
 }
 
 // IsBlocked reports whether the contact's messages are discarded.
