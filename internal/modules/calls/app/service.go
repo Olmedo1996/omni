@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strconv"
 	"time"
 
@@ -336,6 +337,15 @@ func (s *Service) Live(ctx context.Context) ([]View, error) {
 		cs, err := s.d.Repo.Live(ctx, a.UserID)
 		if err != nil {
 			return err
+		}
+		// The call window reads this every few seconds from any page: while the person is in a
+		// call it keeps them present, so the sweep does not take a call they are on as lost.
+		if slices.ContainsFunc(cs, func(c domain.Call) bool {
+			return c.Status == domain.StatusInProgress && c.AcceptedBy != nil && *c.AcceptedBy == a.UserID
+		}) {
+			if err := s.d.Presence.Seen(ctx, []uuid.UUID{a.UserID}); err != nil {
+				return err
+			}
 		}
 		var seen []domain.Call
 		for _, c := range cs {

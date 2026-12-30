@@ -138,6 +138,8 @@ type Inboxes interface {
 // Presence tells which people have the panel open now, in the transaction of ctx.
 type Presence interface {
 	Receiving(ctx context.Context, users []uuid.UUID) ([]uuid.UUID, error)
+	// Seen reports the people as present, as an open panel does.
+	Seen(ctx context.Context, users []uuid.UUID) error
 }
 
 // Hours reads the business hours of an inbox, in the transaction of ctx.

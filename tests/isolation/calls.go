@@ -117,10 +117,15 @@ func seedCalls(e *testkit.Env, c *Company) {
 		now() - interval '1 hour', now() - interval '59 minutes', now() - interval '55 minutes', 240)`,
 		c.ID, c.CallID, c.CallInboxID, c.ConversationID, c.Mark+"-call-1", c.AdminID)
 	e.Exec(`INSERT INTO calls (tenant_id, id, inbox_id, conversation_id, provider, provider_call_id, direction, status, ringing_at, sdp_offer)
-		VALUES ($1, $2, $3, $4, 'whatsapp', $5, 'inbound', 'ringing', now(), $6)`,
+		VALUES ($1, $2, $3, $4, 'whatsapp', $5, 'inbound', 'ringing', now() + interval '1 day', $6)`,
 		c.ID, c.RingingCallID, c.CallInboxID, c.ConversationID, c.Mark+"-call-2", isoOffer)
 	e.Exec(`INSERT INTO call_rings (tenant_id, call_id, user_id, rang_at) VALUES ($1, $2, $3, now())`, c.ID, c.RingingCallID, c.AdminID)
 	e.Exec(`INSERT INTO calls (tenant_id, id, inbox_id, conversation_id, provider, provider_call_id, direction, status, accepted_by,
 		ringing_at, answered_at) VALUES ($1, $2, $3, $4, 'whatsapp', $5, 'inbound', 'in_progress', $6, now() - interval '2 minutes', now() - interval '1 minute')`,
 		c.ID, c.LiveCallID, c.CallInboxID, c.ConversationID, c.Mark+"-call-3", c.SecondAdmin)
+	// The periodic sweep runs during the job tests, which last longer than a ring: the ringing
+	// call rings from tomorrow and the second admin stays present, so the sweep leaves both
+	// calls as seeded and the snapshots compare.
+	e.Exec(`INSERT INTO agent_availability (tenant_id, user_id, status, last_seen_at) VALUES ($1, $2, 'online', now() + interval '1 day')`,
+		c.ID, c.SecondAdmin)
 }

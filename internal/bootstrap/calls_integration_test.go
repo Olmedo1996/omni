@@ -117,7 +117,12 @@ func TestCalls_RingAnswerHangUp(t *testing.T) {
 	require.Len(t, w.meta.CallSettingsSent(), 1)
 	require.Contains(t, string(w.meta.CallSettingsSent()[0].Calling), `"status":"ENABLED"`)
 
-	// The conversation is in the queue: who answers the call takes it.
+	// The conversation is in the queue: who answers the call takes it. Auto-assignment is
+	// turned off and its pending run waited for, so nothing hands it out again meanwhile.
+	w.e.Exec(`UPDATE inboxes SET auto_assign = false WHERE tenant_id = $1`, w.tenant)
+	waitFor(t, "auto-assignment settled", func() bool {
+		return w.e.Count(`SELECT count(*) FROM river_job WHERE kind = 'assignments.assign_inbox' AND state IN ('available', 'running', 'retryable', 'scheduled')`) == 0
+	})
 	w.e.Exec(`UPDATE conversations SET assignee_id = NULL WHERE tenant_id = $1`, w.tenant)
 	w.ring("wacid.A1")
 	w.ring("wacid.A1") // Meta repeats a webhook: still one call
@@ -153,7 +158,13 @@ func TestCalls_RingAnswerHangUp(t *testing.T) {
 	require.Equal(t, 1, w.e.Count(`SELECT count(*) FROM calls WHERE id = $1 AND status = 'in_progress' AND accepted_by = $2`, id, winner.UserID))
 	require.Equal(t, 1, w.e.Count(`SELECT count(*) FROM conversations c JOIN calls k ON k.conversation_id = c.id WHERE k.id = $1 AND c.assignee_id = $2`, id, winner.UserID))
 	require.Empty(t, w.live(loser))
+	// The call window keeps who is in the call present from any page, so the sweep does not
+	// take the call as lost while they are on it (80 seconds ago is still inside the window, so the
+	// sweep cannot end the call meanwhile).
+	w.e.Exec(`UPDATE agent_availability SET last_seen_at = now() - interval '80 seconds' WHERE tenant_id = $1`, w.tenant)
 	require.Len(t, w.live(winner), 1)
+	require.Equal(t, 1, w.e.Count(`SELECT count(*) FROM agent_availability WHERE tenant_id = $1 AND user_id = $2 AND last_seen_at > now() - interval '10 seconds'`, w.tenant, winner.UserID))
+	require.Equal(t, 0, w.e.Count(`SELECT count(*) FROM agent_availability WHERE tenant_id = $1 AND user_id = $2 AND last_seen_at > now() - interval '10 seconds'`, w.tenant, loser.UserID))
 	// The other agent cannot hang up a call that is not theirs.
 	require.Equal(t, http.StatusConflict, loser.Do(http.MethodPost, "/api/v1/calls/"+id+"/end", "").Code)
 
