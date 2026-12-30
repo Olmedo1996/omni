@@ -33,6 +33,7 @@ export const inboxes = {
     assignment: 'Asignación',
     autoReplies: 'Horario',
     survey: 'Encuesta',
+    calls: 'Llamadas',
     archivedNotice: 'Esta bandeja está archivada: se conservan sus datos y no admite cambios.',
   },
   general: {

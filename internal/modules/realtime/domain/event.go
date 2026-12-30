@@ -44,7 +44,14 @@ const (
 	// DealsChanged: a deal or a pipeline of the sales pipeline changed (spec 0060). It goes to
 	// every member and carries nothing else: an open board refetches.
 	DealsChanged = "deals.changed"
+	// CallsChanged: a call rang, stopped ringing, was answered or ended for one person (spec
+	// 0069). It goes only to that person (UserID) and carries nothing else: the client
+	// refetches its live calls.
+	CallsChanged = "calls.changed"
 )
+
+// PerPerson reports whether an event type goes only to the person named by UserID.
+func PerPerson(t string) bool { return t == NotificationChanged || t == CallsChanged }
 
 // CompanyWide reports whether an event type goes to every member of the company.
 func CompanyWide(t string) bool {
@@ -74,8 +81,8 @@ type Event struct {
 	// Actor and Typing describe a ConversationTyping event.
 	Actor  string `json:"actor,omitempty"`
 	Typing bool   `json:"typing,omitempty"`
-	// UserID is the only person who receives a NotificationChanged event; it is not sent
-	// to the client.
+	// UserID is the only person who receives a NotificationChanged or CallsChanged event; it
+	// is not sent to the client.
 	UserID uuid.UUID `json:"user_id,omitempty"`
 }
 
@@ -97,7 +104,7 @@ func (e Event) Validate() error {
 		if e.ConversationID == uuid.Nil || e.MessageID != nil || (e.Actor != ActorAgent && e.Actor != ActorVisitor) {
 			return ErrInvalid
 		}
-	case NotificationChanged:
+	case NotificationChanged, CallsChanged:
 		if e.TenantID == uuid.Nil || e.UserID == uuid.Nil || e.ConversationID != uuid.Nil || e.MessageID != nil {
 			return ErrInvalid
 		}
@@ -136,7 +143,7 @@ func (e Event) ClientJSON() []byte {
 		w.Actor, w.Typing = e.Actor, &typing
 	}
 	switch e.Type {
-	case Resync, NotificationChanged, AttributesChanged, ViewsChanged, AIUsageChanged, KnowledgeChanged, DealsChanged:
+	case Resync, NotificationChanged, CallsChanged, AttributesChanged, ViewsChanged, AIUsageChanged, KnowledgeChanged, DealsChanged:
 	case InboxHealthChanged:
 		w.InboxID = &e.InboxID
 	default:

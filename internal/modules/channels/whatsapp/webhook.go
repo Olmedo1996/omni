@@ -134,6 +134,31 @@ type value struct {
 	} `json:"contacts"`
 	Messages []message `json:"messages"`
 	Statuses []status  `json:"statuses"`
+	Calls    []call    `json:"calls"`
+}
+
+// call is one item of the "calls" field (spec 0069): a call starts (connect) or ends
+// (terminate). Its states while it rings come as statuses of type "call".
+type call struct {
+	ID         string `json:"id"`
+	From       string `json:"from"`
+	FromUserID string `json:"from_user_id"`
+	To         string `json:"to"`
+	ToUserID   string `json:"to_user_id"`
+	Event      string `json:"event"`
+	Timestamp  string `json:"timestamp"`
+	Direction  string `json:"direction"`
+	Session    *struct {
+		SDPType string `json:"sdp_type"`
+		SDP     string `json:"sdp"`
+	} `json:"session"`
+	Status    string `json:"status"`
+	StartTime string `json:"start_time"`
+	EndTime   string `json:"end_time"`
+	Duration  int    `json:"duration"`
+	Errors    []struct {
+		Code int `json:"code"`
+	} `json:"errors"`
 }
 
 type media struct {
@@ -212,6 +237,7 @@ type message struct {
 
 type status struct {
 	ID              string `json:"id"`
+	Type            string `json:"type"`
 	Status          string `json:"status"`
 	Timestamp       string `json:"timestamp"`
 	RecipientID     string `json:"recipient_id"`
@@ -241,11 +267,14 @@ func Parse(body []byte) ([]channels.InboundEvent, error) {
 	var out []channels.InboundEvent
 	for _, e := range p.Entry {
 		for _, c := range e.Changes {
-			if c.Field != "messages" {
+			switch c.Field {
+			case "messages":
+				out = append(out, parseValue(c.Value)...)
+			case "calls":
+				out = append(out, parseCalls(c.Value)...)
+			default:
 				count("ignored")
-				continue
 			}
-			out = append(out, parseValue(c.Value)...)
 		}
 	}
 	return out, nil
@@ -452,4 +481,134 @@ func firstNonEmpty(ss ...string) string {
 		}
 	}
 	return ""
+}
+
+// parseCalls reads the "calls" field (spec 0069): connect and terminate of each call, and the
+// states of a call the business started.
+func parseCalls(v value) []channels.InboundEvent {
+	account := v.Metadata.PhoneNumberID
+	names := map[string]string{}
+	bsuids := map[string]string{}
+	for _, c := range v.Contacts {
+		for _, k := range []string{c.WaID, c.UserID} {
+			if k != "" {
+				names[k] = c.Profile.Name
+			}
+		}
+		if c.WaID != "" && c.UserID != "" {
+			bsuids[c.WaID] = c.UserID
+		}
+	}
+	var out []channels.InboundEvent
+	for _, c := range v.Calls {
+		ev, ok := callEvent(c, account, names, bsuids)
+		if !ok {
+			count("dropped")
+			continue
+		}
+		count("call")
+		out = append(out, ev)
+	}
+	for _, s := range v.Statuses {
+		if s.Type != "call" {
+			count("dropped")
+			continue
+		}
+		ev, ok := callStatusEvent(s, account)
+		if !ok {
+			count("dropped")
+			continue
+		}
+		count("call")
+		out = append(out, ev)
+	}
+	return out
+}
+
+func callEvent(c call, account string, names, bsuids map[string]string) (channels.InboundEvent, bool) {
+	at, ok := unix(c.Timestamp)
+	if !ok || c.ID == "" {
+		return channels.InboundEvent{}, false
+	}
+	in := &channels.InboundCall{CallID: c.ID, Event: c.Event}
+	// The customer is the caller of a call they start and the callee of one the business starts.
+	waID, userID := c.From, c.FromUserID
+	switch c.Direction {
+	case "USER_INITIATED":
+		in.Direction = channels.CallInbound
+	case "BUSINESS_INITIATED":
+		in.Direction = channels.CallOutbound
+		waID, userID = c.To, c.ToUserID
+	default:
+		return channels.InboundEvent{}, false
+	}
+	ref := contactRef(userID, waID, bsuids)
+	ev := channels.InboundEvent{
+		EventID: c.ID + ":" + c.Event, Kind: channels.KindCall, ContactRef: ref, OccurredAt: at, AccountRef: account, Call: in,
+	}
+	if IsPhoneID(waID) {
+		ev.ContactPhone = "+" + waID
+	}
+	if n := names[ref]; n != "" {
+		ev.ContactName = clip(n, 200)
+	} else if n := names[waID]; n != "" {
+		ev.ContactName = clip(n, 200)
+	}
+	switch c.Event {
+	case channels.CallConnect:
+		// The offer of a call the customer starts, the answer to omni's offer otherwise.
+		want := "offer"
+		if in.Direction == channels.CallOutbound {
+			want = "answer"
+		}
+		if c.Session == nil || c.Session.SDPType != want {
+			return channels.InboundEvent{}, false
+		}
+		in.SDP = c.Session.SDP
+	case channels.CallTerminate:
+		in.Status = clip(c.Status, channels.MaxCodeLen)
+		if c.Duration > 0 {
+			in.Duration = c.Duration
+		}
+		if t, ok := unix(c.StartTime); ok {
+			in.StartedAt = &t
+		}
+		if t, ok := unix(c.EndTime); ok {
+			in.EndedAt = &t
+		}
+		if len(c.Errors) > 0 && c.Errors[0].Code > 0 {
+			in.ErrorCode = strconv.Itoa(c.Errors[0].Code)
+		}
+	default:
+		return channels.InboundEvent{}, false
+	}
+	if ev.Validate() != nil {
+		return channels.InboundEvent{}, false
+	}
+	return ev, true
+}
+
+// callStatusEvent is a state of a call the business started: RINGING, ACCEPTED or REJECTED.
+func callStatusEvent(s status, account string) (channels.InboundEvent, bool) {
+	at, ok := unix(s.Timestamp)
+	if !ok || s.ID == "" {
+		return channels.InboundEvent{}, false
+	}
+	switch s.Status {
+	case "RINGING", "ACCEPTED", "REJECTED":
+	default:
+		return channels.InboundEvent{}, false
+	}
+	ev := channels.InboundEvent{
+		EventID: s.ID + ":" + strings.ToLower(s.Status), Kind: channels.KindCall,
+		ContactRef: contactRef(s.RecipientUserID, s.RecipientID, nil), OccurredAt: at, AccountRef: account,
+		Call: &channels.InboundCall{CallID: s.ID, Event: channels.CallStatus, Direction: channels.CallOutbound, Status: s.Status},
+	}
+	if IsPhoneID(s.RecipientID) {
+		ev.ContactPhone = "+" + s.RecipientID
+	}
+	if ev.Validate() != nil {
+		return channels.InboundEvent{}, false
+	}
+	return ev, true
 }

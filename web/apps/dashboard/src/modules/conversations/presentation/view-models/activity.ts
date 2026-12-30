@@ -1,5 +1,7 @@
 import type { TFunction } from 'i18next';
 
+import { CALL_REASONS, formatDuration } from '@/modules/calls';
+
 import { type Activity, FLOW_END_REASONS, type FlowEndReason } from '../../domain/timeline';
 
 /** The names an activity line needs: the company's people and teams by id, and who reads. */
@@ -12,6 +14,22 @@ export interface ActivityNames {
 function person(id: string | null, names: ActivityNames, fallback: string, me: string): string {
   if (id !== null && id === names.me) return me;
   return (id !== null ? names.people?.get(id) : undefined) || fallback;
+}
+
+function callEnded(t: TFunction, a: Activity, names: ActivityNames): string {
+  const [status, reason, seconds, acceptedBy] = a.fields;
+  if (status === 'completed') {
+    const duration = formatDuration(Number(seconds) || 0);
+    if (acceptedBy && acceptedBy === names.me) return t('calls.thread.completed_you', { duration });
+    const who = person(acceptedBy ?? null, names, t('conversations.activity.someone'), t('conversations.activity.you'));
+    return t('calls.thread.completed', { actor: who, duration });
+  }
+  if (status === 'failed') return t('calls.thread.failed');
+  if (status === 'missed' || status === 'rejected' || status === 'no_answer') {
+    const known = CALL_REASONS.find((r) => r === reason) ?? 'nobody_answered';
+    return t('calls.thread.missed', { reason: t(`calls.reasons.${known}`) });
+  }
+  return t('calls.thread.ended');
 }
 
 /** Who did it, as the line names them. */
@@ -132,6 +150,11 @@ export function activityText(t: TFunction, a: Activity, names: ActivityNames): s
         actor: who,
         number: a.fields[0] ?? '?',
       });
+    // Spec 0069: a WhatsApp call; call_ended holds its status, reason, seconds and who answered.
+    case 'call_started':
+      return t('calls.thread.started');
+    case 'call_ended':
+      return callEnded(t, a, names);
     // Spec 0063: a flow attended the conversation; flow_started carries its name.
     case 'flow_started':
       return t('flows.activity.started', { name: a.fields[0] ?? '' });

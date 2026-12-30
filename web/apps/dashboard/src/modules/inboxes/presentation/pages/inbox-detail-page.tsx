@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 
 import { AssignmentQueueSection } from '@/modules/assignments';
 import { InboxAutoReplies } from '@/modules/automations';
+import { InboxCallSettings } from '@/modules/calls';
 import { InboxCsatSettings } from '@/modules/csat';
 import { useActiveTenant, useCompanyMembers } from '@/modules/tenancy';
 import { useContainer } from '@/shared/di/container-context';
@@ -48,6 +49,8 @@ loadLazyTexts();
 
 const MEMBER_TABS: readonly TabId[] = ['general', 'members', 'assignment', 'connection'];
 const ADMIN_TABS: readonly TabId[] = [...MEMBER_TABS, 'autoReplies', 'survey', 'health', 'webhooks'];
+/** A WhatsApp inbox also takes calls (spec 0069): its tab comes after the survey. */
+const WHATSAPP_TABS: readonly TabId[] = [...MEMBER_TABS, 'autoReplies', 'survey', 'calls', 'health', 'webhooks'];
 /** A web chat inbox (spec 0028): its own settings come after General, for admins only. */
 const WEBCHAT_TABS: readonly TabId[] = [
   'general',
@@ -133,7 +136,13 @@ export function InboxDetailPage() {
       ) : null}
       <InboxTabs
         tabs={
-          data.myAccess !== 'admin' ? MEMBER_TABS : data.connection.provider === 'webchat' ? WEBCHAT_TABS : ADMIN_TABS
+          data.myAccess !== 'admin'
+            ? MEMBER_TABS
+            : data.connection.provider === 'webchat'
+              ? WEBCHAT_TABS
+              : data.connection.provider === 'whatsapp'
+                ? WHATSAPP_TABS
+                : ADMIN_TABS
         }
         selected={tab}
         onSelect={setTab}
@@ -147,6 +156,9 @@ export function InboxDetailPage() {
         {tab === 'autoReplies' && data.myAccess === 'admin' ? <InboxAutoReplies inboxId={inboxId} /> : null}
         {tab === 'survey' && data.myAccess === 'admin' ? (
           <InboxCsatSettings inboxId={inboxId} readOnly={data.archived} />
+        ) : null}
+        {tab === 'calls' && data.myAccess === 'admin' && data.connection.provider === 'whatsapp' ? (
+          <InboxCallSettings inboxId={inboxId} readOnly={data.archived} />
         ) : null}
         {isWebchatTab(tab) && data.myAccess === 'admin' && data.connection.provider === 'webchat' ? (
           <Suspense fallback={<p role="status">{t('common.loading')}</p>}>

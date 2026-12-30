@@ -36,6 +36,7 @@ export const inboxes = {
     assignment: 'Assignment',
     autoReplies: 'Hours',
     survey: 'Survey',
+    calls: 'Calls',
     archivedNotice: 'This inbox is archived: its data is kept and it cannot be changed.',
   },
   general: {

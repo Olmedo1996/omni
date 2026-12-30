@@ -11,6 +11,9 @@
 //	curl -X POST localhost:9099/_fake/inbound -d '{"from":"5491155550000","react_to":"<wamid>","emoji":"👍"}'   # "" removes it
 //	curl -X POST localhost:9099/_fake/inbound -d '{"from":"5491155550000","text":"esa","reply_to":"<wamid>"}'  # answers a message
 //	curl -X POST localhost:9099/_fake/inbound -d '{"from":"5491155550000","tap":"<wamid>","option":2}'   # taps option 2 of a message with options
+//	curl -X POST localhost:9099/_fake/call -d '{"from":"5491155550000","name":"Beto"}'   # a WhatsApp call rings (spec 0069)
+//	curl -X POST localhost:9099/_fake/call/<call_id>/hangup                                # the customer hangs up
+//	open http://127.0.0.1:9099/phone                                                         # a test phone that calls with audio
 //	curl localhost:9099/_fake/sent
 //	curl -X POST localhost:9099/_fake/token -d '{"ok":false}'   # the token "expires"
 //	curl -X POST localhost:9099/_fake/health -d '{"quality":"RED"}'          # quality drops
@@ -78,6 +81,7 @@ func main() {
 	mux.HandleFunc("POST /_fake/token", f.setToken)
 	mux.HandleFunc("GET /_fake/sent", f.sent)
 	mux.HandleFunc("POST /_fake/health", f.setHealth)
+	f.mountPhone(mux) // spec 0069: the test phone at /phone
 	mux.Handle("/", f.meta)
 
 	srv := &http.Server{Addr: *addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
@@ -110,6 +114,7 @@ type fake struct {
 	mu      sync.Mutex
 	webhook string
 	seq     atomic.Int64
+	phone   *phone
 }
 
 func (f *fake) webhookURL() string {

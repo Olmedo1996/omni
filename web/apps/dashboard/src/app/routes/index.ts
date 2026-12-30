@@ -6,6 +6,7 @@ import { createApiKeysRoutes } from '@/modules/apikeys';
 import { createAttributesRoutes } from '@/modules/attributes';
 import { createAuditRoutes } from '@/modules/audit';
 import { createAutomationsRoutes } from '@/modules/automations';
+import { createCallsRoutes } from '@/modules/calls';
 import { createCampaignsPublicRoutes, createCampaignsRoutes } from '@/modules/campaigns';
 import { createCatalogRoutes } from '@/modules/catalog';
 import { createContactsRoutes } from '@/modules/contacts';
@@ -89,6 +90,7 @@ export const routeTree = rootRoute.addChildren([
         ...createContactsRoutes(tenancy.tenantLayout),
         ...createNotificationsRoutes(tenancy.tenantLayout),
         ...createRemindersRoutes(tenancy.tenantLayout),
+        ...createCallsRoutes(tenancy.tenantLayout),
       ]),
     ]),
   ]),

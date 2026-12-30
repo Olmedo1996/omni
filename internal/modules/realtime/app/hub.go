@@ -72,8 +72,8 @@ func (c *Client) sees(e domain.Event) bool {
 	if c.visitor {
 		return e.InboxID == c.inbox && e.ContactID == c.contact && e.ForVisitor()
 	}
-	if e.Type == domain.NotificationChanged {
-		return e.UserID == c.User // only the person whose notifications changed (spec 0030)
+	if domain.PerPerson(e.Type) {
+		return e.UserID == c.User // only the person whose notifications or calls changed (specs 0030, 0069)
 	}
 	if domain.CompanyWide(e.Type) {
 		return true // definitions and shared views every member uses (spec 0038)

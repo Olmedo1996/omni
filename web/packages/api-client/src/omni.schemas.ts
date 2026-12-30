@@ -1897,6 +1897,8 @@ export const ConversationEventKind = {
   order_sent: 'order_sent',
   order_paid: 'order_paid',
   order_cancelled: 'order_cancelled',
+  call_started: 'call_started',
+  call_ended: 'call_ended',
 } as const;
 
 export type ConversationEventActorType = typeof ConversationEventActorType[keyof typeof ConversationEventActorType];
@@ -1970,7 +1972,7 @@ export interface ConversationEvent {
   target_id?: string | null;
   /** Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5. Spec 0048: why the assistant handed over (no_answer, asked_human, reply_limit, ai_unavailable, window_closed, no_text) or who stopped it (agent_replied, stopped). Spec 0063: why a flow_ended happened (completed, handoff, assistant, no_answer, failed, loop, agent_replied, assigned, closed, stopped). Spec 0064: team when the assistant handed it to a team, action_failed after two failed calls to the company's systems, and for an assistant_action, whose fields are the kind of action and what it named, refused or what came of an external action (done, confirmed, failed, unconfirmed). */
   reason?: ConversationEventReason;
-  /** Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values). Spec 0058. For tone_priority_raised, the priority before and after. Spec 0063. For flow_started, the name of the flow. Spec 0067. For order_sent, order_paid and order_cancelled, the order's number (target_id is the order). */
+  /** Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values). Spec 0058. For tone_priority_raised, the priority before and after. Spec 0063. For flow_started, the name of the flow. Spec 0067. For order_sent, order_paid and order_cancelled, the order's number (target_id is the order). Spec 0069. For call_started, the direction (inbound or outbound); for call_ended, the state, the reason (empty when none), the seconds talked (empty when unanswered) and who answered (empty when nobody); target_id is the call. */
   fields?: string[];
   /**
      * Spec 0027. For auto_assigned, how many open or pending conversations the person had when receiving it.
@@ -3762,6 +3764,126 @@ export interface KnowledgeSourceStats {
   /** Share of yes, 0 to 100; absent without votes. */
   helpful?: number;
   days: KnowledgeSourceStatsDaysItem[];
+}
+
+export type CallDirection = typeof CallDirection[keyof typeof CallDirection];
+
+
+export const CallDirection = {
+  inbound: 'inbound',
+  outbound: 'outbound',
+} as const;
+
+export type CallStatus = typeof CallStatus[keyof typeof CallStatus];
+
+
+export const CallStatus = {
+  ringing: 'ringing',
+  in_progress: 'in_progress',
+  completed: 'completed',
+  missed: 'missed',
+  rejected: 'rejected',
+  failed: 'failed',
+  no_answer: 'no_answer',
+} as const;
+
+/**
+ * @nullable
+ */
+export type CallReason = typeof CallReason[keyof typeof CallReason] | null;
+
+
+export const CallReason = {
+  nobody_answered: 'nobody_answered',
+  nobody_available: 'nobody_available',
+  rejected: 'rejected',
+  outside_hours: 'outside_hours',
+  calls_off: 'calls_off',
+  customer_rejected: 'customer_rejected',
+  agent_lost: 'agent_lost',
+  provider_failed: 'provider_failed',
+} as const;
+
+/**
+ * A call of a conversation (spec 0069). sdp_offer comes only while the call rings for the person asking.
+ */
+export interface Call {
+  id: string;
+  inbox_id: string;
+  inbox_name: string;
+  conversation_id: string;
+  conversation_number: number;
+  contact_id: string;
+  contact_name: string;
+  direction: CallDirection;
+  status: CallStatus;
+  /** @nullable */
+  reason?: CallReason;
+  /** @nullable */
+  accepted_by?: string | null;
+  /** Whether it still rings for the person asking. */
+  rings_for_me: boolean;
+  ringing_at: string;
+  /** @nullable */
+  answered_at?: string | null;
+  /** @nullable */
+  ended_at?: string | null;
+  /** @nullable */
+  duration_seconds?: number | null;
+  /**
+     * The session description of the customer's offer, while the call rings for the person asking.
+     * @nullable
+     */
+  sdp_offer?: string | null;
+}
+
+export interface CallList {
+  items: Call[];
+  /** @nullable */
+  next_cursor: string | null;
+}
+
+export interface CallLiveList {
+  /** @maxItems 20 */
+  items: Call[];
+}
+
+export interface CallAnswer {
+  /**
+     * The session description the agent's browser answers with (RFC 8866).
+     * @minLength 3
+     * @maxLength 32768
+     */
+  sdp_answer: string;
+}
+
+export interface InboxCallSettings {
+  /** Take WhatsApp calls in this inbox. */
+  enabled: boolean;
+  /**
+     * What WhatsApp sends the customer after a missed call, within the 24-hour window; empty sends nothing.
+     * @maxLength 1000
+     */
+  missed_message: string;
+  /** Calls follow the inbox's business hours (WhatsApp does not put them through outside them). */
+  use_inbox_hours: boolean;
+  /** After a call, WhatsApp asks the customer whether the business may call back (spec 0069 part 2). */
+  callback_permission: boolean;
+  /**
+     * The text of the call permission request (spec 0069 part 2); empty uses the default.
+     * @maxLength 500
+     */
+  permission_text: string;
+  /** Record the calls (spec 0069 part 3). */
+  record: boolean;
+  /** Transcribe the recordings with AI (spec 0069 part 3); needs record. */
+  transcribe: boolean;
+  /** The version read; 0 when the settings were never saved. */
+  version: number;
+}
+
+export interface CallAvailability {
+  accepts_calls: boolean;
 }
 
 export type CatalogSettingsPaymentProvidersItem = typeof CatalogSettingsPaymentProvidersItem[keyof typeof CatalogSettingsPaymentProvidersItem];
@@ -8399,6 +8521,33 @@ export type ListStageDealsParams = {
    */
   limit?: number;
 };
+
+export type ListCallsParams = {
+  direction?: ListCallsDirection;
+  /**
+   * Comma-separated states.
+   * @maxLength 120
+   */
+  status?: string;
+  inbox_id?: string;
+  agent_id?: string;
+  conversation_id?: string;
+  /** @maxLength 200 */
+  cursor?: string;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+};
+
+export type ListCallsDirection = typeof ListCallsDirection[keyof typeof ListCallsDirection];
+
+
+export const ListCallsDirection = {
+  inbound: 'inbound',
+  outbound: 'outbound',
+} as const;
 
 export type DeletePaymentProviderParams = {
   version: number;

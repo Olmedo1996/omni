@@ -38,6 +38,7 @@ import {
   MessageSquareTextIcon,
   PackageIcon,
   PaletteIcon,
+  PhoneIcon,
   PlugIcon,
   ScrollTextIcon,
   SearchIcon,
@@ -56,6 +57,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ViewsNavSlot } from '@/modules/attributes';
+import { CallAvailabilityEntry, CallDockSlot } from '@/modules/calls';
 import { UserMenuSlot } from '@/modules/identity';
 import { NotificationBellSlot } from '@/modules/notifications';
 import { TeamsNavSlot } from '@/modules/teams';
@@ -86,6 +88,7 @@ const ICONS: Record<NavKey, LucideIcon> = {
   search: SearchIcon,
   contacts: ContactIcon,
   reminders: AlarmClockIcon,
+  calls: PhoneIcon,
   reports: BarChart3Icon,
   myMetrics: GaugeIcon,
   campaigns: MegaphoneIcon,
@@ -246,7 +249,14 @@ function AppSidebar() {
           <div data-slot="sidebar-footer" className="group flex flex-col items-center gap-1" data-collapsible="icon">
             {/* The notices are of a company (spec 0030 §3). */}
             {tenant ? <NotificationBellSlot /> : null}
-            <UserMenuSlot extra={<InstallMenuEntry />} />
+            <UserMenuSlot
+              extra={
+                <>
+                  {tenant ? <CallAvailabilityEntry /> : null}
+                  <InstallMenuEntry />
+                </>
+              }
+            />
           </div>
         </div>
         <div className="flex min-w-0 flex-1 flex-col group-data-[collapsible=icon]:hidden">
@@ -289,6 +299,12 @@ function SearchShortcut() {
   return null;
 }
 
+/** The call window (spec 0069): calls ring in a company, wherever the person is in it. */
+function CallDockMount() {
+  const tenant = useActiveTenant().data;
+  return tenant ? <CallDockSlot /> : null;
+}
+
 /** The drawer closes when the user goes somewhere. */
 function CloseDrawerOnNavigation() {
   const router = useRouter();
@@ -321,6 +337,7 @@ export function AppShell() {
         {/* The company's look (spec 0057). */}
         <CompanyThemeSlot />
         <UpdateNotice />
+        <CallDockMount />
         <AppSidebar />
         <SidebarInset>
           <header className="flex h-12 shrink-0 items-center gap-2 border-b px-2">

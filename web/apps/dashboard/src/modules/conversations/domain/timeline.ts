@@ -33,7 +33,9 @@ export type ActivityKind =
   // An order of the conversation was sent, paid or cancelled (spec 0067); fields hold its number.
   | 'order_sent'
   | 'order_paid'
-  | 'order_cancelled';
+  | 'order_cancelled'
+  | 'call_started'
+  | 'call_ended';
 
 export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   'created',
@@ -63,6 +65,8 @@ export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   'order_sent',
   'order_paid',
   'order_cancelled',
+  'call_started',
+  'call_ended',
 ];
 
 /** Why the AI assistant handed a conversation over or stopped (spec 0048). */

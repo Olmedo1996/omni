@@ -2,6 +2,7 @@ import i18next from 'i18next';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import '@/shared/i18n';
+import { loadLazyTexts } from '@/shared/i18n/lazy-texts';
 import type { Activity } from '../../domain/timeline';
 import { activityText } from './activity';
 
@@ -59,5 +60,18 @@ describe('activityText', () => {
     expect(activityText(t, a({ kind: 'attributes_changed', fields: ['plan', 'pais'] }), names)).toBe(
       'Ana cambió plan, pais',
     );
+  });
+
+  it('tells how a WhatsApp call went (spec 0069)', () => {
+    loadLazyTexts();
+    const t = i18next.t.bind(i18next);
+    const ended = (fields: string[]) => activityText(t, a({ kind: 'call_ended', actorType: 'system', fields }), names);
+    expect(activityText(t, a({ kind: 'call_started', actorType: 'contact', fields: ['inbound'] }), names)).toBe(
+      'El cliente llamó por WhatsApp',
+    );
+    expect(ended(['completed', '', '75', 'u1'])).toBe('Ana atendió una llamada de 1:15');
+    expect(ended(['completed', '', '42', 'u2'])).toBe('Atendiste una llamada de 0:42');
+    expect(ended(['missed', 'outside_hours', '', ''])).toBe('Llamada perdida: Fuera de horario');
+    expect(ended(['failed', 'provider_failed', '', ''])).toBe('La llamada falló');
   });
 });

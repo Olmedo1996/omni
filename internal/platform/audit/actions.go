@@ -93,6 +93,7 @@ var Actions = map[string]string{
 	"inbox.chat_settings_changed": TargetInbox,
 	"inbox.chat_secret_viewed":    TargetInbox,
 	"inbox.chat_secret_rotated":   TargetInbox,
+	"inbox.call_settings_changed": TargetInbox,
 
 	"team.created":        TargetTeam,
 	"team.updated":        TargetTeam,

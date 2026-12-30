@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Olmedo1996/omni/internal/modules/attachments"
+	"github.com/Olmedo1996/omni/internal/modules/calls"
 	"github.com/Olmedo1996/omni/internal/modules/channels"
 	"github.com/Olmedo1996/omni/internal/modules/channels/email"
 	"github.com/Olmedo1996/omni/internal/modules/channels/meta/metajobs"
@@ -259,12 +260,16 @@ type conversationSink struct {
 	// read later by a job. Nil queues none.
 	integrations *integrations.Module
 	metaJobs     metajobs.Inserter
+	// Spec 0069: the calls of WhatsApp inboxes; nil drops call notices.
+	calls *calls.Module
 }
 
 var _ channels.Sink = conversationSink{}
 
 func (s conversationSink) Accept(ctx context.Context, a channels.Accepted) error {
 	switch a.Event.Kind {
+	case channels.KindCall:
+		return s.acceptCall(ctx, a)
 	case channels.KindEcho:
 		return s.acceptEcho(ctx, a)
 	case channels.KindMessage:
@@ -517,4 +522,26 @@ func (a realtimeAccess) Resolve(ctx context.Context, user uuid.UUID) (realtime.G
 		return realtime.Grant{}, err
 	}
 	return realtime.Grant{Admin: admin, Inboxes: ids}, nil
+}
+
+// acceptCall applies a call notice of WhatsApp (spec 0069) in the transaction of the receipt.
+func (s conversationSink) acceptCall(ctx context.Context, a channels.Accepted) error {
+	c := a.Event.Call
+	if s.calls == nil || c == nil {
+		return nil
+	}
+	inbox, err := s.inboxes.ByConnection(ctx, a.ConnectionID)
+	if err != nil {
+		return err
+	}
+	at := a.Event.OccurredAt
+	if c.EndedAt != nil {
+		at = *c.EndedAt
+	} else if c.StartedAt != nil {
+		at = *c.StartedAt
+	}
+	return s.calls.HandleEvent(ctx, calls.Event{
+		Inbox: inbox.ID, Contact: a.ContactID, CallID: c.CallID, Kind: c.Event, Direction: c.Direction,
+		SDP: c.SDP, Status: c.Status, Duration: c.Duration, ErrorCode: c.ErrorCode, At: at,
+	})
 }

@@ -73,6 +73,7 @@ const (
 	KindEcho     Kind = "echo"     // a message sent by the account outside omni
 	KindReaction Kind = "reaction" // the contact reacted to MessageID with Text (spec 0045; "" removes)
 	KindEdit     Kind = "edit"     // the contact changed the text of MessageID to Text (spec 0055)
+	KindCall     Kind = "call"     // a voice call started, changed or ended (spec 0069); Call says what
 )
 
 // Delivery states a provider can report. Monotonic order is decided in spec 0012.
@@ -140,6 +141,59 @@ type InboundEvent struct {
 	// Redacted are the kinds of sensitive data omni hid in Text and Email before storing the
 	// receipt (spec 0066), never the data.
 	Redacted []string `json:"redacted,omitempty"`
+	// Call is what a KindCall event says (spec 0069), nil for any other kind.
+	Call *InboundCall `json:"call,omitempty"`
+}
+
+// The things that happen to a call (spec 0069).
+const (
+	CallConnect   = "connect"   // the call starts: an offer (inbound) or the answer to omni's offer (outbound)
+	CallTerminate = "terminate" // the call ended
+	CallStatus    = "status"    // the state of a call omni started changed (ringing, accepted, rejected)
+)
+
+// Who started a call.
+const (
+	CallInbound  = "inbound"
+	CallOutbound = "outbound"
+)
+
+// MaxSDPLen bounds the session description of a call.
+const MaxSDPLen = 32 << 10
+
+// InboundCall is a call event (spec 0069). Every value comes from the provider's signed
+// webhook and is untrusted text. CallID is the provider's id of the call.
+type InboundCall struct {
+	CallID    string `json:"call_id"`
+	Event     string `json:"event"`
+	Direction string `json:"direction"`
+	// SDP is the offer of an inbound connect, or the answer of an outbound one.
+	SDP string `json:"sdp,omitempty"`
+	// Status is the provider's state: COMPLETED or FAILED at terminate, RINGING, ACCEPTED or
+	// REJECTED for a status.
+	Status string `json:"status,omitempty"`
+	// Duration, StartedAt and EndedAt come at terminate when the call was answered.
+	Duration  int        `json:"duration,omitempty"`
+	StartedAt *time.Time `json:"started_at,omitempty"`
+	EndedAt   *time.Time `json:"ended_at,omitempty"`
+	// ErrorCode is the provider's code of a failed call.
+	ErrorCode string `json:"error_code,omitempty"`
+}
+
+func (c *InboundCall) validate() error {
+	switch {
+	case c.CallID == "" || len(c.CallID) > MaxIDLen:
+		return fmt.Errorf("channels: invalid event: call_id")
+	case c.Event != CallConnect && c.Event != CallTerminate && c.Event != CallStatus:
+		return fmt.Errorf("channels: invalid event: call event")
+	case c.Direction != CallInbound && c.Direction != CallOutbound:
+		return fmt.Errorf("channels: invalid event: call direction")
+	case len(c.SDP) > MaxSDPLen || len(c.Status) > MaxCodeLen || len(c.ErrorCode) > MaxCodeLen || c.Duration < 0 || c.Duration > 86400:
+		return fmt.Errorf("channels: invalid event: call details")
+	case c.Event == CallConnect && c.SDP == "":
+		return fmt.Errorf("channels: invalid event: call sdp")
+	}
+	return nil
 }
 
 // MaxOptionRefLen is the longest option data an InboundEvent keeps (omni's take 41 bytes).
@@ -355,6 +409,11 @@ func (e InboundEvent) Validate() error {
 		if len(e.Text) > MaxReactionBytes {
 			return bad("text")
 		}
+	case KindCall:
+		if e.Call == nil {
+			return bad("call")
+		}
+		return e.Call.validate()
 	default:
 		return bad("kind")
 	}

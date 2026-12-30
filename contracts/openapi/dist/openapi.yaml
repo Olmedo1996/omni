@@ -137,6 +137,10 @@ tags:
     description: |
       Catalog and orders (spec 0067): the company's products and currency, orders of a
       conversation that are sent with their summary and marked paid.
+  - name: calls
+    description: |
+      WhatsApp calls (spec 0069): a call rings the agents of its inbox who take calls, the first
+      who answers talks from the browser, and the call stays in the conversation.
   - name: deals
     description: |
       Sales pipeline (spec 0060): pipelines with their stages, the Kanban board and deals of a
@@ -13046,6 +13050,392 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/calls:
+    get:
+      operationId: listCalls
+      summary: Calls of the inboxes the person sees
+      description: Newest first (spec 0069). A call of a conversation the person may not see is left out. Permission conversations.read.
+      tags:
+        - calls
+      parameters:
+        - name: direction
+          in: query
+          schema:
+            type: string
+            enum:
+              - inbound
+              - outbound
+        - name: status
+          in: query
+          description: Comma-separated states.
+          schema:
+            type: string
+            maxLength: 120
+        - name: inbox_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: agent_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: conversation_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: cursor
+          in: query
+          schema:
+            type: string
+            maxLength: 200
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+      responses:
+        '200':
+          description: A page of calls.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CallList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          description: 'Codes: invalid_cursor, validation_failed.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/calls/live:
+    get:
+      operationId: listLiveCalls
+      summary: The calls ringing for the person and the one they are in
+      description: The panel reads it when it opens and on each calls.changed event (spec 0069). A ringing call carries the customer's offer. Permission conversations.read.
+      tags:
+        - calls
+      responses:
+        '200':
+          description: The live calls.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CallLiveList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/calls/{id}:
+    get:
+      operationId: getCall
+      summary: A call
+      description: Its offer only while it rings for the person. Permission conversations.read.
+      tags:
+        - calls
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The call.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Call'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/calls/{id}/accept:
+    post:
+      operationId: acceptCall
+      summary: Answer a ringing call
+      description: 'With the answer of the agent''s browser; the first who answers takes the call (spec 0069 §6). Requires X-CSRF-Token. Codes: call_taken, call_ended, agent_busy (409), invalid_sdp (422), provider_failed (502).'
+      tags:
+        - calls
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CallAnswer'
+      responses:
+        '200':
+          description: The call, in progress with the person.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Call'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'Codes: call_taken, call_ended, agent_busy. Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: 'Codes: invalid_sdp, validation_failed.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '502':
+          description: 'Codes: provider_failed. WhatsApp did not connect the call; it ended.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/calls/{id}/reject:
+    post:
+      operationId: rejectCall
+      summary: Stop a call ringing for the person
+      description: When nobody is left to ring, the call is rejected at WhatsApp and missed. Requires X-CSRF-Token.
+      tags:
+        - calls
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: It no longer rings for the person.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/calls/{id}/end:
+    post:
+      operationId: endCall
+      summary: Hang up a call in progress
+      description: 'The agent in the call hangs up; an administrator may end any call in progress. Requires X-CSRF-Token. Codes: not_your_call (409).'
+      tags:
+        - calls
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: The call ended.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'Codes: not_your_call. Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/inboxes/{id}/call-settings:
+    get:
+      operationId: getInboxCallSettings
+      summary: The call settings of a WhatsApp inbox
+      description: 'The defaults (off, version 0) when never saved. Permission inboxes.manage. Codes: not_whatsapp (422).'
+      tags:
+        - calls
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InboxCallSettings'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          description: 'Codes: not_whatsapp.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    put:
+      operationId: putInboxCallSettings
+      summary: Change the call settings of a WhatsApp inbox
+      description: 'At the version read. Turning calls on, or changing the hours or the callback permission, is applied at WhatsApp first; when WhatsApp refuses, nothing is saved. Permission inboxes.manage. Requires X-CSRF-Token. Codes: version_conflict (409), not_whatsapp, provider_rejected, validation_failed (422).'
+      tags:
+        - calls
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InboxCallSettings'
+      responses:
+        '200':
+          description: The settings as saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InboxCallSettings'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'Codes: version_conflict. Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: 'Codes: not_whatsapp, provider_rejected, validation_failed.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/me/call-availability:
+    get:
+      operationId: getCallAvailability
+      summary: Whether the person takes calls
+      description: Off until the person turns it on (spec 0069). Permission conversations.read.
+      tags:
+        - calls
+      responses:
+        '200':
+          description: The availability.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CallAvailability'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    put:
+      operationId: putCallAvailability
+      summary: Take calls or stop taking them
+      description: Requires X-CSRF-Token. Permission conversations.read.
+      tags:
+        - calls
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CallAvailability'
+      responses:
+        '200':
+          description: The availability as saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CallAvailability'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/catalog/settings:
     get:
       operationId: getCatalogSettings
@@ -16728,6 +17118,8 @@ components:
             - order_sent
             - order_paid
             - order_cancelled
+            - call_started
+            - call_ended
         actor_type:
           type: string
           enum:
@@ -16789,7 +17181,7 @@ components:
         fields:
           type: array
           x-omitempty: true
-          description: Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values). Spec 0058. For tone_priority_raised, the priority before and after. Spec 0063. For flow_started, the name of the flow. Spec 0067. For order_sent, order_paid and order_cancelled, the order's number (target_id is the order).
+          description: Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values). Spec 0058. For tone_priority_raised, the priority before and after. Spec 0063. For flow_started, the name of the flow. Spec 0067. For order_sent, order_paid and order_cancelled, the order's number (target_id is the order). Spec 0069. For call_started, the direction (inbound or outbound); for call_ended, the state, the reason (empty when none), the seconds talked (empty when unanswered) and who answered (empty when nobody); target_id is the call.
           items:
             type: string
         active_count:
@@ -19078,6 +19470,172 @@ components:
                 format: date
               views:
                 type: integer
+    Call:
+      type: object
+      description: A call of a conversation (spec 0069). sdp_offer comes only while the call rings for the person asking.
+      required:
+        - id
+        - inbox_id
+        - inbox_name
+        - conversation_id
+        - conversation_number
+        - contact_id
+        - contact_name
+        - direction
+        - status
+        - rings_for_me
+        - ringing_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        inbox_id:
+          type: string
+          format: uuid
+        inbox_name:
+          type: string
+        conversation_id:
+          type: string
+          format: uuid
+        conversation_number:
+          type: integer
+          format: int64
+        contact_id:
+          type: string
+          format: uuid
+        contact_name:
+          type: string
+        direction:
+          type: string
+          enum:
+            - inbound
+            - outbound
+        status:
+          type: string
+          enum:
+            - ringing
+            - in_progress
+            - completed
+            - missed
+            - rejected
+            - failed
+            - no_answer
+        reason:
+          type: string
+          nullable: true
+          enum:
+            - nobody_answered
+            - nobody_available
+            - rejected
+            - outside_hours
+            - calls_off
+            - customer_rejected
+            - agent_lost
+            - provider_failed
+            - null
+        accepted_by:
+          type: string
+          format: uuid
+          nullable: true
+        rings_for_me:
+          type: boolean
+          description: Whether it still rings for the person asking.
+        ringing_at:
+          type: string
+          format: date-time
+        answered_at:
+          type: string
+          format: date-time
+          nullable: true
+        ended_at:
+          type: string
+          format: date-time
+          nullable: true
+        duration_seconds:
+          type: integer
+          nullable: true
+        sdp_offer:
+          type: string
+          nullable: true
+          description: The session description of the customer's offer, while the call rings for the person asking.
+    CallList:
+      type: object
+      required:
+        - items
+        - next_cursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Call'
+        next_cursor:
+          type: string
+          nullable: true
+    CallLiveList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/Call'
+    CallAnswer:
+      type: object
+      required:
+        - sdp_answer
+      properties:
+        sdp_answer:
+          type: string
+          minLength: 3
+          maxLength: 32768
+          description: The session description the agent's browser answers with (RFC 8866).
+    InboxCallSettings:
+      type: object
+      required:
+        - enabled
+        - missed_message
+        - use_inbox_hours
+        - callback_permission
+        - permission_text
+        - record
+        - transcribe
+        - version
+      properties:
+        enabled:
+          type: boolean
+          description: Take WhatsApp calls in this inbox.
+        missed_message:
+          type: string
+          maxLength: 1000
+          description: What WhatsApp sends the customer after a missed call, within the 24-hour window; empty sends nothing.
+        use_inbox_hours:
+          type: boolean
+          description: Calls follow the inbox's business hours (WhatsApp does not put them through outside them).
+        callback_permission:
+          type: boolean
+          description: After a call, WhatsApp asks the customer whether the business may call back (spec 0069 part 2).
+        permission_text:
+          type: string
+          maxLength: 500
+          description: The text of the call permission request (spec 0069 part 2); empty uses the default.
+        record:
+          type: boolean
+          description: Record the calls (spec 0069 part 3).
+        transcribe:
+          type: boolean
+          description: Transcribe the recordings with AI (spec 0069 part 3); needs record.
+        version:
+          type: integer
+          description: The version read; 0 when the settings were never saved.
+    CallAvailability:
+      type: object
+      required:
+        - accepts_calls
+      properties:
+        accepts_calls:
+          type: boolean
     CatalogSettings:
       type: object
       required:

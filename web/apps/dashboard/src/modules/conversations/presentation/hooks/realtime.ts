@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 
 import { AI_KEY } from '@/modules/ai';
 import { ATTRIBUTES_KEY, VIEWS_KEY } from '@/modules/attributes';
+import { CALLS_QUERY_KEY as CALLS_KEY } from '@/modules/calls';
 import { CATALOG_QUERY_KEY as CATALOG_KEY } from '@/modules/catalog';
 import { DEALS_QUERY_KEY as DEALS_KEY } from '@/modules/deals';
 import { KNOWLEDGE_KEY } from '@/modules/knowledge';
@@ -33,10 +34,21 @@ export function staleKeys(raw: string): (readonly unknown[])[] {
   }
   if (f.v !== 1 || typeof f.type !== 'string') return [];
   if (f.type === 'resync')
-    return [CONVERSATIONS_KEY, NOTIFICATIONS_KEY, REMINDERS_KEY, ATTRIBUTES_KEY, VIEWS_KEY, DEALS_KEY, CATALOG_KEY];
+    return [
+      CONVERSATIONS_KEY,
+      NOTIFICATIONS_KEY,
+      REMINDERS_KEY,
+      ATTRIBUTES_KEY,
+      VIEWS_KEY,
+      DEALS_KEY,
+      CATALOG_KEY,
+      CALLS_KEY,
+    ];
   // The company's attributes or views changed (spec 0038): the panels, the filter and the menu refetch.
   if (f.type === 'attributes.changed') return [ATTRIBUTES_KEY];
   if (f.type === 'views.changed') return [VIEWS_KEY];
+  // A call rang, was answered or ended for this person (spec 0069): the call window refetches.
+  if (f.type === 'calls.changed') return [CALLS_KEY];
   // The AI spending crossed a warning or the budget changed (spec 0040): who may use it refetches.
   if (f.type === 'ai.usage.changed') return [AI_KEY];
   // A source of the knowledge base changed, or its embeddings (spec 0041): its page refetches.

@@ -36,6 +36,7 @@ export const common = {
     catalog: 'Catálogo',
     consent: 'Bajas y altas',
     reminders: 'Recordatorios',
+    calls: 'Llamadas',
     signIn: 'Inicio de sesión',
     sensitiveData: 'Datos sensibles',
     contacts: 'Contactos',

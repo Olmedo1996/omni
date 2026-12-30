@@ -1,0 +1,9 @@
+# oapi-codegen config: WhatsApp calls of spec 0069 (tag "calls"). Run `make gen`.
+package: http
+output: oapi.gen.go
+generate:
+  chi-server: true
+  strict-server: true
+  models: true
+output-options:
+  include-tags: [calls]

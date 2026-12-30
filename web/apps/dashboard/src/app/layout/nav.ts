@@ -7,6 +7,7 @@ export type NavTo =
   | '/welcome'
   | '/contacts'
   | '/reminders'
+  | '/calls'
   | '/search'
   | '/reports'
   | '/reports/me'
@@ -42,6 +43,7 @@ export type NavKey =
   | 'search'
   | 'contacts'
   | 'reminders'
+  | 'calls'
   | 'reports'
   | 'myMetrics'
   | 'campaigns'
@@ -96,6 +98,7 @@ export type Section =
   | 'search'
   | 'contacts'
   | 'reminders'
+  | 'calls'
   | 'reports'
   | 'myMetrics'
   | 'campaigns'
@@ -122,6 +125,7 @@ export function sectionOf(pathname: string): Section {
   if (pathname.startsWith('/search')) return 'search';
   if (pathname.startsWith('/contacts')) return 'contacts';
   if (pathname.startsWith('/reminders')) return 'reminders';
+  if (pathname.startsWith('/calls')) return 'calls';
   if (pathname.startsWith('/campaigns')) return 'campaigns';
   if (pathname.startsWith('/pipeline')) return 'pipeline';
   if (pathname.startsWith('/reports/me')) return 'myMetrics';
@@ -143,6 +147,8 @@ export function railEntries(company: NavCompany | null): (NavEntry & { section: 
     { to: '/search', key: 'search', section: 'search' },
     { to: '/contacts', key: 'contacts', section: 'contacts' },
     { to: '/reminders', key: 'reminders', section: 'reminders' },
+    // WhatsApp calls (spec 0069): everyone who reads conversations.
+    { to: '/calls', key: 'calls', section: 'calls' },
     // The company's reports are for who may read them; everyone has their own (spec 0033 §3).
     ...(company.canReadReports ? [{ to: '/reports', key: 'reports', section: 'reports' } as const] : []),
     { to: '/reports/me', key: 'myMetrics', section: 'myMetrics' },
