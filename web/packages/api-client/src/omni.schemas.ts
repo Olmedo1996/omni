@@ -3807,6 +3807,21 @@ export const CallReason = {
 } as const;
 
 /**
+ * How its recording stands; null before the first part. Once done, the audio is a note of the conversation.
+ * @nullable
+ */
+export type CallRecording = typeof CallRecording[keyof typeof CallRecording] | null;
+
+
+export const CallRecording = {
+  recording: 'recording',
+  finishing: 'finishing',
+  done: 'done',
+  empty: 'empty',
+  failed: 'failed',
+} as const;
+
+/**
  * A call of a conversation (spec 0069). sdp_offer comes only while the call rings for the person asking.
  */
 export interface Call {
@@ -3847,6 +3862,13 @@ export interface Call {
      * @nullable
      */
   sdp_answer?: string | null;
+  /** Its inbox recorded calls when it was answered, so the browser of who is in it records it (spec 0069 part 3). */
+  record?: boolean;
+  /**
+     * How its recording stands; null before the first part. Once done, the audio is a note of the conversation.
+     * @nullable
+     */
+  recording?: CallRecording;
 }
 
 export interface CallList {
@@ -8601,6 +8623,19 @@ export type ListCallsDirection = typeof ListCallsDirection[keyof typeof ListCall
 export const ListCallsDirection = {
   inbound: 'inbound',
   outbound: 'outbound',
+} as const;
+
+export type SaveCallRecordingPartParams = {
+  /** The format the browser records in. */
+  type: SaveCallRecordingPartType;
+};
+
+export type SaveCallRecordingPartType = typeof SaveCallRecordingPartType[keyof typeof SaveCallRecordingPartType];
+
+
+export const SaveCallRecordingPartType = {
+  'audio/webm': 'audio/webm',
+  'audio/ogg': 'audio/ogg',
 } as const;
 
 export type DeletePaymentProviderParams = {

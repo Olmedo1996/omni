@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -63,6 +64,9 @@ func ToHTTP(err error) error {
 		{domain.ErrNoAddress, http.StatusUnprocessableEntity, "no_whatsapp_number", "The contact has no WhatsApp number in this inbox."},
 		{domain.ErrPermissionNeeded, http.StatusConflict, "call_permission_needed", "The customer has not allowed calls."},
 		{domain.ErrRecentlyAsked, http.StatusConflict, "permission_recently_requested", "The customer was asked less than a day ago."},
+		{domain.ErrNotRecorded, http.StatusConflict, "not_recorded", "This call is not being recorded."},
+		{domain.ErrRecordingType, http.StatusUnprocessableEntity, "recording_type", "omni does not keep recordings in this format."},
+		{domain.ErrRecordingTooLarge, http.StatusUnprocessableEntity, "recording_too_large", "The recording is too large."},
 	} {
 		if errors.Is(err, m.err) {
 			return httpx.NewError(m.status, m.code, m.detail)
@@ -77,7 +81,11 @@ func callOut(v app.View) Call {
 		ConversationNumber: v.ConversationNumber, ContactId: v.ContactID, ContactName: v.ContactName,
 		Direction: CallDirection(v.Direction), Status: CallStatus(v.Status), AcceptedBy: v.AcceptedBy,
 		RingsForMe: v.RingsForMe, RingingAt: v.RingingAt, AnsweredAt: v.AnsweredAt, EndedAt: v.EndedAt,
-		DurationSeconds: v.Duration, StartedBy: v.StartedBy,
+		DurationSeconds: v.Duration, StartedBy: v.StartedBy, Record: &v.Record,
+	}
+	if v.Recording != "" {
+		r := CallRecording(v.Recording)
+		c.Recording = &r
 	}
 	if v.Reason != "" {
 		r := CallReason(v.Reason)
@@ -97,6 +105,26 @@ func callOut(v app.View) Call {
 func permissionOut(v app.PermissionView) CallPermission {
 	return CallPermission{Enabled: v.Enabled, Status: CallPermissionStatus(v.Status), ExpiresAt: v.ExpiresAt,
 		RequestedAt: v.RequestedAt, RequestedBy: v.RequestedBy, CanRequest: v.CanRequest, CanCall: v.CanCall}
+}
+
+// SaveCallRecordingPart implements StrictServerInterface.
+func (s *Server) SaveCallRecordingPart(ctx context.Context, req SaveCallRecordingPartRequestObject) (SaveCallRecordingPartResponseObject, error) {
+	data, err := io.ReadAll(io.LimitReader(req.Body, domain.MaxPartBytes+1))
+	if err != nil {
+		return nil, httpx.Validation(httpx.FieldError{Field: "body", Code: "invalid"})
+	}
+	if err := s.uc.SaveRecordingPart(ctx, req.Id, req.N, string(req.Params.Type), data); err != nil {
+		return nil, ToHTTP(err)
+	}
+	return SaveCallRecordingPart204Response{}, nil
+}
+
+// FinishCallRecording implements StrictServerInterface.
+func (s *Server) FinishCallRecording(ctx context.Context, req FinishCallRecordingRequestObject) (FinishCallRecordingResponseObject, error) {
+	if err := s.uc.FinishRecording(ctx, req.Id); err != nil {
+		return nil, ToHTTP(err)
+	}
+	return FinishCallRecording202Response{}, nil
 }
 
 // StartCall implements StrictServerInterface.

@@ -4885,6 +4885,26 @@ export const getEndCallMockHandler = (overrideResponse?: void | ((info: Paramete
   }, options)
 }
 
+export const getSaveCallRecordingPartMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string; n: string }, Blob>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string; n: string }, Blob>('*/api/v1/calls/:id/recording/parts/:n', async (info: Parameters<HttpResponseResolver<{ id: string; n: string }, Blob>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
+
+export const getFinishCallRecordingMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string }>('*/api/v1/calls/:id/recording/finish', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 202
+      })
+  }, options)
+}
+
 export const getStartCallMockHandler = (overrideResponse?: Call | ((info: Parameters<HttpResponseResolver<{ id: string }, CallOffer>>[0]) => Promise<Call> | Call), options?: RequestHandlerOptions) => {
   return http.post<{ id: string }, CallOffer>('*/api/v1/conversations/:id/calls', async (info: Parameters<HttpResponseResolver<{ id: string }, CallOffer>>[0]) => {
 
@@ -5695,6 +5715,8 @@ export const getOmniAPIMock = () => [
   getAcceptCallMockHandler(),
   getRejectCallMockHandler(),
   getEndCallMockHandler(),
+  getSaveCallRecordingPartMockHandler(),
+  getFinishCallRecordingMockHandler(),
   getStartCallMockHandler(),
   getGetCallPermissionMockHandler(),
   getRequestCallPermissionMockHandler(),

@@ -689,6 +689,10 @@ paths:
     $ref: "./paths/calls.yaml#/callReject"
   /api/v1/calls/{id}/end:
     $ref: "./paths/calls.yaml#/callEnd"
+  /api/v1/calls/{id}/recording/parts/{n}:
+    $ref: "./paths/calls.yaml#/callRecordingPart"
+  /api/v1/calls/{id}/recording/finish:
+    $ref: "./paths/calls.yaml#/callRecordingFinish"
   /api/v1/conversations/{id}/calls:
     $ref: "./paths/calls.yaml#/conversationCalls"
   /api/v1/conversations/{id}/call-permission:

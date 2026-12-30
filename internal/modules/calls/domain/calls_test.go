@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 )
 
@@ -76,4 +77,27 @@ func TestPermission(t *testing.T) {
 	if g := p.Apply(Reply{Accept: false}, now); g.Status != PermissionRejected || g.Allows(now) {
 		t.Fatalf("rejected: %+v", g)
 	}
+}
+
+func TestTakesParts(t *testing.T) {
+	now := time.Date(2026, 12, 30, 12, 0, 0, 0, time.UTC)
+	agent := uuid.New()
+	live := Call{Record: true, AcceptedBy: &agent, Status: StatusInProgress}
+	require.True(t, live.TakesParts(now))
+	off := live
+	off.Record = false
+	require.False(t, off.TakesParts(now))
+	ended := live
+	ended.Status = StatusCompleted
+	just := now.Add(-time.Minute)
+	ended.EndedAt = &just
+	require.True(t, ended.TakesParts(now), "the last parts arrive after the hang-up")
+	old := now.Add(-3 * time.Minute)
+	ended.EndedAt = &old
+	require.False(t, ended.TakesParts(now))
+	joined := live
+	joined.Recording = RecordingDone
+	require.False(t, joined.TakesParts(now))
+	require.Equal(t, "llamada-2026-12-30-0900.weba", RecordingFilename(Call{RingingAt: now}, "audio/webm",
+		time.FixedZone("PY", -3*3600)))
 }

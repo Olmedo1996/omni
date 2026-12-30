@@ -13294,6 +13294,102 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/calls/{id}/recording/parts/{n}:
+    post:
+      operationId: saveCallRecordingPart
+      summary: Send a part of the recording of the person's call
+      description: 'The browser of the agent in a call of an inbox that records calls sends its recording in parts, numbered from 0, while the call lasts and up to 2 minutes after it ends (spec 0069 part 3). A part sent again is kept once. Requires X-CSRF-Token. Codes: not_recorded (409), recording_type, recording_too_large (422).'
+      tags:
+        - calls
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: 'n'
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 9999
+        - name: type
+          in: query
+          required: true
+          description: The format the browser records in.
+          schema:
+            type: string
+            enum:
+              - audio/webm
+              - audio/ogg
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+              maxLength: 1048576
+      responses:
+        '204':
+          description: Kept.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'Codes: not_recorded. Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: 'Codes: recording_type, recording_too_large, validation_failed.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/calls/{id}/recording/finish:
+    post:
+      operationId: finishCallRecording
+      summary: Say the recording of the person's call is complete
+      description: 'Once the call ended, omni joins the parts into one audio and adds it to the conversation as a note; the AI transcribes it when the inbox asks for it. Saying it again does nothing. If the browser never says it, omni joins what arrived 2 minutes after the call ended. Requires X-CSRF-Token. Codes: not_recorded (409).'
+      tags:
+        - calls
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '202':
+          description: omni is joining it.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'Codes: not_recorded. Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/conversations/{id}/calls:
     post:
       operationId: startCall
@@ -19705,6 +19801,20 @@ components:
           type: string
           nullable: true
           description: For a call the person started, the customer's answer once their phone took the call.
+        record:
+          type: boolean
+          description: Its inbox recorded calls when it was answered, so the browser of who is in it records it (spec 0069 part 3).
+        recording:
+          type: string
+          nullable: true
+          enum:
+            - recording
+            - finishing
+            - done
+            - empty
+            - failed
+            - null
+          description: How its recording stands; null before the first part. Once done, the audio is a note of the conversation.
     CallList:
       type: object
       required:

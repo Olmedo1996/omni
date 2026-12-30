@@ -29,6 +29,8 @@ func TestDetect(t *testing.T) {
 		{"3gp", "v.3gp", []byte("\x00\x00\x00\x18ftyp3gp4\x00\x00\x02\x00"), "video/3gpp", domain.KindVideo, nil},
 		{"mov", "v.mov", []byte("\x00\x00\x00\x14ftypqt  \x00\x00\x02\x00"), "video/quicktime", domain.KindVideo, nil},
 		{"ogg", "voice.oga", []byte("OggS\x00\x02\x00\x00"), "audio/ogg", domain.KindAudio, nil},
+		{"webm video", "v.webm", []byte("\x1a\x45\xdf\xa3\x01\x00"), "video/webm", domain.KindVideo, nil},
+		{"webm call recording", "llamada-2026-12-30-1015.weba", []byte("\x1a\x45\xdf\xa3\x01\x00"), "audio/webm", domain.KindAudio, nil},
 		{"amr", "a.amr", []byte("#!AMR\n"), "audio/amr", domain.KindAudio, nil},
 		{"mp3", "a.mp3", []byte("ID3\x03\x00\x00\x00"), "audio/mpeg", domain.KindAudio, nil},
 		{"pdf", "x.exe", []byte("%PDF-1.7\n"), "application/pdf", domain.KindDocument, nil},

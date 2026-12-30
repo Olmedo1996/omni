@@ -685,6 +685,12 @@ const (
 // CallEvent records a call line in the transaction of ctx and announces the conversation.
 func (m *Module) CallEvent(ctx context.Context, l CallLine) error { return m.svc.CallEvent(ctx, l) }
 
+// SendCallRecording adds the recording of a call as a note of omni with the agent's file, in
+// the transaction of ctx (spec 0069 part 3).
+func (m *Module) SendCallRecording(ctx context.Context, conversation, agent, file uuid.UUID, clientID string) error {
+	return m.svc.SendCallRecording(ctx, conversation, agent, file, clientID)
+}
+
 // SendMissedCall sends the message of a missed call as omni, in the transaction of ctx (spec
 // 0069); problem names why it was not sent.
 func (m *Module) SendMissedCall(ctx context.Context, conversation uuid.UUID, text, clientID string) (bool, string, error) {

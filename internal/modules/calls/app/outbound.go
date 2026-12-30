@@ -376,6 +376,9 @@ func (s *Service) outboundStatus(ctx context.Context, tenant uuid.UUID, c domain
 		if err != nil || !ok {
 			return err
 		}
+		if got, err = s.recordIfAsked(ctx, got); err != nil {
+			return err
+		}
 		return s.tell(ctx, tenant, got)
 	case ProviderRejected:
 		ended, ok, err := s.d.Repo.End(ctx, c.ID, domain.End{Status: domain.StatusRejected, Reason: domain.ReasonCustomerRejected, At: e.At})

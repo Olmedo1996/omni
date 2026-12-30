@@ -153,3 +153,43 @@ ON CONFLICT (tenant_id, inbox_id, contact_id) DO UPDATE
 SET status = EXCLUDED.status, expires_at = EXCLUDED.expires_at, requested_at = EXCLUDED.requested_at,
     requested_by = EXCLUDED.requested_by, updated_at = EXCLUDED.updated_at
 RETURNING *;
+
+-- name: SetCallRecord :one
+-- The inbox records its calls: the call answered now is recorded (spec 0069 part 3).
+UPDATE calls SET record = true
+WHERE tenant_id = @tenant_id AND id = @id AND status = 'in_progress'
+RETURNING *;
+
+-- name: InsertRecordingPart :execrows
+-- A part sent twice is kept once.
+INSERT INTO call_recording_parts (tenant_id, call_id, n, data) VALUES (@tenant_id, @call_id, @n, @data)
+ON CONFLICT (tenant_id, call_id, n) DO NOTHING;
+
+-- name: AddRecordingPart :one
+-- The recording grows by a part: it is recording, in the format of its first part.
+UPDATE calls SET recording_state = 'recording', recording_type = COALESCE(recording_type, @recording_type),
+    recording_bytes = recording_bytes + @bytes
+WHERE tenant_id = @tenant_id AND id = @id AND (recording_state IS NULL OR recording_state = 'recording')
+RETURNING *;
+
+-- name: CountRecordingParts :one
+SELECT count(*)::int AS parts FROM call_recording_parts WHERE tenant_id = @tenant_id AND call_id = @call_id;
+
+-- name: RecordingParts :many
+SELECT n, data FROM call_recording_parts WHERE tenant_id = @tenant_id AND call_id = @call_id ORDER BY n;
+
+-- name: SetRecordingState :one
+UPDATE calls SET recording_state = @recording_state WHERE tenant_id = @tenant_id AND id = @id RETURNING *;
+
+-- name: DeleteRecordingParts :exec
+DELETE FROM call_recording_parts WHERE tenant_id = @tenant_id AND call_id = @call_id;
+
+-- name: OpenRecordings :many
+-- Recordings of calls that ended while nobody finished them: the tab closed, or the browser
+-- never said it was done.
+SELECT * FROM calls
+WHERE tenant_id = @tenant_id AND recording_state = 'recording' AND status <> 'in_progress'
+  AND ended_at < @before::timestamptz
+ORDER BY ended_at
+LIMIT @max_rows
+FOR UPDATE SKIP LOCKED;

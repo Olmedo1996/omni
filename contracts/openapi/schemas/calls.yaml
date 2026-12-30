@@ -77,6 +77,14 @@ Call:
       type: string
       nullable: true
       description: For a call the person started, the customer's answer once their phone took the call.
+    record:
+      type: boolean
+      description: Its inbox recorded calls when it was answered, so the browser of who is in it records it (spec 0069 part 3).
+    recording:
+      type: string
+      nullable: true
+      enum: [recording, finishing, done, empty, failed, null]
+      description: How its recording stands; null before the first part. Once done, the audio is a note of the conversation.
 CallList:
   type: object
   required:

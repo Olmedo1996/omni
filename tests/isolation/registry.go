@@ -69,6 +69,9 @@ type Operation struct {
 	// Upload, instead of Body, sends one file as multipart/form-data in the part named
 	// file: the name and the bytes of the example file.
 	Upload func(Company) (filename string, data []byte)
+	// Raw, instead of Body, sends bytes as application/octet-stream (a part of a call's
+	// recording, spec 0069 part 3).
+	Raw func(Company) []byte
 
 	// Headers are extra request headers of the example request (for example If-Match).
 	Headers func(Company) map[string]string

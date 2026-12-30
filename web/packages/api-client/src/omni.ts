@@ -328,6 +328,7 @@ import type {
   SSODiscoverRequest,
   SSORedirect,
   SSOTenantLogin,
+  SaveCallRecordingPartParams,
   SaveHelpCenterRequest,
   SavedView,
   SavedViewList,
@@ -24565,6 +24566,161 @@ export const getEndCallUrl = (id: string,) => {
 export const endCall = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<endCallResponse> => {
 
   return customFetch<endCallResponse>(getEndCallUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type saveCallRecordingPartResponse204 = {
+  data: void
+  status: 204
+}
+
+export type saveCallRecordingPartResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type saveCallRecordingPartResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type saveCallRecordingPartResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type saveCallRecordingPartResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type saveCallRecordingPartResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type saveCallRecordingPartResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type saveCallRecordingPartResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type saveCallRecordingPartResponseSuccess = (saveCallRecordingPartResponse204) & {
+  headers: Headers;
+};
+export type saveCallRecordingPartResponseError = (saveCallRecordingPartResponse401 | saveCallRecordingPartResponse403 | saveCallRecordingPartResponse404 | saveCallRecordingPartResponse409 | saveCallRecordingPartResponse422 | saveCallRecordingPartResponse429 | saveCallRecordingPartResponse503) & {
+  headers: Headers;
+};
+
+export type saveCallRecordingPartResponse = (saveCallRecordingPartResponseSuccess | saveCallRecordingPartResponseError)
+
+export const getSaveCallRecordingPartUrl = (id: string,
+    n: number,
+    params: SaveCallRecordingPartParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/calls/${id}/recording/parts/${n}?${stringifiedParams}` : `/api/v1/calls/${id}/recording/parts/${n}`
+}
+
+/**
+ * The browser of the agent in a call of an inbox that records calls sends its recording in parts, numbered from 0, while the call lasts and up to 2 minutes after it ends (spec 0069 part 3). A part sent again is kept once. Requires X-CSRF-Token. Codes: not_recorded (409), recording_type, recording_too_large (422).
+ * @summary Send a part of the recording of the person's call
+ */
+export const saveCallRecordingPart = async (id: string,
+    n: number,
+    saveCallRecordingPartBody: Blob,
+    params: SaveCallRecordingPartParams, options?: Parameters<typeof customFetch>[1]): Promise<saveCallRecordingPartResponse> => {
+
+  return customFetch<saveCallRecordingPartResponse>(getSaveCallRecordingPartUrl(id,n,params),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/octet-stream' }, options?.headers),
+    body: saveCallRecordingPartBody
+  }
+);}
+
+
+
+export type finishCallRecordingResponse202 = {
+  data: void
+  status: 202
+}
+
+export type finishCallRecordingResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type finishCallRecordingResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type finishCallRecordingResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type finishCallRecordingResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type finishCallRecordingResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type finishCallRecordingResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type finishCallRecordingResponseSuccess = (finishCallRecordingResponse202) & {
+  headers: Headers;
+};
+export type finishCallRecordingResponseError = (finishCallRecordingResponse401 | finishCallRecordingResponse403 | finishCallRecordingResponse404 | finishCallRecordingResponse409 | finishCallRecordingResponse429 | finishCallRecordingResponse503) & {
+  headers: Headers;
+};
+
+export type finishCallRecordingResponse = (finishCallRecordingResponseSuccess | finishCallRecordingResponseError)
+
+export const getFinishCallRecordingUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/calls/${id}/recording/finish`
+}
+
+/**
+ * Once the call ended, omni joins the parts into one audio and adds it to the conversation as a note; the AI transcribes it when the inbox asks for it. Saying it again does nothing. If the browser never says it, omni joins what arrived 2 minutes after the call ended. Requires X-CSRF-Token. Codes: not_recorded (409).
+ * @summary Say the recording of the person's call is complete
+ */
+export const finishCallRecording = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<finishCallRecordingResponse> => {
+
+  return customFetch<finishCallRecordingResponse>(getFinishCallRecordingUrl(id),
   {
     ...options,
     method: 'POST'

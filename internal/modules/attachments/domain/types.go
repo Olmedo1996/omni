@@ -50,6 +50,10 @@ func Detect(head []byte, sniffed, filename string) (contentType string, kind Kin
 		// Voice notes of WhatsApp and Telegram are Ogg/Opus.
 		return "audio/ogg", KindAudio, nil
 	case "video/webm":
+		// A call omni recorded (spec 0069 part 3) is audio in WebM, named .weba.
+		if ext == ".weba" {
+			return "audio/webm", KindAudio, nil
+		}
 		return t, KindVideo, nil
 	case "application/pdf":
 		return t, KindDocument, nil
@@ -162,6 +166,7 @@ var extensions = map[string]string{
 	"audio/mpeg":                    ".mp3",
 	"audio/wav":                     ".wav",
 	"audio/ogg":                     ".ogg",
+	"audio/webm":                    ".weba",
 	"video/mp4":                     ".mp4",
 	"video/quicktime":               ".mov",
 	"video/3gpp":                    ".3gp",

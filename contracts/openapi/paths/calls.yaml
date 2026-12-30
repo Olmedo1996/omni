@@ -388,6 +388,104 @@ callPermission:
           application/json:
             schema:
               $ref: ../schemas/calls.yaml#/CallPermission
+callRecordingPart:
+  post:
+    operationId: saveCallRecordingPart
+    summary: Send a part of the recording of the person's call
+    description: 'The browser of the agent in a call of an inbox that records calls sends its recording in parts,
+      numbered from 0, while the call lasts and up to 2 minutes after it ends (spec 0069 part 3). A part sent again
+      is kept once. Requires X-CSRF-Token. Codes: not_recorded (409), recording_type, recording_too_large (422).'
+    tags:
+    - calls
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: n
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 0
+        maximum: 9999
+    - name: type
+      in: query
+      required: true
+      description: The format the browser records in.
+      schema:
+        type: string
+        enum: [audio/webm, audio/ogg]
+    requestBody:
+      required: true
+      content:
+        application/octet-stream:
+          schema:
+            type: string
+            format: binary
+            maxLength: 1048576
+    responses:
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        description: 'Codes: not_recorded. Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        description: 'Codes: recording_type, recording_too_large, validation_failed.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '204':
+        description: Kept.
+callRecordingFinish:
+  post:
+    operationId: finishCallRecording
+    summary: Say the recording of the person's call is complete
+    description: 'Once the call ended, omni joins the parts into one audio and adds it to the conversation as a note;
+      the AI transcribes it when the inbox asks for it. Saying it again does nothing. If the browser never says it,
+      omni joins what arrived 2 minutes after the call ended. Requires X-CSRF-Token. Codes: not_recorded (409).'
+    tags:
+    - calls
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        description: 'Codes: not_recorded. Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '202':
+        description: omni is joining it.
 inboxCallSettings:
   get:
     operationId: getInboxCallSettings

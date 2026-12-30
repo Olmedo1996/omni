@@ -1,5 +1,5 @@
 // Package jobs adapts calls (spec 0069) to River: what WhatsApp is told about a call outside
-// any transaction, the missed-call message, and the periodic sweep.
+// any transaction, the missed-call message, the joining of a recording, and the periodic sweep.
 package jobs
 
 import (
@@ -59,6 +59,25 @@ func (MissedMessageArgs) InsertOpts() river.InsertOpts {
 	return river.InsertOpts{MaxAttempts: 10, UniqueOpts: river.UniqueOpts{ByArgs: true}}
 }
 
+// RecordingArgs joins the parts of a call's recording into one audio (spec 0069 part 3).
+type RecordingArgs struct {
+	Tenant uuid.UUID `json:"tenant_id" river:"unique"`
+	Call   uuid.UUID `json:"call_id" river:"unique"`
+}
+
+var _ jobs.TenantArgs = RecordingArgs{}
+
+// Kind is the job kind.
+func (RecordingArgs) Kind() string { return "calls.recording" }
+
+// TenantID is the company of the call.
+func (a RecordingArgs) TenantID() uuid.UUID { return a.Tenant }
+
+// InsertOpts runs it once per call.
+func (RecordingArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{MaxAttempts: 10, UniqueOpts: river.UniqueOpts{ByArgs: true}}
+}
+
 // SweepArgs is the periodic sweep (global: it visits each company).
 type SweepArgs struct{}
 
@@ -100,10 +119,16 @@ func (e Enqueuer) MissedMessage(ctx context.Context, tenant, call uuid.UUID) err
 	return e.insert(ctx, MissedMessageArgs{Tenant: tenant, Call: call})
 }
 
+// Recording implements app.Enqueuer.
+func (e Enqueuer) Recording(ctx context.Context, tenant, call uuid.UUID) error {
+	return e.insert(ctx, RecordingArgs{Tenant: tenant, Call: call})
+}
+
 // Runner is what the workers need (*app.Service).
 type Runner interface {
 	RunProviderAction(ctx context.Context, tenant, call uuid.UUID, action string) error
 	SendMissedMessage(ctx context.Context, tenant, call uuid.UUID) error
+	JoinRecording(ctx context.Context, tenant, call uuid.UUID) error
 	Sweep(ctx context.Context) error
 }
 
@@ -112,6 +137,7 @@ func AddWorkers(ws *jobs.Workers, r Runner) {
 	jobs.AddWorker(ws, &actionWorker{r: r})
 	jobs.AddWorker(ws, &missedWorker{r: r})
 	jobs.AddWorker(ws, &sweepWorker{r: r})
+	jobs.AddWorker(ws, &recordingWorker{r: r})
 }
 
 // SweepPeriodicJob runs the sweep every domain.SweepEvery.
@@ -164,3 +190,18 @@ type sweepWorker struct {
 func (w *sweepWorker) Timeout(*river.Job[SweepArgs]) time.Duration { return time.Minute }
 
 func (w *sweepWorker) Work(ctx context.Context, _ *river.Job[SweepArgs]) error { return w.r.Sweep(ctx) }
+
+type recordingWorker struct {
+	river.WorkerDefaults[RecordingArgs]
+	r Runner
+}
+
+// A long call is a few megabytes to read, join and store.
+func (w *recordingWorker) Timeout(*river.Job[RecordingArgs]) time.Duration { return 5 * time.Minute }
+
+func (w *recordingWorker) Work(ctx context.Context, job *river.Job[RecordingArgs]) error {
+	if err := sameTenant(ctx, job.Args.Tenant); err != nil {
+		return err
+	}
+	return w.r.JoinRecording(ctx, job.Args.Tenant, job.Args.Call)
+}

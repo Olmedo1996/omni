@@ -43,6 +43,8 @@ type request struct {
 	// file, when set, makes the body multipart/form-data: the file in the part named file
 	// and each body property as a plain field.
 	file *upload
+	// raw, when set, is the body as application/octet-stream.
+	raw []byte
 }
 
 type upload struct {
@@ -67,6 +69,9 @@ func newRequest(co isolation.ContractOperation, op isolation.Operation, c isolat
 	if op.Upload != nil {
 		name, data := op.Upload(c)
 		r.file = &upload{name: name, data: data}
+	}
+	if op.Raw != nil {
+		r.raw = op.Raw(c)
 	}
 	if op.Headers != nil {
 		r.headers = op.Headers(c)
@@ -174,6 +179,9 @@ func (r request) send(t *testing.T, c *testkit.Client) *httptest.ResponseRecorde
 		require.NoError(t, err)
 		require.NoError(t, mw.Close())
 		return c.DoRaw(r.method, path, &b, mw.FormDataContentType())
+	}
+	if r.raw != nil {
+		return c.DoRaw(r.method, path, bytes.NewReader(r.raw), "application/octet-stream")
 	}
 	body := ""
 	if r.body != nil {

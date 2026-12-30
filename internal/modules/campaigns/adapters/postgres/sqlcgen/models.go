@@ -385,6 +385,18 @@ type Call struct {
 	ErrorCode       *string
 	CreatedAt       time.Time
 	SdpAnswer       *string
+	Record          bool
+	RecordingState  *string
+	RecordingType   *string
+	RecordingBytes  int64
+}
+
+type CallRecordingPart struct {
+	TenantID  uuid.UUID
+	CallID    uuid.UUID
+	N         int32
+	Data      []byte
+	CreatedAt time.Time
 }
 
 type CallRing struct {

@@ -78,7 +78,8 @@ func toCall(r sqlcgen.Call) domain.Call {
 		Direction: r.Direction, Status: domain.Status(r.Status), Reason: domain.Reason(deref(r.EndReason)), StartedBy: r.StartedBy,
 		AcceptedBy: r.AcceptedBy, RingingAt: r.RingingAt, AnsweredAt: r.AnsweredAt, EndedAt: r.EndedAt, SDPOffer: deref(r.SdpOffer),
 		SDPAnswer: deref(r.SdpAnswer),
-		ErrorCode: deref(r.ErrorCode), CreatedAt: r.CreatedAt}
+		ErrorCode: deref(r.ErrorCode), Record: r.Record, Recording: domain.RecordingState(deref(r.RecordingState)),
+		RecordingType: deref(r.RecordingType), RecordingBytes: r.RecordingBytes, CreatedAt: r.CreatedAt}
 	if r.DurationSeconds.Valid {
 		d := int(r.DurationSeconds.Int32)
 		c.Duration = &d
@@ -343,4 +344,77 @@ func (Repo) TenantIDs(ctx context.Context) ([]uuid.UUID, error) {
 		return nil, fmt.Errorf("calls: list companies: %w", err)
 	}
 	return ids, nil
+}
+
+// SetRecord implements app.Repository.
+func (Repo) SetRecord(ctx context.Context, id uuid.UUID) (domain.Call, error) {
+	r, err := run(ctx, "set call record", func(ctx context.Context, q *sqlcgen.Queries, tenant uuid.UUID) (sqlcgen.Call, error) {
+		return q.SetCallRecord(ctx, sqlcgen.SetCallRecordParams{TenantID: tenant, ID: id})
+	})
+	return toCall(r), err
+}
+
+// AddRecordingPart implements app.Repository: false when the part was already kept.
+func (Repo) AddRecordingPart(ctx context.Context, call uuid.UUID, n int, contentType string, data []byte) (domain.Call, bool, error) {
+	type out struct {
+		c     sqlcgen.Call
+		added bool
+	}
+	o, err := run(ctx, "add recording part", func(ctx context.Context, q *sqlcgen.Queries, tenant uuid.UUID) (out, error) {
+		rows, err := q.InsertRecordingPart(ctx, sqlcgen.InsertRecordingPartParams{TenantID: tenant, CallID: call, N: int32(n), Data: data}) //nolint:gosec // n < MaxParts
+		if err != nil || rows == 0 {
+			return out{}, err
+		}
+		c, err := q.AddRecordingPart(ctx, sqlcgen.AddRecordingPartParams{TenantID: tenant, ID: call, RecordingType: &contentType, Bytes: int64(len(data))})
+		return out{c: c, added: true}, err
+	})
+	if err != nil || !o.added {
+		return domain.Call{}, false, err
+	}
+	return toCall(o.c), true, nil
+}
+
+// RecordingPartCount implements app.Repository.
+func (Repo) RecordingPartCount(ctx context.Context, call uuid.UUID) (int, error) {
+	return run(ctx, "count recording parts", func(ctx context.Context, q *sqlcgen.Queries, tenant uuid.UUID) (int, error) {
+		n, err := q.CountRecordingParts(ctx, sqlcgen.CountRecordingPartsParams{TenantID: tenant, CallID: call})
+		return int(n), err
+	})
+}
+
+// RecordingParts implements app.Repository: the parts in order.
+func (Repo) RecordingParts(ctx context.Context, call uuid.UUID) ([][]byte, error) {
+	rows, err := run(ctx, "recording parts", func(ctx context.Context, q *sqlcgen.Queries, tenant uuid.UUID) ([]sqlcgen.RecordingPartsRow, error) {
+		return q.RecordingParts(ctx, sqlcgen.RecordingPartsParams{TenantID: tenant, CallID: call})
+	})
+	out := make([][]byte, len(rows))
+	for i, r := range rows {
+		out[i] = r.Data
+	}
+	return out, err
+}
+
+// SetRecordingState implements app.Repository.
+func (Repo) SetRecordingState(ctx context.Context, call uuid.UUID, state domain.RecordingState) (domain.Call, error) {
+	st := string(state)
+	r, err := run(ctx, "set recording state", func(ctx context.Context, q *sqlcgen.Queries, tenant uuid.UUID) (sqlcgen.Call, error) {
+		return q.SetRecordingState(ctx, sqlcgen.SetRecordingStateParams{TenantID: tenant, ID: call, RecordingState: &st})
+	})
+	return toCall(r), err
+}
+
+// DeleteRecordingParts implements app.Repository.
+func (Repo) DeleteRecordingParts(ctx context.Context, call uuid.UUID) error {
+	_, err := run(ctx, "delete recording parts", func(ctx context.Context, q *sqlcgen.Queries, tenant uuid.UUID) (struct{}, error) {
+		return struct{}{}, q.DeleteRecordingParts(ctx, sqlcgen.DeleteRecordingPartsParams{TenantID: tenant, CallID: call})
+	})
+	return err
+}
+
+// OpenRecordings implements app.Repository.
+func (Repo) OpenRecordings(ctx context.Context, before time.Time, limit int) ([]domain.Call, error) {
+	rows, err := run(ctx, "open recordings", func(ctx context.Context, q *sqlcgen.Queries, tenant uuid.UUID) ([]sqlcgen.Call, error) {
+		return q.OpenRecordings(ctx, sqlcgen.OpenRecordingsParams{TenantID: tenant, Before: before, MaxRows: int32(limit)}) //nolint:gosec // a small batch
+	})
+	return calls(rows), err
 }

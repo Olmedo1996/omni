@@ -44,6 +44,7 @@ func callsModule() Module {
 	live := Ref(func(c Company) uuid.UUID { return c.LiveCallID })
 	inbox := Ref(func(c Company) uuid.UUID { return c.CallInboxID })
 	conversation := Ref(func(c Company) uuid.UUID { return c.CallConversationID })
+	recorded := Ref(func(c Company) uuid.UUID { return c.RecordedCallID })
 	empty := Rejection{Status: http.StatusOK}
 	settings := func(Company) map[string]any {
 		return map[string]any{"enabled": true, "missed_message": "Te llamamos enseguida", "use_inbox_hours": false,
@@ -75,6 +76,10 @@ func callsModule() Module {
 			}},
 			{ID: "getCallPermission", Class: Tenant, PathIDs: map[string]Ref{"id": conversation}},
 			{ID: "requestCallPermission", Class: Tenant, PathIDs: map[string]Ref{"id": conversation}},
+			{ID: "saveCallRecordingPart", Class: Tenant, PathIDs: map[string]Ref{"id": recorded},
+				Plain: map[string]string{"n": "1", "type": "audio/webm"},
+				Raw:   func(c Company) []byte { return []byte("\x1a\x45\xdf\xa3 " + c.Mark) }},
+			{ID: "finishCallRecording", Class: Tenant, PathIDs: map[string]Ref{"id": recorded}},
 			{ID: "getCallAvailability", Class: Tenant},
 			{ID: "putCallAvailability", Class: Tenant, Body: func(Company) map[string]any {
 				return map[string]any{"accepts_calls": false}
@@ -86,6 +91,9 @@ func callsModule() Module {
 			}},
 			{Kind: "calls.missed_message", Class: TenantJob, NoEmail: true, Args: func(argsTenant uuid.UUID, object Company) river.JobArgs {
 				return cjobs.MissedMessageArgs{Tenant: argsTenant, Call: object.CallID}
+			}},
+			{Kind: "calls.recording", Class: TenantJob, NoEmail: true, Args: func(argsTenant uuid.UUID, object Company) river.JobArgs {
+				return cjobs.RecordingArgs{Tenant: argsTenant, Call: object.RecordedCallID}
 			}},
 			// Global: it lists the companies, then ends each one's stale calls in its company.
 			{Kind: "calls.sweep", Class: SystemJob},
@@ -143,6 +151,16 @@ func seedCalls(e *testkit.Env, c *Company) {
 	e.Exec(`INSERT INTO calls (tenant_id, id, inbox_id, conversation_id, provider, provider_call_id, direction, status, accepted_by,
 		ringing_at, answered_at) VALUES ($1, $2, $3, $4, 'whatsapp', $5, 'inbound', 'in_progress', $6, now() - interval '2 minutes', now() - interval '1 minute')`,
 		c.ID, c.LiveCallID, c.CallInboxID, c.ConversationID, c.Mark+"-call-3", c.SecondAdmin)
+	// A recorded call the admin answered, which ends tomorrow, with its first part: the
+	// sweep leaves its recording open.
+	c.RecordedCallID = id.New()
+	e.Exec(`INSERT INTO calls (tenant_id, id, inbox_id, conversation_id, provider, provider_call_id, direction, status, accepted_by,
+		ringing_at, answered_at, ended_at, duration_seconds, record, recording_state, recording_type, recording_bytes)
+		VALUES ($1, $2, $3, $4, 'whatsapp', $5, 'inbound', 'completed', $6, now() - interval '3 minutes', now() - interval '2 minutes',
+		now() + interval '1 day', 60, true, 'recording', 'audio/webm', 4)`,
+		c.ID, c.RecordedCallID, c.CallInboxID, c.CallConversationID, c.Mark+"-call-4", c.AdminID)
+	e.Exec(`INSERT INTO call_recording_parts (tenant_id, call_id, n, data) VALUES ($1, $2, 0, $3)`,
+		c.ID, c.RecordedCallID, []byte("\x1a\x45\xdf\xa3"))
 	// The periodic sweep runs during the job tests, which last longer than a ring: the ringing
 	// call rings from tomorrow and the second admin stays present, so the sweep leaves both
 	// calls as seeded and the snapshots compare.
