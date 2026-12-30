@@ -3,7 +3,9 @@ package whatsapp
 import (
 	"context"
 	"net/http"
+	"net/url"
 	"strings"
+	"time"
 )
 
 // Call actions of the Cloud API calling endpoint (spec 0069).
@@ -113,4 +115,79 @@ func (c *Client) SetCallSettings(ctx context.Context, token, phoneNumberID strin
 		"callback_permission_status": enabled(s.CallbackPermission),
 	}}
 	return c.call(ctx, http.MethodPost, phoneNumberID+"/settings", token, nil, body, nil)
+}
+
+// SendCallPermissionRequest asks the customer, in the reply window, whether the business may
+// call them: an interactive call_permission_request message with text as its body. It returns
+// the message's id.
+func (c *Client) SendCallPermissionRequest(ctx context.Context, token, phoneNumberID, to, text string) (string, error) {
+	interactive := map[string]any{"type": "call_permission_request", "action": map[string]any{"name": "call_permission_request"}}
+	if text != "" {
+		interactive["body"] = map[string]any{"text": text}
+	}
+	body := map[string]any{"messaging_product": "whatsapp", "recipient_type": "individual", "type": "interactive", "interactive": interactive}
+	if IsPhoneID(to) {
+		body["to"] = to
+	} else {
+		body["recipient"] = to
+	}
+	var out struct {
+		Messages []struct {
+			ID string `json:"id"`
+		} `json:"messages"`
+	}
+	if err := c.call(ctx, http.MethodPost, phoneNumberID+"/messages", token, nil, body, &out); err != nil {
+		return "", err
+	}
+	if len(out.Messages) == 0 {
+		return "", &Error{Class: ClassUnknown}
+	}
+	return out.Messages[0].ID, nil
+}
+
+// CallPermission is the customer's permission to be called as Meta says it.
+type CallPermission struct {
+	// Status is no_permission, temporary or permanent.
+	Status string
+	// ExpiresAt is when a temporary permission ends.
+	ExpiresAt *time.Time
+	// CanRequest and CanCall say whether Meta's limits let the business ask, or call, now.
+	CanRequest, CanCall bool
+}
+
+// GetCallPermission reads the customer's permission: GET {phone_number_id}/call_permissions.
+func (c *Client) GetCallPermission(ctx context.Context, token, phoneNumberID, to string) (CallPermission, error) {
+	q := url.Values{}
+	if IsPhoneID(to) {
+		q.Set("user_wa_id", to)
+	} else {
+		q.Set("recipient", to)
+	}
+	var out struct {
+		Permission struct {
+			Status         string `json:"status"`
+			ExpirationTime int64  `json:"expiration_time"`
+		} `json:"permission"`
+		Actions []struct {
+			Name string `json:"action_name"`
+			Can  bool   `json:"can_perform_action"`
+		} `json:"actions"`
+	}
+	if err := c.call(ctx, http.MethodGet, phoneNumberID+"/call_permissions", token, q, nil, &out); err != nil {
+		return CallPermission{}, err
+	}
+	p := CallPermission{Status: out.Permission.Status}
+	if out.Permission.ExpirationTime > 0 {
+		t := time.Unix(out.Permission.ExpirationTime, 0).UTC()
+		p.ExpiresAt = &t
+	}
+	for _, a := range out.Actions {
+		switch a.Name {
+		case "send_call_permission_request":
+			p.CanRequest = a.Can
+		case "start_call":
+			p.CanCall = a.Can
+		}
+	}
+	return p, nil
 }

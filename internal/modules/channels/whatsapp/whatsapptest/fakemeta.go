@@ -213,6 +213,8 @@ func (m *Meta) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		m.send(w, r, object, token)
 	case r.Method == http.MethodPost && edge == "calls":
 		m.callAction(w, r, object, token)
+	case r.Method == http.MethodGet && edge == "call_permissions":
+		m.callPermissions(w, r, token)
 	case r.Method == http.MethodPost && edge == "settings":
 		m.setSettings(w, r, object, token)
 	case r.Method == http.MethodPost && edge == "media":

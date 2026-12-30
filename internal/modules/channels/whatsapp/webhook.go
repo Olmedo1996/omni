@@ -232,6 +232,12 @@ type message struct {
 			ID    string `json:"id"`
 			Title string `json:"title"`
 		} `json:"list_reply"`
+		// CallPermissionReply is the customer's answer to a request to call them (spec 0069).
+		CallPermissionReply struct {
+			Response    string          `json:"response"`
+			IsPermanent bool            `json:"is_permanent"`
+			Expiration  json.RawMessage `json:"expiration_timestamp"`
+		} `json:"call_permission_reply"`
 	} `json:"interactive"`
 }
 
@@ -384,6 +390,9 @@ func messageEvent(m message, account string, names, bsuids map[string]string) (c
 	case "button":
 		ev.ContentType, ev.Text = channels.ContentText, m.Button.Text
 	case "interactive":
+		if m.Interactive.Type == "call_permission_reply" {
+			return permissionEvent(ev, m)
+		}
 		ev.ContentType, ev.Text = channels.ContentText, firstNonEmpty(m.Interactive.ButtonReply.Title, m.Interactive.ListReply.Title)
 		// The option the contact picked (spec 0062), as omni gave it.
 		ev.OptionRef = channels.OptionRef(firstNonEmpty(m.Interactive.ButtonReply.ID, m.Interactive.ListReply.ID))
@@ -586,6 +595,38 @@ func callEvent(c call, account string, names, bsuids map[string]string) (channel
 		return channels.InboundEvent{}, false
 	}
 	return ev, true
+}
+
+// permissionEvent is the customer's answer to omni's request to call them: a call event of
+// its own, keyed by the answer's message id.
+func permissionEvent(ev channels.InboundEvent, m message) (channels.InboundEvent, bool) {
+	r := m.Interactive.CallPermissionReply
+	in := &channels.InboundCall{CallID: m.ID, Event: channels.CallPermission, Direction: channels.CallOutbound,
+		Status: r.Response, Permanent: r.IsPermanent && r.Response == "accept"}
+	if secs, ok := unixValue(r.Expiration); ok && r.Response == "accept" && !in.Permanent {
+		in.ExpiresAt = &secs
+	}
+	ev.Kind, ev.MessageID, ev.Call = channels.KindCall, "", in
+	if ev.Validate() != nil {
+		return channels.InboundEvent{}, false
+	}
+	return ev, true
+}
+
+// unixValue reads Unix seconds Meta sends as a number or as a string.
+func unixValue(raw json.RawMessage) (time.Time, bool) {
+	if len(raw) == 0 {
+		return time.Time{}, false
+	}
+	var s string
+	if json.Unmarshal(raw, &s) != nil {
+		var n json.Number
+		if json.Unmarshal(raw, &n) != nil {
+			return time.Time{}, false
+		}
+		s = n.String()
+	}
+	return unix(s)
 }
 
 // callStatusEvent is a state of a call the business started: RINGING, ACCEPTED or REJECTED.

@@ -47,7 +47,7 @@ func run[T any](ctx context.Context, what string, fn func(ctx context.Context, q
 		return v, nil
 	case errors.Is(err, pgx.ErrNoRows):
 		return v, domain.ErrNotFound
-	case errors.As(err, &pg) && pg.Code == "23505" && pg.ConstraintName == "calls_one_per_agent":
+	case errors.As(err, &pg) && pg.Code == "23505" && (pg.ConstraintName == "calls_one_per_agent" || pg.ConstraintName == "calls_one_outbound_per_agent"):
 		return v, domain.ErrAgentBusy
 	}
 	return v, fmt.Errorf("calls: %s: %w", what, err)
@@ -77,6 +77,7 @@ func toCall(r sqlcgen.Call) domain.Call {
 	c := domain.Call{ID: r.ID, InboxID: r.InboxID, ConversationID: r.ConversationID, Provider: r.Provider, ProviderCallID: r.ProviderCallID,
 		Direction: r.Direction, Status: domain.Status(r.Status), Reason: domain.Reason(deref(r.EndReason)), StartedBy: r.StartedBy,
 		AcceptedBy: r.AcceptedBy, RingingAt: r.RingingAt, AnsweredAt: r.AnsweredAt, EndedAt: r.EndedAt, SDPOffer: deref(r.SdpOffer),
+		SDPAnswer: deref(r.SdpAnswer),
 		ErrorCode: deref(r.ErrorCode), CreatedAt: r.CreatedAt}
 	if r.DurationSeconds.Valid {
 		d := int(r.DurationSeconds.Int32)
@@ -224,6 +225,56 @@ func (Repo) Answer(ctx context.Context, id, user uuid.UUID, now time.Time) (doma
 		return domain.Call{}, false, nil
 	}
 	return toCall(r), err == nil, err
+}
+
+// SetAnswer implements app.Repository.
+func (Repo) SetAnswer(ctx context.Context, id uuid.UUID, sdp string) (domain.Call, bool, error) {
+	r, err := run(ctx, "set call answer", func(ctx context.Context, q *sqlcgen.Queries, tenant uuid.UUID) (sqlcgen.Call, error) {
+		return q.SetCallAnswer(ctx, sqlcgen.SetCallAnswerParams{TenantID: tenant, ID: id, SdpAnswer: &sdp})
+	})
+	if errors.Is(err, domain.ErrNotFound) {
+		return domain.Call{}, false, nil
+	}
+	return toCall(r), err == nil, err
+}
+
+// AcceptOutbound implements app.Repository.
+func (Repo) AcceptOutbound(ctx context.Context, id uuid.UUID, now time.Time) (domain.Call, bool, error) {
+	r, err := run(ctx, "accept outbound call", func(ctx context.Context, q *sqlcgen.Queries, tenant uuid.UUID) (sqlcgen.Call, error) {
+		return q.AcceptOutboundCall(ctx, sqlcgen.AcceptOutboundCallParams{TenantID: tenant, ID: id, Now: now})
+	})
+	if errors.Is(err, domain.ErrNotFound) {
+		return domain.Call{}, false, nil
+	}
+	return toCall(r), err == nil, err
+}
+
+func toPermission(r sqlcgen.ContactCallPermission) domain.Permission {
+	return domain.Permission{InboxID: r.InboxID, ContactID: r.ContactID, Status: domain.PermissionStatus(r.Status),
+		ExpiresAt: r.ExpiresAt, RequestedAt: r.RequestedAt, RequestedBy: r.RequestedBy, UpdatedAt: r.UpdatedAt}
+}
+
+// Permission implements app.Repository: a contact with no row has none.
+func (Repo) Permission(ctx context.Context, inbox, contact uuid.UUID, lock bool) (domain.Permission, error) {
+	r, err := run(ctx, "call permission", func(ctx context.Context, q *sqlcgen.Queries, tenant uuid.UUID) (sqlcgen.ContactCallPermission, error) {
+		if lock {
+			return q.LockCallPermission(ctx, sqlcgen.LockCallPermissionParams{TenantID: tenant, InboxID: inbox, ContactID: contact})
+		}
+		return q.GetCallPermission(ctx, sqlcgen.GetCallPermissionParams{TenantID: tenant, InboxID: inbox, ContactID: contact})
+	})
+	if errors.Is(err, domain.ErrNotFound) {
+		return domain.Permission{InboxID: inbox, ContactID: contact, Status: domain.PermissionNone}, nil
+	}
+	return toPermission(r), err
+}
+
+// SavePermission implements app.Repository.
+func (Repo) SavePermission(ctx context.Context, p domain.Permission, now time.Time) (domain.Permission, error) {
+	r, err := run(ctx, "save call permission", func(ctx context.Context, q *sqlcgen.Queries, tenant uuid.UUID) (sqlcgen.ContactCallPermission, error) {
+		return q.SaveCallPermission(ctx, sqlcgen.SaveCallPermissionParams{TenantID: tenant, InboxID: p.InboxID, ContactID: p.ContactID,
+			Status: string(p.Status), ExpiresAt: p.ExpiresAt, RequestedAt: p.RequestedAt, RequestedBy: p.RequestedBy, Now: now})
+	})
+	return toPermission(r), err
 }
 
 // End implements app.Repository.

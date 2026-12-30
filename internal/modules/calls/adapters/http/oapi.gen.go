@@ -59,6 +59,7 @@ func (e CallDirection) Valid() bool {
 const (
 	CallReasonAgentLost        CallReason = "agent_lost"
 	CallReasonCallsOff         CallReason = "calls_off"
+	CallReasonCancelled        CallReason = "cancelled"
 	CallReasonCustomerRejected CallReason = "customer_rejected"
 	CallReasonLessThannil      CallReason = "<nil>"
 	CallReasonNobodyAnswered   CallReason = "nobody_answered"
@@ -74,6 +75,8 @@ func (e CallReason) Valid() bool {
 	case CallReasonAgentLost:
 		return true
 	case CallReasonCallsOff:
+		return true
+	case CallReasonCancelled:
 		return true
 	case CallReasonCustomerRejected:
 		return true
@@ -127,6 +130,33 @@ func (e CallStatus) Valid() bool {
 	}
 }
 
+// Defines values for CallPermissionStatus.
+const (
+	CallPermissionStatusNone      CallPermissionStatus = "none"
+	CallPermissionStatusPermanent CallPermissionStatus = "permanent"
+	CallPermissionStatusRejected  CallPermissionStatus = "rejected"
+	CallPermissionStatusRequested CallPermissionStatus = "requested"
+	CallPermissionStatusTemporary CallPermissionStatus = "temporary"
+)
+
+// Valid indicates whether the value is a known member of the CallPermissionStatus enum.
+func (e CallPermissionStatus) Valid() bool {
+	switch e {
+	case CallPermissionStatusNone:
+		return true
+	case CallPermissionStatusPermanent:
+		return true
+	case CallPermissionStatusRejected:
+		return true
+	case CallPermissionStatusRequested:
+		return true
+	case CallPermissionStatusTemporary:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListCallsParamsDirection.
 const (
 	ListCallsParamsDirectionInbound  ListCallsParamsDirection = "inbound"
@@ -168,9 +198,15 @@ type Call struct {
 	// RingsForMe Whether it still rings for the person asking.
 	RingsForMe bool `json:"rings_for_me"`
 
+	// SdpAnswer For a call the person started, the customer's answer once their phone took the call.
+	SdpAnswer *string `json:"sdp_answer"`
+
 	// SdpOffer The session description of the customer's offer, while the call rings for the person asking.
-	SdpOffer *string    `json:"sdp_offer"`
-	Status   CallStatus `json:"status"`
+	SdpOffer *string `json:"sdp_offer"`
+
+	// StartedBy Who called the customer, for a call the business started.
+	StartedBy *openapi_types.UUID `json:"started_by"`
+	Status    CallStatus          `json:"status"`
 }
 
 // CallDirection defines model for Call.Direction.
@@ -203,6 +239,33 @@ type CallList struct {
 type CallLiveList struct {
 	Items []Call `json:"items"`
 }
+
+// CallOffer defines model for CallOffer.
+type CallOffer struct {
+	// SdpOffer The session description the agent's browser offers (RFC 8866).
+	SdpOffer string `json:"sdp_offer"`
+}
+
+// CallPermission The customer's permission to be called from the conversation's inbox (spec 0069 §9).
+type CallPermission struct {
+	// CanCall Whether the agent may call now.
+	CanCall bool `json:"can_call"`
+
+	// CanRequest Whether the agent may ask now (omni and WhatsApp allow one request a day).
+	CanRequest bool `json:"can_request"`
+
+	// Enabled Whether the inbox takes calls.
+	Enabled bool `json:"enabled"`
+
+	// ExpiresAt When a temporary permission ends.
+	ExpiresAt   *time.Time           `json:"expires_at"`
+	RequestedAt *time.Time           `json:"requested_at"`
+	RequestedBy *openapi_types.UUID  `json:"requested_by"`
+	Status      CallPermissionStatus `json:"status"`
+}
+
+// CallPermissionStatus defines model for CallPermission.Status.
+type CallPermissionStatus string
 
 // FieldError defines model for FieldError.
 type FieldError struct {
@@ -374,6 +437,9 @@ type ListCallsParamsDirection string
 // AcceptCallJSONRequestBody defines body for AcceptCall for application/json ContentType.
 type AcceptCallJSONRequestBody = CallAnswer
 
+// StartCallJSONRequestBody defines body for StartCall for application/json ContentType.
+type StartCallJSONRequestBody = CallOffer
+
 // PutInboxCallSettingsJSONRequestBody defines body for PutInboxCallSettings for application/json ContentType.
 type PutInboxCallSettingsJSONRequestBody = InboxCallSettings
 
@@ -400,6 +466,15 @@ type ServerInterface interface {
 	// RejectCall Stop a call ringing for the person
 	// (POST /api/v1/calls/{id}/reject)
 	RejectCall(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// GetCallPermission The customer's permission to be called
+	// (GET /api/v1/conversations/{id}/call-permission)
+	GetCallPermission(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// RequestCallPermission Ask the customer for permission to call them
+	// (POST /api/v1/conversations/{id}/call-permission)
+	RequestCallPermission(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// StartCall Call the customer of a WhatsApp conversation
+	// (POST /api/v1/conversations/{id}/calls)
+	StartCall(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// GetInboxCallSettings The call settings of a WhatsApp inbox
 	// (GET /api/v1/inboxes/{id}/call-settings)
 	GetInboxCallSettings(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -450,6 +525,24 @@ func (_ Unimplemented) EndCall(w http.ResponseWriter, r *http.Request, id openap
 // RejectCall Stop a call ringing for the person
 // (POST /api/v1/calls/{id}/reject)
 func (_ Unimplemented) RejectCall(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetCallPermission The customer's permission to be called
+// (GET /api/v1/conversations/{id}/call-permission)
+func (_ Unimplemented) GetCallPermission(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RequestCallPermission Ask the customer for permission to call them
+// (POST /api/v1/conversations/{id}/call-permission)
+func (_ Unimplemented) RequestCallPermission(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// StartCall Call the customer of a WhatsApp conversation
+// (POST /api/v1/conversations/{id}/calls)
+func (_ Unimplemented) StartCall(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -715,6 +808,84 @@ func (siw *ServerInterfaceWrapper) RejectCall(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// GetCallPermission operation middleware
+func (siw *ServerInterfaceWrapper) GetCallPermission(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCallPermission(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RequestCallPermission operation middleware
+func (siw *ServerInterfaceWrapper) RequestCallPermission(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RequestCallPermission(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartCall operation middleware
+func (siw *ServerInterfaceWrapper) StartCall(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartCall(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetInboxCallSettings operation middleware
 func (siw *ServerInterfaceWrapper) GetInboxCallSettings(w http.ResponseWriter, r *http.Request) {
 
@@ -926,6 +1097,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/calls/{id}/end", wrapper.EndCall)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/conversations/{id}/calls", wrapper.StartCall)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/conversations/{id}/call-permission", wrapper.GetCallPermission)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/conversations/{id}/call-permission", wrapper.RequestCallPermission)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/inboxes/{id}/call-settings", wrapper.GetInboxCallSettings)
@@ -1720,6 +1900,440 @@ func (response RejectCall503ApplicationProblemPlusJSONResponse) VisitRejectCallR
 	return err
 }
 
+type GetCallPermissionRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type GetCallPermissionResponseObject interface {
+	VisitGetCallPermissionResponse(w http.ResponseWriter) error
+}
+
+type GetCallPermission200JSONResponse CallPermission
+
+func (response GetCallPermission200JSONResponse) VisitGetCallPermissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCallPermission401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCallPermission401ApplicationProblemPlusJSONResponse) VisitGetCallPermissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCallPermission403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetCallPermission403ApplicationProblemPlusJSONResponse) VisitGetCallPermissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCallPermission404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetCallPermission404ApplicationProblemPlusJSONResponse) VisitGetCallPermissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCallPermission409ApplicationProblemPlusJSONResponse struct {
+	ActiveTenantChangedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCallPermission409ApplicationProblemPlusJSONResponse) VisitGetCallPermissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ActiveTenantChangedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCallPermission422ApplicationProblemPlusJSONResponse Problem
+
+func (response GetCallPermission422ApplicationProblemPlusJSONResponse) VisitGetCallPermissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCallPermission429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetCallPermission429ApplicationProblemPlusJSONResponse) VisitGetCallPermissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCallPermission503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response GetCallPermission503ApplicationProblemPlusJSONResponse) VisitGetCallPermissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestCallPermissionRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type RequestCallPermissionResponseObject interface {
+	VisitRequestCallPermissionResponse(w http.ResponseWriter) error
+}
+
+type RequestCallPermission202JSONResponse CallPermission
+
+func (response RequestCallPermission202JSONResponse) VisitRequestCallPermissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestCallPermission401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RequestCallPermission401ApplicationProblemPlusJSONResponse) VisitRequestCallPermissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestCallPermission403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RequestCallPermission403ApplicationProblemPlusJSONResponse) VisitRequestCallPermissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestCallPermission404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RequestCallPermission404ApplicationProblemPlusJSONResponse) VisitRequestCallPermissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestCallPermission409ApplicationProblemPlusJSONResponse Problem
+
+func (response RequestCallPermission409ApplicationProblemPlusJSONResponse) VisitRequestCallPermissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestCallPermission422ApplicationProblemPlusJSONResponse Problem
+
+func (response RequestCallPermission422ApplicationProblemPlusJSONResponse) VisitRequestCallPermissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestCallPermission429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response RequestCallPermission429ApplicationProblemPlusJSONResponse) VisitRequestCallPermissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestCallPermission503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response RequestCallPermission503ApplicationProblemPlusJSONResponse) VisitRequestCallPermissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartCallRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *StartCallJSONRequestBody
+}
+
+type StartCallResponseObject interface {
+	VisitStartCallResponse(w http.ResponseWriter) error
+}
+
+type StartCall201JSONResponse Call
+
+func (response StartCall201JSONResponse) VisitStartCallResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartCall401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response StartCall401ApplicationProblemPlusJSONResponse) VisitStartCallResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartCall403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response StartCall403ApplicationProblemPlusJSONResponse) VisitStartCallResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartCall404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response StartCall404ApplicationProblemPlusJSONResponse) VisitStartCallResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartCall409ApplicationProblemPlusJSONResponse Problem
+
+func (response StartCall409ApplicationProblemPlusJSONResponse) VisitStartCallResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartCall422ApplicationProblemPlusJSONResponse Problem
+
+func (response StartCall422ApplicationProblemPlusJSONResponse) VisitStartCallResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartCall429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response StartCall429ApplicationProblemPlusJSONResponse) VisitStartCallResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartCall502ApplicationProblemPlusJSONResponse Problem
+
+func (response StartCall502ApplicationProblemPlusJSONResponse) VisitStartCallResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartCall503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response StartCall503ApplicationProblemPlusJSONResponse) VisitStartCallResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetInboxCallSettingsRequestObject struct {
 	Id openapi_types.UUID `json:"id"`
 }
@@ -2258,6 +2872,15 @@ type StrictServerInterface interface {
 	// RejectCall Stop a call ringing for the person
 	// (POST /api/v1/calls/{id}/reject)
 	RejectCall(ctx context.Context, request RejectCallRequestObject) (RejectCallResponseObject, error)
+	// GetCallPermission The customer's permission to be called
+	// (GET /api/v1/conversations/{id}/call-permission)
+	GetCallPermission(ctx context.Context, request GetCallPermissionRequestObject) (GetCallPermissionResponseObject, error)
+	// RequestCallPermission Ask the customer for permission to call them
+	// (POST /api/v1/conversations/{id}/call-permission)
+	RequestCallPermission(ctx context.Context, request RequestCallPermissionRequestObject) (RequestCallPermissionResponseObject, error)
+	// StartCall Call the customer of a WhatsApp conversation
+	// (POST /api/v1/conversations/{id}/calls)
+	StartCall(ctx context.Context, request StartCallRequestObject) (StartCallResponseObject, error)
 	// GetInboxCallSettings The call settings of a WhatsApp inbox
 	// (GET /api/v1/inboxes/{id}/call-settings)
 	GetInboxCallSettings(ctx context.Context, request GetInboxCallSettingsRequestObject) (GetInboxCallSettingsResponseObject, error)
@@ -2468,6 +3091,91 @@ func (sh *strictHandler) RejectCall(w http.ResponseWriter, r *http.Request, id o
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RejectCallResponseObject); ok {
 		if err := validResponse.VisitRejectCallResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetCallPermission operation middleware
+func (sh *strictHandler) GetCallPermission(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request GetCallPermissionRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCallPermission(ctx, request.(GetCallPermissionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCallPermission")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCallPermissionResponseObject); ok {
+		if err := validResponse.VisitGetCallPermissionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RequestCallPermission operation middleware
+func (sh *strictHandler) RequestCallPermission(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request RequestCallPermissionRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RequestCallPermission(ctx, request.(RequestCallPermissionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RequestCallPermission")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RequestCallPermissionResponseObject); ok {
+		if err := validResponse.VisitRequestCallPermissionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartCall operation middleware
+func (sh *strictHandler) StartCall(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request StartCallRequestObject
+
+	request.Id = id
+
+	var body StartCallJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StartCall(ctx, request.(StartCallRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartCall")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartCallResponseObject); ok {
+		if err := validResponse.VisitStartCallResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

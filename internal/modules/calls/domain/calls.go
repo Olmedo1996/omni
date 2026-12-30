@@ -41,6 +41,7 @@ const (
 	ReasonCustomerRejected Reason = "customer_rejected"
 	ReasonAgentLost        Reason = "agent_lost" // the agent's panel closed during the call
 	ReasonProviderFailed   Reason = "provider_failed"
+	ReasonCancelled        Reason = "cancelled" // the agent hung up a call they started before it was answered
 )
 
 // SendsMissedMessage reports whether a call missed for r gets the inbox's WhatsApp message:
@@ -74,7 +75,10 @@ type Call struct {
 	AnsweredAt, EndedAt         *time.Time
 	Duration                    *int // seconds, once answered and ended
 	SDPOffer                    string
-	ErrorCode                   string
+	// SDPAnswer is the answer of the customer's phone to a call the agent started, kept until
+	// it is answered or ends, for the agent's browser.
+	SDPAnswer string
+	ErrorCode string
 	CreatedAt                   time.Time
 }
 
@@ -254,6 +258,13 @@ var (
 	ErrProviderRejected = errors.New("calls: the provider refused the settings")
 	ErrNotWhatsApp      = errors.New("calls: the inbox is not a WhatsApp inbox")
 	ErrNotYours         = errors.New("calls: the call is another agent's")
+	ErrCallsOff         = errors.New("calls: the inbox does not take calls")
+	ErrPermissionNeeded = errors.New("calls: the customer has not allowed calls")
+	ErrRecentlyAsked    = errors.New("calls: the customer was asked for permission in the last day")
+	ErrNoAddress        = errors.New("calls: the contact has no WhatsApp number")
+	// ErrNotYet is a provider's event about a call omni is still recording (its answer came
+	// before omni stored the call): the event is tried again later.
+	ErrNotYet = errors.New("calls: the call is not recorded yet")
 )
 
 // FieldError is one invalid field.

@@ -85,6 +85,8 @@ import type {
   CallAvailability,
   CallList,
   CallLiveList,
+  CallOffer,
+  CallPermission,
   Campaign,
   CampaignDraft,
   CampaignList,
@@ -24557,12 +24559,240 @@ export const getEndCallUrl = (id: string,) => {
 }
 
 /**
- * The agent in the call hangs up; an administrator may end any call in progress. Requires X-CSRF-Token. Codes: not_your_call (409).
+ * The agent in the call hangs up; an administrator may end any call in progress. Who called the customer may also cancel the call while it rings. Requires X-CSRF-Token. Codes: not_your_call (409).
  * @summary Hang up a call in progress
  */
 export const endCall = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<endCallResponse> => {
 
   return customFetch<endCallResponse>(getEndCallUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type startCallResponse201 = {
+  data: Call
+  status: 201
+}
+
+export type startCallResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type startCallResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type startCallResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type startCallResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type startCallResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type startCallResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type startCallResponse502 = {
+  data: Problem
+  status: 502
+}
+
+export type startCallResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type startCallResponseSuccess = (startCallResponse201) & {
+  headers: Headers;
+};
+export type startCallResponseError = (startCallResponse401 | startCallResponse403 | startCallResponse404 | startCallResponse409 | startCallResponse422 | startCallResponse429 | startCallResponse502 | startCallResponse503) & {
+  headers: Headers;
+};
+
+export type startCallResponse = (startCallResponseSuccess | startCallResponseError)
+
+export const getStartCallUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/calls`
+}
+
+/**
+ * With the offer of the agent's browser (spec 0069 §9). The customer must have allowed the business to call; the customer's answer reaches the browser in the call's sdp_answer (GET /calls/live). Permission conversations.write. Requires X-CSRF-Token. Codes: agent_busy, call_permission_needed (409), calls_off, not_whatsapp, no_whatsapp_number, invalid_sdp (422), provider_failed (502).
+ * @summary Call the customer of a WhatsApp conversation
+ */
+export const startCall = async (id: string,
+    callOffer: CallOffer, options?: Parameters<typeof customFetch>[1]): Promise<startCallResponse> => {
+
+  return customFetch<startCallResponse>(getStartCallUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(callOffer)
+  }
+);}
+
+
+
+export type getCallPermissionResponse200 = {
+  data: CallPermission
+  status: 200
+}
+
+export type getCallPermissionResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getCallPermissionResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getCallPermissionResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type getCallPermissionResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getCallPermissionResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type getCallPermissionResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getCallPermissionResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getCallPermissionResponseSuccess = (getCallPermissionResponse200) & {
+  headers: Headers;
+};
+export type getCallPermissionResponseError = (getCallPermissionResponse401 | getCallPermissionResponse403 | getCallPermissionResponse404 | getCallPermissionResponse409 | getCallPermissionResponse422 | getCallPermissionResponse429 | getCallPermissionResponse503) & {
+  headers: Headers;
+};
+
+export type getCallPermissionResponse = (getCallPermissionResponseSuccess | getCallPermissionResponseError)
+
+export const getGetCallPermissionUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/call-permission`
+}
+
+/**
+ * Read from WhatsApp; the last state omni saw when WhatsApp does not answer. Permission conversations.read. Codes: not_whatsapp, no_whatsapp_number (422).
+ * @summary The customer's permission to be called
+ */
+export const getCallPermission = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<getCallPermissionResponse> => {
+
+  return customFetch<getCallPermissionResponse>(getGetCallPermissionUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type requestCallPermissionResponse202 = {
+  data: CallPermission
+  status: 202
+}
+
+export type requestCallPermissionResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type requestCallPermissionResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type requestCallPermissionResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type requestCallPermissionResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type requestCallPermissionResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type requestCallPermissionResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type requestCallPermissionResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type requestCallPermissionResponseSuccess = (requestCallPermissionResponse202) & {
+  headers: Headers;
+};
+export type requestCallPermissionResponseError = (requestCallPermissionResponse401 | requestCallPermissionResponse403 | requestCallPermissionResponse404 | requestCallPermissionResponse409 | requestCallPermissionResponse422 | requestCallPermissionResponse429 | requestCallPermissionResponse503) & {
+  headers: Headers;
+};
+
+export type requestCallPermissionResponse = (requestCallPermissionResponseSuccess | requestCallPermissionResponseError)
+
+export const getRequestCallPermissionUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/call-permission`
+}
+
+/**
+ * Sends WhatsApp's request with the inbox's permission text; at most once a day (spec 0069 §9). Permission conversations.write. Requires X-CSRF-Token. Codes: permission_recently_requested (409), calls_off, not_whatsapp, no_whatsapp_number, provider_rejected (422).
+ * @summary Ask the customer for permission to call them
+ */
+export const requestCallPermission = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<requestCallPermissionResponse> => {
+
+  return customFetch<requestCallPermissionResponse>(getRequestCallPermissionUrl(id),
   {
     ...options,
     method: 'POST'

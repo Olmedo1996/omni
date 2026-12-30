@@ -12,10 +12,12 @@ import (
 )
 
 // The timeline lines of a call (spec 0069): it rang, and it ended (answered or not). TargetID
-// names the call.
+// names the call. call_permission is the request to call the customer and their answer; it
+// names no call.
 const (
-	EventCallStarted = "call_started"
-	EventCallEnded   = "call_ended"
+	EventCallStarted    = "call_started"
+	EventCallEnded      = "call_ended"
+	EventCallPermission = "call_permission"
 )
 
 // CallLine is a line of a call in a conversation's history.
@@ -23,7 +25,8 @@ type CallLine struct {
 	Conversation, Call uuid.UUID
 	Kind               string
 	// Fields are what the line shows: for call_ended the state, the reason, the seconds and
-	// who answered (empty when nobody did).
+	// who answered (empty when nobody did); for call_permission what happened (requested,
+	// accepted or rejected), until when and whether it is permanent.
 	Fields []string
 	// Actor is the person who did it; nil for omni or the customer.
 	Actor *uuid.UUID
@@ -32,16 +35,19 @@ type CallLine struct {
 
 // CallEvent records a call line in the transaction of ctx and announces the conversation.
 func (s *Service) CallEvent(ctx context.Context, l CallLine) error {
-	if l.Kind != EventCallStarted && l.Kind != EventCallEnded {
+	if l.Kind != EventCallStarted && l.Kind != EventCallEnded && l.Kind != EventCallPermission {
 		return errors.New("conversations: not a call line")
 	}
 	c, err := s.d.Repo.Get(ctx, l.Conversation)
 	if err != nil {
 		return err
 	}
-	call := l.Call
 	e := domain.Event{ID: s.d.IDs.New(), ConversationID: c.ID, Kind: l.Kind, ActorType: domain.ActorSystem,
-		TargetID: &call, CreatedAt: l.At, Fields: l.Fields}
+		CreatedAt: l.At, Fields: l.Fields}
+	if l.Call != uuid.Nil {
+		call := l.Call
+		e.TargetID = &call
+	}
 	if l.Actor != nil {
 		e.ActorType, e.ActorID = domain.ActorUser, l.Actor
 	}

@@ -70,8 +70,10 @@ const (
 	CallConnect   = domain.CallConnect
 	CallTerminate = domain.CallTerminate
 	CallStatus    = domain.CallStatus
-	CallInbound   = domain.CallInbound
-	CallOutbound  = domain.CallOutbound
+	// CallPermission is the customer's answer to a request to call them.
+	CallPermission = domain.CallPermission
+	CallInbound    = domain.CallInbound
+	CallOutbound   = domain.CallOutbound
 
 	StatusSent      = domain.StatusSent
 	StatusDelivered = domain.StatusDelivered

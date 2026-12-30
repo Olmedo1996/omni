@@ -46,6 +46,9 @@ type Event struct {
 	Duration       int
 	ErrorCode      string
 	At             time.Time
+	// Permanent and ExpiresAt come with the customer's permission to be called (Kind permission).
+	Permanent bool
+	ExpiresAt *time.Time
 }
 
 // The provider's states at terminate.
@@ -57,8 +60,11 @@ const (
 // HandleEvent applies a call event, in the transaction of the receipt (ctx). A repeated or
 // late event changes nothing.
 func (s *Service) HandleEvent(ctx context.Context, e Event) error {
-	if e.Direction != domain.Inbound {
-		return nil // calls the business starts are part 2 of spec 0069
+	if e.Kind == KindPermission {
+		return s.permissionReply(ctx, e)
+	}
+	if e.Direction == domain.Outbound {
+		return s.outboundEvent(ctx, e)
 	}
 	switch e.Kind {
 	case "connect":
@@ -209,8 +215,12 @@ func (s *Service) ended(ctx context.Context, tenant uuid.UUID, c domain.Call) er
 	if c.AcceptedBy != nil {
 		fields[3] = c.AcceptedBy.String()
 	}
+	actor := c.AcceptedBy
+	if c.Direction == domain.Outbound {
+		actor = c.StartedBy
+	}
 	if err := s.d.Conversations.CallEvent(ctx, CallLine{Conversation: c.ConversationID, Call: c.ID, Kind: EventCallEnded,
-		Fields: fields, Actor: c.AcceptedBy, At: *c.EndedAt}); err != nil {
+		Fields: fields, Actor: actor, At: *c.EndedAt}); err != nil {
 		return err
 	}
 	return s.tell(ctx, tenant, c)
@@ -230,8 +240,11 @@ func (s *Service) tell(ctx context.Context, tenant uuid.UUID, c domain.Call) err
 			users = append(users, r.UserID)
 		}
 	}
-	if c.AcceptedBy != nil && !seen[*c.AcceptedBy] {
-		users = append(users, *c.AcceptedBy)
+	for _, u := range []*uuid.UUID{c.AcceptedBy, c.StartedBy} {
+		if u != nil && !seen[*u] {
+			seen[*u] = true
+			users = append(users, *u)
+		}
 	}
 	if len(users) == 0 {
 		return nil
@@ -359,7 +372,7 @@ func (s *Service) Live(ctx context.Context) ([]View, error) {
 		}
 		vs, err := s.views(ctx, seen)
 		for i := range vs {
-			vs[i].RingsForMe = vs[i].Status == domain.StatusRinging
+			vs[i].RingsForMe = vs[i].Status == domain.StatusRinging && vs[i].Direction == domain.Inbound
 		}
 		out = vs
 		return err
@@ -409,6 +422,9 @@ func (s *Service) Get(ctx context.Context, id uuid.UUID) (View, error) {
 		}
 		if !mine {
 			c.SDPOffer = ""
+		}
+		if c.StartedBy == nil || *c.StartedBy != a.UserID {
+			c.SDPAnswer = ""
 		}
 		vs, err := s.views(ctx, []domain.Call{c})
 		if err != nil {
@@ -470,7 +486,7 @@ func (s *Service) List(ctx context.Context, f Filter) (Page, error) {
 				return err
 			}
 			if ok {
-				c.SDPOffer = ""
+				c.SDPOffer, c.SDPAnswer = "", ""
 				seen = append(seen, c)
 			}
 		}
@@ -506,6 +522,8 @@ func (s *Service) Accept(ctx context.Context, id uuid.UUID, sdp string) (View, e
 			return domain.ErrTaken
 		case cur.Status != domain.StatusRinging:
 			return domain.ErrEnded
+		case cur.Direction != domain.Inbound:
+			return domain.ErrNotYours // the customer answers a call the business starts
 		}
 		in, err := s.d.Inboxes.Inbox(ctx, cur.InboxID)
 		if err != nil {
@@ -566,7 +584,7 @@ func (s *Service) Reject(ctx context.Context, id uuid.UUID) error {
 		if err != nil {
 			return err
 		}
-		if c.Status != domain.StatusRinging {
+		if c.Status != domain.StatusRinging || c.Direction != domain.Inbound {
 			return nil
 		}
 		now := s.d.Clock.Now()
@@ -601,12 +619,18 @@ func (s *Service) End(ctx context.Context, id uuid.UUID) error {
 		if !c.Status.Live() {
 			return nil
 		}
+		now := s.d.Clock.Now()
+		end := domain.Ended(c, now, 0)
 		// Its agent hangs up; an administrator may end a call left open (a panel that crashed).
 		mine := c.AcceptedBy != nil && *c.AcceptedBy == a.UserID
-		if c.Status != domain.StatusInProgress || (!mine && !a.Admin) {
+		calling := c.Status == domain.StatusRinging && c.Direction == domain.Outbound && c.StartedBy != nil && *c.StartedBy == a.UserID
+		switch {
+		case calling:
+			end = domain.End{Status: domain.StatusNoAnswer, Reason: domain.ReasonCancelled, At: now}
+		case c.Status != domain.StatusInProgress || (!mine && !a.Admin):
 			return domain.ErrNotYours
 		}
-		ended, ok, err := s.d.Repo.End(ctx, c.ID, domain.Ended(c, s.d.Clock.Now(), 0))
+		ended, ok, err := s.d.Repo.End(ctx, c.ID, end)
 		if err != nil || !ok {
 			return err
 		}
@@ -701,6 +725,12 @@ func (s *Service) sweep(ctx context.Context, tenant uuid.UUID) error {
 			return err
 		}
 		for _, c := range stale {
+			if c.Direction == domain.Outbound {
+				if err := s.unanswered(ctx, tenant, c, now); err != nil {
+					return err
+				}
+				continue
+			}
 			if err := s.miss(ctx, tenant, c, domain.ReasonNobodyAnswered, now, true); err != nil {
 				return err
 			}

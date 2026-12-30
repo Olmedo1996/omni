@@ -42,11 +42,16 @@ Call:
     reason:
       type: string
       nullable: true
-      enum: [nobody_answered, nobody_available, rejected, outside_hours, calls_off, customer_rejected, agent_lost, provider_failed, null]
+      enum: [nobody_answered, nobody_available, rejected, outside_hours, calls_off, customer_rejected, agent_lost, provider_failed, cancelled, null]
     accepted_by:
       type: string
       format: uuid
       nullable: true
+    started_by:
+      type: string
+      format: uuid
+      nullable: true
+      description: Who called the customer, for a call the business started.
     rings_for_me:
       type: boolean
       description: Whether it still rings for the person asking.
@@ -68,6 +73,10 @@ Call:
       type: string
       nullable: true
       description: The session description of the customer's offer, while the call rings for the person asking.
+    sdp_answer:
+      type: string
+      nullable: true
+      description: For a call the person started, the customer's answer once their phone took the call.
 CallList:
   type: object
   required:
@@ -101,6 +110,50 @@ CallAnswer:
       minLength: 3
       maxLength: 32768
       description: The session description the agent's browser answers with (RFC 8866).
+CallOffer:
+  type: object
+  required:
+  - sdp_offer
+  properties:
+    sdp_offer:
+      type: string
+      minLength: 3
+      maxLength: 32768
+      description: The session description the agent's browser offers (RFC 8866).
+CallPermission:
+  type: object
+  description: The customer's permission to be called from the conversation's inbox (spec 0069 §9).
+  required:
+  - enabled
+  - status
+  - can_request
+  - can_call
+  properties:
+    enabled:
+      type: boolean
+      description: Whether the inbox takes calls.
+    status:
+      type: string
+      enum: [none, requested, temporary, permanent, rejected]
+    expires_at:
+      type: string
+      format: date-time
+      nullable: true
+      description: When a temporary permission ends.
+    requested_at:
+      type: string
+      format: date-time
+      nullable: true
+    requested_by:
+      type: string
+      format: uuid
+      nullable: true
+    can_request:
+      type: boolean
+      description: Whether the agent may ask now (omni and WhatsApp allow one request a day).
+    can_call:
+      type: boolean
+      description: Whether the agent may call now.
 InboxCallSettings:
   type: object
   required:

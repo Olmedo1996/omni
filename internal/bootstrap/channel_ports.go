@@ -540,8 +540,13 @@ func (s conversationSink) acceptCall(ctx context.Context, a channels.Accepted) e
 	} else if c.StartedAt != nil {
 		at = *c.StartedAt
 	}
-	return s.calls.HandleEvent(ctx, calls.Event{
+	err = s.calls.HandleEvent(ctx, calls.Event{
 		Inbox: inbox.ID, Contact: a.ContactID, CallID: c.CallID, Kind: c.Event, Direction: c.Direction,
 		SDP: c.SDP, Status: c.Status, Duration: c.Duration, ErrorCode: c.ErrorCode, At: at,
+		Permanent: c.Permanent, ExpiresAt: c.ExpiresAt,
 	})
+	if errors.Is(err, calls.ErrNotYet) {
+		return channels.ErrNotYet // the answer to a call omni is still recording
+	}
+	return err
 }

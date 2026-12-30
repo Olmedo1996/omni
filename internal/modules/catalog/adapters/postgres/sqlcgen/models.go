@@ -384,6 +384,7 @@ type Call struct {
 	SdpOffer        *string
 	ErrorCode       *string
 	CreatedAt       time.Time
+	SdpAnswer       *string
 }
 
 type CallRing struct {
@@ -530,6 +531,17 @@ type Contact struct {
 	ProvedPhone        *string
 	ProvedEmail        *string
 	ProvedBy           []string
+}
+
+type ContactCallPermission struct {
+	TenantID    uuid.UUID
+	InboxID     uuid.UUID
+	ContactID   uuid.UUID
+	Status      string
+	ExpiresAt   *time.Time
+	RequestedAt *time.Time
+	RequestedBy *uuid.UUID
+	UpdatedAt   time.Time
 }
 
 type ContactConsentEvent struct {
