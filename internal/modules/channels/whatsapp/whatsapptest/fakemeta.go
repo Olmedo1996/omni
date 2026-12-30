@@ -96,6 +96,7 @@ type Meta struct {
 	expiry    map[string]time.Time    // access token expiry, by token (absent: never)
 	media     map[string]Media
 	uploads   []Media
+	calls     callState // spec 0069
 }
 
 // NumberHealth is what the fake says of a number's state and quality (spec 0023).
@@ -210,6 +211,10 @@ func (m *Meta) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case r.Method == http.MethodPost && edge == "messages":
 		m.send(w, r, object, token)
+	case r.Method == http.MethodPost && edge == "calls":
+		m.callAction(w, r, object, token)
+	case r.Method == http.MethodPost && edge == "settings":
+		m.setSettings(w, r, object, token)
 	case r.Method == http.MethodPost && edge == "media":
 		m.upload(w, r, object, token)
 	case r.Method == http.MethodGet && edge == "" && m.hasMedia(object):

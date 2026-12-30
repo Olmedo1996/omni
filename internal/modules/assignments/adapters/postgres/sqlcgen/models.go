@@ -21,6 +21,13 @@ type AgentAvailability struct {
 	UpdatedAt          time.Time
 }
 
+type AgentCallSetting struct {
+	TenantID     uuid.UUID
+	UserID       uuid.UUID
+	AcceptsCalls bool
+	UpdatedAt    time.Time
+}
+
 type AiAction struct {
 	ID           uuid.UUID
 	TenantID     uuid.UUID
@@ -356,6 +363,35 @@ type BulkOperationItem struct {
 	ConversationID uuid.UUID
 	Outcome        string
 	CreatedAt      time.Time
+}
+
+type Call struct {
+	TenantID        uuid.UUID
+	ID              uuid.UUID
+	InboxID         uuid.UUID
+	ConversationID  uuid.UUID
+	Provider        string
+	ProviderCallID  string
+	Direction       string
+	Status          string
+	EndReason       pgtype.Text
+	StartedBy       *uuid.UUID
+	AcceptedBy      *uuid.UUID
+	RingingAt       time.Time
+	AnsweredAt      *time.Time
+	EndedAt         *time.Time
+	DurationSeconds pgtype.Int4
+	SdpOffer        pgtype.Text
+	ErrorCode       pgtype.Text
+	CreatedAt       time.Time
+}
+
+type CallRing struct {
+	TenantID   uuid.UUID
+	CallID     uuid.UUID
+	UserID     uuid.UUID
+	RangAt     time.Time
+	RejectedAt *time.Time
 }
 
 type Campaign struct {
@@ -893,6 +929,21 @@ type InboxAutoReply struct {
 	Hours              []byte
 	GreetingMessage    pgtype.Text
 	OutOfOfficeMessage pgtype.Text
+	Version            int32
+	UpdatedBy          *uuid.UUID
+	UpdatedAt          time.Time
+}
+
+type InboxCallSetting struct {
+	TenantID           uuid.UUID
+	InboxID            uuid.UUID
+	Enabled            bool
+	MissedMessage      pgtype.Text
+	UseInboxHours      bool
+	CallbackPermission bool
+	PermissionText     pgtype.Text
+	Record             bool
+	Transcribe         bool
 	Version            int32
 	UpdatedBy          *uuid.UUID
 	UpdatedAt          time.Time

@@ -137,6 +137,10 @@ tags:
     description: |
       Catalog and orders (spec 0067): the company's products and currency, orders of a
       conversation that are sent with their summary and marked paid.
+  - name: calls
+    description: |
+      WhatsApp calls (spec 0069): a call rings the agents of its inbox who take calls, the first
+      who answers talks from the browser, and the call stays in the conversation.
   - name: deals
     description: |
       Sales pipeline (spec 0060): pipelines with their stages, the Kanban board and deals of a
@@ -673,6 +677,22 @@ paths:
     $ref: "./paths/deals.yaml#/pipelineBoard"
   /api/v1/stages/{stage}/deals:
     $ref: "./paths/deals.yaml#/stageDeals"
+  /api/v1/calls:
+    $ref: "./paths/calls.yaml#/calls"
+  /api/v1/calls/live:
+    $ref: "./paths/calls.yaml#/callsLive"
+  /api/v1/calls/{id}:
+    $ref: "./paths/calls.yaml#/call"
+  /api/v1/calls/{id}/accept:
+    $ref: "./paths/calls.yaml#/callAccept"
+  /api/v1/calls/{id}/reject:
+    $ref: "./paths/calls.yaml#/callReject"
+  /api/v1/calls/{id}/end:
+    $ref: "./paths/calls.yaml#/callEnd"
+  /api/v1/inboxes/{id}/call-settings:
+    $ref: "./paths/calls.yaml#/inboxCallSettings"
+  /api/v1/me/call-availability:
+    $ref: "./paths/calls.yaml#/callAvailability"
   /api/v1/catalog/settings:
     $ref: "./paths/catalog.yaml#/settings"
   /api/v1/catalog/payment-providers:
@@ -1169,6 +1189,18 @@ components:
       $ref: "./schemas/knowledge.yaml#/OrderKnowledgeCategoriesRequest"
     KnowledgeSourceStats:
       $ref: "./schemas/knowledge.yaml#/KnowledgeSourceStats"
+    Call:
+      $ref: "./schemas/calls.yaml#/Call"
+    CallList:
+      $ref: "./schemas/calls.yaml#/CallList"
+    CallLiveList:
+      $ref: "./schemas/calls.yaml#/CallLiveList"
+    CallAnswer:
+      $ref: "./schemas/calls.yaml#/CallAnswer"
+    InboxCallSettings:
+      $ref: "./schemas/calls.yaml#/InboxCallSettings"
+    CallAvailability:
+      $ref: "./schemas/calls.yaml#/CallAvailability"
     CatalogSettings:
       $ref: "./schemas/catalog.yaml#/CatalogSettings"
     ProductInput:

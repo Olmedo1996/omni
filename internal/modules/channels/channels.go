@@ -52,6 +52,8 @@ type (
 	InboundLocation = domain.InboundLocation
 	// InboundComment is where a public comment was written (spec 0061).
 	InboundComment = domain.InboundComment
+	// InboundCall is a call event (spec 0069).
+	InboundCall = domain.InboundCall
 	// Kind is what happened at the provider.
 	Kind = domain.Kind
 )
@@ -63,6 +65,13 @@ const (
 	KindEcho     = domain.KindEcho
 	KindReaction = domain.KindReaction
 	KindEdit     = domain.KindEdit
+	KindCall     = domain.KindCall
+
+	CallConnect   = domain.CallConnect
+	CallTerminate = domain.CallTerminate
+	CallStatus    = domain.CallStatus
+	CallInbound   = domain.CallInbound
+	CallOutbound  = domain.CallOutbound
 
 	StatusSent      = domain.StatusSent
 	StatusDelivered = domain.StatusDelivered

@@ -148,6 +148,15 @@ func (m *Module) WorkingTime(ctx context.Context, inbox uuid.UUID) (func(from, t
 	return m.svc.WorkingTime(ctx, inbox)
 }
 
+// BusinessDay is the business hours of one day of the week.
+type BusinessDay = domain.Day
+
+// InboxHours returns the business hours of the inbox, seven days Sunday first (none is always
+// open), and their time zone, in the transaction of ctx (spec 0069).
+func (m *Module) InboxHours(ctx context.Context, inbox uuid.UUID) ([]BusinessDay, *time.Location, error) {
+	return m.svc.InboxHours(ctx, inbox)
+}
+
 // BusinessClock returns the clock of the inbox's business hours, in the transaction of ctx
 // (spec 0034).
 func (m *Module) BusinessClock(ctx context.Context, inbox uuid.UUID) (func(from time.Time, seconds float64) (time.Time, bool), func(from, to time.Time) float64, error) {

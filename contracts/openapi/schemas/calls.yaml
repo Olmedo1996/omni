@@ -1,0 +1,148 @@
+Call:
+  type: object
+  description: A call of a conversation (spec 0069). sdp_offer comes only while the call rings for the person asking.
+  required:
+  - id
+  - inbox_id
+  - inbox_name
+  - conversation_id
+  - conversation_number
+  - contact_id
+  - contact_name
+  - direction
+  - status
+  - rings_for_me
+  - ringing_at
+  properties:
+    id:
+      type: string
+      format: uuid
+    inbox_id:
+      type: string
+      format: uuid
+    inbox_name:
+      type: string
+    conversation_id:
+      type: string
+      format: uuid
+    conversation_number:
+      type: integer
+      format: int64
+    contact_id:
+      type: string
+      format: uuid
+    contact_name:
+      type: string
+    direction:
+      type: string
+      enum: [inbound, outbound]
+    status:
+      type: string
+      enum: [ringing, in_progress, completed, missed, rejected, failed, no_answer]
+    reason:
+      type: string
+      nullable: true
+      enum: [nobody_answered, nobody_available, rejected, outside_hours, calls_off, customer_rejected, agent_lost, provider_failed, null]
+    accepted_by:
+      type: string
+      format: uuid
+      nullable: true
+    rings_for_me:
+      type: boolean
+      description: Whether it still rings for the person asking.
+    ringing_at:
+      type: string
+      format: date-time
+    answered_at:
+      type: string
+      format: date-time
+      nullable: true
+    ended_at:
+      type: string
+      format: date-time
+      nullable: true
+    duration_seconds:
+      type: integer
+      nullable: true
+    sdp_offer:
+      type: string
+      nullable: true
+      description: The session description of the customer's offer, while the call rings for the person asking.
+CallList:
+  type: object
+  required:
+  - items
+  - next_cursor
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/Call'
+    next_cursor:
+      type: string
+      nullable: true
+CallLiveList:
+  type: object
+  required:
+  - items
+  properties:
+    items:
+      type: array
+      maxItems: 20
+      items:
+        $ref: '#/Call'
+CallAnswer:
+  type: object
+  required:
+  - sdp_answer
+  properties:
+    sdp_answer:
+      type: string
+      minLength: 3
+      maxLength: 32768
+      description: The session description the agent's browser answers with (RFC 8866).
+InboxCallSettings:
+  type: object
+  required:
+  - enabled
+  - missed_message
+  - use_inbox_hours
+  - callback_permission
+  - permission_text
+  - record
+  - transcribe
+  - version
+  properties:
+    enabled:
+      type: boolean
+      description: Take WhatsApp calls in this inbox.
+    missed_message:
+      type: string
+      maxLength: 1000
+      description: What WhatsApp sends the customer after a missed call, within the 24-hour window; empty sends nothing.
+    use_inbox_hours:
+      type: boolean
+      description: Calls follow the inbox's business hours (WhatsApp does not put them through outside them).
+    callback_permission:
+      type: boolean
+      description: After a call, WhatsApp asks the customer whether the business may call back (spec 0069 part 2).
+    permission_text:
+      type: string
+      maxLength: 500
+      description: The text of the call permission request (spec 0069 part 2); empty uses the default.
+    record:
+      type: boolean
+      description: Record the calls (spec 0069 part 3).
+    transcribe:
+      type: boolean
+      description: Transcribe the recordings with AI (spec 0069 part 3); needs record.
+    version:
+      type: integer
+      description: The version read; 0 when the settings were never saved.
+CallAvailability:
+  type: object
+  required:
+  - accepts_calls
+  properties:
+    accepts_calls:
+      type: boolean

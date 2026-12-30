@@ -1,0 +1,392 @@
+calls:
+  get:
+    operationId: listCalls
+    summary: Calls of the inboxes the person sees
+    description: Newest first (spec 0069). A call of a conversation the person may not see is left out. Permission
+      conversations.read.
+    tags:
+    - calls
+    parameters:
+    - name: direction
+      in: query
+      schema:
+        type: string
+        enum: [inbound, outbound]
+    - name: status
+      in: query
+      description: Comma-separated states.
+      schema:
+        type: string
+        maxLength: 120
+    - name: inbox_id
+      in: query
+      schema:
+        type: string
+        format: uuid
+    - name: agent_id
+      in: query
+      schema:
+        type: string
+        format: uuid
+    - name: conversation_id
+      in: query
+      schema:
+        type: string
+        format: uuid
+    - name: cursor
+      in: query
+      schema:
+        type: string
+        maxLength: 200
+    - name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+    responses:
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '200':
+        description: A page of calls.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/calls.yaml#/CallList
+      '422':
+        description: 'Codes: invalid_cursor, validation_failed.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+callsLive:
+  get:
+    operationId: listLiveCalls
+    summary: The calls ringing for the person and the one they are in
+    description: The panel reads it when it opens and on each calls.changed event (spec 0069). A ringing call
+      carries the customer's offer. Permission conversations.read.
+    tags:
+    - calls
+    responses:
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '200':
+        description: The live calls.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/calls.yaml#/CallLiveList
+call:
+  get:
+    operationId: getCall
+    summary: A call
+    description: Its offer only while it rings for the person. Permission conversations.read.
+    tags:
+    - calls
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '200':
+        description: The call.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/calls.yaml#/Call
+callAccept:
+  post:
+    operationId: acceptCall
+    summary: Answer a ringing call
+    description: 'With the answer of the agent''s browser; the first who answers takes the call (spec 0069 §6).
+      Requires X-CSRF-Token. Codes: call_taken, call_ended, agent_busy (409), invalid_sdp (422), provider_failed (502).'
+    tags:
+    - calls
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/calls.yaml#/CallAnswer
+    responses:
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+      '409':
+        description: 'Codes: call_taken, call_ended, agent_busy. Also active_tenant_changed when X-Omni-Tenant names another company than
+          the session''s active one.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '200':
+        description: The call, in progress with the person.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/calls.yaml#/Call
+      '422':
+        description: 'Codes: invalid_sdp, validation_failed.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '502':
+        description: 'Codes: provider_failed. WhatsApp did not connect the call; it ended.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+callReject:
+  post:
+    operationId: rejectCall
+    summary: Stop a call ringing for the person
+    description: When nobody is left to ring, the call is rejected at WhatsApp and missed. Requires X-CSRF-Token.
+    tags:
+    - calls
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '204':
+        description: It no longer rings for the person.
+callEnd:
+  post:
+    operationId: endCall
+    summary: Hang up the person's call
+    description: 'Requires X-CSRF-Token. Codes: not_your_call (409).'
+    tags:
+    - calls
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+      '409':
+        description: 'Codes: not_your_call. Also active_tenant_changed when X-Omni-Tenant names another company than
+          the session''s active one.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '204':
+        description: The call ended.
+inboxCallSettings:
+  get:
+    operationId: getInboxCallSettings
+    summary: The call settings of a WhatsApp inbox
+    description: 'The defaults (off, version 0) when never saved. Permission inboxes.manage. Codes: not_whatsapp (422).'
+    tags:
+    - calls
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '200':
+        description: The settings.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/calls.yaml#/InboxCallSettings
+      '422':
+        description: 'Codes: not_whatsapp.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+  put:
+    operationId: putInboxCallSettings
+    summary: Change the call settings of a WhatsApp inbox
+    description: 'At the version read. Turning calls on, or changing the hours or the callback permission, is applied
+      at WhatsApp first; when WhatsApp refuses, nothing is saved. Permission inboxes.manage. Requires X-CSRF-Token.
+      Codes: version_conflict (409), not_whatsapp, provider_rejected, validation_failed (422).'
+    tags:
+    - calls
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/calls.yaml#/InboxCallSettings
+    responses:
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+      '409':
+        description: 'Codes: version_conflict. Also active_tenant_changed when X-Omni-Tenant names another company than
+          the session''s active one.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '200':
+        description: The settings as saved.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/calls.yaml#/InboxCallSettings
+      '422':
+        description: 'Codes: not_whatsapp, provider_rejected, validation_failed.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+callAvailability:
+  get:
+    operationId: getCallAvailability
+    summary: Whether the person takes calls
+    description: Off until the person turns it on (spec 0069). Permission conversations.read.
+    tags:
+    - calls
+    responses:
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '200':
+        description: The availability.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/calls.yaml#/CallAvailability
+  put:
+    operationId: putCallAvailability
+    summary: Take calls or stop taking them
+    description: Requires X-CSRF-Token. Permission conversations.read.
+    tags:
+    - calls
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/calls.yaml#/CallAvailability
+    responses:
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '200':
+        description: The availability as saved.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/calls.yaml#/CallAvailability
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed

@@ -3764,6 +3764,126 @@ export interface KnowledgeSourceStats {
   days: KnowledgeSourceStatsDaysItem[];
 }
 
+export type CallDirection = typeof CallDirection[keyof typeof CallDirection];
+
+
+export const CallDirection = {
+  inbound: 'inbound',
+  outbound: 'outbound',
+} as const;
+
+export type CallStatus = typeof CallStatus[keyof typeof CallStatus];
+
+
+export const CallStatus = {
+  ringing: 'ringing',
+  in_progress: 'in_progress',
+  completed: 'completed',
+  missed: 'missed',
+  rejected: 'rejected',
+  failed: 'failed',
+  no_answer: 'no_answer',
+} as const;
+
+/**
+ * @nullable
+ */
+export type CallReason = typeof CallReason[keyof typeof CallReason] | null;
+
+
+export const CallReason = {
+  nobody_answered: 'nobody_answered',
+  nobody_available: 'nobody_available',
+  rejected: 'rejected',
+  outside_hours: 'outside_hours',
+  calls_off: 'calls_off',
+  customer_rejected: 'customer_rejected',
+  agent_lost: 'agent_lost',
+  provider_failed: 'provider_failed',
+} as const;
+
+/**
+ * A call of a conversation (spec 0069). sdp_offer comes only while the call rings for the person asking.
+ */
+export interface Call {
+  id: string;
+  inbox_id: string;
+  inbox_name: string;
+  conversation_id: string;
+  conversation_number: number;
+  contact_id: string;
+  contact_name: string;
+  direction: CallDirection;
+  status: CallStatus;
+  /** @nullable */
+  reason?: CallReason;
+  /** @nullable */
+  accepted_by?: string | null;
+  /** Whether it still rings for the person asking. */
+  rings_for_me: boolean;
+  ringing_at: string;
+  /** @nullable */
+  answered_at?: string | null;
+  /** @nullable */
+  ended_at?: string | null;
+  /** @nullable */
+  duration_seconds?: number | null;
+  /**
+     * The session description of the customer's offer, while the call rings for the person asking.
+     * @nullable
+     */
+  sdp_offer?: string | null;
+}
+
+export interface CallList {
+  items: Call[];
+  /** @nullable */
+  next_cursor: string | null;
+}
+
+export interface CallLiveList {
+  /** @maxItems 20 */
+  items: Call[];
+}
+
+export interface CallAnswer {
+  /**
+     * The session description the agent's browser answers with (RFC 8866).
+     * @minLength 3
+     * @maxLength 32768
+     */
+  sdp_answer: string;
+}
+
+export interface InboxCallSettings {
+  /** Take WhatsApp calls in this inbox. */
+  enabled: boolean;
+  /**
+     * What WhatsApp sends the customer after a missed call, within the 24-hour window; empty sends nothing.
+     * @maxLength 1000
+     */
+  missed_message: string;
+  /** Calls follow the inbox's business hours (WhatsApp does not put them through outside them). */
+  use_inbox_hours: boolean;
+  /** After a call, WhatsApp asks the customer whether the business may call back (spec 0069 part 2). */
+  callback_permission: boolean;
+  /**
+     * The text of the call permission request (spec 0069 part 2); empty uses the default.
+     * @maxLength 500
+     */
+  permission_text: string;
+  /** Record the calls (spec 0069 part 3). */
+  record: boolean;
+  /** Transcribe the recordings with AI (spec 0069 part 3); needs record. */
+  transcribe: boolean;
+  /** The version read; 0 when the settings were never saved. */
+  version: number;
+}
+
+export interface CallAvailability {
+  accepts_calls: boolean;
+}
+
 export type CatalogSettingsPaymentProvidersItem = typeof CatalogSettingsPaymentProvidersItem[keyof typeof CatalogSettingsPaymentProvidersItem];
 
 
@@ -8399,6 +8519,33 @@ export type ListStageDealsParams = {
    */
   limit?: number;
 };
+
+export type ListCallsParams = {
+  direction?: ListCallsDirection;
+  /**
+   * Comma-separated states.
+   * @maxLength 120
+   */
+  status?: string;
+  inbox_id?: string;
+  agent_id?: string;
+  conversation_id?: string;
+  /** @maxLength 200 */
+  cursor?: string;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+};
+
+export type ListCallsDirection = typeof ListCallsDirection[keyof typeof ListCallsDirection];
+
+
+export const ListCallsDirection = {
+  inbound: 'inbound',
+  outbound: 'outbound',
+} as const;
 
 export type DeletePaymentProviderParams = {
   version: number;

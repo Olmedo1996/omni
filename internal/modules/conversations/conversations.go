@@ -5,6 +5,7 @@ package conversations
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"time"
 
@@ -670,6 +671,35 @@ func (m *Module) OrderEvent(ctx context.Context, l OrderLine) error { return m.s
 // (spec 0067); problem names what the person can fix, with nothing sent.
 func (m *Module) SendOrder(ctx context.Context, conversation uuid.UUID, text, clientID string) (uuid.UUID, string, error) {
 	return m.svc.SendOrder(ctx, conversation, text, clientID)
+}
+
+// CallLine is a call line of a conversation's history (spec 0069).
+type CallLine = app.CallLine
+
+// The kinds of a call line.
+const (
+	EventCallStarted = app.EventCallStarted
+	EventCallEnded   = app.EventCallEnded
+)
+
+// CallEvent records a call line in the transaction of ctx and announces the conversation.
+func (m *Module) CallEvent(ctx context.Context, l CallLine) error { return m.svc.CallEvent(ctx, l) }
+
+// SendMissedCall sends the message of a missed call as omni, in the transaction of ctx (spec
+// 0069); problem names why it was not sent.
+func (m *Module) SendMissedCall(ctx context.Context, conversation uuid.UUID, text, clientID string) (bool, string, error) {
+	return m.svc.SendMissedCall(ctx, conversation, text, clientID)
+}
+
+// ClaimIfFree gives the conversation to the person of ctx when it is open and in the queue,
+// in its own transaction (spec 0069: who answers a call takes its conversation); a
+// conversation someone owns, or a closed one, is left as it is.
+func (m *Module) ClaimIfFree(ctx context.Context, id uuid.UUID) error {
+	_, err := m.svc.Claim(ctx, id)
+	if errors.Is(err, domain.ErrAlreadyClaimed) || errors.Is(err, domain.ErrInvalidTransition) {
+		return nil
+	}
+	return err
 }
 
 // Visible returns the conversation when the person of ctx may see it, in the transaction of ctx.

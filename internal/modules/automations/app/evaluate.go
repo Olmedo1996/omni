@@ -358,6 +358,16 @@ func (s *Service) values(ctx context.Context, cf ConversationFacts, text string)
 	return v, nil
 }
 
+// InboxHours returns the business hours of the inbox (Sunday first; empty is always open)
+// and their time zone, in the transaction of ctx (spec 0069: the hours of its calls).
+func (s *Service) InboxHours(ctx context.Context, inbox uuid.UUID) (domain.Schedule, *time.Location, error) {
+	a, loc, err := s.schedule(ctx, inbox)
+	if err != nil {
+		return nil, nil, err
+	}
+	return a.Hours, loc, nil
+}
+
 // schedule returns the auto replies of the inbox and the time zone to read them in.
 func (s *Service) schedule(ctx context.Context, inbox uuid.UUID) (domain.AutoReplies, *time.Location, error) {
 	a, err := s.d.Repo.AutoReplies(ctx, inbox)

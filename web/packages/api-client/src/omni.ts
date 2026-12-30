@@ -80,6 +80,11 @@ import type {
   Board,
   BulkRequest,
   BulkResult,
+  Call,
+  CallAnswer,
+  CallAvailability,
+  CallList,
+  CallLiveList,
   Campaign,
   CampaignDraft,
   CampaignList,
@@ -182,6 +187,7 @@ import type {
   HelpCenter,
   Inbox,
   InboxAutoReplies,
+  InboxCallSettings,
   InboxCsat,
   InboxHealth,
   InboxList,
@@ -200,6 +206,7 @@ import type {
   ListAttributesParams,
   ListAuditEventsParams,
   ListAutomationRunsParams,
+  ListCallsParams,
   ListCampaignRecipientsParams,
   ListCampaignsParams,
   ListContactChannelsParams,
@@ -24134,6 +24141,715 @@ export const listStageDeals = async (stage: string,
     method: 'GET'
 
 
+  }
+);}
+
+
+
+export type listCallsResponse200 = {
+  data: CallList
+  status: 200
+}
+
+export type listCallsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listCallsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listCallsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listCallsResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type listCallsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listCallsResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type listCallsResponseSuccess = (listCallsResponse200) & {
+  headers: Headers;
+};
+export type listCallsResponseError = (listCallsResponse401 | listCallsResponse403 | listCallsResponse409 | listCallsResponse422 | listCallsResponse429 | listCallsResponse503) & {
+  headers: Headers;
+};
+
+export type listCallsResponse = (listCallsResponseSuccess | listCallsResponseError)
+
+export const getListCallsUrl = (params?: ListCallsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/calls?${stringifiedParams}` : `/api/v1/calls`
+}
+
+/**
+ * Newest first (spec 0069). A call of a conversation the person may not see is left out. Permission conversations.read.
+ * @summary Calls of the inboxes the person sees
+ */
+export const listCalls = async (params?: ListCallsParams, options?: Parameters<typeof customFetch>[1]): Promise<listCallsResponse> => {
+
+  return customFetch<listCallsResponse>(getListCallsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listLiveCallsResponse200 = {
+  data: CallLiveList
+  status: 200
+}
+
+export type listLiveCallsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listLiveCallsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listLiveCallsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listLiveCallsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listLiveCallsResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type listLiveCallsResponseSuccess = (listLiveCallsResponse200) & {
+  headers: Headers;
+};
+export type listLiveCallsResponseError = (listLiveCallsResponse401 | listLiveCallsResponse403 | listLiveCallsResponse409 | listLiveCallsResponse429 | listLiveCallsResponse503) & {
+  headers: Headers;
+};
+
+export type listLiveCallsResponse = (listLiveCallsResponseSuccess | listLiveCallsResponseError)
+
+export const getListLiveCallsUrl = () => {
+
+
+
+
+  return `/api/v1/calls/live`
+}
+
+/**
+ * The panel reads it when it opens and on each calls.changed event (spec 0069). A ringing call carries the customer's offer. Permission conversations.read.
+ * @summary The calls ringing for the person and the one they are in
+ */
+export const listLiveCalls = async ( options?: Parameters<typeof customFetch>[1]): Promise<listLiveCallsResponse> => {
+
+  return customFetch<listLiveCallsResponse>(getListLiveCallsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getCallResponse200 = {
+  data: Call
+  status: 200
+}
+
+export type getCallResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getCallResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getCallResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type getCallResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getCallResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getCallResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getCallResponseSuccess = (getCallResponse200) & {
+  headers: Headers;
+};
+export type getCallResponseError = (getCallResponse401 | getCallResponse403 | getCallResponse404 | getCallResponse409 | getCallResponse429 | getCallResponse503) & {
+  headers: Headers;
+};
+
+export type getCallResponse = (getCallResponseSuccess | getCallResponseError)
+
+export const getGetCallUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/calls/${id}`
+}
+
+/**
+ * Its offer only while it rings for the person. Permission conversations.read.
+ * @summary A call
+ */
+export const getCall = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<getCallResponse> => {
+
+  return customFetch<getCallResponse>(getGetCallUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type acceptCallResponse200 = {
+  data: Call
+  status: 200
+}
+
+export type acceptCallResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type acceptCallResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type acceptCallResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type acceptCallResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type acceptCallResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type acceptCallResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type acceptCallResponse502 = {
+  data: Problem
+  status: 502
+}
+
+export type acceptCallResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type acceptCallResponseSuccess = (acceptCallResponse200) & {
+  headers: Headers;
+};
+export type acceptCallResponseError = (acceptCallResponse401 | acceptCallResponse403 | acceptCallResponse404 | acceptCallResponse409 | acceptCallResponse422 | acceptCallResponse429 | acceptCallResponse502 | acceptCallResponse503) & {
+  headers: Headers;
+};
+
+export type acceptCallResponse = (acceptCallResponseSuccess | acceptCallResponseError)
+
+export const getAcceptCallUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/calls/${id}/accept`
+}
+
+/**
+ * With the answer of the agent's browser; the first who answers takes the call (spec 0069 §6). Requires X-CSRF-Token. Codes: call_taken, call_ended, agent_busy (409), invalid_sdp (422), provider_failed (502).
+ * @summary Answer a ringing call
+ */
+export const acceptCall = async (id: string,
+    callAnswer: CallAnswer, options?: Parameters<typeof customFetch>[1]): Promise<acceptCallResponse> => {
+
+  return customFetch<acceptCallResponse>(getAcceptCallUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(callAnswer)
+  }
+);}
+
+
+
+export type rejectCallResponse204 = {
+  data: void
+  status: 204
+}
+
+export type rejectCallResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type rejectCallResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type rejectCallResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type rejectCallResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type rejectCallResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type rejectCallResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type rejectCallResponseSuccess = (rejectCallResponse204) & {
+  headers: Headers;
+};
+export type rejectCallResponseError = (rejectCallResponse401 | rejectCallResponse403 | rejectCallResponse404 | rejectCallResponse409 | rejectCallResponse429 | rejectCallResponse503) & {
+  headers: Headers;
+};
+
+export type rejectCallResponse = (rejectCallResponseSuccess | rejectCallResponseError)
+
+export const getRejectCallUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/calls/${id}/reject`
+}
+
+/**
+ * When nobody is left to ring, the call is rejected at WhatsApp and missed. Requires X-CSRF-Token.
+ * @summary Stop a call ringing for the person
+ */
+export const rejectCall = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<rejectCallResponse> => {
+
+  return customFetch<rejectCallResponse>(getRejectCallUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type endCallResponse204 = {
+  data: void
+  status: 204
+}
+
+export type endCallResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type endCallResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type endCallResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type endCallResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type endCallResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type endCallResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type endCallResponseSuccess = (endCallResponse204) & {
+  headers: Headers;
+};
+export type endCallResponseError = (endCallResponse401 | endCallResponse403 | endCallResponse404 | endCallResponse409 | endCallResponse429 | endCallResponse503) & {
+  headers: Headers;
+};
+
+export type endCallResponse = (endCallResponseSuccess | endCallResponseError)
+
+export const getEndCallUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/calls/${id}/end`
+}
+
+/**
+ * Requires X-CSRF-Token. Codes: not_your_call (409).
+ * @summary Hang up the person's call
+ */
+export const endCall = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<endCallResponse> => {
+
+  return customFetch<endCallResponse>(getEndCallUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type getInboxCallSettingsResponse200 = {
+  data: InboxCallSettings
+  status: 200
+}
+
+export type getInboxCallSettingsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getInboxCallSettingsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getInboxCallSettingsResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type getInboxCallSettingsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getInboxCallSettingsResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type getInboxCallSettingsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getInboxCallSettingsResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getInboxCallSettingsResponseSuccess = (getInboxCallSettingsResponse200) & {
+  headers: Headers;
+};
+export type getInboxCallSettingsResponseError = (getInboxCallSettingsResponse401 | getInboxCallSettingsResponse403 | getInboxCallSettingsResponse404 | getInboxCallSettingsResponse409 | getInboxCallSettingsResponse422 | getInboxCallSettingsResponse429 | getInboxCallSettingsResponse503) & {
+  headers: Headers;
+};
+
+export type getInboxCallSettingsResponse = (getInboxCallSettingsResponseSuccess | getInboxCallSettingsResponseError)
+
+export const getGetInboxCallSettingsUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/inboxes/${id}/call-settings`
+}
+
+/**
+ * The defaults (off, version 0) when never saved. Permission inboxes.manage. Codes: not_whatsapp (422).
+ * @summary The call settings of a WhatsApp inbox
+ */
+export const getInboxCallSettings = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<getInboxCallSettingsResponse> => {
+
+  return customFetch<getInboxCallSettingsResponse>(getGetInboxCallSettingsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type putInboxCallSettingsResponse200 = {
+  data: InboxCallSettings
+  status: 200
+}
+
+export type putInboxCallSettingsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type putInboxCallSettingsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type putInboxCallSettingsResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type putInboxCallSettingsResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type putInboxCallSettingsResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type putInboxCallSettingsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type putInboxCallSettingsResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type putInboxCallSettingsResponseSuccess = (putInboxCallSettingsResponse200) & {
+  headers: Headers;
+};
+export type putInboxCallSettingsResponseError = (putInboxCallSettingsResponse401 | putInboxCallSettingsResponse403 | putInboxCallSettingsResponse404 | putInboxCallSettingsResponse409 | putInboxCallSettingsResponse422 | putInboxCallSettingsResponse429 | putInboxCallSettingsResponse503) & {
+  headers: Headers;
+};
+
+export type putInboxCallSettingsResponse = (putInboxCallSettingsResponseSuccess | putInboxCallSettingsResponseError)
+
+export const getPutInboxCallSettingsUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/inboxes/${id}/call-settings`
+}
+
+/**
+ * At the version read. Turning calls on, or changing the hours or the callback permission, is applied at WhatsApp first; when WhatsApp refuses, nothing is saved. Permission inboxes.manage. Requires X-CSRF-Token. Codes: version_conflict (409), not_whatsapp, provider_rejected, validation_failed (422).
+ * @summary Change the call settings of a WhatsApp inbox
+ */
+export const putInboxCallSettings = async (id: string,
+    inboxCallSettings: InboxCallSettings, options?: Parameters<typeof customFetch>[1]): Promise<putInboxCallSettingsResponse> => {
+
+  return customFetch<putInboxCallSettingsResponse>(getPutInboxCallSettingsUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(inboxCallSettings)
+  }
+);}
+
+
+
+export type getCallAvailabilityResponse200 = {
+  data: CallAvailability
+  status: 200
+}
+
+export type getCallAvailabilityResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getCallAvailabilityResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getCallAvailabilityResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getCallAvailabilityResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getCallAvailabilityResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getCallAvailabilityResponseSuccess = (getCallAvailabilityResponse200) & {
+  headers: Headers;
+};
+export type getCallAvailabilityResponseError = (getCallAvailabilityResponse401 | getCallAvailabilityResponse403 | getCallAvailabilityResponse409 | getCallAvailabilityResponse429 | getCallAvailabilityResponse503) & {
+  headers: Headers;
+};
+
+export type getCallAvailabilityResponse = (getCallAvailabilityResponseSuccess | getCallAvailabilityResponseError)
+
+export const getGetCallAvailabilityUrl = () => {
+
+
+
+
+  return `/api/v1/me/call-availability`
+}
+
+/**
+ * Off until the person turns it on (spec 0069). Permission conversations.read.
+ * @summary Whether the person takes calls
+ */
+export const getCallAvailability = async ( options?: Parameters<typeof customFetch>[1]): Promise<getCallAvailabilityResponse> => {
+
+  return customFetch<getCallAvailabilityResponse>(getGetCallAvailabilityUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type putCallAvailabilityResponse200 = {
+  data: CallAvailability
+  status: 200
+}
+
+export type putCallAvailabilityResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type putCallAvailabilityResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type putCallAvailabilityResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type putCallAvailabilityResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type putCallAvailabilityResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type putCallAvailabilityResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type putCallAvailabilityResponseSuccess = (putCallAvailabilityResponse200) & {
+  headers: Headers;
+};
+export type putCallAvailabilityResponseError = (putCallAvailabilityResponse401 | putCallAvailabilityResponse403 | putCallAvailabilityResponse409 | putCallAvailabilityResponse422 | putCallAvailabilityResponse429 | putCallAvailabilityResponse503) & {
+  headers: Headers;
+};
+
+export type putCallAvailabilityResponse = (putCallAvailabilityResponseSuccess | putCallAvailabilityResponseError)
+
+export const getPutCallAvailabilityUrl = () => {
+
+
+
+
+  return `/api/v1/me/call-availability`
+}
+
+/**
+ * Requires X-CSRF-Token. Permission conversations.read.
+ * @summary Take calls or stop taking them
+ */
+export const putCallAvailability = async (callAvailability: CallAvailability, options?: Parameters<typeof customFetch>[1]): Promise<putCallAvailabilityResponse> => {
+
+  return customFetch<putCallAvailabilityResponse>(getPutCallAvailabilityUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(callAvailability)
   }
 );}
 

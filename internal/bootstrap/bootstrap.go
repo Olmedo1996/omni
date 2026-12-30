@@ -21,6 +21,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/attributes"
 	"github.com/Olmedo1996/omni/internal/modules/audit"
 	"github.com/Olmedo1996/omni/internal/modules/automations"
+	"github.com/Olmedo1996/omni/internal/modules/calls"
 	"github.com/Olmedo1996/omni/internal/modules/campaigns"
 	"github.com/Olmedo1996/omni/internal/modules/catalog"
 	"github.com/Olmedo1996/omni/internal/modules/channels"
@@ -239,9 +240,12 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		Presence: asg, VisitorPresence: wc,
 	})
 	go rt.Run(ctx) // ends with the process context
+	// WhatsApp calls (spec 0069): a call rings the agents of its inbox who take calls.
+	cls := newCalls(cfg, pool, logger, infra.Jobs, callModules{conversations: conv, contacts: con, inboxes: inb,
+		integrations: integ, assignments: asg, automations: aut})
 	chn := channels.New(channels.Deps{
 		Pool: pool, Logger: logger, Jobs: jobsInserter(infra.Jobs), Resolver: channelResolver{integrations: integ},
-		Contacts: channelContacts{contacts: con}, Sink: conversationSink{conversations: conv, inboxes: inb, attachments: att, integrations: integ, metaJobs: metaJobs(cfg, infra.Jobs)}, Limiter: limiter,
+		Contacts: channelContacts{contacts: con}, Sink: conversationSink{conversations: conv, inboxes: inb, attachments: att, integrations: integ, metaJobs: metaJobs(cfg, infra.Jobs), calls: cls}, Limiter: limiter,
 		Inboxes: channelInboxes{inboxes: inb},
 	})
 	integ.UseHealth(healthSignals{inboxes: inb, channels: chn}, healthAlerts{tenancy: ten})
@@ -301,7 +305,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 			kb.Public(knowledge.PublicOptions{
 				Limiter: limiter, TrustedProxies: cfg.TrustedProxies, PublicURL: cfg.Auth.PublicOrigin(), WidgetOrigin: cfg.Widget.Origin(),
 			})},
-	}, ident.Mount, ten.Mount, keys.Mount, adt.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, tms.Mount, rep.Mount, attr.Mount, vws.Mount, prv.Mount, aim.Mount, kb.Mount, aut.Mount, flw.Mount, srch.Mount, rpt.Mount, slas.Mount, csm.Mount, cmp.Mount, dls.Mount, ctl.Mount, whk.Mount, asg.Mount, wc.Panel(cfg.Widget.Origin()), sign.Mount, rt.Mount, ntf.Mount,
+	}, ident.Mount, ten.Mount, keys.Mount, adt.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, tms.Mount, rep.Mount, attr.Mount, vws.Mount, prv.Mount, aim.Mount, kb.Mount, aut.Mount, flw.Mount, srch.Mount, rpt.Mount, slas.Mount, csm.Mount, cmp.Mount, dls.Mount, ctl.Mount, cls.Mount, whk.Mount, asg.Mount, wc.Panel(cfg.Widget.Origin()), sign.Mount, rt.Mount, ntf.Mount,
 		att.Routes(attachmentAccess{conversations: conv}, limiter, cfg.Storage.MapTilesURL)), nil
 }
 
@@ -604,9 +608,14 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	// react; rules evaluated here apply policies too.
 	wireSLA(pool, logger, aut, conv).AddWorkers(ws)
 	// Jobs: the pull of a mailbox (spec 0035) stores receipts and queues their processing.
+	// WhatsApp calls (spec 0069): the provider actions, the missed-call messages and the sweep;
+	// the call notices of the receipts processed here ring the agents.
+	clw := newCalls(cfg, pool, logger, inserter, callModules{conversations: conv, contacts: con, inboxes: inb,
+		integrations: integ, assignments: asg, automations: aut})
+	clw.AddWorkers(ws)
 	chn := channels.New(channels.Deps{
 		Pool: pool, Logger: logger, Contacts: channelContacts{contacts: con}, Jobs: jobsInserter(inserter),
-		Sink: conversationSink{conversations: conv, inboxes: inb, attachments: att, integrations: integ, metaJobs: metaJobs(cfg, inserter)},
+		Sink: conversationSink{conversations: conv, inboxes: inb, attachments: att, integrations: integ, metaJobs: metaJobs(cfg, inserter), calls: clw},
 	})
 	// Sensitive data (spec 0066): pulled mail, the messages, memories and readings stored here.
 	prvw := privacy.New(privacy.Deps{Pool: pool, Logger: logger})
@@ -634,7 +643,7 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	periodic := slices.Concat(identity.PeriodicJobs(), channels.PeriodicJobs(), sso.PeriodicJobs(), replies.PeriodicJobs(), contacts.PeriodicJobs(),
 		conversations.PeriodicJobs(), assignments.PeriodicJobs(), webchat.PeriodicJobs(), attachments.PeriodicJobs(),
 		notifications.PeriodicJobs(), automations.PeriodicJobs(), analytics.PeriodicJobs(), sla.PeriodicJobs(), ai.PeriodicJobs(),
-		knowledge.PeriodicJobs(), csat.PeriodicJobs(), campaigns.PeriodicJobs(), flows.PeriodicJobs(), audit.PeriodicJobs(), outhooks.PeriodicJobs(), inboxes.PeriodicJobs(), ops.PeriodicJobs())
+		knowledge.PeriodicJobs(), csat.PeriodicJobs(), campaigns.PeriodicJobs(), flows.PeriodicJobs(), calls.PeriodicJobs(), audit.PeriodicJobs(), outhooks.PeriodicJobs(), inboxes.PeriodicJobs(), ops.PeriodicJobs())
 	if cfg.HealthChecksEnabled {
 		periodic = slices.Concat(periodic, integrations.PeriodicJobs())
 	}

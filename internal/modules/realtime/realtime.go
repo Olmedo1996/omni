@@ -40,6 +40,7 @@ const (
 	AIUsageChanged      = domain.AIUsageChanged
 	KnowledgeChanged    = domain.KnowledgeChanged
 	DealsChanged        = domain.DealsChanged
+	CallsChanged        = domain.CallsChanged
 	ActorAgent          = domain.ActorAgent
 	ActorVisitor        = domain.ActorVisitor
 )
