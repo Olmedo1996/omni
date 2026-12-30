@@ -92,6 +92,7 @@ export const audit = {
     'inbox.member_added': 'Added someone to an inbox',
     'inbox.member_removed': 'Removed someone from an inbox',
     'inbox.chat_settings_changed': "Changed an inbox's web chat",
+    'inbox.call_settings_changed': "Changed an inbox's calls",
     'inbox.chat_secret_viewed': 'Viewed the web chat secret',
     'inbox.chat_secret_rotated': 'Rotated the web chat secret',
     'team.created': 'Created a team',

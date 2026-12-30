@@ -11,6 +11,7 @@ export type TabId =
   | 'webhooks'
   | 'autoReplies'
   | 'survey'
+  | 'calls'
   | 'appearance'
   | 'prechat'
   | 'security'

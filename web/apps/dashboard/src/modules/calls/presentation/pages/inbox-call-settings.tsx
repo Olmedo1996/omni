@@ -1,0 +1,109 @@
+import { Button } from '@omni/ui/components/button';
+import { CheckboxField } from '@omni/ui/components/checkbox-field';
+import { FormError, FormStatus } from '@omni/ui/components/form-alert';
+import { Label } from '@omni/ui/components/label';
+import { SectionCard } from '@omni/ui/components/section-card';
+import { Skeleton } from '@omni/ui/components/skeleton';
+import { Textarea } from '@omni/ui/components/textarea';
+import { useId, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { loadLazyTexts } from '@/shared/i18n/lazy-texts';
+
+import { MISSED_MESSAGE_MAX, type InboxCallSettings as Settings } from '../../domain/calls';
+import { CallProblemError } from '../../domain/errors';
+import { useInboxCallSettings, useSaveInboxCallSettings } from '../hooks/queries';
+
+loadLazyTexts();
+
+const ERRORS = ['version_conflict', 'provider_rejected', 'not_whatsapp'] as const;
+
+function errorKey(err: unknown): `calls.settings.errors.${(typeof ERRORS)[number] | 'generic'}` {
+  const code = err instanceof CallProblemError ? ERRORS.find((e) => e === err.code) : undefined;
+  return `calls.settings.errors.${code ?? 'generic'}`;
+}
+
+/** The «Llamadas» tab of a WhatsApp inbox (spec 0069 §4). Admins only; read-only when archived. */
+export function InboxCallSettings({ inboxId, readOnly = false }: { inboxId: string; readOnly?: boolean }) {
+  const { t } = useTranslation();
+  const current = useInboxCallSettings(inboxId);
+  if (current.isPending) return <Skeleton className="h-40 w-full" />;
+  if (current.isError) {
+    return (
+      <p role="alert" className="text-sm">
+        {current.error instanceof CallProblemError ? t(errorKey(current.error)) : t('calls.settings.loadError')}
+      </p>
+    );
+  }
+  return <Form key={current.data.version} inboxId={inboxId} initial={current.data} readOnly={readOnly} />;
+}
+
+function Form({ inboxId, initial, readOnly }: { inboxId: string; initial: Settings; readOnly: boolean }) {
+  const { t } = useTranslation();
+  const save = useSaveInboxCallSettings(inboxId);
+  const [draft, setDraft] = useState(initial);
+  const [saved, setSaved] = useState(false);
+  const ids = { enabled: useId(), message: useId(), hours: useId() };
+  const tooLong = draft.missedMessage.length > MISSED_MESSAGE_MAX;
+  const set = (patch: Partial<Settings>) => {
+    setSaved(false);
+    setDraft((d) => ({ ...d, ...patch }));
+  };
+  return (
+    <SectionCard title={t('calls.settings.title')} description={t('calls.settings.description')}>
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (tooLong) return;
+          save.mutate({ ...draft, missedMessage: draft.missedMessage.trim() }, { onSuccess: () => setSaved(true) });
+        }}
+      >
+        <div className="flex flex-col gap-1">
+          <CheckboxField
+            id={ids.enabled}
+            label={t('calls.settings.enabled')}
+            checked={draft.enabled}
+            onCheckedChange={(enabled) => set({ enabled })}
+            disabled={readOnly}
+          />
+          <p className="text-muted-foreground text-sm">{t('calls.settings.enabledHint')}</p>
+        </div>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={ids.message}>{t('calls.settings.missedMessage')}</Label>
+          <Textarea
+            id={ids.message}
+            value={draft.missedMessage}
+            onChange={(e) => set({ missedMessage: e.target.value })}
+            disabled={readOnly}
+            aria-invalid={tooLong || undefined}
+            aria-describedby={`${ids.message}-hint`}
+          />
+          <p id={`${ids.message}-hint`} className="text-muted-foreground text-sm">
+            {tooLong ? t('calls.settings.tooLong') : t('calls.settings.missedMessageHint')}
+          </p>
+        </div>
+        <div className="flex flex-col gap-1">
+          <CheckboxField
+            id={ids.hours}
+            label={t('calls.settings.useInboxHours')}
+            checked={draft.useInboxHours}
+            onCheckedChange={(useInboxHours) => set({ useInboxHours })}
+            disabled={readOnly}
+          />
+          <p className="text-muted-foreground text-sm">{t('calls.settings.useInboxHoursHint')}</p>
+        </div>
+        <p className="text-muted-foreground text-sm">{t('calls.settings.later')}</p>
+        <FormError message={save.error ? t(errorKey(save.error)) : undefined} />
+        {saved ? <FormStatus>{t('calls.settings.saved')}</FormStatus> : null}
+        {readOnly ? null : (
+          <div>
+            <Button type="submit" disabled={save.isPending || tooLong}>
+              {t('calls.settings.save')}
+            </Button>
+          </div>
+        )}
+      </form>
+    </SectionCard>
+  );
+}

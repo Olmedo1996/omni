@@ -92,6 +92,7 @@ export const audit = {
     'inbox.member_added': 'Agregó a alguien a una bandeja',
     'inbox.member_removed': 'Quitó a alguien de una bandeja',
     'inbox.chat_settings_changed': 'Cambió el chat web de una bandeja',
+    'inbox.call_settings_changed': 'Cambió las llamadas de una bandeja',
     'inbox.chat_secret_viewed': 'Vio el secreto del chat web',
     'inbox.chat_secret_rotated': 'Rotó el secreto del chat web',
     'team.created': 'Creó un equipo',

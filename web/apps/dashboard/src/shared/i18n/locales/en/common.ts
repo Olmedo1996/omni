@@ -38,6 +38,7 @@ export const common = {
     catalog: 'Catalog',
     consent: 'Unsubscribes',
     reminders: 'Reminders',
+    calls: 'Calls',
     signIn: 'Sign-in',
     sensitiveData: 'Sensitive data',
     contacts: 'Contacts',

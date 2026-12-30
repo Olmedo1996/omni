@@ -31,7 +31,12 @@ describe('staleKeys', () => {
       ['views'],
       ['deals'],
       ['catalog'],
+      ['calls'],
     ]);
+  });
+
+  it('a call that rings, is answered or ends refetches the call window (spec 0069)', () => {
+    expect(staleKeys(JSON.stringify({ v: 1, type: 'calls.changed' }))).toEqual([['calls']]);
   });
 
   it('a conversation change refetches its orders (spec 0067)', () => {

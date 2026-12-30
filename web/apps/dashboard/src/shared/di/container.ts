@@ -9,6 +9,7 @@ import type { AssignmentsApiPort } from '@/modules/assignments/ports/assignments
 import type { AttributesApiPort } from '@/modules/attributes/ports/attributes-api-port';
 import type { AuditApiPort } from '@/modules/audit/ports/audit-api-port';
 import type { AutomationsApiPort } from '@/modules/automations/ports/automations-api-port';
+import type { CallsApiPort } from '@/modules/calls/ports/calls-api-port';
 import type { CampaignsApiPort } from '@/modules/campaigns/ports/campaigns-api-port';
 import type { CatalogApiPort } from '@/modules/catalog/ports/catalog-api-port';
 import {
@@ -228,6 +229,8 @@ export interface Container {
   deals: DealsApiPort;
   /** The catalog and the orders of conversations (spec 0067). */
   catalog: CatalogApiPort;
+  /** WhatsApp calls (spec 0069). */
+  calls: CallsApiPort;
   /** Conversation flows and Probar (spec 0063): plain calls, admins only. */
   flows: FlowsApiPort;
   /** Outgoing webhooks of the company (spec 0043): plain calls. */
@@ -370,6 +373,7 @@ export interface ContainerPorts {
   campaignsApi: CampaignsApiPort;
   dealsApi: DealsApiPort;
   catalogApi: CatalogApiPort;
+  callsApi: CallsApiPort;
   flowsApi: FlowsApiPort;
   outgoingWebhooksApi: OutgoingWebhooksApiPort;
   csatApi: CsatApiPort;
@@ -481,6 +485,11 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
       lazyPort(() =>
         import('@/modules/catalog/adapters/http-catalog-api-adapter').then((m) => new m.HttpCatalogApiAdapter()),
       ),
+    callsApi:
+      overrides.callsApi ??
+      lazyPort(() =>
+        import('@/modules/calls/adapters/http-calls-api-adapter').then((m) => new m.HttpCallsApiAdapter()),
+      ),
     flowsApi:
       overrides.flowsApi ??
       lazyPort(() =>
@@ -578,6 +587,7 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
     campaigns: ports.campaignsApi,
     deals: ports.dealsApi,
     catalog: ports.catalogApi,
+    calls: ports.callsApi,
     flows: ports.flowsApi,
     outgoingWebhooks: ports.outgoingWebhooksApi,
     csat: ports.csatApi,
