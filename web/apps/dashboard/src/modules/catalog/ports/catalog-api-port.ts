@@ -1,9 +1,24 @@
-import type { CatalogSettings, Order, OrderDraft, Product, ProductFields, ProductPage } from '../domain/catalog';
+import type {
+  CatalogSettings,
+  Order,
+  OrderDraft,
+  PaymentProvider,
+  Product,
+  ProductFields,
+  ProductPage,
+  ProviderInput,
+  ProviderSettings,
+} from '../domain/catalog';
 
 /** The catalog and the orders of conversations (spec 0067). */
 export interface CatalogApiPort {
   settings(): Promise<CatalogSettings>;
   saveSettings(currency: string, version: number): Promise<CatalogSettings>;
+  /** Mercado Pago and Stripe, connected or not (catalog.manage). */
+  paymentProviders(): Promise<ProviderSettings[]>;
+  /** Version 0 connects the provider; empty keys keep the saved ones. */
+  savePaymentProvider(p: PaymentProvider, input: ProviderInput, version: number): Promise<ProviderSettings>;
+  deletePaymentProvider(p: PaymentProvider, version: number): Promise<void>;
   products(q: string, active: boolean | null, cursor: string): Promise<ProductPage>;
   createProduct(f: ProductFields): Promise<Product>;
   updateProduct(id: string, f: ProductFields, version: number): Promise<Product>;

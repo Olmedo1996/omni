@@ -2,7 +2,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 
 import { useContainer } from '@/shared/di/container-context';
 
-import type { Order, OrderDraft, Product, ProductFields } from '../../domain/catalog';
+import type { Order, OrderDraft, PaymentProvider, Product, ProductFields, ProviderInput } from '../../domain/catalog';
 
 /** Every query of the catalog and the orders hangs from here. */
 export const CATALOG_KEY = ['catalog'] as const;
@@ -20,6 +20,42 @@ export function useSaveCurrency() {
     mutationFn: ({ currency, version }: { currency: string; version: number }) =>
       c.catalog.saveSettings(currency, version),
     onSuccess: (s) => qc.setQueryData([...CATALOG_KEY, 'settings'], s),
+  });
+}
+
+/** Mercado Pago and Stripe as the settings show them (catalog.manage). */
+export function usePaymentProviders(enabled: boolean) {
+  const c = useContainer();
+  return useQuery({ queryKey: [...CATALOG_KEY, 'providers'], queryFn: () => c.catalog.paymentProviders(), enabled });
+}
+
+/** A provider changed: its card and the methods the orders offer. */
+function useRefreshProviders() {
+  const qc = useQueryClient();
+  return () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: [...CATALOG_KEY, 'providers'] }),
+      qc.invalidateQueries({ queryKey: [...CATALOG_KEY, 'settings'] }),
+    ]);
+}
+
+export function useSavePaymentProvider() {
+  const c = useContainer();
+  const refresh = useRefreshProviders();
+  return useMutation({
+    mutationFn: ({ provider, input, version }: { provider: PaymentProvider; input: ProviderInput; version: number }) =>
+      c.catalog.savePaymentProvider(provider, input, version),
+    onSuccess: refresh,
+  });
+}
+
+export function useDeletePaymentProvider() {
+  const c = useContainer();
+  const refresh = useRefreshProviders();
+  return useMutation({
+    mutationFn: ({ provider, version }: { provider: PaymentProvider; version: number }) =>
+      c.catalog.deletePaymentProvider(provider, version),
+    onSuccess: refresh,
   });
 }
 

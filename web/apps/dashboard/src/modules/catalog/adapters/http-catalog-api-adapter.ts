@@ -10,9 +10,14 @@ import {
   type Order,
   type OrderDraft,
   type OrderLine,
+  PAYMENT_METHODS,
+  PAYMENT_PROVIDERS,
+  type PaymentProvider,
   type Product,
   type ProductFields,
   type ProductPage,
+  type ProviderInput,
+  type ProviderSettings,
 } from '../domain/catalog';
 import {
   CatalogForbiddenError,
@@ -54,7 +59,8 @@ export function toError(res: Res): Error {
   if (res.status === 401) return new UnauthenticatedError();
   if (res.status === 403) return new CatalogForbiddenError();
   if (res.status === 404) return new CatalogNotFoundError();
-  if (code && (res.status === 409 || res.status === 422)) return new CatalogProblemError(code);
+  if (code && (res.status === 409 || res.status === 422 || code === 'provider_unavailable'))
+    return new CatalogProblemError(code);
   return new ApiError(res.status);
 }
 
@@ -64,9 +70,30 @@ async function ok(p: Promise<Res>, status = 200): Promise<Res> {
   return res;
 }
 
+const toProviderName = (v: unknown): PaymentProvider | null => PAYMENT_PROVIDERS.find((p) => p === v) ?? null;
+
 function toSettings(v: unknown): CatalogSettings {
   const r = isRec(v) ? v : {};
-  return { currency: str(r.currency) || 'ARS', version: num(r.version) };
+  const providers = Array.isArray(r.payment_providers) ? r.payment_providers.map(toProviderName) : [];
+  return {
+    currency: str(r.currency) || 'ARS',
+    version: num(r.version),
+    providers: providers.filter((p): p is PaymentProvider => p !== null),
+  };
+}
+
+function toProvider(v: unknown): ProviderSettings | null {
+  const r = isRec(v) ? v : {};
+  const provider = toProviderName(r.provider);
+  if (!provider) return null;
+  return {
+    provider,
+    connected: r.connected === true,
+    enabled: r.enabled === true,
+    hint: strOrNull(r.hint),
+    webhookUrl: strOrNull(r.webhook_url),
+    version: num(r.version),
+  };
 }
 
 function toProduct(v: unknown): Product {
@@ -106,7 +133,7 @@ export function toOrder(v: unknown): Order {
     status: ORDER_STATUSES.find((s) => s === r.status) ?? 'draft',
     currency: str(r.currency),
     totalMinor: num(r.total_minor),
-    payment: { method: pay.method === 'link' ? 'link' : 'none', url: strOrNull(pay.url) },
+    payment: { method: PAYMENT_METHODS.find((m) => m === pay.method) ?? 'none', url: strOrNull(pay.url) },
     messageId: strOrNull(r.message_id),
     sentAt: dateOrNull(r.sent_at),
     paidAt: dateOrNull(r.paid_at),
@@ -133,7 +160,8 @@ const lineBody = (l: LineDraft) =>
 
 const orderBody = (d: OrderDraft) => ({
   lines: d.lines.map(lineBody),
-  payment: d.payment.method === 'link' ? { method: 'link', url: (d.payment.url ?? '').trim() } : { method: 'none' },
+  payment:
+    d.payment.method === 'link' ? { method: 'link', url: (d.payment.url ?? '').trim() } : { method: d.payment.method },
 });
 
 export class HttpCatalogApiAdapter implements CatalogApiPort {
@@ -143,6 +171,24 @@ export class HttpCatalogApiAdapter implements CatalogApiPort {
 
   async saveSettings(currency: string, version: number): Promise<CatalogSettings> {
     return toSettings((await ok(call('/api/v1/catalog/settings', 'PUT', { currency, version }))).data);
+  }
+
+  async paymentProviders(): Promise<ProviderSettings[]> {
+    const list = items((await ok(call('/api/v1/catalog/payment-providers', 'GET'))).data).map(toProvider);
+    return list.filter((p): p is ProviderSettings => p !== null);
+  }
+
+  async savePaymentProvider(p: PaymentProvider, input: ProviderInput, version: number): Promise<ProviderSettings> {
+    const body: Record<string, unknown> = { enabled: input.enabled, version };
+    if (input.secret.trim()) body.secret = input.secret.trim();
+    if (input.webhookSecret.trim()) body.webhook_secret = input.webhookSecret.trim();
+    const saved = toProvider((await ok(call(`/api/v1/catalog/payment-providers/${p}`, 'PUT', body))).data);
+    if (!saved) throw new ApiError(500);
+    return saved;
+  }
+
+  async deletePaymentProvider(p: PaymentProvider, version: number): Promise<void> {
+    await ok(call(`/api/v1/catalog/payment-providers/${p}?version=${version}`, 'DELETE'), 204);
   }
 
   async products(q: string, active: boolean | null, cursor: string): Promise<ProductPage> {

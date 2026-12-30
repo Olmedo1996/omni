@@ -3764,6 +3764,14 @@ export interface KnowledgeSourceStats {
   days: KnowledgeSourceStatsDaysItem[];
 }
 
+export type CatalogSettingsPaymentProvidersItem = typeof CatalogSettingsPaymentProvidersItem[keyof typeof CatalogSettingsPaymentProvidersItem];
+
+
+export const CatalogSettingsPaymentProvidersItem = {
+  mercadopago: 'mercadopago',
+  stripe: 'stripe',
+} as const;
+
 export interface CatalogSettings {
   /**
      * ISO 4217 code.
@@ -3772,6 +3780,8 @@ export interface CatalogSettings {
   currency: string;
   /** 0 until saved once. */
   version: number;
+  /** The payment providers connected and turned on (spec 0067 part 2), which orders can be paid through. Ignored on input. */
+  readonly payment_providers?: readonly CatalogSettingsPaymentProvidersItem[];
 }
 
 export interface ProductInput {

@@ -53,7 +53,18 @@ func (s *Service) settings(ctx context.Context) (Settings, error) {
 		return Settings{}, err
 	}
 	if !found {
-		return Settings{Currency: domain.DefaultCurrency}, nil
+		st = Settings{Currency: domain.DefaultCurrency}
+	}
+	if s.d.Payments != nil && s.d.Gateway != nil {
+		rows, err := s.d.Payments.PaymentProviders(ctx)
+		if err != nil {
+			return Settings{}, err
+		}
+		for _, r := range rows {
+			if r.Enabled {
+				st.Providers = append(st.Providers, r.Provider)
+			}
+		}
 	}
 	return st, nil
 }
@@ -99,6 +110,7 @@ func (s *Service) SaveSettings(ctx context.Context, currency string, version int
 			return domain.ErrVersionConflict
 		}
 		out = st
+		out.Providers = before.Providers
 		if before.Currency == st.Currency {
 			return nil
 		}

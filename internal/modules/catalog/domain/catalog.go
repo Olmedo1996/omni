@@ -261,7 +261,7 @@ func (m PaymentMethod) Provider() bool { return m == PaymentMercadoPago || m == 
 // omni creates when it sends it.
 const LinkPlaceholder = "{{link}}"
 
-// ErrNoPlaceholder: the text of an order paid through a provider has no place for its link.
+// ErrNoPlaceholder means the text of an order paid through a provider has no place for its link.
 var ErrNoPlaceholder = errors.New("catalog: the message has no place for the payment link")
 
 // Payment is how an order is paid. Through a provider, URL, Ref and LinkID are set when the

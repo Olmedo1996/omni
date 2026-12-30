@@ -38,6 +38,24 @@ func (e AppearanceImageKind) Valid() bool {
 	}
 }
 
+// Defines values for CatalogSettingsPaymentProviders.
+const (
+	CatalogSettingsPaymentProvidersMercadopago CatalogSettingsPaymentProviders = "mercadopago"
+	CatalogSettingsPaymentProvidersStripe      CatalogSettingsPaymentProviders = "stripe"
+)
+
+// Valid indicates whether the value is a known member of the CatalogSettingsPaymentProviders enum.
+func (e CatalogSettingsPaymentProviders) Valid() bool {
+	switch e {
+	case CatalogSettingsPaymentProvidersMercadopago:
+		return true
+	case CatalogSettingsPaymentProvidersStripe:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for OrderStatus.
 const (
 	Cancelled OrderStatus = "cancelled"
@@ -193,9 +211,15 @@ type CatalogSettings struct {
 	// Currency ISO 4217 code.
 	Currency string `json:"currency"`
 
+	// PaymentProviders The payment providers connected and turned on (spec 0067 part 2), which orders can be paid through. Ignored on input.
+	PaymentProviders *[]CatalogSettingsPaymentProviders `json:"payment_providers,omitempty"`
+
 	// Version 0 until saved once.
 	Version int `json:"version"`
 }
+
+// CatalogSettingsPaymentProviders defines model for CatalogSettings.PaymentProviders.
+type CatalogSettingsPaymentProviders string
 
 // FieldError defines model for FieldError.
 type FieldError struct {

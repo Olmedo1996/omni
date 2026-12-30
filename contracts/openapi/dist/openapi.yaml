@@ -19085,6 +19085,15 @@ components:
         version:
           type: integer
           description: 0 until saved once.
+        payment_providers:
+          type: array
+          readOnly: true
+          description: The payment providers connected and turned on (spec 0067 part 2), which orders can be paid through. Ignored on input.
+          items:
+            type: string
+            enum:
+              - mercadopago
+              - stripe
     ProductInput:
       type: object
       required:

@@ -13,6 +13,7 @@ package paymentstest
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"html/template"
@@ -31,10 +32,10 @@ import (
 
 // The keys of the fake.
 const (
-	MercadoPagoToken  = "APP_USR-fake-mercadopago-0000"
-	MercadoPagoSecret = "mp-fake-webhook-secret-0000"
+	MercadoPagoToken  = "APP_USR-fake-mercadopago-0000" //nolint:gosec // the fake's own key
+	MercadoPagoSecret = "mp-fake-webhook-secret-0000"   //nolint:gosec // the fake's own key
 	StripeKey         = "sk_test_fake_stripe_0000"
-	StripeSecret      = "whsec_fake_stripe_0000"
+	StripeSecret      = "whsec_fake_stripe_0000" //nolint:gosec // the fake's own key
 )
 
 // Options change the keys of the fake.
@@ -318,7 +319,7 @@ func MercadoPagoNotice(notifyURL, paymentID, secret string) (*http.Request, erro
 	q.Set("type", "payment")
 	u.RawQuery = q.Encode()
 	body := fmt.Sprintf(`{"action":"payment.created","api_version":"v1","data":{"id":%q},"type":"payment"}`, paymentID)
-	req, err := http.NewRequest(http.MethodPost, u.String(), strings.NewReader(body))
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodPost, u.String(), strings.NewReader(body))
 	if err != nil {
 		return nil, err
 	}
@@ -346,7 +347,7 @@ func StripeNotice(hook string, l Link, paid bool, secret string) (*http.Request,
 	if err != nil {
 		return nil, err
 	}
-	req, err := http.NewRequest(http.MethodPost, hook, bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodPost, hook, bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}

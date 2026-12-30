@@ -39,7 +39,7 @@ type NoticeRequest struct {
 	Body   []byte
 }
 
-// ErrBadSignature: a notice that the provider did not sign with the company's secret.
+// ErrBadSignature is a notice that the provider did not sign with the company's secret.
 var ErrBadSignature = errors.New("catalog: the payment notice is not signed by the provider")
 
 // Gateway speaks to Mercado Pago and Stripe with the company's keys.

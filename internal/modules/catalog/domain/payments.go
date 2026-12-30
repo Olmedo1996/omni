@@ -44,14 +44,14 @@ const (
 	tokenSecret = 32
 )
 
-// ErrProviderNotConnected: the order is paid through a provider the company has not connected,
+// ErrProviderNotConnected means the order is paid through a provider the company has not connected,
 // or turned off.
 var ErrProviderNotConnected = errors.New("catalog: payment provider not connected")
 
-// ErrProviderRejected: the provider refused the key, or the link could not be created.
+// ErrProviderRejected means the provider refused the key, or the link could not be created.
 var ErrProviderRejected = errors.New("catalog: payment provider rejected the request")
 
-// ErrProviderUnavailable: the provider did not answer.
+// ErrProviderUnavailable means the provider did not answer.
 var ErrProviderUnavailable = errors.New("catalog: payment provider unavailable")
 
 // ProviderSettings is a connected provider as the settings show it: never its keys.

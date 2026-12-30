@@ -52,7 +52,7 @@ func TestCheck(t *testing.T) {
 func TestMercadoPago_LinkAndNotice(t *testing.T) {
 	fake, g := setup(t)
 	ctx := context.Background()
-	sink := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {}))
+	sink := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 	defer sink.Close()
 	c := checkout()
 	c.NotifyURL = sink.URL + "/webhooks/payments/mercadopago/tok"

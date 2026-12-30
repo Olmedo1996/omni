@@ -31,6 +31,7 @@ func Configure(c *config.Config) {
 	}
 	configureNotifications(c)
 	configureAI(c)
+	configurePayments(c)
 	// Spec 0044: both mailbox providers offered, pointed at a fake nobody calls (starting a
 	// sign-in reaches no provider).
 	c.Email.AllowPrivateNetwork = true

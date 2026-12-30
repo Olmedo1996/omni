@@ -63,7 +63,9 @@ type Webhooks interface {
 
 // Settings are the catalog settings of a company. Version is 0 until they are saved once.
 type Settings struct {
-	Currency  string
+	Currency string
+	// Providers are the payment providers connected and turned on, which orders can use.
+	Providers []domain.Provider
 	Version   int
 	UpdatedAt time.Time
 }

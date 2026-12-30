@@ -24259,7 +24259,7 @@ export const getPutCatalogSettingsUrl = () => {
  * The currency at the version read; orders already built keep theirs. Permission catalog.manage (admins). Requires X-CSRF-Token. Codes: version_conflict (409).
  * @summary Change the catalog settings
  */
-export const putCatalogSettings = async (catalogSettings: CatalogSettings, options?: Parameters<typeof customFetch>[1]): Promise<putCatalogSettingsResponse> => {
+export const putCatalogSettings = async (catalogSettings: NonReadonly<CatalogSettings>, options?: Parameters<typeof customFetch>[1]): Promise<putCatalogSettingsResponse> => {
 
   return customFetch<putCatalogSettingsResponse>(getPutCatalogSettingsUrl(),
   {

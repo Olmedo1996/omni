@@ -72,7 +72,11 @@ func ToHTTP(err error) error {
 }
 
 func settingsOut(s app.Settings) CatalogSettings {
-	return CatalogSettings{Currency: s.Currency, Version: s.Version}
+	ps := make([]CatalogSettingsPaymentProviders, 0, len(s.Providers))
+	for _, p := range s.Providers {
+		ps = append(ps, CatalogSettingsPaymentProviders(p))
+	}
+	return CatalogSettings{Currency: s.Currency, Version: s.Version, PaymentProviders: &ps}
 }
 
 func productOut(p domain.Product) Product {

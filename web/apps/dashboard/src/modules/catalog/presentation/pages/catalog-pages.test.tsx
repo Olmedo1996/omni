@@ -97,8 +97,22 @@ function base() {
     http.get('*/api/v1/notifications/unread-count', () => HttpResponse.json({ count: 0 })),
     http.get('*/api/v1/catalog/settings', () => HttpResponse.json({ currency: 'ARS', version: 1 })),
     http.get('*/api/v1/catalog/products', () => HttpResponse.json({ items: [shirt], next_cursor: null })),
+    http.get('*/api/v1/catalog/payment-providers', () =>
+      HttpResponse.json({ items: [provider('mercadopago'), provider('stripe')] }),
+    ),
   ];
 }
+
+const provider = (name: string, over: Record<string, unknown> = {}) => ({
+  provider: name,
+  connected: false,
+  enabled: false,
+  hint: null,
+  webhook_url: null,
+  version: 0,
+  updated_at: null,
+  ...over,
+});
 
 function contactPage() {
   return [
@@ -272,5 +286,94 @@ describe('Orders (spec 0067 §9)', () => {
     expect(await screen.findByText('Todavía no hay pedidos')).toBeInTheDocument();
     // A contact page has no conversation to order in.
     expect(screen.queryByRole('button', { name: 'Nuevo pedido' })).not.toBeInTheDocument();
+  });
+});
+
+describe('Payment providers (spec 0067 part 2)', () => {
+  it('connects Mercado Pago and shows what was saved, never the key', async () => {
+    let sent: Record<string, unknown> | undefined;
+    let connected = false;
+    const saved = provider('mercadopago', {
+      connected: true,
+      enabled: true,
+      hint: '…0000',
+      webhook_url: 'https://omni.example.com/webhooks/payments/mercadopago/tok',
+      version: 1,
+    });
+    // Before base(): the first handler that matches answers.
+    server.use(
+      http.get('*/api/v1/catalog/payment-providers', () =>
+        HttpResponse.json({ items: [connected ? saved : provider('mercadopago'), provider('stripe')] }),
+      ),
+      ...base(),
+      http.put('*/api/v1/catalog/payment-providers/mercadopago', async ({ request }) => {
+        sent = (await request.json()) as Record<string, unknown>;
+        if (sent.secret === 'APP_USR-wrong-token')
+          return HttpResponse.json({ code: 'provider_rejected', status: 422 }, { status: 422 });
+        connected = true;
+        return HttpResponse.json(saved);
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/settings/catalog');
+    const form = await screen.findByRole('form', { name: 'Mercado Pago' });
+    expect(within(form).getByText('Sin conectar')).toBeInTheDocument();
+    await user.type(within(form).getByLabelText('Access token'), 'APP_USR-wrong-token');
+    await user.type(within(form).getByLabelText('Clave secreta de webhooks'), 'mp-secret-0000');
+    await user.click(within(form).getByRole('button', { name: 'Conectar' }));
+    expect(await within(form).findByText(/rechazó la clave/)).toBeInTheDocument();
+
+    await user.clear(within(form).getByLabelText('Access token'));
+    await user.type(within(form).getByLabelText('Access token'), 'APP_USR-good-0000');
+    await user.click(within(form).getByRole('button', { name: 'Conectar' }));
+    expect(await screen.findByText('Conectado (…0000)')).toBeInTheDocument();
+    const again = screen.getByRole('form', { name: 'Mercado Pago' });
+    expect(within(again).getByLabelText('Dirección de avisos')).toHaveValue(
+      'https://omni.example.com/webhooks/payments/mercadopago/tok',
+    );
+    expect(within(again).getByLabelText('Access token')).toHaveValue('');
+    expect(sent).toEqual({ enabled: true, secret: 'APP_USR-good-0000', webhook_secret: 'mp-secret-0000', version: 0 });
+  });
+
+  it('sends an order paid through Mercado Pago with the place for its link', async () => {
+    let current = order({ payment: { method: 'mercadopago', url: null } });
+    let text: unknown;
+    server.use(
+      http.get('*/api/v1/catalog/settings', () =>
+        HttpResponse.json({ currency: 'ARS', version: 1, payment_providers: ['mercadopago'] }),
+      ),
+      ...base(),
+      ...contactPage(),
+      http.get(`*/api/v1/contacts/${CONTACT}/orders`, () => HttpResponse.json({ items: [current] })),
+      http.get(`*/api/v1/orders/${ORDER}`, () => HttpResponse.json(current)),
+      http.post(`*/api/v1/orders/${ORDER}/send`, async ({ request }) => {
+        text = ((await request.json()) as Record<string, unknown>).text;
+        current = order({
+          status: 'sent',
+          sent_at: '2027-01-10T11:00:00Z',
+          payment: { method: 'mercadopago', url: 'https://mp.example.com/pay/1' },
+          version: 2,
+        });
+        return HttpResponse.json(current);
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(`/contacts/${CONTACT}`);
+    await user.click(await screen.findByTestId('order-row'));
+    const sheet = await screen.findByRole('dialog');
+    expect(within(sheet).getByText(/Omni crea el link de Mercado Pago/)).toBeInTheDocument();
+    await user.click(within(sheet).getByRole('button', { name: 'Revisar y enviar' }));
+    const preview = (await screen.findByLabelText('Mensaje')) as HTMLTextAreaElement;
+    expect(preview.value).toContain('Pagar: {{link}}');
+    expect(screen.getByText(/Omni crea el link de pago y lo pone donde dice \{\{link\}\}/)).toBeInTheDocument();
+
+    // Without its place the link would have nowhere to go.
+    await user.clear(preview);
+    await user.type(preview, 'Pedido #7');
+    expect(screen.getByRole('button', { name: 'Enviar al cliente' })).toBeDisabled();
+    await user.type(preview, ' pagá en {{{{link}}');
+    await user.click(screen.getByRole('button', { name: 'Enviar al cliente' }));
+    await screen.findByRole('button', { name: 'Marcar pagado' });
+    expect(text).toBe('Pedido #7 pagá en {{link}}');
   });
 });

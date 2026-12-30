@@ -125,6 +125,9 @@ export function activityText(t: TFunction, a: Activity, names: ActivityNames): s
     case 'order_sent':
     case 'order_paid':
     case 'order_cancelled':
+      // Part 2: Mercado Pago or Stripe confirmed the payment, nobody marked it.
+      if (a.kind === 'order_paid' && a.actorType === 'system')
+        return t('catalog.thread.order_paid_system', { number: a.fields[0] ?? '?' });
       return t(context === 'you' ? `catalog.thread.${a.kind}_you` : `catalog.thread.${a.kind}`, {
         actor: who,
         number: a.fields[0] ?? '?',
