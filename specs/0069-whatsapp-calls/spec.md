@@ -173,4 +173,15 @@ Decididas por mí el 2026-12-30 con la regla de Diego «Continúa automáticamen
 - Confirmar el campo exacto de `call_permission_reply` cuando llega por la llamada del cliente (permiso para devolver la llamada).
 
 ## 16. Notas de implementación
-Se completan con la implementación.
+
+Parte 1 (llamadas entrantes), en el PR de `feat/0069-whatsapp-calls`:
+
+- **Recibir llamadas** vive en su propia tabla `agent_call_settings` (tenant, persona) en lugar de una columna en `memberships`: así el módulo de llamadas no toca la tabla de membresías y la preferencia se borra con la persona.
+- `calls` no guarda `contact_id`: el contacto sale de la conversación, que ya lo tiene, y un contacto fusionado (spec 0037) no deja llamadas apuntando al viejo.
+- En lugar de `GET /calls/ringing` hay `GET /calls/live`: las que le suenan a la persona **y** la que está atendiendo, para que la ventana se arme en una sola lectura al abrir o recargar el panel.
+- El evento en tiempo real es `calls.changed` por persona, sin datos de la llamada; la ventana vuelve a leer `/calls/live`. Las páginas sin bandeja abierta leen cada 15 segundos.
+- Estar en línea es la presencia de la spec 0027 (la bandeja abierta en alguna pestaña en los últimos 90 segundos). La misma presencia decide `agent_lost`: si quien atendió deja de estar en línea, el barrido termina la llamada en Meta.
+- El alcance de conversaciones de la spec 0056 se aplica al leer (`CanSee`): la lista y la ventana solo muestran llamadas de conversaciones que la persona puede ver. El timbre todavía se reparte a los miembros de la bandeja sin mirar el alcance, así que con un rol de alcance reducido la llamada puede esperar hasta el límite de 90 segundos antes de quedar perdida.
+- Un administrador puede colgar cualquier llamada en curso (`POST /calls/{id}/end`), para liberar una que quedó abierta.
+- Quedan para después: avisos por correo y push de llamadas perdidas, eventos de llamadas en los webhooks salientes (spec 0043) y atajos de teclado para atender y colgar.
+- Para probar: [guía de llamadas](../../docs/guides/channels/WHATSAPP_CALLS.md), con el celular de prueba en `http://127.0.0.1:9099/phone`.
