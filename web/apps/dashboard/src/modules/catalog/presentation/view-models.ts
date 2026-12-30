@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next';
 
+import { LINK_PLACEHOLDER } from '../domain/catalog';
 import { CatalogForbiddenError, CatalogProblemError, CatalogValidationError } from '../domain/errors';
 
 /** What the person reads for a failure of the product form: by field, or for the whole form. */
@@ -19,7 +20,17 @@ export function productError(t: TFunction, e: unknown): { field?: string; messag
   return { message: t('catalog.product.errors.generic') };
 }
 
-const ORDER_CODES = ['empty_order', 'invalid_total', 'product_inactive', 'order_closed', 'version_conflict'] as const;
+const ORDER_CODES = [
+  'empty_order',
+  'invalid_total',
+  'product_inactive',
+  'order_closed',
+  'version_conflict',
+  'no_link_placeholder',
+  'provider_not_connected',
+  'provider_rejected',
+  'provider_unavailable',
+] as const;
 const SEND_CODES = ['reply_window_closed', 'contact_blocked'] as const;
 
 /** What the person reads for a failure of an order. */
@@ -27,7 +38,7 @@ export function orderError(t: TFunction, e: unknown): string {
   if (e instanceof CatalogForbiddenError) return t('catalog.editor.errors.forbidden');
   if (e instanceof CatalogProblemError) {
     const order = ORDER_CODES.find((c) => c === e.code);
-    if (order) return t(`catalog.editor.errors.${order}`);
+    if (order) return t(`catalog.editor.errors.${order}`, { placeholder: LINK_PLACEHOLDER });
     const send = SEND_CODES.find((c) => c === e.code);
     if (send) return t(`catalog.send.errors.${send}`);
   }
@@ -36,6 +47,23 @@ export function orderError(t: TFunction, e: unknown): string {
     if (e.fields.some((f) => f.field === 'text')) return t('catalog.send.tooLong');
   }
   return t('catalog.editor.errors.generic');
+}
+
+/** What the person reads for a failure of a provider's settings. */
+export function providerError(t: TFunction, e: unknown): { field?: 'secret' | 'webhookSecret'; message: string } {
+  if (e instanceof CatalogForbiddenError) return { message: t('catalog.providers.errors.forbidden') };
+  if (e instanceof CatalogProblemError) {
+    if (e.code === 'provider_rejected') return { field: 'secret', message: t('catalog.providers.errors.rejected') };
+    if (e.code === 'provider_unavailable' || e.code === 'version_conflict')
+      return { message: t(`catalog.providers.errors.${e.code}`) };
+  }
+  if (e instanceof CatalogValidationError) {
+    const f = e.fields[0];
+    const field = f?.field === 'webhook_secret' ? 'webhookSecret' : 'secret';
+    if (f?.code === 'required') return { field, message: t('catalog.providers.errors.required') };
+    if (f) return { field, message: t('catalog.providers.errors.invalid') };
+  }
+  return { message: t('catalog.providers.errors.generic') };
 }
 
 export const isConflict = (e: unknown) => e instanceof CatalogProblemError && e.code === 'version_conflict';

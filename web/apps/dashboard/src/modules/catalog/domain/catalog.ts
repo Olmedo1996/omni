@@ -4,6 +4,31 @@ export interface CatalogSettings {
   /** ISO 4217 code, ARS until an admin picks another. */
   currency: string;
   version: number;
+  /** The payment providers connected and turned on, which orders can be paid through. */
+  providers: PaymentProvider[];
+}
+
+/** A payment service the company connects with its own account (spec 0067 part 2). */
+export type PaymentProvider = 'mercadopago' | 'stripe';
+export const PAYMENT_PROVIDERS: readonly PaymentProvider[] = ['mercadopago', 'stripe'];
+
+/** A provider as the settings show it: never its keys. */
+export interface ProviderSettings {
+  provider: PaymentProvider;
+  connected: boolean;
+  enabled: boolean;
+  /** The last characters of the key, «…1234». */
+  hint: string | null;
+  /** Where the provider sends its notices; Stripe needs it pasted in its dashboard. */
+  webhookUrl: string | null;
+  version: number;
+}
+
+/** What an admin saves: empty keys keep the saved ones. */
+export interface ProviderInput {
+  enabled: boolean;
+  secret: string;
+  webhookSecret: string;
 }
 
 export interface Product {
@@ -36,7 +61,14 @@ export const LINE_KINDS: readonly LineKind[] = ['product', 'shipping', 'discount
 export type OrderStatus = 'draft' | 'sent' | 'paid' | 'cancelled' | 'expired';
 export const ORDER_STATUSES: readonly OrderStatus[] = ['draft', 'sent', 'paid', 'cancelled', 'expired'];
 
-export type PaymentMethod = 'none' | 'link';
+export type PaymentMethod = 'none' | 'link' | PaymentProvider;
+export const PAYMENT_METHODS: readonly PaymentMethod[] = ['none', 'link', 'mercadopago', 'stripe'];
+
+/** Whether omni creates the link of the method in a provider's account when it sends the order. */
+export const isProviderMethod = (m: PaymentMethod): m is PaymentProvider => m === 'mercadopago' || m === 'stripe';
+
+/** Where the text of an order paid through a provider takes the link that omni creates. */
+export const LINK_PLACEHOLDER = '{{link}}';
 
 export interface Payment {
   method: PaymentMethod;
@@ -178,6 +210,8 @@ export function orderMessage(
   );
   const out = [w.title(o.number), ...lines, `${w.total}: ${m(o.totalMinor)}`];
   if (o.payment.method === 'link' && o.payment.url) out.push(`${w.pay}: ${o.payment.url}`);
+  // A provider's link exists only once the order is sent: the server puts it in its place.
+  if (isProviderMethod(o.payment.method)) out.push(`${w.pay}: ${LINK_PLACEHOLDER}`);
   return out.join('\n');
 }
 

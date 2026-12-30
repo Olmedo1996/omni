@@ -48,6 +48,11 @@ func TestServedRoutesAreTheContract(t *testing.T) {
 	// article of B under A's address) are in internal/bootstrap.
 	contract = append(contract, "GET /help/{slug}", "GET /help/{slug}/c/{category}", "GET /help/{slug}/a/{article}",
 		"POST /help/{slug}/a/{article}/vote", "GET /help/{slug}/search", "GET /help/{slug}/sitemap.xml", "GET /help/{slug}/logo")
+	// The payment providers' notices (spec 0067 part 2) are like the channels' webhooks: the
+	// body is Mercado Pago's or Stripe's, the token carries the company and the signature
+	// authenticates it; its attacks are in internal/bootstrap. The thank-you page after paying
+	// is plain HTML for the customer and has no session.
+	contract = append(contract, "POST /webhooks/payments/{provider}/{token}", "GET /webhooks/payments/done")
 	for _, op := range realContract(t) {
 		contract = append(contract, op.Method+" "+op.Path)
 	}

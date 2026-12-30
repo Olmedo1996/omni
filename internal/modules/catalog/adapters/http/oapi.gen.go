@@ -38,6 +38,24 @@ func (e AppearanceImageKind) Valid() bool {
 	}
 }
 
+// Defines values for CatalogSettingsPaymentProviders.
+const (
+	CatalogSettingsPaymentProvidersMercadopago CatalogSettingsPaymentProviders = "mercadopago"
+	CatalogSettingsPaymentProvidersStripe      CatalogSettingsPaymentProviders = "stripe"
+)
+
+// Valid indicates whether the value is a known member of the CatalogSettingsPaymentProviders enum.
+func (e CatalogSettingsPaymentProviders) Valid() bool {
+	switch e {
+	case CatalogSettingsPaymentProvidersMercadopago:
+		return true
+	case CatalogSettingsPaymentProvidersStripe:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for OrderStatus.
 const (
 	Cancelled OrderStatus = "cancelled"
@@ -109,16 +127,76 @@ func (e OrderLineInputKind) Valid() bool {
 
 // Defines values for OrderPaymentMethod.
 const (
-	Link OrderPaymentMethod = "link"
-	None OrderPaymentMethod = "none"
+	OrderPaymentMethodLink        OrderPaymentMethod = "link"
+	OrderPaymentMethodMercadopago OrderPaymentMethod = "mercadopago"
+	OrderPaymentMethodNone        OrderPaymentMethod = "none"
+	OrderPaymentMethodStripe      OrderPaymentMethod = "stripe"
 )
 
 // Valid indicates whether the value is a known member of the OrderPaymentMethod enum.
 func (e OrderPaymentMethod) Valid() bool {
 	switch e {
-	case Link:
+	case OrderPaymentMethodLink:
 		return true
-	case None:
+	case OrderPaymentMethodMercadopago:
+		return true
+	case OrderPaymentMethodNone:
+		return true
+	case OrderPaymentMethodStripe:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PaymentProviderProvider.
+const (
+	PaymentProviderProviderMercadopago PaymentProviderProvider = "mercadopago"
+	PaymentProviderProviderStripe      PaymentProviderProvider = "stripe"
+)
+
+// Valid indicates whether the value is a known member of the PaymentProviderProvider enum.
+func (e PaymentProviderProvider) Valid() bool {
+	switch e {
+	case PaymentProviderProviderMercadopago:
+		return true
+	case PaymentProviderProviderStripe:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeletePaymentProviderParamsProvider.
+const (
+	DeletePaymentProviderParamsProviderMercadopago DeletePaymentProviderParamsProvider = "mercadopago"
+	DeletePaymentProviderParamsProviderStripe      DeletePaymentProviderParamsProvider = "stripe"
+)
+
+// Valid indicates whether the value is a known member of the DeletePaymentProviderParamsProvider enum.
+func (e DeletePaymentProviderParamsProvider) Valid() bool {
+	switch e {
+	case DeletePaymentProviderParamsProviderMercadopago:
+		return true
+	case DeletePaymentProviderParamsProviderStripe:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PutPaymentProviderParamsProvider.
+const (
+	PutPaymentProviderParamsProviderMercadopago PutPaymentProviderParamsProvider = "mercadopago"
+	PutPaymentProviderParamsProviderStripe      PutPaymentProviderParamsProvider = "stripe"
+)
+
+// Valid indicates whether the value is a known member of the PutPaymentProviderParamsProvider enum.
+func (e PutPaymentProviderParamsProvider) Valid() bool {
+	switch e {
+	case PutPaymentProviderParamsProviderMercadopago:
+		return true
+	case PutPaymentProviderParamsProviderStripe:
 		return true
 	default:
 		return false
@@ -133,9 +211,15 @@ type CatalogSettings struct {
 	// Currency ISO 4217 code.
 	Currency string `json:"currency"`
 
+	// PaymentProviders The payment providers connected and turned on (spec 0067 part 2), which orders can be paid through. Ignored on input.
+	PaymentProviders *[]CatalogSettingsPaymentProviders `json:"payment_providers,omitempty"`
+
 	// Version 0 until saved once.
 	Version int `json:"version"`
 }
+
+// CatalogSettingsPaymentProviders defines model for CatalogSettings.PaymentProviders.
+type CatalogSettingsPaymentProviders string
 
 // FieldError defines model for FieldError.
 type FieldError struct {
@@ -225,13 +309,14 @@ type OrderMarkPaidRequest struct {
 
 // OrderPayment defines model for OrderPayment.
 type OrderPayment struct {
+	// Method A link pasted by a person, or one that omni creates in the company's Mercado Pago or Stripe account when it sends the order.
 	Method OrderPaymentMethod `json:"method"`
 
-	// Url An https address, for the method link.
+	// Url An https address, for the method link. For mercadopago and stripe omni sets it when it sends the order, and ignores what is sent.
 	Url *string `json:"url,omitempty"`
 }
 
-// OrderPaymentMethod defines model for OrderPayment.Method.
+// OrderPaymentMethod A link pasted by a person, or one that omni creates in the company's Mercado Pago or Stripe account when it sends the order.
 type OrderPaymentMethod string
 
 // OrderSendRequest defines model for OrderSendRequest.
@@ -246,6 +331,47 @@ type OrderUpdate struct {
 	Lines   []OrderLineInput `json:"lines"`
 	Payment OrderPayment     `json:"payment"`
 	Version int              `json:"version"`
+}
+
+// PaymentProvider A payment provider of the company. Its keys never leave the server.
+type PaymentProvider struct {
+	Connected bool `json:"connected"`
+
+	// Enabled Whether orders can be paid through it.
+	Enabled bool `json:"enabled"`
+
+	// Hint The last characters of the key, to tell accounts apart.
+	Hint      *string                 `json:"hint"`
+	Provider  PaymentProviderProvider `json:"provider"`
+	UpdatedAt *time.Time              `json:"updated_at"`
+
+	// Version 0 when not connected.
+	Version int `json:"version"`
+
+	// WebhookUrl Where the provider sends its notices; Stripe needs it pasted in its dashboard.
+	WebhookUrl *string `json:"webhook_url"`
+}
+
+// PaymentProviderProvider defines model for PaymentProvider.Provider.
+type PaymentProviderProvider string
+
+// PaymentProviderInput defines model for PaymentProviderInput.
+type PaymentProviderInput struct {
+	Enabled bool `json:"enabled"`
+
+	// Secret The access token of Mercado Pago or the secret key of Stripe. Empty keeps the saved one.
+	Secret *string `json:"secret,omitempty"`
+
+	// Version 0 to connect it.
+	Version int `json:"version"`
+
+	// WebhookSecret The secret that signs the notices. Empty keeps the saved one.
+	WebhookSecret *string `json:"webhook_secret,omitempty"`
+}
+
+// PaymentProviderList defines model for PaymentProviderList.
+type PaymentProviderList struct {
+	Items []PaymentProvider `json:"items"`
 }
 
 // Problem RFC 9457 problem details. Every API error uses it. Clients translate by `code`, never
@@ -398,6 +524,17 @@ type Unauthorized = Problem
 // (for example identity.email_taken).
 type ValidationFailed = Problem
 
+// DeletePaymentProviderParams defines parameters for DeletePaymentProvider.
+type DeletePaymentProviderParams struct {
+	Version int `form:"version" json:"version"`
+}
+
+// DeletePaymentProviderParamsProvider defines parameters for DeletePaymentProvider.
+type DeletePaymentProviderParamsProvider string
+
+// PutPaymentProviderParamsProvider defines parameters for PutPaymentProvider.
+type PutPaymentProviderParamsProvider string
+
 // ListProductsParams defines parameters for ListProducts.
 type ListProductsParams struct {
 	Q      *string `form:"q,omitempty" json:"q,omitempty"`
@@ -407,6 +544,9 @@ type ListProductsParams struct {
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
+
+// PutPaymentProviderJSONRequestBody defines body for PutPaymentProvider for application/json ContentType.
+type PutPaymentProviderJSONRequestBody = PaymentProviderInput
 
 // CreateProductJSONRequestBody defines body for CreateProduct for application/json ContentType.
 type CreateProductJSONRequestBody = ProductInput
@@ -431,6 +571,15 @@ type SendOrderJSONRequestBody = OrderSendRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// ListPaymentProviders Mercado Pago and Stripe
+	// (GET /api/v1/catalog/payment-providers)
+	ListPaymentProviders(w http.ResponseWriter, r *http.Request)
+	// DeletePaymentProvider Disconnect a payment provider
+	// (DELETE /api/v1/catalog/payment-providers/{provider})
+	DeletePaymentProvider(w http.ResponseWriter, r *http.Request, provider DeletePaymentProviderParamsProvider, params DeletePaymentProviderParams)
+	// PutPaymentProvider Connect or change a payment provider
+	// (PUT /api/v1/catalog/payment-providers/{provider})
+	PutPaymentProvider(w http.ResponseWriter, r *http.Request, provider PutPaymentProviderParamsProvider)
 	// ListProducts Products of the catalog
 	// (GET /api/v1/catalog/products)
 	ListProducts(w http.ResponseWriter, r *http.Request, params ListProductsParams)
@@ -477,6 +626,24 @@ type ServerInterface interface {
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
 type Unimplemented struct{}
+
+// ListPaymentProviders Mercado Pago and Stripe
+// (GET /api/v1/catalog/payment-providers)
+func (_ Unimplemented) ListPaymentProviders(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeletePaymentProvider Disconnect a payment provider
+// (DELETE /api/v1/catalog/payment-providers/{provider})
+func (_ Unimplemented) DeletePaymentProvider(w http.ResponseWriter, r *http.Request, provider DeletePaymentProviderParamsProvider, params DeletePaymentProviderParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PutPaymentProvider Connect or change a payment provider
+// (PUT /api/v1/catalog/payment-providers/{provider})
+func (_ Unimplemented) PutPaymentProvider(w http.ResponseWriter, r *http.Request, provider PutPaymentProviderParamsProvider) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
 
 // ListProducts Products of the catalog
 // (GET /api/v1/catalog/products)
@@ -570,6 +737,88 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// ListPaymentProviders operation middleware
+func (siw *ServerInterfaceWrapper) ListPaymentProviders(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPaymentProviders(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeletePaymentProvider operation middleware
+func (siw *ServerInterfaceWrapper) DeletePaymentProvider(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "provider" -------------
+	var provider DeletePaymentProviderParamsProvider
+
+	err = runtime.BindStyledParameterWithOptions("simple", "provider", chi.URLParam(r, "provider"), &provider, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "provider", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeletePaymentProviderParams
+
+	// ------------- Required query parameter "version" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "version", r.URL.Query(), &params.Version, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "version"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeletePaymentProvider(w, r, provider, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutPaymentProvider operation middleware
+func (siw *ServerInterfaceWrapper) PutPaymentProvider(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "provider" -------------
+	var provider PutPaymentProviderParamsProvider
+
+	err = runtime.BindStyledParameterWithOptions("simple", "provider", chi.URLParam(r, "provider"), &provider, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "provider", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutPaymentProvider(w, r, provider)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // ListProducts operation middleware
 func (siw *ServerInterfaceWrapper) ListProducts(w http.ResponseWriter, r *http.Request) {
@@ -1066,6 +1315,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Put(options.BaseURL+"/api/v1/catalog/settings", wrapper.PutCatalogSettings)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/catalog/payment-providers", wrapper.ListPaymentProviders)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/catalog/payment-providers/{provider}", wrapper.DeletePaymentProvider)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/catalog/payment-providers/{provider}", wrapper.PutPaymentProvider)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/catalog/products", wrapper.ListProducts)
 	})
 	r.Group(func(r chi.Router) {
@@ -1125,6 +1383,346 @@ type TooManyRequestsApplicationProblemPlusJSONResponse struct {
 type UnauthorizedApplicationProblemPlusJSONResponse Problem
 
 type ValidationFailedApplicationProblemPlusJSONResponse Problem
+
+type ListPaymentProvidersRequestObject struct {
+}
+
+type ListPaymentProvidersResponseObject interface {
+	VisitListPaymentProvidersResponse(w http.ResponseWriter) error
+}
+
+type ListPaymentProviders200JSONResponse PaymentProviderList
+
+func (response ListPaymentProviders200JSONResponse) VisitListPaymentProvidersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPaymentProviders401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListPaymentProviders401ApplicationProblemPlusJSONResponse) VisitListPaymentProvidersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPaymentProviders403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListPaymentProviders403ApplicationProblemPlusJSONResponse) VisitListPaymentProvidersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPaymentProviders409ApplicationProblemPlusJSONResponse struct {
+	ActiveTenantChangedApplicationProblemPlusJSONResponse
+}
+
+func (response ListPaymentProviders409ApplicationProblemPlusJSONResponse) VisitListPaymentProvidersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ActiveTenantChangedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPaymentProviders429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListPaymentProviders429ApplicationProblemPlusJSONResponse) VisitListPaymentProvidersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPaymentProviders503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response ListPaymentProviders503ApplicationProblemPlusJSONResponse) VisitListPaymentProvidersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePaymentProviderRequestObject struct {
+	Provider DeletePaymentProviderParamsProvider `json:"provider"`
+	Params   DeletePaymentProviderParams
+}
+
+type DeletePaymentProviderResponseObject interface {
+	VisitDeletePaymentProviderResponse(w http.ResponseWriter) error
+}
+
+type DeletePaymentProvider204Response struct {
+}
+
+func (response DeletePaymentProvider204Response) VisitDeletePaymentProviderResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeletePaymentProvider401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DeletePaymentProvider401ApplicationProblemPlusJSONResponse) VisitDeletePaymentProviderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePaymentProvider403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DeletePaymentProvider403ApplicationProblemPlusJSONResponse) VisitDeletePaymentProviderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePaymentProvider409ApplicationProblemPlusJSONResponse Problem
+
+func (response DeletePaymentProvider409ApplicationProblemPlusJSONResponse) VisitDeletePaymentProviderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePaymentProvider429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response DeletePaymentProvider429ApplicationProblemPlusJSONResponse) VisitDeletePaymentProviderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePaymentProvider503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response DeletePaymentProvider503ApplicationProblemPlusJSONResponse) VisitDeletePaymentProviderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutPaymentProviderRequestObject struct {
+	Provider PutPaymentProviderParamsProvider `json:"provider"`
+	Body     *PutPaymentProviderJSONRequestBody
+}
+
+type PutPaymentProviderResponseObject interface {
+	VisitPutPaymentProviderResponse(w http.ResponseWriter) error
+}
+
+type PutPaymentProvider200JSONResponse PaymentProvider
+
+func (response PutPaymentProvider200JSONResponse) VisitPutPaymentProviderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutPaymentProvider401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response PutPaymentProvider401ApplicationProblemPlusJSONResponse) VisitPutPaymentProviderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutPaymentProvider403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response PutPaymentProvider403ApplicationProblemPlusJSONResponse) VisitPutPaymentProviderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutPaymentProvider409ApplicationProblemPlusJSONResponse Problem
+
+func (response PutPaymentProvider409ApplicationProblemPlusJSONResponse) VisitPutPaymentProviderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutPaymentProvider422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response PutPaymentProvider422ApplicationProblemPlusJSONResponse) VisitPutPaymentProviderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutPaymentProvider429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response PutPaymentProvider429ApplicationProblemPlusJSONResponse) VisitPutPaymentProviderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutPaymentProvider503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response PutPaymentProvider503ApplicationProblemPlusJSONResponse) VisitPutPaymentProviderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
 
 type ListProductsRequestObject struct {
 	Params ListProductsParams
@@ -2922,6 +3520,15 @@ func (response SendOrder503ApplicationProblemPlusJSONResponse) VisitSendOrderRes
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// ListPaymentProviders Mercado Pago and Stripe
+	// (GET /api/v1/catalog/payment-providers)
+	ListPaymentProviders(ctx context.Context, request ListPaymentProvidersRequestObject) (ListPaymentProvidersResponseObject, error)
+	// DeletePaymentProvider Disconnect a payment provider
+	// (DELETE /api/v1/catalog/payment-providers/{provider})
+	DeletePaymentProvider(ctx context.Context, request DeletePaymentProviderRequestObject) (DeletePaymentProviderResponseObject, error)
+	// PutPaymentProvider Connect or change a payment provider
+	// (PUT /api/v1/catalog/payment-providers/{provider})
+	PutPaymentProvider(ctx context.Context, request PutPaymentProviderRequestObject) (PutPaymentProviderResponseObject, error)
 	// ListProducts Products of the catalog
 	// (GET /api/v1/catalog/products)
 	ListProducts(ctx context.Context, request ListProductsRequestObject) (ListProductsResponseObject, error)
@@ -3006,6 +3613,90 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// ListPaymentProviders operation middleware
+func (sh *strictHandler) ListPaymentProviders(w http.ResponseWriter, r *http.Request) {
+	var request ListPaymentProvidersRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListPaymentProviders(ctx, request.(ListPaymentProvidersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListPaymentProviders")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListPaymentProvidersResponseObject); ok {
+		if err := validResponse.VisitListPaymentProvidersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeletePaymentProvider operation middleware
+func (sh *strictHandler) DeletePaymentProvider(w http.ResponseWriter, r *http.Request, provider DeletePaymentProviderParamsProvider, params DeletePaymentProviderParams) {
+	var request DeletePaymentProviderRequestObject
+
+	request.Provider = provider
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeletePaymentProvider(ctx, request.(DeletePaymentProviderRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeletePaymentProvider")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeletePaymentProviderResponseObject); ok {
+		if err := validResponse.VisitDeletePaymentProviderResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutPaymentProvider operation middleware
+func (sh *strictHandler) PutPaymentProvider(w http.ResponseWriter, r *http.Request, provider PutPaymentProviderParamsProvider) {
+	var request PutPaymentProviderRequestObject
+
+	request.Provider = provider
+
+	var body PutPaymentProviderJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PutPaymentProvider(ctx, request.(PutPaymentProviderRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutPaymentProvider")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutPaymentProviderResponseObject); ok {
+		if err := validResponse.VisitPutPaymentProviderResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // ListProducts operation middleware

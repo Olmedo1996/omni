@@ -1,4 +1,4 @@
-# Catálogo y pedidos (spec 0067, parte 1)
+# Catálogo, pedidos y cobros (spec 0067)
 
 El catálogo guarda los productos que tu equipo vende. Desde una conversación se arma un pedido con esos productos, un envío o un descuento, y omni se lo manda al cliente con el total y un link de pago propio. Cuando ves el pago acreditado, un admin o supervisor lo marca **Pagado**.
 
@@ -36,6 +36,27 @@ El catálogo guarda los productos que tu equipo vende. Desde una conversación s
 8. Arma otro pedido y **Cancelar pedido**: queda **Cancelado**. En la ficha del contacto, **Pedidos** lista los dos.
 9. Entra como agente: puede armar y enviar pedidos, pero no ve **Marcar pagado** ni el catálogo en Ajustes.
 
+## Cobrar con Mercado Pago o Stripe (parte 2)
+
+Cada empresa conecta su propia cuenta en **Ajustes → Ventas → Catálogo → Cobros**. Al enviar un pedido con **Mercado Pago** o **Stripe** como cobro, omni crea el link de pago en esa cuenta y lo pone en el mensaje donde dice `{{link}}`. Cuando el cliente paga, el aviso firmado del proveedor marca el pedido **Pagado** solo y el hilo muestra «Llegó el pago del pedido #N».
+
+- **Mercado Pago**: el access token de producción y la clave secreta de Webhooks (Tus integraciones → tu aplicación). omni manda su dirección de avisos en cada pago: no hace falta pegarla.
+- **Stripe**: la clave secreta (Desarrolladores → Claves de API) y el secreto de firma del webhook. Pega la **Dirección de avisos** que muestra omni en Stripe → Desarrolladores → Webhooks, con el evento `checkout.session.completed`.
+- omni prueba la clave antes de guardarla y nunca la vuelve a mostrar: solo sus últimos cuatro caracteres. Dejar un campo vacío al guardar mantiene la clave guardada.
+- Un aviso sin la firma de tu cuenta, de un link viejo o por otro monto no cambia nada. El mismo aviso dos veces marca el pedido una sola vez.
+- Cambiar o cancelar un pedido enviado vence su link en el proveedor. Al volver a enviarlo sale un link nuevo.
+
+### Probar los cobros en local, sin cuentas reales
+
+1. En `.env` pon `MERCADOPAGO_API_BASE_URL=http://127.0.0.1:9096` y `STRIPE_API_BASE_URL=http://127.0.0.1:9096`, y deja `PUBLIC_BASE_URL` vacío: los avisos llegan por `http://localhost:5173/webhooks/...`, que el panel pasa al backend. Arranca `make dev` y, en otra terminal, `make pay-fake`.
+2. Abre `http://127.0.0.1:9096`: muestra las claves del Mercado Pago y el Stripe de prueba.
+3. **Ajustes → Catálogo → Cobros → Mercado Pago**: pega el access token y la clave secreta de webhooks del paso 2 y **Conectar**. Prueba antes con un token cualquiera: dice que el proveedor rechazó la clave.
+4. **Stripe**: conecta con su clave y su secreto. Copia la **Dirección de avisos** y pégala en la página del paso 2, en «Dirección de avisos de Stripe», y **Guardar**.
+5. En una conversación de Telegram, **Nuevo pedido** con un producto y cobro **Mercado Pago**. **Revisar y enviar**: el mensaje termina en `Pagar: {{link}}`. Si borras `{{link}}`, **Enviar al cliente** se desactiva. Envíalo: el simulador recibe el mensaje con el link del servicio falso.
+6. Abre ese link y toca **Pagar**: en el panel el pedido queda **Pagado** y el hilo dice «Llegó el pago del pedido #N».
+7. Repite con **Stripe**. Antes de pagar, cambia el pedido (súmale una unidad): vuelve a **Borrador** y el link viejo dice «Este enlace ya no sirve». Envíalo otra vez y paga el link nuevo.
+8. En **Cobros**, desmarca **Usar para cobrar pedidos** en Stripe y **Guardar**: los pedidos nuevos ya no ofrecen Stripe.
+
 ## Lo que viene
 
-La parte 2 suma **Mercado Pago** y **Stripe**: omni crea el link de pago y el aviso del proveedor marca el pedido pagado solo.
+Avisar a la persona asignada cuando llega un pago, y vencer los links de los pedidos que vencen.

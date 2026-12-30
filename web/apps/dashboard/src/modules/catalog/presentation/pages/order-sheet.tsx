@@ -20,6 +20,8 @@ import { formatDateTime } from '@/shared/i18n/format';
 import {
   formatMoney,
   isClosed,
+  isProviderMethod,
+  LINK_PLACEHOLDER,
   type LineDraft,
   MAX_LINES,
   MAX_MESSAGE,
@@ -28,6 +30,7 @@ import {
   type Order,
   type OrderDraft,
   orderMessage,
+  PAYMENT_METHODS,
   type PaymentMethod,
   type Product,
   parseMoney,
@@ -35,6 +38,7 @@ import {
 } from '../../domain/catalog';
 import {
   useCancelOrder,
+  useCatalogSettings,
   useMarkPaid,
   useOrder,
   useProducts,
@@ -150,6 +154,11 @@ function OrderBody({
     ),
   );
   const [method, setMethod] = useState<PaymentMethod>(order?.payment.method ?? 'none');
+  // A provider shows when the company has it on, and on an order that already uses it.
+  const providers = useCatalogSettings().data?.providers ?? [];
+  const methods = PAYMENT_METHODS.filter(
+    (m) => !isProviderMethod(m) || providers.includes(m) || order?.payment.method === m,
+  );
   const [url, setUrl] = useState(order?.payment.url ?? '');
   // The products the lines name: the order's copies, then what the search brought up.
   const [known, setKnown] = useState<Map<string, Product>>(() => {
@@ -421,14 +430,11 @@ function OrderBody({
             label={t('catalog.editor.payment')}
             value={method}
             onValueChange={(v) => {
-              setMethod(v === 'link' ? 'link' : 'none');
+              setMethod(PAYMENT_METHODS.find((m) => m === v) ?? 'none');
               setDirty(true);
               setSaved(false);
             }}
-            options={[
-              { value: 'none', label: t('catalog.editor.methods.none') },
-              { value: 'link', label: t('catalog.editor.methods.link') },
-            ]}
+            options={methods.map((m) => ({ value: m, label: t(`catalog.editor.methods.${m}`) }))}
           />
           {method === 'link' ? (
             <TextField
@@ -443,6 +449,11 @@ function OrderBody({
                 setSaved(false);
               }}
             />
+          ) : null}
+          {isProviderMethod(method) ? (
+            <p className="text-muted-foreground text-sm sm:col-span-2">
+              {t('catalog.editor.providerHint', { name: t(`catalog.providers.names.${method}`) })}
+            </p>
           ) : null}
         </div>
       ) : order?.payment.url ? (
@@ -562,6 +573,9 @@ function SendDialog({ order, onClose }: { order: Order; onClose: () => void }) {
     ),
   );
   const tooLong = [...text].length > MAX_MESSAGE;
+  // Through a provider the server creates the link and puts it where the text has {{link}}.
+  const needsLink = isProviderMethod(order.payment.method);
+  const noLink = needsLink && !text.includes(LINK_PLACEHOLDER);
   return (
     <Dialog open onOpenChange={(o) => (o ? null : onClose())}>
       <DialogContent closeLabel={t('catalog.send.cancel')}>
@@ -571,20 +585,28 @@ function SendDialog({ order, onClose }: { order: Order; onClose: () => void }) {
           className="flex flex-col gap-3"
           onSubmit={(e) => {
             e.preventDefault();
-            if (!tooLong && text.trim()) send.mutate({ order, text }, { onSuccess: onClose });
+            if (!tooLong && !noLink && text.trim()) send.mutate({ order, text }, { onSuccess: onClose });
           }}
         >
           <Field>
             <FieldLabel htmlFor="order-message">{t('catalog.send.message')}</FieldLabel>
             <Textarea id="order-message" rows={8} value={text} onChange={(e) => setText(e.target.value)} />
           </Field>
+          {needsLink ? (
+            <p className="text-muted-foreground text-sm">
+              {t('catalog.send.linkHint', { placeholder: LINK_PLACEHOLDER })}
+            </p>
+          ) : null}
+          {noLink ? (
+            <FormError message={t('catalog.editor.errors.no_link_placeholder', { placeholder: LINK_PLACEHOLDER })} />
+          ) : null}
           {tooLong ? <FormError message={t('catalog.send.tooLong')} /> : null}
           {send.isError ? <FormError message={sendError(t, send.error)} /> : null}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={onClose}>
               {t('catalog.send.cancel')}
             </Button>
-            <Button type="submit" disabled={send.isPending || tooLong || !text.trim()}>
+            <Button type="submit" disabled={send.isPending || tooLong || noLink || !text.trim()}>
               {t('catalog.send.confirm')}
             </Button>
           </div>

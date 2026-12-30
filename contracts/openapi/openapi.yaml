@@ -675,6 +675,10 @@ paths:
     $ref: "./paths/deals.yaml#/stageDeals"
   /api/v1/catalog/settings:
     $ref: "./paths/catalog.yaml#/settings"
+  /api/v1/catalog/payment-providers:
+    $ref: "./paths/catalog.yaml#/paymentProviders"
+  /api/v1/catalog/payment-providers/{provider}:
+    $ref: "./paths/catalog.yaml#/paymentProvider"
   /api/v1/catalog/products:
     $ref: "./paths/catalog.yaml#/products"
   /api/v1/catalog/products/{id}:

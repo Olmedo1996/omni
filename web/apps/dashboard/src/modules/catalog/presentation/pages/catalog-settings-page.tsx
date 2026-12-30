@@ -19,6 +19,7 @@ import { useDocumentTitle } from '@/shared/i18n/use-document-title';
 
 import { CURRENCIES, formatMoney, type Product } from '../../domain/catalog';
 import { useCatalogSettings, useProducts, useSaveCurrency } from '../hooks/queries';
+import { PaymentProvidersCard } from './payment-providers-card';
 import { ProductSheet } from './product-sheet';
 
 loadLazyTexts();
@@ -64,6 +65,7 @@ export function CatalogSettingsPage() {
             // Not keyed by the version: a save would remount the card and lose its notice.
             <CurrencyCard currency={currency} version={settings.data.version} canManage={canManage} />
           ) : null}
+          <PaymentProvidersCard canManage={canManage} />
           <div className="flex flex-wrap items-center gap-3">
             <Input
               type="search"

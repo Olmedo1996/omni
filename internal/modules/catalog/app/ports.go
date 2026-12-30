@@ -49,6 +49,8 @@ type Conversations interface {
 	Visible(ctx context.Context, id uuid.UUID) (Conversation, bool, error)
 	// SendOrder sends text as the person of ctx; problem is what they can fix, with nothing sent.
 	SendOrder(ctx context.Context, conversation uuid.UUID, text, clientID string) (message uuid.UUID, problem string, err error)
+	// Info returns a conversation whoever asks, for a provider's notice (no person).
+	Info(ctx context.Context, id uuid.UUID) (Conversation, error)
 	// OrderEvent records a line of the order in the conversation's history.
 	OrderEvent(ctx context.Context, conversation uuid.UUID, kind string, order uuid.UUID, number int64, actor *uuid.UUID, at time.Time) error
 }
@@ -61,7 +63,9 @@ type Webhooks interface {
 
 // Settings are the catalog settings of a company. Version is 0 until they are saved once.
 type Settings struct {
-	Currency  string
+	Currency string
+	// Providers are the payment providers connected and turned on, which orders can use.
+	Providers []domain.Provider
 	Version   int
 	UpdatedAt time.Time
 }
@@ -115,6 +119,13 @@ type Deps struct {
 	Repo          Repository
 	Conversations Conversations
 	Webhooks      Webhooks
+	// Payments, Keyring and Gateway connect Mercado Pago and Stripe (part 2); without them
+	// only the methods of part 1 work.
+	Payments PaymentRepository
+	Keyring  Keyring
+	Gateway  Gateway
+	// PublicBaseURL is the address providers send notices to and customers come back to.
+	PublicBaseURL string
 	Clock         clock.Clock
 	IDs           IDs
 	Logger        *slog.Logger

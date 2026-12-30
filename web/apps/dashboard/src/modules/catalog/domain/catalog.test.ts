@@ -97,6 +97,15 @@ describe('orderMessage', () => {
     );
     expect(text).not.toContain('Pay');
   });
+
+  it('leaves the place of a provider link, which the server fills when it sends', () => {
+    const text = orderMessage(
+      order({ payment: { method: 'stripe', url: null } }),
+      { title: () => 'P', total: 'T', pay: 'Pay' },
+      'en',
+    );
+    expect(text.split('\n').at(-1)).toBe('Pay: {{link}}');
+  });
 });
 
 describe('sortOrders', () => {

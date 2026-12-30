@@ -202,7 +202,9 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 	// in the transaction of each change.
 	whk := newWebhooks(cfg, pool, logger, infra.Jobs, ten, inb)
 	// Spec 0067: the catalog and the orders a conversation sends.
-	ctl := catalog.New(catalog.Deps{Pool: pool, Logger: logger, Conversations: conv, Webhooks: whk.Publisher()})
+	ctl := catalog.New(catalog.Deps{Pool: pool, Logger: logger, Conversations: conv, Webhooks: whk.Publisher(),
+		Keyring: cfg.Keyring, PublicBaseURL: cfg.WebhookBaseURL(),
+		MercadoPagoBaseURL: cfg.Payments.MercadoPagoBaseURL, StripeBaseURL: cfg.Payments.StripeBaseURL})
 	wireWebhooks(whk, conv, con, csm)
 	aut.UseClassifier(aim) // spec 0040: the ai_classify action
 	slas := wireSLA(pool, logger, aut, conv)
@@ -273,10 +275,14 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		ipLimiter := ratelimit.NewIPLimiter(rdb, cfg.RateLimitKey, "ip", cfg.RateLimitIPPerMinute)
 		rateLimit = httpx.RateLimit(ipLimiter, "ip", cfg.TrustedProxies, logger)
 	}
-	webhooks := chn.Mount
+	// Channel webhooks and the payment notices of spec 0067 share the per-IP limit.
+	webhooks := func(r chi.Router) {
+		chn.Mount(r)
+		ctl.MountPublic(r)
+	}
 	if rdb != nil && cfg.RateLimitWebhookIPPerMinute > 0 {
 		webhookLimiter := ratelimit.NewIPLimiter(rdb, cfg.RateLimitKey, "webhook_ip", cfg.RateLimitWebhookIPPerMinute)
-		webhooks = limitedMount(chn.Mount, httpx.RateLimit(webhookLimiter, "webhook_ip", cfg.TrustedProxies, logger))
+		webhooks = limitedMount(webhooks, httpx.RateLimit(webhookLimiter, "webhook_ip", cfg.TrustedProxies, logger))
 	}
 	protect := csrf.Protect(cfg.Auth.Secret, cfg.Auth.PublicOrigin(), PublicAuthRoute, logger)
 	return NewRouter(logger, ping, API{

@@ -2,6 +2,7 @@ package domain
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -63,7 +64,7 @@ func TestValidatePayment(t *testing.T) {
 		_, err := ValidatePayment(Payment{Method: PaymentLink, URL: &bad})
 		require.Error(t, err, bad)
 	}
-	_, err = ValidatePayment(Payment{Method: "stripe"})
+	_, err = ValidatePayment(Payment{Method: "paypal"})
 	require.Error(t, err)
 }
 
@@ -78,4 +79,86 @@ func TestProductFields(t *testing.T) {
 	require.False(t, ValidCurrency("ars"))
 	require.True(t, StatusPaid.Final())
 	require.False(t, StatusSent.Final())
+}
+
+func TestWebhookToken_RoundTrip(t *testing.T) {
+	tenant := uuid.New()
+	secret := make([]byte, 32)
+	secret[0] = 9
+	tok, err := NewWebhookToken(tenant, secret)
+	require.NoError(t, err)
+	require.Len(t, tok, 64)
+	got, hash, err := ParseWebhookToken(tok)
+	require.NoError(t, err)
+	require.Equal(t, tenant, got)
+	require.Equal(t, HashToken(tok), hash)
+	for _, bad := range []string{"", tok[:63], tok + "A", strings.Repeat("!", 64), strings.Repeat("A", 64)} {
+		_, _, err := ParseWebhookToken(bad)
+		require.ErrorIs(t, err, ErrNotFound, bad)
+	}
+}
+
+func TestFillLink(t *testing.T) {
+	out, err := FillLink("Pedido #1\nPagar: {{link}}", "https://pay.example/x")
+	require.NoError(t, err)
+	require.Equal(t, "Pedido #1\nPagar: https://pay.example/x", out)
+	_, err = FillLink("Pedido #1", "https://pay.example/x")
+	require.ErrorIs(t, err, ErrNoPlaceholder)
+}
+
+func TestJudge(t *testing.T) {
+	ref := "pref-1"
+	order := &Order{Status: StatusSent, Currency: "ARS", TotalMinor: 1500, Payment: Payment{Method: PaymentMercadoPago, Ref: &ref}}
+	paid := Notice{PaymentID: "p1", Ref: ref, Paid: true, Currency: "ars", AmountMinor: 1500}
+	require.Equal(t, NoticeReason(""), Judge(paid, order))
+	unpaid := paid
+	unpaid.Paid = false
+	require.Equal(t, ReasonNotPaid, Judge(unpaid, order))
+	require.Equal(t, ReasonUnknownOrder, Judge(paid, nil))
+	other := paid
+	other.Ref = "pref-0"
+	require.Equal(t, ReasonStaleLink, Judge(other, order))
+	less := paid
+	less.AmountMinor = 100
+	require.Equal(t, ReasonAmountMismatch, Judge(less, order))
+	closed := *order
+	closed.Status = StatusPaid
+	require.Equal(t, ReasonOrderClosed, Judge(paid, &closed))
+}
+
+func TestProviderKeys_Validate(t *testing.T) {
+	require.Error(t, ProviderKeys{}.Validate(true))
+	require.NoError(t, ProviderKeys{}.Validate(false))
+	require.Error(t, ProviderKeys{Secret: "short"}.Validate(false))
+	require.Error(t, ProviderKeys{Secret: "has a space in it"}.Validate(false))
+	require.NoError(t, ProviderKeys{Secret: "APP_USR-123456789", WebhookSecret: "whsec_abcdefgh"}.Validate(true))
+	require.Equal(t, "…6789", Hint("APP_USR-123456789"))
+}
+
+func TestPaymentRef(t *testing.T) {
+	id := uuid.New()
+	ref := PaymentRef(id, 3)
+	got, ok := ParsePaymentRef(ref)
+	require.True(t, ok)
+	require.Equal(t, id, got)
+	for _, bad := range []string{"", "order-", "order-" + id.String(), "order-" + id.String() + "-x", "x-" + id.String() + "-1"} {
+		_, ok := ParsePaymentRef(bad)
+		require.False(t, ok, bad)
+	}
+}
+
+func TestUnits(t *testing.T) {
+	require.Equal(t, "1500.50", MajorUnits(150050, "ARS"))
+	require.Equal(t, "0.05", MajorUnits(5, "USD"))
+	require.Equal(t, "15000", MajorUnits(15000, "CLP"))
+	n, ok := MinorUnits("1500.5", "ARS")
+	require.True(t, ok)
+	require.Equal(t, int64(150050), n)
+	n, ok = MinorUnits("15000", "PYG")
+	require.True(t, ok)
+	require.Equal(t, int64(15000), n)
+	_, ok = MinorUnits("1.234", "USD")
+	require.False(t, ok)
+	_, ok = MinorUnits("abc", "USD")
+	require.False(t, ok)
 }

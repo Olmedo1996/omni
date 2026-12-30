@@ -53,7 +53,18 @@ func (s *Service) settings(ctx context.Context) (Settings, error) {
 		return Settings{}, err
 	}
 	if !found {
-		return Settings{Currency: domain.DefaultCurrency}, nil
+		st = Settings{Currency: domain.DefaultCurrency}
+	}
+	if s.d.Payments != nil && s.d.Gateway != nil {
+		rows, err := s.d.Payments.PaymentProviders(ctx)
+		if err != nil {
+			return Settings{}, err
+		}
+		for _, r := range rows {
+			if r.Enabled {
+				st.Providers = append(st.Providers, r.Provider)
+			}
+		}
 	}
 	return st, nil
 }
@@ -99,6 +110,7 @@ func (s *Service) SaveSettings(ctx context.Context, currency string, version int
 			return domain.ErrVersionConflict
 		}
 		out = st
+		out.Providers = before.Providers
 		if before.Currency == st.Currency {
 			return nil
 		}
@@ -222,6 +234,11 @@ func (s *Service) build(ctx context.Context, in OrderInput) ([]domain.Line, int6
 	if err != nil {
 		return nil, 0, p, err
 	}
+	if p.Method.Provider() {
+		if err := s.providerReady(ctx, domain.Provider(p.Method)); err != nil {
+			return nil, 0, p, err
+		}
+	}
 	var ids []uuid.UUID
 	for _, l := range in.Lines {
 		if l.Kind == domain.LineProduct {
@@ -314,11 +331,15 @@ func (s *Service) GetOrder(ctx context.Context, id uuid.UUID) (domain.Order, err
 // UpdateOrder changes the lines and the payment of an order at version. A sent order that is
 // not paid goes back to draft and must be sent again.
 func (s *Service) UpdateOrder(ctx context.Context, id uuid.UUID, in OrderInput, version int) (domain.Order, error) {
-	if _, err := s.d.Auth.Write(ctx); err != nil {
+	a, err := s.d.Auth.Write(ctx)
+	if err != nil {
 		return domain.Order{}, err
 	}
-	var out domain.Order
-	err := s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
+	var (
+		out domain.Order
+		old domain.Order
+	)
+	err = s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
 		o, _, err := s.order(ctx, id, true)
 		if err != nil {
 			return err
@@ -329,6 +350,7 @@ func (s *Service) UpdateOrder(ctx context.Context, id uuid.UUID, in OrderInput, 
 		if o.Status.Final() {
 			return domain.ErrOrderClosed
 		}
+		old = o
 		lines, total, payment, err := s.build(ctx, in)
 		if err != nil {
 			return err
@@ -342,7 +364,17 @@ func (s *Service) UpdateOrder(ctx context.Context, id uuid.UUID, in OrderInput, 
 		out.Lines = lines
 		return nil
 	})
+	if err == nil {
+		s.expireOld(ctx, a.TenantID, old)
+	}
 	return out, err
+}
+
+// expireOld closes the provider's link an order had before a change or a cancel.
+func (s *Service) expireOld(ctx context.Context, tenant uuid.UUID, old domain.Order) {
+	if old.Payment.Method.Provider() && old.Payment.LinkID != nil {
+		s.expire(ctx, tenant, domain.Provider(old.Payment.Method), *old.Payment.LinkID)
+	}
 }
 
 // SendOrder sends the message of an order at version, as the person of ctx, and marks the
@@ -354,6 +386,13 @@ func (s *Service) SendOrder(ctx context.Context, id uuid.UUID, text string, vers
 		return domain.Order{}, err
 	}
 	if err := domain.ValidateMessage(text); err != nil {
+		return domain.Order{}, err
+	}
+	text = strings.TrimSpace(text)
+	// Through a provider, the link is made first, outside any transaction: the same version
+	// asks with the same idempotency key, so two sends at once get one link.
+	link, err := s.linkFor(ctx, a.TenantID, id, text, version)
+	if err != nil {
 		return domain.Order{}, err
 	}
 	var out domain.Order
@@ -372,8 +411,20 @@ func (s *Service) SendOrder(ctx context.Context, id uuid.UUID, text string, vers
 		if o.Status != domain.StatusDraft && o.Status != domain.StatusExpired {
 			return domain.ErrOrderClosed
 		}
-		clientID := "order-" + o.ID.String() + "-" + strconv.Itoa(o.Version)
-		msg, problem, err := s.d.Conversations.SendOrder(ctx, c.ID, strings.TrimSpace(text), clientID)
+		body := text
+		if o.Payment.Method.Provider() {
+			if link == nil {
+				return domain.ErrVersionConflict // the method changed since the link was asked for
+			}
+			if body, err = domain.FillLink(text, link.URL); err != nil {
+				return err
+			}
+			if err := s.d.Payments.SetPaymentLink(ctx, id, *link, domain.PaymentRef(o.ID, o.Version)); err != nil {
+				return err
+			}
+		}
+		clientID := domain.PaymentRef(o.ID, o.Version)
+		msg, problem, err := s.d.Conversations.SendOrder(ctx, c.ID, body, clientID)
 		if err != nil {
 			return err
 		}
@@ -392,6 +443,45 @@ func (s *Service) SendOrder(ctx context.Context, id uuid.UUID, text string, vers
 		return s.publish(ctx, WebhookOrderSent, c, out)
 	})
 	return out, err
+}
+
+// linkFor makes the provider's link of an order paid through one; nil for the other methods
+// and for an order that went already.
+func (s *Service) linkFor(ctx context.Context, tenant, id uuid.UUID, text string, version int) (*domain.Link, error) {
+	var (
+		o    domain.Order
+		keys Keys
+	)
+	err := s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
+		var err error
+		if o, _, err = s.order(ctx, id, false); err != nil || !o.Payment.Method.Provider() || o.Version != version {
+			return err
+		}
+		if o.Status != domain.StatusDraft && o.Status != domain.StatusExpired {
+			return nil
+		}
+		if !strings.Contains(text, domain.LinkPlaceholder) {
+			return domain.ErrNoPlaceholder
+		}
+		keys, err = s.providerKeys(ctx, tenant, domain.Provider(o.Payment.Method))
+		return err
+	})
+	if err != nil || keys.Secret == "" {
+		return nil, err
+	}
+	c := s.checkout(o)
+	c.NotifyURL, err = s.notifyURL(ctx, tenant, domain.Provider(o.Payment.Method))
+	if err != nil {
+		return nil, err
+	}
+	cctx, cancel := context.WithTimeout(ctx, gatewayTimeout)
+	defer cancel()
+	l, err := s.d.Gateway.CreateLink(cctx, domain.Provider(o.Payment.Method), keys.Secret, c)
+	if err != nil {
+		s.d.Logger.WarnContext(ctx, "catalog: could not create a payment link", "provider", string(o.Payment.Method), "error", errKind(err))
+		return nil, err
+	}
+	return &l, nil
 }
 
 // MarkPaid marks an order paid by hand (orders.manage), with an optional note such as the
@@ -446,7 +536,7 @@ func (s *Service) CancelOrder(ctx context.Context, id uuid.UUID) (domain.Order, 
 	if err != nil {
 		return domain.Order{}, err
 	}
-	var out domain.Order
+	var out, old domain.Order
 	err = s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
 		o, c, err := s.order(ctx, id, true)
 		if err != nil {
@@ -462,6 +552,7 @@ func (s *Service) CancelOrder(ctx context.Context, id uuid.UUID) (domain.Order, 
 		if !a.ManagesOrders && (o.CreatedBy == nil || *o.CreatedBy != a.UserID) {
 			return domain.ErrForbidden
 		}
+		old = o
 		now := s.d.Clock.Now()
 		if out, err = s.d.Repo.MarkCancelled(ctx, id, now); err != nil {
 			return err
@@ -479,6 +570,9 @@ func (s *Service) CancelOrder(ctx context.Context, id uuid.UUID) (domain.Order, 
 		}
 		return s.publish(ctx, WebhookOrderCancelled, c, out)
 	})
+	if err == nil {
+		s.expireOld(ctx, a.TenantID, old)
+	}
 	return out, err
 }
 
