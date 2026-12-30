@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Olmedo1996/omni/internal/modules/calls/domain"
+	"github.com/Olmedo1996/omni/internal/platform/clock"
 	ptenancy "github.com/Olmedo1996/omni/internal/platform/tenancy"
 )
 
@@ -21,6 +22,9 @@ type Service struct{ d Deps }
 func NewService(d Deps) *Service {
 	if d.Logger == nil {
 		d.Logger = slog.Default()
+	}
+	if d.Clock == nil {
+		d.Clock = clock.System{}
 	}
 	return &Service{d: d}
 }
@@ -587,7 +591,9 @@ func (s *Service) End(ctx context.Context, id uuid.UUID) error {
 		if !c.Status.Live() {
 			return nil
 		}
-		if c.Status != domain.StatusInProgress || c.AcceptedBy == nil || *c.AcceptedBy != a.UserID {
+		// Its agent hangs up; an administrator may end a call left open (a panel that crashed).
+		mine := c.AcceptedBy != nil && *c.AcceptedBy == a.UserID
+		if c.Status != domain.StatusInProgress || (!mine && !a.Admin) {
 			return domain.ErrNotYours
 		}
 		ended, ok, err := s.d.Repo.End(ctx, c.ID, domain.Ended(c, s.d.Clock.Now(), 0))

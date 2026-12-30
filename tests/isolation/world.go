@@ -161,11 +161,15 @@ type Company struct {
 	FlowID, FlowVersionID, FlowRunID, FlowConversationID, SpareFlowID uuid.UUID
 	// ArchivedFlowID is an archived draft, to restore.
 	ArchivedFlowID uuid.UUID
+	// CallInboxID is a WhatsApp inbox that takes calls (its connection CallConnectionID, with
+	// keys the fake Meta takes); CallID is an answered call of ConversationID, RingingCallID one
+	// that rings for the admin and LiveCallID one in progress with the second admin (spec 0069).
+	CallConnectionID, CallInboxID, CallID, RingingCallID, LiveCallID uuid.UUID
 }
 
 // IDs are the ids that belong to the company only.
 func (c Company) IDs() []uuid.UUID {
-	return []uuid.UUID{c.ID, c.AdminID, c.SecondAdmin, c.AgentID, c.InvitationID, c.ConnectionID, c.InboxID, c.OffConnectionID, c.OffInboxID, c.OAuthInboxID, c.ContactID, c.NoteID, c.MemoryID, c.AIActionID, c.BlockedContactID, c.DeletedContactID, c.ReceiptID, c.FailedReceiptID, c.MessageID, c.ReactedNoteID, c.CommentID, c.ConversationID, c.ResolvedConversationID, c.TeamID, c.CustomRoleID, c.SpareRoleID, c.ReplyID, c.MacroID, c.SSOProviderID, c.SSODraftProviderID, c.SSODomainID, c.SSOPendingDomainID, c.WebchatConnectionID, c.WebchatInboxID, c.VisitorID, c.AttachmentID, c.NotificationID, c.ReminderID, c.AutomationID, c.SLAPolicyID, c.ConversationSLAID, c.KnowledgeSourceID, c.KnowledgePageID, c.KnowledgePDFID, c.KnowledgeCategoryID, c.APIKeyID, c.WebhookID, c.WebhookDeliveryID, c.WebhookPendingID, c.AssistantConversationID, c.CampaignInboxID, c.CampaignID, c.CampaignRecipientID, c.CampaignDraftID, c.AIAudioModelID, c.AudioID, c.ReadingID, c.AIVisionModelID, c.PipelineID, c.StageID, c.WonStageID, c.LostStageID, c.DealID, c.SpareDealID, c.ProductID, c.SpareProductID, c.DraftOrderID, c.SentOrderID, c.FlowID, c.FlowVersionID, c.FlowRunID, c.FlowConversationID, c.SpareFlowID, c.ArchivedFlowID, c.RedactMessageID, c.RedactFileID, c.PrivacyReviewID}
+	return []uuid.UUID{c.ID, c.AdminID, c.SecondAdmin, c.AgentID, c.InvitationID, c.ConnectionID, c.InboxID, c.OffConnectionID, c.OffInboxID, c.OAuthInboxID, c.ContactID, c.NoteID, c.MemoryID, c.AIActionID, c.BlockedContactID, c.DeletedContactID, c.ReceiptID, c.FailedReceiptID, c.MessageID, c.ReactedNoteID, c.CommentID, c.ConversationID, c.ResolvedConversationID, c.TeamID, c.CustomRoleID, c.SpareRoleID, c.ReplyID, c.MacroID, c.SSOProviderID, c.SSODraftProviderID, c.SSODomainID, c.SSOPendingDomainID, c.WebchatConnectionID, c.WebchatInboxID, c.VisitorID, c.AttachmentID, c.NotificationID, c.ReminderID, c.AutomationID, c.SLAPolicyID, c.ConversationSLAID, c.KnowledgeSourceID, c.KnowledgePageID, c.KnowledgePDFID, c.KnowledgeCategoryID, c.APIKeyID, c.WebhookID, c.WebhookDeliveryID, c.WebhookPendingID, c.AssistantConversationID, c.CampaignInboxID, c.CampaignID, c.CampaignRecipientID, c.CampaignDraftID, c.AIAudioModelID, c.AudioID, c.ReadingID, c.AIVisionModelID, c.PipelineID, c.StageID, c.WonStageID, c.LostStageID, c.DealID, c.SpareDealID, c.ProductID, c.SpareProductID, c.DraftOrderID, c.SentOrderID, c.FlowID, c.FlowVersionID, c.FlowRunID, c.FlowConversationID, c.SpareFlowID, c.ArchivedFlowID, c.RedactMessageID, c.RedactFileID, c.PrivacyReviewID, c.CallConnectionID, c.CallInboxID, c.CallID, c.RingingCallID, c.LiveCallID}
 }
 
 // World is the environment of the attacks: A attacks, B is attacked. B is seeded once and

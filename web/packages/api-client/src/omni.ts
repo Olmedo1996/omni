@@ -24557,8 +24557,8 @@ export const getEndCallUrl = (id: string,) => {
 }
 
 /**
- * Requires X-CSRF-Token. Codes: not_your_call (409).
- * @summary Hang up the person's call
+ * The agent in the call hangs up; an administrator may end any call in progress. Requires X-CSRF-Token. Codes: not_your_call (409).
+ * @summary Hang up a call in progress
  */
 export const endCall = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<endCallResponse> => {
 

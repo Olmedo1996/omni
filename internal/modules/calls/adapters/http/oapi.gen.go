@@ -394,7 +394,7 @@ type ServerInterface interface {
 	// AcceptCall Answer a ringing call
 	// (POST /api/v1/calls/{id}/accept)
 	AcceptCall(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
-	// EndCall Hang up the person's call
+	// EndCall Hang up a call in progress
 	// (POST /api/v1/calls/{id}/end)
 	EndCall(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// RejectCall Stop a call ringing for the person
@@ -441,7 +441,7 @@ func (_ Unimplemented) AcceptCall(w http.ResponseWriter, r *http.Request, id ope
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// EndCall Hang up the person's call
+// EndCall Hang up a call in progress
 // (POST /api/v1/calls/{id}/end)
 func (_ Unimplemented) EndCall(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -2252,7 +2252,7 @@ type StrictServerInterface interface {
 	// AcceptCall Answer a ringing call
 	// (POST /api/v1/calls/{id}/accept)
 	AcceptCall(ctx context.Context, request AcceptCallRequestObject) (AcceptCallResponseObject, error)
-	// EndCall Hang up the person's call
+	// EndCall Hang up a call in progress
 	// (POST /api/v1/calls/{id}/end)
 	EndCall(ctx context.Context, request EndCallRequestObject) (EndCallResponseObject, error)
 	// RejectCall Stop a call ringing for the person
