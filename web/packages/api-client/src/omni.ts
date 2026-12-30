@@ -24380,7 +24380,7 @@ export type putPaymentProviderResponseError = (putPaymentProviderResponse401 | p
 
 export type putPaymentProviderResponse = (putPaymentProviderResponseSuccess | putPaymentProviderResponseError)
 
-export const getPutPaymentProviderUrl = (provider: 'mercadopago' | 'stripe',) => {
+export const getPutPaymentProviderUrl = (provider: 'mercadopago' | 'stripe' | 'bancard' | 'pagopar' | 'dlocalgo',) => {
 
 
 
@@ -24389,10 +24389,10 @@ export const getPutPaymentProviderUrl = (provider: 'mercadopago' | 'stripe',) =>
 }
 
 /**
- * Version 0 connects it with both keys; a higher version changes it, and an empty key keeps the saved one. A new key is tried with the provider before it is saved. Permission catalog.manage. Requires X-CSRF-Token. Codes: version_conflict (409), provider_rejected (422, the provider refused the key), provider_unavailable (503).
+ * Version 0 connects it with both keys; a higher version changes it, and an empty key keeps the saved one. A new key, or a change of test_mode, is tried with the provider before it is saved. Permission catalog.manage. Requires X-CSRF-Token. Codes: version_conflict (409), provider_rejected (422, the provider refused the key), provider_unavailable (503).
  * @summary Connect or change a payment provider
  */
-export const putPaymentProvider = async (provider: 'mercadopago' | 'stripe',
+export const putPaymentProvider = async (provider: 'mercadopago' | 'stripe' | 'bancard' | 'pagopar' | 'dlocalgo',
     paymentProviderInput: PaymentProviderInput, options?: Parameters<typeof customFetch>[1]): Promise<putPaymentProviderResponse> => {
 
   return customFetch<putPaymentProviderResponse>(getPutPaymentProviderUrl(provider),
@@ -24445,7 +24445,7 @@ export type deletePaymentProviderResponseError = (deletePaymentProviderResponse4
 
 export type deletePaymentProviderResponse = (deletePaymentProviderResponseSuccess | deletePaymentProviderResponseError)
 
-export const getDeletePaymentProviderUrl = (provider: 'mercadopago' | 'stripe',
+export const getDeletePaymentProviderUrl = (provider: 'mercadopago' | 'stripe' | 'bancard' | 'pagopar' | 'dlocalgo',
     params: DeletePaymentProviderParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -24465,7 +24465,7 @@ export const getDeletePaymentProviderUrl = (provider: 'mercadopago' | 'stripe',
  * At the version read. Orders sent through it keep their links, and its notices are no longer accepted. Permission catalog.manage. Requires X-CSRF-Token. Codes: version_conflict (409).
  * @summary Disconnect a payment provider
  */
-export const deletePaymentProvider = async (provider: 'mercadopago' | 'stripe',
+export const deletePaymentProvider = async (provider: 'mercadopago' | 'stripe' | 'bancard' | 'pagopar' | 'dlocalgo',
     params: DeletePaymentProviderParams, options?: Parameters<typeof customFetch>[1]): Promise<deletePaymentProviderResponse> => {
 
   return customFetch<deletePaymentProviderResponse>(getDeletePaymentProviderUrl(provider,params),
@@ -25173,7 +25173,7 @@ export const getSendOrderUrl = (id: string,) => {
 }
 
 /**
- * Sends the text as a message of the person and marks the order sent, at the version read; the same version again sends nothing more. Permission conversations.write. Requires X-CSRF-Token. Codes: version_conflict, order_closed (409); reply_window_closed, contact_blocked, conversation_resolved and the other reasons a reply cannot go (422). Paid through Mercado Pago or Stripe, omni first creates the link in the company's account and puts it where the text has {{link}}: no_link_placeholder, provider_not_connected, provider_rejected (422), provider_unavailable (503).
+ * Sends the text as a message of the person and marks the order sent, at the version read; the same version again sends nothing more. Permission conversations.write. Requires X-CSRF-Token. Codes: version_conflict, order_closed (409); reply_window_closed, contact_blocked, conversation_resolved and the other reasons a reply cannot go (422). Paid through a provider, omni first creates the link in the company's account and puts it where the text has {{link}}: no_link_placeholder, provider_not_connected, provider_rejected, provider_currency (the provider does not charge in the company's currency), provider_needs_email (Pagopar needs the contact's email) (422), provider_unavailable (503).
  * @summary Send an order
  */
 export const sendOrder = async (id: string,

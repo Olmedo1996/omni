@@ -133,4 +133,6 @@ func seedCatalog(e *testkit.Env, c *Company) {
 	}
 	e.Exec(`INSERT INTO payment_events (id, tenant_id, provider, payment_id, order_id, outcome, reason)
 		VALUES ($1, $2, 'mercadopago', $3, $4, 'ignored', 'stale_link')`, id.New(), c.ID, c.Mark+"-pay-1", c.SentOrderID)
+	e.Exec(`INSERT INTO payment_links (tenant_id, provider, link_id, order_id, ref) VALUES ($1, 'bancard', $2, $3, $4)`,
+		c.ID, c.Mark+"-link-1", c.SentOrderID, c.Mark+"-ref-1")
 }

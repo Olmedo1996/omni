@@ -54,7 +54,7 @@ whatsapp-fake: ## Meta falso local para probar WhatsApp sin cuenta de Meta (cmd/
 	go run ./cmd/fakemeta
 meta-fake: ## Meta falso local para probar Messenger e Instagram sin app de Meta (cmd/fakemetachat, docs/guides/channels/MESSENGER_INSTAGRAM.md)
 	go run ./cmd/fakemetachat
-pay-fake: ## Mercado Pago y Stripe falsos locales para probar los cobros sin cuenta (cmd/fakepay, docs/guides/catalog/README.md)
+pay-fake: ## Proveedores de pago falsos locales (Mercado Pago, Stripe, Bancard, Pagopar, dLocal Go) para probar los cobros sin cuenta (cmd/fakepay, docs/guides/catalog/payments/)
 	go run ./cmd/fakepay
 ai-fake: ## Proveedor de IA falso local (compatible con OpenAI y Anthropic) para probar la IA sin cuenta (cmd/fakeai, docs/guides/ai/README.md)
 	go run ./cmd/fakeai

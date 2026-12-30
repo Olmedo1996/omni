@@ -13133,7 +13133,7 @@ paths:
     put:
       operationId: putPaymentProvider
       summary: Connect or change a payment provider
-      description: 'Version 0 connects it with both keys; a higher version changes it, and an empty key keeps the saved one. A new key is tried with the provider before it is saved. Permission catalog.manage. Requires X-CSRF-Token. Codes: version_conflict (409), provider_rejected (422, the provider refused the key), provider_unavailable (503).'
+      description: 'Version 0 connects it with both keys; a higher version changes it, and an empty key keeps the saved one. A new key, or a change of test_mode, is tried with the provider before it is saved. Permission catalog.manage. Requires X-CSRF-Token. Codes: version_conflict (409), provider_rejected (422, the provider refused the key), provider_unavailable (503).'
       tags:
         - catalog
       parameters:
@@ -13145,6 +13145,9 @@ paths:
             enum:
               - mercadopago
               - stripe
+              - bancard
+              - pagopar
+              - dlocalgo
       requestBody:
         required: true
         content:
@@ -13189,6 +13192,9 @@ paths:
             enum:
               - mercadopago
               - stripe
+              - bancard
+              - pagopar
+              - dlocalgo
         - name: version
           in: query
           required: true
@@ -13550,7 +13556,7 @@ paths:
     post:
       operationId: sendOrder
       summary: Send an order
-      description: 'Sends the text as a message of the person and marks the order sent, at the version read; the same version again sends nothing more. Permission conversations.write. Requires X-CSRF-Token. Codes: version_conflict, order_closed (409); reply_window_closed, contact_blocked, conversation_resolved and the other reasons a reply cannot go (422). Paid through Mercado Pago or Stripe, omni first creates the link in the company''s account and puts it where the text has {{link}}: no_link_placeholder, provider_not_connected, provider_rejected (422), provider_unavailable (503).'
+      description: 'Sends the text as a message of the person and marks the order sent, at the version read; the same version again sends nothing more. Permission conversations.write. Requires X-CSRF-Token. Codes: version_conflict, order_closed (409); reply_window_closed, contact_blocked, conversation_resolved and the other reasons a reply cannot go (422). Paid through a provider, omni first creates the link in the company''s account and puts it where the text has {{link}}: no_link_placeholder, provider_not_connected, provider_rejected, provider_currency (the provider does not charge in the company''s currency), provider_needs_email (Pagopar needs the contact''s email) (422), provider_unavailable (503).'
       tags:
         - catalog
       parameters:
@@ -19094,6 +19100,9 @@ components:
             enum:
               - mercadopago
               - stripe
+              - bancard
+              - pagopar
+              - dlocalgo
     ProductInput:
       type: object
       required:
@@ -19213,11 +19222,14 @@ components:
             - link
             - mercadopago
             - stripe
-          description: A link pasted by a person, or one that omni creates in the company's Mercado Pago or Stripe account when it sends the order.
+            - bancard
+            - pagopar
+            - dlocalgo
+          description: A link pasted by a person, or one that omni creates in the company's account at a payment provider when it sends the order (Mercado Pago, Stripe, Bancard, Pagopar, dLocal Go).
         url:
           type: string
           maxLength: 2000
-          description: An https address, for the method link. For mercadopago and stripe omni sets it when it sends the order, and ignores what is sent.
+          description: An https address, for the method link. For a provider omni sets it when it sends the order, and ignores what is sent.
     OrderInput:
       type: object
       required:
@@ -24846,11 +24858,17 @@ components:
           enum:
             - mercadopago
             - stripe
+            - bancard
+            - pagopar
+            - dlocalgo
         connected:
           type: boolean
         enabled:
           type: boolean
           description: Whether orders can be paid through it.
+        test_mode:
+          type: boolean
+          description: Whether the keys are of the provider's test environment (Bancard and dLocal Go).
         hint:
           type: string
           nullable: true
@@ -24858,7 +24876,7 @@ components:
         webhook_url:
           type: string
           nullable: true
-          description: Where the provider sends its notices; Stripe needs it pasted in its dashboard.
+          description: Where the provider sends its notices; Stripe, Bancard and Pagopar need it pasted in their dashboard.
         version:
           type: integer
           description: 0 when not connected.
@@ -24883,14 +24901,17 @@ components:
       properties:
         enabled:
           type: boolean
+        test_mode:
+          type: boolean
+          description: The keys are of the test environment; only Bancard and dLocal Go have one, others ignore it.
         secret:
           type: string
           maxLength: 500
-          description: The access token of Mercado Pago or the secret key of Stripe. Empty keeps the saved one.
+          description: The access token of Mercado Pago, the secret key of Stripe or dLocal Go, or the private key of Bancard or Pagopar. Empty keeps the saved one.
         webhook_secret:
           type: string
           maxLength: 500
-          description: The secret that signs the notices. Empty keeps the saved one.
+          description: The secret that signs the notices (Mercado Pago, Stripe), the public key (Bancard, Pagopar) or the API key (dLocal Go). Empty keeps the saved one.
         version:
           type: integer
           description: 0 to connect it.

@@ -15,7 +15,7 @@ import (
 var _ app.PaymentRepository = Repo{}
 
 func toProvider(r sqlcgen.PaymentProvider) app.ProviderRow {
-	return app.ProviderRow{Provider: domain.Provider(r.Provider), Enabled: r.Enabled, SecretEnc: r.SecretEnc,
+	return app.ProviderRow{Provider: domain.Provider(r.Provider), Enabled: r.Enabled, TestMode: r.TestMode, SecretEnc: r.SecretEnc,
 		WebhookSecretEnc: r.WebhookSecretEnc, TokenEnc: r.WebhookTokenEnc, TokenHash: r.WebhookTokenHash, KeyID: r.KeyID,
 		Hint: r.SecretHint, Version: int(r.Version), UpdatedAt: r.UpdatedAt}
 }
@@ -55,7 +55,7 @@ func (Repo) PaymentProviderByToken(ctx context.Context, hash []byte) (app.Provid
 func (Repo) InsertPaymentProvider(ctx context.Context, p app.ProviderRow, by uuid.UUID, now time.Time) (app.ProviderRow, bool, error) {
 	r, err := run(ctx, "insert payment provider", func(ctx context.Context, q *sqlcgen.Queries, tenant uuid.UUID) (sqlcgen.PaymentProvider, error) {
 		return q.InsertPaymentProvider(ctx, sqlcgen.InsertPaymentProviderParams{TenantID: tenant, Provider: string(p.Provider),
-			Enabled: p.Enabled, SecretEnc: p.SecretEnc, WebhookSecretEnc: p.WebhookSecretEnc, KeyID: p.KeyID, SecretHint: p.Hint,
+			Enabled: p.Enabled, TestMode: p.TestMode, SecretEnc: p.SecretEnc, WebhookSecretEnc: p.WebhookSecretEnc, KeyID: p.KeyID, SecretHint: p.Hint,
 			WebhookTokenEnc: p.TokenEnc, WebhookTokenHash: p.TokenHash, UpdatedBy: &by, Now: now})
 	})
 	if errors.Is(err, domain.ErrNotFound) {
@@ -68,7 +68,7 @@ func (Repo) InsertPaymentProvider(ctx context.Context, p app.ProviderRow, by uui
 func (Repo) UpdatePaymentProvider(ctx context.Context, p app.ProviderRow, version int, by uuid.UUID, now time.Time) (app.ProviderRow, bool, error) {
 	r, err := run(ctx, "update payment provider", func(ctx context.Context, q *sqlcgen.Queries, tenant uuid.UUID) (sqlcgen.PaymentProvider, error) {
 		return q.UpdatePaymentProvider(ctx, sqlcgen.UpdatePaymentProviderParams{TenantID: tenant, Provider: string(p.Provider),
-			Enabled: p.Enabled, SecretEnc: p.SecretEnc, WebhookSecretEnc: p.WebhookSecretEnc, KeyID: p.KeyID, SecretHint: p.Hint,
+			Enabled: p.Enabled, TestMode: p.TestMode, SecretEnc: p.SecretEnc, WebhookSecretEnc: p.WebhookSecretEnc, KeyID: p.KeyID, SecretHint: p.Hint,
 			UpdatedBy: &by, Now: now, Version: int32(version)}) //nolint:gosec // a version is small
 	})
 	if errors.Is(err, domain.ErrNotFound) {
@@ -87,12 +87,31 @@ func (Repo) DeletePaymentProvider(ctx context.Context, p domain.Provider, versio
 }
 
 // SetPaymentLink implements app.PaymentRepository.
-func (Repo) SetPaymentLink(ctx context.Context, order uuid.UUID, link domain.Link, ref string) error {
+func (Repo) SetPaymentLink(ctx context.Context, order uuid.UUID, p domain.Provider, link domain.Link, ref string) error {
 	_, err := run(ctx, "set payment link", func(ctx context.Context, q *sqlcgen.Queries, tenant uuid.UUID) (struct{}, error) {
-		return struct{}{}, q.SetOrderPaymentLink(ctx, sqlcgen.SetOrderPaymentLinkParams{TenantID: tenant, ID: order,
-			PaymentUrl: &link.URL, PaymentRef: &ref, PaymentLinkID: &link.ID})
+		if err := q.SetOrderPaymentLink(ctx, sqlcgen.SetOrderPaymentLinkParams{TenantID: tenant, ID: order,
+			PaymentUrl: &link.URL, PaymentRef: &ref, PaymentLinkID: &link.ID}); err != nil {
+			return struct{}{}, err
+		}
+		return struct{}{}, q.InsertPaymentLink(ctx, sqlcgen.InsertPaymentLinkParams{TenantID: tenant, Provider: string(p),
+			LinkID: link.ID, OrderID: order, Ref: ref})
 	})
 	return err
+}
+
+// PaymentLink implements app.PaymentRepository.
+func (Repo) PaymentLink(ctx context.Context, p domain.Provider, linkID string) (uuid.UUID, string, error) {
+	r, err := run(ctx, "get payment link", func(ctx context.Context, q *sqlcgen.Queries, tenant uuid.UUID) (sqlcgen.GetPaymentLinkRow, error) {
+		return q.GetPaymentLink(ctx, sqlcgen.GetPaymentLinkParams{TenantID: tenant, Provider: string(p), LinkID: linkID})
+	})
+	return r.OrderID, r.Ref, err
+}
+
+// NextProcess implements app.PaymentRepository.
+func (Repo) NextProcess(ctx context.Context) (int64, error) {
+	return run(ctx, "next payment process", func(ctx context.Context, q *sqlcgen.Queries, _ uuid.UUID) (int64, error) {
+		return q.NextPaymentProcess(ctx)
+	})
 }
 
 // OrderByPaymentRef implements app.PaymentRepository.

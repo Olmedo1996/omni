@@ -15,14 +15,17 @@ import (
 // Provider is a payment service the company connects with its own account (spec 0067 §4).
 type Provider string
 
-// The providers of part 2.
+// The providers of part 2, and those of companies in Paraguay (spec 0068).
 const (
 	ProviderMercadoPago Provider = "mercadopago"
 	ProviderStripe      Provider = "stripe"
+	ProviderBancard     Provider = "bancard"
+	ProviderPagopar     Provider = "pagopar"
+	ProviderDlocalGo    Provider = "dlocalgo"
 )
 
 // Providers lists them in the order the settings show them.
-var Providers = []Provider{ProviderMercadoPago, ProviderStripe}
+var Providers = []Provider{ProviderMercadoPago, ProviderStripe, ProviderBancard, ProviderPagopar, ProviderDlocalGo}
 
 // ValidProvider reports whether p is one of Providers.
 func ValidProvider(p string) bool {
@@ -36,6 +39,37 @@ func ValidProvider(p string) bool {
 
 // Method is the payment method of an order paid through the provider.
 func (p Provider) Method() PaymentMethod { return PaymentMethod(p) }
+
+// HasTestMode reports whether the provider has its own address for test keys: Bancard and
+// dLocal Go. Mercado Pago, Stripe and Pagopar tell test keys apart by themselves.
+func (p Provider) HasTestMode() bool { return p == ProviderBancard || p == ProviderDlocalGo }
+
+// dlocalCountries are the currencies dLocal Go charges and the country each belongs to.
+var dlocalCountries = map[string]string{"PYG": "PY", "ARS": "AR", "BOB": "BO", "BRL": "BR", "CLP": "CL",
+	"COP": "CO", "MXN": "MX", "PEN": "PE", "UYU": "UY", "CRC": "CR", "GTQ": "GT", "DOP": "DO"}
+
+// Charges reports whether the provider charges in currency: Bancard and Pagopar only in
+// guaraníes, dLocal Go in the currencies of its countries, the others in any.
+func (p Provider) Charges(currency string) bool {
+	c := strings.ToUpper(currency)
+	switch p {
+	case ProviderBancard, ProviderPagopar:
+		return c == "PYG"
+	case ProviderDlocalGo:
+		return dlocalCountries[c] != ""
+	}
+	return true
+}
+
+// DlocalCountry is the country dLocal Go charges a currency in, or "".
+func DlocalCountry(currency string) string { return dlocalCountries[strings.ToUpper(currency)] }
+
+// NeedsEmail reports whether the provider asks for the customer's email: Pagopar does.
+func (p Provider) NeedsEmail() bool { return p == ProviderPagopar }
+
+// Ack is what the provider wants back for a notice, with status 200; nil is an empty body.
+// Bancard wants {"status":"success"}; Pagopar wants the "resultado" it sent.
+type Ack []byte
 
 // Limits of what an admin types in.
 const (
@@ -54,10 +88,17 @@ var ErrProviderRejected = errors.New("catalog: payment provider rejected the req
 // ErrProviderUnavailable means the provider did not answer.
 var ErrProviderUnavailable = errors.New("catalog: payment provider unavailable")
 
+// ErrProviderCurrency means the provider does not charge in the company's currency.
+var ErrProviderCurrency = errors.New("catalog: the payment provider does not charge in this currency")
+
+// ErrProviderNeedsEmail means the provider asks for the customer's email and the contact has none.
+var ErrProviderNeedsEmail = errors.New("catalog: the payment provider needs the customer's email")
+
 // ProviderSettings is a connected provider as the settings show it: never its keys.
 type ProviderSettings struct {
 	Provider  Provider
 	Enabled   bool
+	TestMode  bool
 	Hint      string
 	Version   int
 	UpdatedAt time.Time
@@ -65,6 +106,8 @@ type ProviderSettings struct {
 
 // ProviderKeys are what an admin pastes: the key or access token, and the secret that signs
 // the notices. Empty means "keep the one saved", which only an existing provider allows.
+// For Bancard and Pagopar, Secret is the private key and WebhookSecret the public key; for
+// dLocal Go, Secret is the secret key and WebhookSecret the API key.
 type ProviderKeys struct {
 	Secret        string
 	WebhookSecret string
@@ -149,6 +192,27 @@ type Checkout struct {
 	// IdempotencyKey is the same for the same version of the order, so two tabs that send
 	// it at once get one link.
 	IdempotencyKey string
+	// Process is a whole number of omni's, new for every link: Bancard's shop_process_id and
+	// Pagopar's id_pedido_comercio.
+	Process int64
+	// Lines are the products, for providers that list them (Pagopar).
+	Lines []CheckoutLine
+	// Buyer is the contact, for providers that ask for them (Pagopar).
+	Buyer Buyer
+	// PayBy is when the link stops taking payments.
+	PayBy time.Time
+}
+
+// CheckoutLine is one product of the order as a provider lists it.
+type CheckoutLine struct {
+	Name        string
+	Quantity    int
+	AmountMinor int64
+}
+
+// Buyer is what omni knows of the customer.
+type Buyer struct {
+	Name, Email, Phone string
 }
 
 // Link is a provider's link for an order: its id at the provider and its address.
@@ -162,8 +226,10 @@ type Notice struct {
 	// PaymentID is the provider's id of the payment, which makes a repeated notice a no-op.
 	PaymentID string
 	OrderID   uuid.UUID
-	// Ref is omni's reference that the provider repeats (domain.PaymentRef).
+	// Ref is omni's reference that the provider repeats (domain.PaymentRef); providers that
+	// repeat only their own id of the link leave it empty and set LinkID.
 	Ref      string
+	LinkID   string
 	Paid     bool
 	Currency string
 	// AmountMinor is the amount paid in minor units; -1 when omni could not read it.

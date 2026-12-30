@@ -321,7 +321,7 @@ describe('Payment providers (spec 0067 part 2)', () => {
     await user.type(within(form).getByLabelText('Access token'), 'APP_USR-wrong-token');
     await user.type(within(form).getByLabelText('Clave secreta de webhooks'), 'mp-secret-0000');
     await user.click(within(form).getByRole('button', { name: 'Conectar' }));
-    expect(await within(form).findByText(/rechazó la clave/)).toBeInTheDocument();
+    expect(await within(form).findByText(/rechazó las claves/)).toBeInTheDocument();
 
     await user.clear(within(form).getByLabelText('Access token'));
     await user.type(within(form).getByLabelText('Access token'), 'APP_USR-good-0000');
@@ -332,7 +332,42 @@ describe('Payment providers (spec 0067 part 2)', () => {
       'https://omni.example.com/webhooks/payments/mercadopago/tok',
     );
     expect(within(again).getByLabelText('Access token')).toHaveValue('');
-    expect(sent).toEqual({ enabled: true, secret: 'APP_USR-good-0000', webhook_secret: 'mp-secret-0000', version: 0 });
+    expect(sent).toEqual({
+      enabled: true,
+      test_mode: false,
+      secret: 'APP_USR-good-0000',
+      webhook_secret: 'mp-secret-0000',
+      version: 0,
+    });
+    expect(within(again).queryByLabelText('Son claves de prueba')).not.toBeInTheDocument();
+  });
+
+  it('connects Bancard with its own key names and test keys (spec 0068)', async () => {
+    let sent: Record<string, unknown> | undefined;
+    const saved = provider('bancard', { connected: true, enabled: true, test_mode: true, hint: '…0000', version: 1 });
+    server.use(
+      http.get('*/api/v1/catalog/payment-providers', () =>
+        HttpResponse.json({ items: [provider('mercadopago'), sent ? saved : provider('bancard')] }),
+      ),
+      ...base(),
+      http.put('*/api/v1/catalog/payment-providers/bancard', async ({ request }) => {
+        sent = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json(saved);
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/settings/catalog');
+    const form = await screen.findByRole('form', { name: 'Bancard' });
+    await user.type(within(form).getByLabelText('Clave privada'), 'bancard-private-0000');
+    await user.type(within(form).getByLabelText('Clave pública'), 'bancard-public-0000');
+    await user.click(within(form).getByLabelText('Son claves de prueba'));
+    await user.click(within(form).getByRole('button', { name: 'Conectar' }));
+    expect(await screen.findByText('Prueba')).toBeInTheDocument();
+    expect(sent).toMatchObject({
+      test_mode: true,
+      secret: 'bancard-private-0000',
+      webhook_secret: 'bancard-public-0000',
+    });
   });
 
   it('sends an order paid through Mercado Pago with the place for its link', async () => {

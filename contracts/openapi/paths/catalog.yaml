@@ -400,9 +400,10 @@ orderSend:
     description: 'Sends the text as a message of the person and marks the order sent, at the version read; the same
       version again sends nothing more. Permission conversations.write. Requires X-CSRF-Token. Codes: version_conflict,
       order_closed (409); reply_window_closed, contact_blocked, conversation_resolved and the other reasons a reply
-      cannot go (422). Paid through Mercado Pago or Stripe, omni first creates the link in the company''s account and
-      puts it where the text has {{link}}: no_link_placeholder, provider_not_connected, provider_rejected (422),
-      provider_unavailable (503).'
+      cannot go (422). Paid through a provider, omni first creates the link in the company''s account and puts it
+      where the text has {{link}}: no_link_placeholder, provider_not_connected, provider_rejected, provider_currency
+      (the provider does not charge in the company''s currency), provider_needs_email (Pagopar needs the contact''s
+      email) (422), provider_unavailable (503).'
     tags:
     - catalog
     parameters:
@@ -554,7 +555,7 @@ paymentProvider:
     operationId: putPaymentProvider
     summary: Connect or change a payment provider
     description: 'Version 0 connects it with both keys; a higher version changes it, and an empty key keeps the saved
-      one. A new key is tried with the provider before it is saved. Permission catalog.manage. Requires X-CSRF-Token.
+      one. A new key, or a change of test_mode, is tried with the provider before it is saved. Permission catalog.manage. Requires X-CSRF-Token.
       Codes: version_conflict (409), provider_rejected (422, the provider refused the key), provider_unavailable (503).'
     tags:
     - catalog
@@ -568,6 +569,9 @@ paymentProvider:
         enum:
         - mercadopago
         - stripe
+        - bancard
+        - pagopar
+        - dlocalgo
     requestBody:
       required: true
       content:

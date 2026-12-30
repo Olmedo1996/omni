@@ -419,7 +419,7 @@ func (s *Service) SendOrder(ctx context.Context, id uuid.UUID, text string, vers
 			if body, err = domain.FillLink(text, link.URL); err != nil {
 				return err
 			}
-			if err := s.d.Payments.SetPaymentLink(ctx, id, *link, domain.PaymentRef(o.ID, o.Version)); err != nil {
+			if err := s.d.Payments.SetPaymentLink(ctx, id, domain.Provider(o.Payment.Method), *link, domain.PaymentRef(o.ID, o.Version)); err != nil {
 				return err
 			}
 		}
@@ -449,8 +449,10 @@ func (s *Service) SendOrder(ctx context.Context, id uuid.UUID, text string, vers
 // and for an order that went already.
 func (s *Service) linkFor(ctx context.Context, tenant, id uuid.UUID, text string, version int) (*domain.Link, error) {
 	var (
-		o    domain.Order
-		keys Keys
+		o     domain.Order
+		keys  Account
+		buyer domain.Buyer
+		proc  int64
 	)
 	err := s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
 		var err error
@@ -463,20 +465,41 @@ func (s *Service) linkFor(ctx context.Context, tenant, id uuid.UUID, text string
 		if !strings.Contains(text, domain.LinkPlaceholder) {
 			return domain.ErrNoPlaceholder
 		}
-		keys, err = s.providerKeys(ctx, tenant, domain.Provider(o.Payment.Method))
+		p := domain.Provider(o.Payment.Method)
+		if keys, err = s.providerKeys(ctx, tenant, p); err != nil {
+			return err
+		}
+		if !p.Charges(o.Currency) {
+			return domain.ErrProviderCurrency
+		}
+		if p.NeedsEmail() {
+			if s.d.Contacts == nil {
+				return domain.ErrProviderNeedsEmail
+			}
+			if buyer, err = s.d.Contacts.Buyer(ctx, o.ContactID); err != nil {
+				return err
+			}
+			if buyer.Email == "" {
+				return domain.ErrProviderNeedsEmail
+			}
+		}
+		if p == domain.ProviderBancard || p == domain.ProviderPagopar {
+			proc, err = s.d.Payments.NextProcess(ctx)
+		}
 		return err
 	})
 	if err != nil || keys.Secret == "" {
 		return nil, err
 	}
 	c := s.checkout(o)
+	c.Buyer, c.Process = buyer, proc
 	c.NotifyURL, err = s.notifyURL(ctx, tenant, domain.Provider(o.Payment.Method))
 	if err != nil {
 		return nil, err
 	}
 	cctx, cancel := context.WithTimeout(ctx, gatewayTimeout)
 	defer cancel()
-	l, err := s.d.Gateway.CreateLink(cctx, domain.Provider(o.Payment.Method), keys.Secret, c)
+	l, err := s.d.Gateway.CreateLink(cctx, domain.Provider(o.Payment.Method), keys, c)
 	if err != nil {
 		s.d.Logger.WarnContext(ctx, "catalog: could not create a payment link", "provider", string(o.Payment.Method), "error", errKind(err))
 		return nil, err

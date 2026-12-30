@@ -8,15 +8,40 @@ export interface CatalogSettings {
   providers: PaymentProvider[];
 }
 
-/** A payment service the company connects with its own account (spec 0067 part 2). */
-export type PaymentProvider = 'mercadopago' | 'stripe';
-export const PAYMENT_PROVIDERS: readonly PaymentProvider[] = ['mercadopago', 'stripe'];
+/**
+ * A payment service the company connects with its own account: Mercado Pago and Stripe (spec 0067
+ * part 2), Bancard, Pagopar and dLocal Go, the ones of companies in Paraguay (spec 0068).
+ */
+export type PaymentProvider = 'mercadopago' | 'stripe' | 'bancard' | 'pagopar' | 'dlocalgo';
+export const PAYMENT_PROVIDERS: readonly PaymentProvider[] = [
+  'mercadopago',
+  'stripe',
+  'bancard',
+  'pagopar',
+  'dlocalgo',
+];
+
+/** Providers with their own address for test keys. */
+export const hasTestMode = (p: PaymentProvider): boolean => p === 'bancard' || p === 'dlocalgo';
+
+/** The currencies dLocal Go charges in (one per country). */
+const DLOCAL_CURRENCIES = ['PYG', 'ARS', 'BOB', 'BRL', 'CLP', 'COP', 'MXN', 'PEN', 'UYU', 'CRC', 'GTQ', 'DOP'];
+
+/** Whether a provider charges in a currency: Bancard and Pagopar only in guaraníes. */
+export function providerCharges(p: PaymentProvider, currency: string): boolean {
+  const c = currency.toUpperCase();
+  if (p === 'bancard' || p === 'pagopar') return c === 'PYG';
+  if (p === 'dlocalgo') return DLOCAL_CURRENCIES.includes(c);
+  return true;
+}
 
 /** A provider as the settings show it: never its keys. */
 export interface ProviderSettings {
   provider: PaymentProvider;
   connected: boolean;
   enabled: boolean;
+  /** The keys are of the provider's test environment (Bancard, dLocal Go). */
+  testMode: boolean;
   /** The last characters of the key, «…1234». */
   hint: string | null;
   /** Where the provider sends its notices; Stripe needs it pasted in its dashboard. */
@@ -27,6 +52,7 @@ export interface ProviderSettings {
 /** What an admin saves: empty keys keep the saved ones. */
 export interface ProviderInput {
   enabled: boolean;
+  testMode: boolean;
   secret: string;
   webhookSecret: string;
 }
@@ -62,10 +88,11 @@ export type OrderStatus = 'draft' | 'sent' | 'paid' | 'cancelled' | 'expired';
 export const ORDER_STATUSES: readonly OrderStatus[] = ['draft', 'sent', 'paid', 'cancelled', 'expired'];
 
 export type PaymentMethod = 'none' | 'link' | PaymentProvider;
-export const PAYMENT_METHODS: readonly PaymentMethod[] = ['none', 'link', 'mercadopago', 'stripe'];
+export const PAYMENT_METHODS: readonly PaymentMethod[] = ['none', 'link', ...PAYMENT_PROVIDERS];
 
 /** Whether omni creates the link of the method in a provider's account when it sends the order. */
-export const isProviderMethod = (m: PaymentMethod): m is PaymentProvider => m === 'mercadopago' || m === 'stripe';
+export const isProviderMethod = (m: PaymentMethod): m is PaymentProvider =>
+  (PAYMENT_PROVIDERS as readonly string[]).includes(m);
 
 /** Where the text of an order paid through a provider takes the link that omni creates. */
 export const LINK_PLACEHOLDER = '{{link}}';

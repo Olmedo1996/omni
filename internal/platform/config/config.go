@@ -380,21 +380,29 @@ func loadTelegram(cfg *Config, getenv func(string) string) error {
 	return nil
 }
 
-// Payments configures Mercado Pago and Stripe (spec 0067 part 2). The keys are per company
-// and typed in Settings → Catálogo, never here.
+// Payments configures the payment providers (spec 0067 part 2, spec 0068). The keys are per
+// company and typed in Settings → Catálogo, never here.
 type Payments struct {
 	// MercadoPagoBaseURL and StripeBaseURL replace https://api.mercadopago.com and
 	// https://api.stripe.com (MERCADOPAGO_API_BASE_URL, STRIPE_API_BASE_URL): only for the
 	// fake of cmd/fakepay in tests and local runs, never accepted in production.
 	MercadoPagoBaseURL string
 	StripeBaseURL      string
+	// BancardBaseURL, PagoparBaseURL and DlocalGoBaseURL do the same for Bancard, Pagopar and
+	// dLocal Go (BANCARD_API_BASE_URL, PAGOPAR_API_BASE_URL, DLOCALGO_API_BASE_URL); the
+	// address serves their test keys and Pagopar's payment page too.
+	BancardBaseURL  string
+	PagoparBaseURL  string
+	DlocalGoBaseURL string
 }
 
 func loadPayments(cfg *Config, getenv func(string) string) error {
 	for _, v := range []struct {
 		name string
 		dst  *string
-	}{{"MERCADOPAGO_API_BASE_URL", &cfg.Payments.MercadoPagoBaseURL}, {"STRIPE_API_BASE_URL", &cfg.Payments.StripeBaseURL}} {
+	}{{"MERCADOPAGO_API_BASE_URL", &cfg.Payments.MercadoPagoBaseURL}, {"STRIPE_API_BASE_URL", &cfg.Payments.StripeBaseURL},
+		{"BANCARD_API_BASE_URL", &cfg.Payments.BancardBaseURL}, {"PAGOPAR_API_BASE_URL", &cfg.Payments.PagoparBaseURL},
+		{"DLOCALGO_API_BASE_URL", &cfg.Payments.DlocalGoBaseURL}} {
 		raw := strings.TrimSpace(getenv(v.name))
 		if raw == "" {
 			continue

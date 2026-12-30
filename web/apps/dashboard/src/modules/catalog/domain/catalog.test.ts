@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatMoney, moneyInput, type Order, orderMessage, parseMoney, sortOrders, validLink } from './catalog';
+import {
+  formatMoney,
+  hasTestMode,
+  isProviderMethod,
+  moneyInput,
+  type Order,
+  orderMessage,
+  parseMoney,
+  providerCharges,
+  sortOrders,
+  validLink,
+} from './catalog';
 
 describe('parseMoney', () => {
   it('reads whole amounts and both decimal marks', () => {
@@ -116,5 +127,19 @@ describe('sortOrders', () => {
       order({ id: 'c', number: 3, status: 'sent' }),
     ];
     expect(sortOrders(list).map((o) => o.id)).toEqual(['c', 'b', 'a']);
+  });
+});
+
+describe('providers of spec 0068', () => {
+  it('knows which provider charges in which currency and which have test keys', () => {
+    expect(providerCharges('bancard', 'pyg')).toBe(true);
+    expect(providerCharges('pagopar', 'ARS')).toBe(false);
+    expect(providerCharges('dlocalgo', 'ARS')).toBe(true);
+    expect(providerCharges('dlocalgo', 'USD')).toBe(false);
+    expect(providerCharges('stripe', 'USD')).toBe(true);
+    expect(hasTestMode('bancard')).toBe(true);
+    expect(hasTestMode('pagopar')).toBe(false);
+    expect(isProviderMethod('dlocalgo')).toBe(true);
+    expect(isProviderMethod('link')).toBe(false);
   });
 });

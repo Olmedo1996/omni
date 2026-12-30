@@ -91,7 +91,18 @@ export const catalog = {
     total: 'Total',
     missing: 'Este producto ya no se puede vender. Quítalo para guardar el pedido.',
     payment: 'Cobro',
-    methods: { none: 'Sin link', link: 'Link propio', mercadopago: 'Mercado Pago', stripe: 'Stripe' },
+    methods: {
+      none: 'Sin link',
+      link: 'Link propio',
+      mercadopago: 'Mercado Pago',
+      stripe: 'Stripe',
+      bancard: 'Bancard',
+      pagopar: 'Pagopar',
+      dlocalgo: 'dLocal Go',
+    },
+    otherCurrency_one: '{{names}} no aparece porque no cobra en {{currency}}.',
+    otherCurrency_other: '{{names}} no aparecen porque no cobran en {{currency}}.',
+    needsEmail: 'Pagopar pide el correo del cliente: revisa que el contacto lo tenga antes de enviar.',
     providerHint:
       'Omni crea el link de {{name}} cuando envíes el pedido y marca el pedido pagado cuando llega el pago.',
     url: 'Link de pago',
@@ -125,6 +136,8 @@ export const catalog = {
       provider_not_connected: 'Ese medio de cobro no está conectado o está desactivado en Ajustes → Catálogo.',
       provider_rejected: 'El medio de cobro rechazó el pedido. Revisa la conexión en Ajustes → Catálogo.',
       provider_unavailable: 'El medio de cobro no respondió. Inténtalo de nuevo en un momento.',
+      provider_currency: 'Ese medio de cobro no cobra en la moneda de tu empresa. Elige otro.',
+      provider_needs_email: 'Pagopar pide el correo del cliente. Agrégalo en la ficha del contacto y vuelve a enviar.',
     },
   },
   send: {
@@ -159,25 +172,54 @@ export const catalog = {
   providers: {
     title: 'Cobros',
     description:
-      'Conecta tu cuenta de Mercado Pago o Stripe: al enviar un pedido, Omni crea el link de pago y lo marca pagado cuando llega el pago.',
+      'Conecta tu cuenta de un proveedor de pago: al enviar un pedido, Omni crea el link de pago y lo marca pagado cuando llega el pago. Para Paraguay están Bancard, Pagopar y dLocal Go.',
     loadError: 'No pudimos cargar los medios de cobro.',
-    names: { mercadopago: 'Mercado Pago', stripe: 'Stripe' },
+    names: {
+      mercadopago: 'Mercado Pago',
+      stripe: 'Stripe',
+      bancard: 'Bancard',
+      pagopar: 'Pagopar',
+      dlocalgo: 'dLocal Go',
+    },
     notConnected: 'Sin conectar',
     connected: 'Conectado ({{hint}})',
     off: 'Desactivado',
-    secret: { mercadopago: 'Access token', stripe: 'Clave secreta' },
-    webhookSecret: { mercadopago: 'Clave secreta de webhooks', stripe: 'Secreto de firma del webhook' },
+    secret: {
+      mercadopago: 'Access token',
+      stripe: 'Clave secreta',
+      bancard: 'Clave privada',
+      pagopar: 'Clave privada',
+      dlocalgo: 'Secret key',
+    },
+    webhookSecret: {
+      mercadopago: 'Clave secreta de webhooks',
+      stripe: 'Secreto de firma del webhook',
+      bancard: 'Clave pública',
+      pagopar: 'Clave pública',
+      dlocalgo: 'API key',
+    },
+    testMode: 'Son claves de prueba',
+    testModeHint: 'Omni usa el ambiente de pruebas del proveedor. Desmárcalo cuando pases a las claves de producción.',
+    testBadge: 'Prueba',
     keep: 'Déjalo vacío para mantener el guardado',
     where: {
       mercadopago:
         'Están en Tus integraciones → tu aplicación: Credenciales de producción y Webhooks → Configurar notificaciones.',
       stripe:
         'La clave está en Desarrolladores → Claves de API. El secreto aparece al crear el webhook con la dirección de abajo.',
+      bancard:
+        'Están en el portal de comercios de Bancard (vPOS 2.0). Las de prueba sirven solo con «Son claves de prueba».',
+      pagopar: 'Están en Pagopar.com → Integrar con mi sitio web.',
+      dlocalgo:
+        'Están en el panel de dLocal Go → Integraciones → API Keys. Las de prueba son otras que las de producción.',
     },
     webhookUrl: 'Dirección de avisos',
     urlHint: {
       mercadopago: 'Omni la manda en cada pago: no hace falta pegarla en Mercado Pago.',
       stripe: 'Pégala en Stripe → Desarrolladores → Webhooks, con el evento checkout.session.completed.',
+      bancard: 'Pégala en el portal de comercios de Bancard como URL de confirmación.',
+      pagopar: 'Pégala en Pagopar.com → Integrar con mi sitio web, como URL de respuesta.',
+      dlocalgo: 'Omni la manda en cada pago: no hace falta pegarla en dLocal Go.',
     },
     copy: 'Copiar la dirección',
     copied: 'Dirección copiada.',
@@ -189,7 +231,8 @@ export const catalog = {
     disconnectTitle: '¿Desconectar {{name}}?',
     disconnectBody: 'Los pedidos ya enviados conservan su link, pero Omni deja de recibir sus avisos de pago.',
     errors: {
-      rejected: 'El proveedor rechazó la clave. Revisa que sea la de producción y esté completa.',
+      rejected:
+        'El proveedor rechazó las claves. Revisa que estén completas y que coincidan con «Son claves de prueba».',
       provider_unavailable: 'El proveedor no respondió. Inténtalo de nuevo en un momento.',
       version_conflict: 'Otra persona cambió esta conexión. La mostramos al día.',
       required: 'Escribe la clave.',

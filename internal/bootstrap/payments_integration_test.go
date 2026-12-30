@@ -25,6 +25,7 @@ type providerBody struct {
 	Provider   string  `json:"provider"`
 	Connected  bool    `json:"connected"`
 	Enabled    bool    `json:"enabled"`
+	TestMode   bool    `json:"test_mode"`
 	Hint       *string `json:"hint"`
 	WebhookURL *string `json:"webhook_url"`
 	Version    int     `json:"version"`
@@ -64,7 +65,8 @@ func newPayments(t *testing.T) *payEnv {
 	e := testkit.New(t, func(c *config.Config) {
 		c.Telegram = config.Telegram{Enabled: true, APIBaseURL: tgSrv.URL}
 		c.PublicBaseURL = base
-		c.Payments = config.Payments{MercadoPagoBaseURL: paySrv.URL, StripeBaseURL: paySrv.URL}
+		c.Payments = config.Payments{MercadoPagoBaseURL: paySrv.URL, StripeBaseURL: paySrv.URL, BancardBaseURL: paySrv.URL,
+			PagoparBaseURL: paySrv.URL, DlocalGoBaseURL: paySrv.URL}
 	})
 	e.WithWorker()
 	omni.Config.Handler = e.Handler

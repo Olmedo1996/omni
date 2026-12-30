@@ -124,6 +124,8 @@ type Deps struct {
 	Payments PaymentRepository
 	Keyring  Keyring
 	Gateway  Gateway
+	// Contacts gives the customer's name and email to providers that ask for them (Pagopar).
+	Contacts Contacts
 	// PublicBaseURL is the address providers send notices to and customers come back to.
 	PublicBaseURL string
 	Clock         clock.Clock

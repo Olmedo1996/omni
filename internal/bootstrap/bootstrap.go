@@ -202,9 +202,11 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 	// in the transaction of each change.
 	whk := newWebhooks(cfg, pool, logger, infra.Jobs, ten, inb)
 	// Spec 0067: the catalog and the orders a conversation sends.
-	ctl := catalog.New(catalog.Deps{Pool: pool, Logger: logger, Conversations: conv, Webhooks: whk.Publisher(),
+	ctl := catalog.New(catalog.Deps{Pool: pool, Logger: logger, Conversations: conv, Contacts: con, Webhooks: whk.Publisher(),
 		Keyring: cfg.Keyring, PublicBaseURL: cfg.WebhookBaseURL(),
-		MercadoPagoBaseURL: cfg.Payments.MercadoPagoBaseURL, StripeBaseURL: cfg.Payments.StripeBaseURL})
+		MercadoPagoBaseURL: cfg.Payments.MercadoPagoBaseURL, StripeBaseURL: cfg.Payments.StripeBaseURL,
+		BancardBaseURL: cfg.Payments.BancardBaseURL, PagoparBaseURL: cfg.Payments.PagoparBaseURL,
+		DlocalGoBaseURL: cfg.Payments.DlocalGoBaseURL})
 	wireWebhooks(whk, conv, con, csm)
 	aut.UseClassifier(aim) // spec 0040: the ai_classify action
 	slas := wireSLA(pool, logger, aut, conv)

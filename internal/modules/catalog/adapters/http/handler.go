@@ -63,6 +63,8 @@ func ToHTTP(err error) error {
 		{domain.ErrProviderNotConnected, http.StatusUnprocessableEntity, "provider_not_connected", "Connect the payment provider in the catalog settings first."},
 		{domain.ErrProviderRejected, http.StatusUnprocessableEntity, "provider_rejected", "The payment provider refused the key or the request."},
 		{domain.ErrProviderUnavailable, http.StatusServiceUnavailable, "provider_unavailable", "The payment provider did not answer. Try again in a moment."},
+		{domain.ErrProviderCurrency, http.StatusUnprocessableEntity, "provider_currency", "The payment provider does not charge in the company's currency."},
+		{domain.ErrProviderNeedsEmail, http.StatusUnprocessableEntity, "provider_needs_email", "The payment provider needs the contact's email."},
 	} {
 		if errors.Is(err, m.err) {
 			return httpx.NewError(m.status, m.code, m.detail)
@@ -336,8 +338,9 @@ func (s *Server) MarkOrderPaid(ctx context.Context, req MarkOrderPaidRequestObje
 func lower(s string) string { return strings.ToLower(s) }
 
 func providerOut(v app.ProviderView) PaymentProvider {
+	test := v.Settings.TestMode
 	out := PaymentProvider{Provider: PaymentProviderProvider(v.Provider), Connected: v.Connected, Enabled: v.Settings.Enabled,
-		Version: v.Settings.Version}
+		TestMode: &test, Version: v.Settings.Version}
 	if v.Connected {
 		hint, at := v.Settings.Hint, v.Settings.UpdatedAt
 		out.Hint, out.UpdatedAt = &hint, &at
@@ -368,6 +371,9 @@ func (s *Server) PutPaymentProvider(ctx context.Context, req PutPaymentProviderR
 		return nil, httpx.BadRequest("missing body")
 	}
 	in := app.ProviderInput{Enabled: req.Body.Enabled}
+	if req.Body.TestMode != nil {
+		in.TestMode = *req.Body.TestMode
+	}
 	if req.Body.Secret != nil {
 		in.Keys.Secret = *req.Body.Secret
 	}
