@@ -25,6 +25,8 @@ type Actor struct {
 type Authorizer interface {
 	// Agent is a member who may read conversations.
 	Agent(ctx context.Context) (Actor, error)
+	// Writer is a member who may write in conversations: they ask the customer and call them.
+	Writer(ctx context.Context) (Actor, error)
 	// ManageInbox is a member who may change inboxes (inboxes.manage).
 	ManageInbox(ctx context.Context) (Actor, error)
 }
@@ -70,6 +72,14 @@ type Repository interface {
 	// Answer returns false when the call no longer rings; domain.ErrAgentBusy when the person
 	// is in another answered call.
 	Answer(ctx context.Context, id, user uuid.UUID, now time.Time) (domain.Call, bool, error)
+	// SetAnswer keeps the customer's answer of a call the agent started; false when it no
+	// longer rings.
+	SetAnswer(ctx context.Context, id uuid.UUID, sdp string) (domain.Call, bool, error)
+	// AcceptOutbound starts a call the customer picked up; false when it no longer rings.
+	AcceptOutbound(ctx context.Context, id uuid.UUID, now time.Time) (domain.Call, bool, error)
+	// Permission is the customer's permission to be called from the inbox (none without a row).
+	Permission(ctx context.Context, inbox, contact uuid.UUID, lock bool) (domain.Permission, error)
+	SavePermission(ctx context.Context, p domain.Permission, now time.Time) (domain.Permission, error)
 	// End returns false when the call had already ended.
 	End(ctx context.Context, id uuid.UUID, e domain.End) (domain.Call, bool, error)
 	Live(ctx context.Context, user uuid.UUID) ([]domain.Call, error)
@@ -99,8 +109,9 @@ type CallLine struct {
 
 // The conversation events of a call.
 const (
-	EventCallStarted = "call_started"
-	EventCallEnded   = "call_ended"
+	EventCallStarted    = "call_started"
+	EventCallEnded      = "call_ended"
+	EventCallPermission = "call_permission"
 )
 
 // Conversations is what calls needs of the conversations module.
@@ -118,6 +129,9 @@ type Conversations interface {
 	// transaction of ctx; problem names why it was not sent.
 	SendMissed(ctx context.Context, conversation uuid.UUID, text, clientID string) (sent bool, problem string, err error)
 	Infos(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]ConversationInfo, error)
+	// Address is the contact's WhatsApp id on the connection (the one omni answers to);
+	// domain.ErrNoAddress when it has none.
+	Address(ctx context.Context, contact, connection uuid.UUID) (string, error)
 }
 
 // Inbox is what calls needs of an inbox.
@@ -161,6 +175,20 @@ type Provider interface {
 	Reject(ctx context.Context, tenant, connection uuid.UUID, callID string) error
 	Terminate(ctx context.Context, tenant, connection uuid.UUID, callID string) error
 	ApplySettings(ctx context.Context, tenant, connection uuid.UUID, s ProviderSettings) error
+	// Call calls the customer with the offer of the agent's browser and returns the provider's
+	// id of the call; domain.ErrPermissionNeeded when the customer has not allowed it.
+	Call(ctx context.Context, tenant, connection uuid.UUID, to, sdp string) (string, error)
+	// AskPermission sends the customer the request to call them, with text as its body.
+	AskPermission(ctx context.Context, tenant, connection uuid.UUID, to, text string) error
+	// Permission reads the customer's permission at the provider.
+	Permission(ctx context.Context, tenant, connection uuid.UUID, to string) (ProviderPermission, error)
+}
+
+// ProviderPermission is the customer's permission as the provider says it.
+type ProviderPermission struct {
+	Status              domain.PermissionStatus // none, temporary or permanent
+	ExpiresAt           *time.Time
+	CanRequest, CanCall bool
 }
 
 // The actions a job takes on a call at the provider.

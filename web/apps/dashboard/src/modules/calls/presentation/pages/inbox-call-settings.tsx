@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next';
 
 import { loadLazyTexts } from '@/shared/i18n/lazy-texts';
 
-import { MISSED_MESSAGE_MAX, type InboxCallSettings as Settings } from '../../domain/calls';
+import { MISSED_MESSAGE_MAX, PERMISSION_TEXT_MAX, type InboxCallSettings as Settings } from '../../domain/calls';
 import { CallProblemError } from '../../domain/errors';
 import { useInboxCallSettings, useSaveInboxCallSettings } from '../hooks/queries';
 
@@ -43,8 +43,10 @@ function Form({ inboxId, initial, readOnly }: { inboxId: string; initial: Settin
   const save = useSaveInboxCallSettings(inboxId);
   const [draft, setDraft] = useState(initial);
   const [saved, setSaved] = useState(false);
-  const ids = { enabled: useId(), message: useId(), hours: useId() };
+  const ids = { enabled: useId(), message: useId(), hours: useId(), callback: useId(), permission: useId() };
   const tooLong = draft.missedMessage.length > MISSED_MESSAGE_MAX;
+  const permissionTooLong = draft.permissionText.length > PERMISSION_TEXT_MAX;
+  const invalid = tooLong || permissionTooLong;
   const set = (patch: Partial<Settings>) => {
     setSaved(false);
     setDraft((d) => ({ ...d, ...patch }));
@@ -55,8 +57,11 @@ function Form({ inboxId, initial, readOnly }: { inboxId: string; initial: Settin
         className="flex flex-col gap-4"
         onSubmit={(e) => {
           e.preventDefault();
-          if (tooLong) return;
-          save.mutate({ ...draft, missedMessage: draft.missedMessage.trim() }, { onSuccess: () => setSaved(true) });
+          if (invalid) return;
+          save.mutate(
+            { ...draft, missedMessage: draft.missedMessage.trim(), permissionText: draft.permissionText.trim() },
+            { onSuccess: () => setSaved(true) },
+          );
         }}
       >
         <div className="flex flex-col gap-1">
@@ -93,12 +98,36 @@ function Form({ inboxId, initial, readOnly }: { inboxId: string; initial: Settin
           />
           <p className="text-muted-foreground text-sm">{t('calls.settings.useInboxHoursHint')}</p>
         </div>
+        <div className="flex flex-col gap-1">
+          <CheckboxField
+            id={ids.callback}
+            label={t('calls.settings.callbackPermission')}
+            checked={draft.callbackPermission}
+            onCheckedChange={(callbackPermission) => set({ callbackPermission })}
+            disabled={readOnly}
+          />
+          <p className="text-muted-foreground text-sm">{t('calls.settings.callbackPermissionHint')}</p>
+        </div>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={ids.permission}>{t('calls.settings.permissionText')}</Label>
+          <Textarea
+            id={ids.permission}
+            value={draft.permissionText}
+            onChange={(e) => set({ permissionText: e.target.value })}
+            disabled={readOnly}
+            aria-invalid={permissionTooLong || undefined}
+            aria-describedby={`${ids.permission}-hint`}
+          />
+          <p id={`${ids.permission}-hint`} className="text-muted-foreground text-sm">
+            {permissionTooLong ? t('calls.settings.permissionTooLong') : t('calls.settings.permissionTextHint')}
+          </p>
+        </div>
         <p className="text-muted-foreground text-sm">{t('calls.settings.later')}</p>
         <FormError message={save.error ? t(errorKey(save.error)) : undefined} />
         {saved ? <FormStatus>{t('calls.settings.saved')}</FormStatus> : null}
         {readOnly ? null : (
           <div>
-            <Button type="submit" disabled={save.isPending || tooLong}>
+            <Button type="submit" disabled={save.isPending || invalid}>
               {t('calls.settings.save')}
             </Button>
           </div>

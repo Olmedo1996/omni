@@ -23,7 +23,9 @@ import {
 import { useTranslation } from 'react-i18next';
 
 import { ConversationFaqButton, ConversationSummaryButton } from '@/modules/ai';
+import { ConversationCallButton } from '@/modules/calls';
 import { useCurrentUser } from '@/modules/identity';
+import { useInbox } from '@/modules/inboxes';
 import { ConversationSlaMenu } from '@/modules/sla';
 import { useTeamMembers, useTeams } from '@/modules/teams';
 import { useCan, useCompanyMembers } from '@/modules/tenancy';
@@ -73,6 +75,8 @@ export function ConversationHeader({
   const stopFlow = useStopFlow(c.id);
   const snooze = useSnooze(c.id);
   const dateText = useDateText();
+  // Spec 0069 §9: a WhatsApp conversation can call its customer.
+  const whatsapp = useInbox(c.inboxId).data?.connection.provider === 'whatsapp';
   // The team's members come first in the owner picker, in their own group (spec 0019 §8).
   const teamName = useTeams().data?.find((team) => team.id === c.teamId)?.name;
   const inTeam = new Set((useTeamMembers(c.teamId ?? '').data ?? []).map((m) => m.userId));
@@ -143,6 +147,7 @@ export function ConversationHeader({
             {t('conversations.thread.showActivity')}
           </Button>
         ) : null}
+        {whatsapp && !resolved ? <ConversationCallButton conversationId={c.id} /> : null}
         <ConversationSummaryButton
           conversationId={c.id}
           onSaveNote={(text) =>

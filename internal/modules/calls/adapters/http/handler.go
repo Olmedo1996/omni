@@ -57,8 +57,12 @@ func ToHTTP(err error) error {
 		{domain.ErrNotYours, http.StatusConflict, "not_your_call", "Another agent is in this call."},
 		{domain.ErrInvalidSDP, http.StatusUnprocessableEntity, "invalid_sdp", "The browser's answer is not a session description."},
 		{domain.ErrProviderFailed, http.StatusBadGateway, "provider_failed", "WhatsApp did not connect the call."},
-		{domain.ErrProviderRejected, http.StatusUnprocessableEntity, "provider_rejected", "WhatsApp refused the call settings."},
+		{domain.ErrProviderRejected, http.StatusUnprocessableEntity, "provider_rejected", "WhatsApp refused it."},
 		{domain.ErrNotWhatsApp, http.StatusUnprocessableEntity, "not_whatsapp", "Only WhatsApp inboxes take calls."},
+		{domain.ErrCallsOff, http.StatusUnprocessableEntity, "calls_off", "The inbox does not take calls."},
+		{domain.ErrNoAddress, http.StatusUnprocessableEntity, "no_whatsapp_number", "The contact has no WhatsApp number in this inbox."},
+		{domain.ErrPermissionNeeded, http.StatusConflict, "call_permission_needed", "The customer has not allowed calls."},
+		{domain.ErrRecentlyAsked, http.StatusConflict, "permission_recently_requested", "The customer was asked less than a day ago."},
 	} {
 		if errors.Is(err, m.err) {
 			return httpx.NewError(m.status, m.code, m.detail)
@@ -73,7 +77,7 @@ func callOut(v app.View) Call {
 		ConversationNumber: v.ConversationNumber, ContactId: v.ContactID, ContactName: v.ContactName,
 		Direction: CallDirection(v.Direction), Status: CallStatus(v.Status), AcceptedBy: v.AcceptedBy,
 		RingsForMe: v.RingsForMe, RingingAt: v.RingingAt, AnsweredAt: v.AnsweredAt, EndedAt: v.EndedAt,
-		DurationSeconds: v.Duration,
+		DurationSeconds: v.Duration, StartedBy: v.StartedBy,
 	}
 	if v.Reason != "" {
 		r := CallReason(v.Reason)
@@ -83,7 +87,43 @@ func callOut(v app.View) Call {
 		o := v.SDPOffer
 		c.SdpOffer = &o
 	}
+	if v.SDPAnswer != "" {
+		a := v.SDPAnswer
+		c.SdpAnswer = &a
+	}
 	return c
+}
+
+func permissionOut(v app.PermissionView) CallPermission {
+	return CallPermission{Enabled: v.Enabled, Status: CallPermissionStatus(v.Status), ExpiresAt: v.ExpiresAt,
+		RequestedAt: v.RequestedAt, RequestedBy: v.RequestedBy, CanRequest: v.CanRequest, CanCall: v.CanCall}
+}
+
+// StartCall implements StrictServerInterface.
+func (s *Server) StartCall(ctx context.Context, req StartCallRequestObject) (StartCallResponseObject, error) {
+	v, err := s.uc.Start(ctx, req.Id, req.Body.SdpOffer)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return StartCall201JSONResponse(callOut(v)), nil
+}
+
+// GetCallPermission implements StrictServerInterface.
+func (s *Server) GetCallPermission(ctx context.Context, req GetCallPermissionRequestObject) (GetCallPermissionResponseObject, error) {
+	v, err := s.uc.Permission(ctx, req.Id)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return GetCallPermission200JSONResponse(permissionOut(v)), nil
+}
+
+// RequestCallPermission implements StrictServerInterface.
+func (s *Server) RequestCallPermission(ctx context.Context, req RequestCallPermissionRequestObject) (RequestCallPermissionResponseObject, error) {
+	v, err := s.uc.RequestPermission(ctx, req.Id)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return RequestCallPermission202JSONResponse(permissionOut(v)), nil
 }
 
 func callsOut(vs []app.View) []Call {

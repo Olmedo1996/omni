@@ -55,6 +55,8 @@ type (
 	Provider = app.Provider
 	// ProviderSettings is what the provider must know of an inbox's call settings.
 	ProviderSettings = app.ProviderSettings
+	// ProviderPermission is the customer's permission to be called, as the provider says it.
+	ProviderPermission = app.ProviderPermission
 	// Weekly is one day of the call hours WhatsApp keeps.
 	Weekly = domain.Weekly
 	// Inserter enqueues jobs in the transaction of the context (*jobs.Client).
@@ -66,8 +68,18 @@ const ProviderWhatsApp = domain.ProviderWhatsApp
 
 // Errors other modules may see.
 var (
-	ErrNotFound       = domain.ErrNotFound
-	ErrProviderFailed = domain.ErrProviderFailed
+	ErrNotFound         = domain.ErrNotFound
+	ErrProviderFailed   = domain.ErrProviderFailed
+	ErrNoAddress        = domain.ErrNoAddress
+	ErrPermissionNeeded = domain.ErrPermissionNeeded
+	ErrNotYet           = domain.ErrNotYet
+)
+
+// The states of the customer's permission to be called.
+const (
+	PermissionNone      = domain.PermissionNone
+	PermissionTemporary = domain.PermissionTemporary
+	PermissionPermanent = domain.PermissionPermanent
 )
 
 // Deps are what the module needs.
@@ -163,6 +175,10 @@ func (authAdapter) actor(ctx context.Context, p tenancy.Permission) (app.Actor, 
 
 func (a authAdapter) Agent(ctx context.Context) (app.Actor, error) {
 	return a.actor(ctx, tenancy.PermConversationsRead)
+}
+
+func (a authAdapter) Writer(ctx context.Context) (app.Actor, error) {
+	return a.actor(ctx, tenancy.PermConversationsWrite)
 }
 
 func (a authAdapter) ManageInbox(ctx context.Context) (app.Actor, error) {

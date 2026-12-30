@@ -48,9 +48,11 @@ SELECT * FROM calls WHERE tenant_id = @tenant_id AND id = @id FOR UPDATE;
 SELECT * FROM calls WHERE tenant_id = @tenant_id AND inbox_id = @inbox_id AND provider_call_id = @provider_call_id FOR UPDATE;
 
 -- name: BusyAgents :many
--- Which of the people are in an answered call now.
-SELECT DISTINCT accepted_by::uuid AS user_id FROM calls
-WHERE tenant_id = @tenant_id AND status = 'in_progress' AND accepted_by = ANY(@users::uuid[]);
+-- Which of the people are in an answered call now, or calling a customer.
+SELECT DISTINCT (CASE WHEN status = 'in_progress' THEN accepted_by ELSE started_by END)::uuid AS user_id FROM calls
+WHERE tenant_id = @tenant_id
+  AND ((status = 'in_progress' AND accepted_by = ANY(@users::uuid[]))
+    OR (status = 'ringing' AND direction = 'outbound' AND started_by = ANY(@users::uuid[])));
 
 -- name: InsertRing :exec
 INSERT INTO call_rings (tenant_id, call_id, user_id, rang_at) VALUES (@tenant_id, @call_id, @user_id, @now::timestamptz)
@@ -67,22 +69,38 @@ WHERE tenant_id = @tenant_id AND call_id = @call_id AND user_id = @user_id AND r
 -- No row: it no longer rings (another agent answered, or it ended). The partial unique index
 -- calls_one_per_agent refuses a second answered call of the same person.
 UPDATE calls SET status = 'in_progress', accepted_by = @user_id, answered_at = @now::timestamptz, sdp_offer = NULL
-WHERE tenant_id = @tenant_id AND id = @id AND status = 'ringing'
+WHERE tenant_id = @tenant_id AND id = @id AND status = 'ringing' AND direction = 'inbound'
+RETURNING *;
+
+-- name: SetCallAnswer :one
+-- The customer's phone answered the offer of a call the agent started. No row: it no longer rings.
+UPDATE calls SET sdp_answer = @sdp_answer
+WHERE tenant_id = @tenant_id AND id = @id AND status = 'ringing' AND direction = 'outbound'
+RETURNING *;
+
+-- name: AcceptOutboundCall :one
+-- The customer picked up a call the agent started. No row: it no longer rings. The partial
+-- unique index calls_one_per_agent refuses it when the agent is in another answered call.
+UPDATE calls SET status = 'in_progress', accepted_by = started_by, answered_at = @now::timestamptz
+WHERE tenant_id = @tenant_id AND id = @id AND status = 'ringing' AND direction = 'outbound'
 RETURNING *;
 
 -- name: EndCall :one
 -- No row: it had already ended.
 UPDATE calls SET status = @status, end_reason = sqlc.narg(end_reason), ended_at = @ended_at::timestamptz,
-    duration_seconds = sqlc.narg(duration_seconds), error_code = sqlc.narg(error_code), sdp_offer = NULL
+    duration_seconds = sqlc.narg(duration_seconds), error_code = sqlc.narg(error_code), sdp_offer = NULL, sdp_answer = NULL
 WHERE tenant_id = @tenant_id AND id = @id AND status IN ('ringing', 'in_progress')
 RETURNING *;
 
 -- name: LiveCalls :many
--- The calls that ring for the person (not rejected) and the one they answered.
+-- The calls that ring for the person (not rejected), the one they are calling and the one
+-- they answered.
 SELECT c.* FROM calls c
 WHERE c.tenant_id = @tenant_id
-  AND ((c.status = 'ringing' AND EXISTS (SELECT 1 FROM call_rings r WHERE r.tenant_id = c.tenant_id AND r.call_id = c.id
-                                          AND r.user_id = @user_id AND r.rejected_at IS NULL))
+  AND ((c.status = 'ringing' AND c.direction = 'inbound'
+        AND EXISTS (SELECT 1 FROM call_rings r WHERE r.tenant_id = c.tenant_id AND r.call_id = c.id
+                    AND r.user_id = @user_id AND r.rejected_at IS NULL))
+    OR (c.status = 'ringing' AND c.direction = 'outbound' AND c.started_by = @user_id)
     OR (c.status = 'in_progress' AND c.accepted_by = @user_id))
 ORDER BY c.ringing_at DESC
 LIMIT 20;
@@ -119,3 +137,19 @@ FOR UPDATE SKIP LOCKED;
 -- name: ListTenantIDs :many
 -- Every company (global transaction, for the sweep; tenants has no row level security).
 SELECT id FROM tenants ORDER BY id;
+
+-- name: GetCallPermission :one
+SELECT * FROM contact_call_permissions WHERE tenant_id = @tenant_id AND inbox_id = @inbox_id AND contact_id = @contact_id;
+
+-- name: LockCallPermission :one
+SELECT * FROM contact_call_permissions WHERE tenant_id = @tenant_id AND inbox_id = @inbox_id AND contact_id = @contact_id
+FOR UPDATE;
+
+-- name: SaveCallPermission :one
+INSERT INTO contact_call_permissions (tenant_id, inbox_id, contact_id, status, expires_at, requested_at, requested_by, updated_at)
+VALUES (@tenant_id, @inbox_id, @contact_id, @status, sqlc.narg(expires_at)::timestamptz, sqlc.narg(requested_at)::timestamptz,
+    sqlc.narg(requested_by), @now::timestamptz)
+ON CONFLICT (tenant_id, inbox_id, contact_id) DO UPDATE
+SET status = EXCLUDED.status, expires_at = EXCLUDED.expires_at, requested_at = EXCLUDED.requested_at,
+    requested_by = EXCLUDED.requested_by, updated_at = EXCLUDED.updated_at
+RETURNING *;

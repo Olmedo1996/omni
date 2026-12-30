@@ -150,6 +150,9 @@ const (
 	CallConnect   = "connect"   // the call starts: an offer (inbound) or the answer to omni's offer (outbound)
 	CallTerminate = "terminate" // the call ended
 	CallStatus    = "status"    // the state of a call omni started changed (ringing, accepted, rejected)
+	// CallPermission is the customer's answer to omni's request to call them (accept or
+	// reject); CallID is the id of the answer's message.
+	CallPermission = "permission"
 )
 
 // Who started a call.
@@ -178,13 +181,16 @@ type InboundCall struct {
 	EndedAt   *time.Time `json:"ended_at,omitempty"`
 	// ErrorCode is the provider's code of a failed call.
 	ErrorCode string `json:"error_code,omitempty"`
+	// Permanent and ExpiresAt come with a permission the customer gave: for good, or until when.
+	Permanent bool       `json:"permanent,omitempty"`
+	ExpiresAt *time.Time `json:"expires_at,omitempty"`
 }
 
 func (c *InboundCall) validate() error {
 	switch {
 	case c.CallID == "" || len(c.CallID) > MaxIDLen:
 		return fmt.Errorf("channels: invalid event: call_id")
-	case c.Event != CallConnect && c.Event != CallTerminate && c.Event != CallStatus:
+	case c.Event != CallConnect && c.Event != CallTerminate && c.Event != CallStatus && c.Event != CallPermission:
 		return fmt.Errorf("channels: invalid event: call event")
 	case c.Direction != CallInbound && c.Direction != CallOutbound:
 		return fmt.Errorf("channels: invalid event: call direction")
@@ -192,6 +198,8 @@ func (c *InboundCall) validate() error {
 		return fmt.Errorf("channels: invalid event: call details")
 	case c.Event == CallConnect && c.SDP == "":
 		return fmt.Errorf("channels: invalid event: call sdp")
+	case c.Event == CallPermission && c.Status != "accept" && c.Status != "reject":
+		return fmt.Errorf("channels: invalid event: call permission")
 	}
 	return nil
 }

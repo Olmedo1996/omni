@@ -51,3 +51,29 @@ func TestEndedAndReasons(t *testing.T) {
 	require.True(t, StatusRinging.Live())
 	require.False(t, StatusMissed.Live())
 }
+
+func TestPermission(t *testing.T) {
+	now := time.Date(2026, 12, 30, 12, 0, 0, 0, time.UTC)
+	p := Permission{Status: PermissionNone}
+	if p.Allows(now) {
+		t.Fatal("none allows")
+	}
+	asked := now.Add(-time.Hour)
+	p.RequestedAt = &asked
+	if !p.AskedRecently(now) || p.AskedRecently(now.Add(24*time.Hour)) {
+		t.Fatal("asked recently")
+	}
+	got := p.Apply(Reply{Accept: true}, now)
+	if got.Status != PermissionTemporary || got.ExpiresAt == nil || !got.ExpiresAt.Equal(now.Add(7*24*time.Hour)) {
+		t.Fatalf("temporary: %+v", got)
+	}
+	if !got.Allows(now.Add(6*24*time.Hour)) || got.Allows(now.Add(8*24*time.Hour)) {
+		t.Fatal("temporary window")
+	}
+	if g := p.Apply(Reply{Accept: true, Permanent: true}, now); g.Status != PermissionPermanent || !g.Allows(now.Add(1000*time.Hour)) {
+		t.Fatalf("permanent: %+v", g)
+	}
+	if g := p.Apply(Reply{Accept: false}, now); g.Status != PermissionRejected || g.Allows(now) {
+		t.Fatalf("rejected: %+v", g)
+	}
+}

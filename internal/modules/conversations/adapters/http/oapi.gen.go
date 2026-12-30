@@ -271,6 +271,7 @@ const (
 	ConversationEventKindAutoAssigned       ConversationEventKind = "auto_assigned"
 	ConversationEventKindAutomationApplied  ConversationEventKind = "automation_applied"
 	ConversationEventKindCallEnded          ConversationEventKind = "call_ended"
+	ConversationEventKindCallPermission     ConversationEventKind = "call_permission"
 	ConversationEventKindCallStarted        ConversationEventKind = "call_started"
 	ConversationEventKindClaimed            ConversationEventKind = "claimed"
 	ConversationEventKindCreated            ConversationEventKind = "created"
@@ -313,6 +314,8 @@ func (e ConversationEventKind) Valid() bool {
 	case ConversationEventKindAutomationApplied:
 		return true
 	case ConversationEventKindCallEnded:
+		return true
+	case ConversationEventKindCallPermission:
 		return true
 	case ConversationEventKindCallStarted:
 		return true
@@ -1259,7 +1262,7 @@ type ConversationEvent struct {
 	ActorType  ConversationEventActorType `json:"actor_type"`
 	CreatedAt  time.Time                  `json:"created_at"`
 
-	// Fields Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values). Spec 0058. For tone_priority_raised, the priority before and after. Spec 0063. For flow_started, the name of the flow. Spec 0067. For order_sent, order_paid and order_cancelled, the order's number (target_id is the order). Spec 0069. For call_started, the direction (inbound or outbound); for call_ended, the state, the reason (empty when none), the seconds talked (empty when unanswered) and who answered (empty when nobody); target_id is the call.
+	// Fields Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values). Spec 0058. For tone_priority_raised, the priority before and after. Spec 0063. For flow_started, the name of the flow. Spec 0067. For order_sent, order_paid and order_cancelled, the order's number (target_id is the order). Spec 0069. For call_started, the direction (inbound or outbound); for call_ended, the state, the reason (empty when none), the seconds talked (empty when unanswered), who answered (empty when nobody) and the direction; target_id is the call. For call_permission, what happened (requested, accepted or rejected), until when it lasts (empty when permanent or rejected) and permanent when the customer allowed it for good.
 	Fields *[]string             `json:"fields,omitempty"`
 	Id     openapi_types.UUID    `json:"id"`
 	Kind   ConversationEventKind `json:"kind"`

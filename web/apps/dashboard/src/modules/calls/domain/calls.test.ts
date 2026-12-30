@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { type Call, elapsed, formatDuration, isMissed, myCall, ringingForMe } from './calls';
+import { type Call, elapsed, formatDuration, isMissed, myCall, myOutgoing, ringingForMe } from './calls';
 
 const base: Call = {
   id: 'c1',
@@ -14,12 +14,14 @@ const base: Call = {
   status: 'ringing',
   reason: null,
   acceptedBy: null,
+  startedBy: null,
   ringsForMe: true,
   ringingAt: new Date('2026-12-30T10:00:00Z'),
   answeredAt: null,
   endedAt: null,
   durationSeconds: null,
   sdpOffer: 'v=0',
+  sdpAnswer: null,
 };
 
 describe('calls domain', () => {
@@ -42,6 +44,13 @@ describe('calls domain', () => {
     expect(myCall([base, live], 'u1')?.id).toBe('c5');
     expect(myCall([live], 'u2')).toBeUndefined();
     expect(myCall([live], undefined)).toBeUndefined();
+  });
+
+  it('finds the call I am making while it rings at the customer', () => {
+    const out = { ...base, id: 'c6', direction: 'outbound' as const, ringsForMe: false, startedBy: 'u1' };
+    expect(myOutgoing([base, out], 'u1')?.id).toBe('c6');
+    expect(myOutgoing([out], 'u2')).toBeUndefined();
+    expect(myOutgoing([{ ...out, status: 'in_progress' as const }], 'u1')).toBeUndefined();
   });
 
   it('counts the seconds talked and tells missed calls', () => {

@@ -20,6 +20,7 @@ export const CALL_REASONS = [
   'customer_rejected',
   'agent_lost',
   'provider_failed',
+  'cancelled',
 ] as const;
 export type CallReason = (typeof CALL_REASONS)[number];
 
@@ -37,6 +38,8 @@ export interface Call {
   status: CallStatus;
   reason: CallReason | null;
   acceptedBy: string | null;
+  /** Who called the customer, for a call the business started (spec 0069 §9). */
+  startedBy: string | null;
   /** It still rings for the person who asked. */
   ringsForMe: boolean;
   ringingAt: Date;
@@ -45,7 +48,25 @@ export interface Call {
   durationSeconds: number | null;
   /** The customer's offer, only while it rings for the person who asked. */
   sdpOffer: string | null;
+  /** For a call the person started, the customer's answer once their phone took it. */
+  sdpAnswer: string | null;
 }
+
+/** The customer's permission to be called from a conversation's inbox (spec 0069 §9). */
+export type PermissionStatus = 'none' | 'requested' | 'temporary' | 'permanent' | 'rejected';
+
+export interface CallPermission {
+  /** Whether the inbox takes calls at all. */
+  enabled: boolean;
+  status: PermissionStatus;
+  expiresAt: Date | null;
+  requestedAt: Date | null;
+  /** omni and WhatsApp let the agent ask once a day. */
+  canRequest: boolean;
+  canCall: boolean;
+}
+
+export const PERMISSION_TEXT_MAX = 500;
 
 export interface CallPage {
   items: Call[];
@@ -78,6 +99,12 @@ export function ringingForMe(calls: readonly Call[]): Call[] {
   return calls
     .filter((c) => c.status === 'ringing' && c.ringsForMe && c.sdpOffer)
     .sort((a, b) => a.ringingAt.getTime() - b.ringingAt.getTime());
+}
+
+/** The call the person is making that still rings at the customer's phone, if any. */
+export function myOutgoing(calls: readonly Call[], userId: string | undefined): Call | undefined {
+  if (!userId) return undefined;
+  return calls.find((c) => c.direction === 'outbound' && c.status === 'ringing' && c.startedBy === userId);
 }
 
 /** The call the person is in, if any. */

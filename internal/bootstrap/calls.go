@@ -250,3 +250,57 @@ func (p callProvider) ApplySettings(ctx context.Context, tenant, connection uuid
 	}
 	return p.graph.SetCallSettings(ctx, token, phone, cs)
 }
+
+// Address is the contact's WhatsApp id on the connection: the identity omni answers to.
+func (c callConversations) Address(ctx context.Context, contact, connection uuid.UUID) (string, error) {
+	id, err := c.contacts.ReplyIdentity(ctx, contact, connection)
+	if errors.Is(err, contacts.ErrNotFound) || (err == nil && id.ExternalID == "") {
+		return "", calls.ErrNoAddress
+	}
+	if err != nil {
+		return "", err
+	}
+	return id.ExternalID, nil
+}
+
+// Call starts a call to the customer; Meta's 138006 means the customer has not allowed it.
+func (p callProvider) Call(ctx context.Context, tenant, connection uuid.UUID, to, sdp string) (string, error) {
+	token, phone, err := p.credentials(ctx, tenant, connection)
+	if err != nil {
+		return "", err
+	}
+	id, err := p.graph.StartCall(ctx, token, phone, to, sdp)
+	var ge *whatsapp.Error
+	if errors.As(err, &ge) && ge.Code == whatsapp.CodeNoCallPermission {
+		return "", calls.ErrPermissionNeeded
+	}
+	return id, err
+}
+
+func (p callProvider) AskPermission(ctx context.Context, tenant, connection uuid.UUID, to, text string) error {
+	token, phone, err := p.credentials(ctx, tenant, connection)
+	if err != nil {
+		return err
+	}
+	_, err = p.graph.SendCallPermissionRequest(ctx, token, phone, to, text)
+	return err
+}
+
+func (p callProvider) Permission(ctx context.Context, tenant, connection uuid.UUID, to string) (calls.ProviderPermission, error) {
+	token, phone, err := p.credentials(ctx, tenant, connection)
+	if err != nil {
+		return calls.ProviderPermission{}, err
+	}
+	cp, err := p.graph.GetCallPermission(ctx, token, phone, to)
+	if err != nil {
+		return calls.ProviderPermission{}, err
+	}
+	out := calls.ProviderPermission{Status: calls.PermissionNone, ExpiresAt: cp.ExpiresAt, CanRequest: cp.CanRequest, CanCall: cp.CanCall}
+	switch cp.Status {
+	case "temporary":
+		out.Status = calls.PermissionTemporary
+	case "permanent":
+		out.Status = calls.PermissionPermanent
+	}
+	return out, nil
+}

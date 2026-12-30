@@ -689,6 +689,10 @@ paths:
     $ref: "./paths/calls.yaml#/callReject"
   /api/v1/calls/{id}/end:
     $ref: "./paths/calls.yaml#/callEnd"
+  /api/v1/conversations/{id}/calls:
+    $ref: "./paths/calls.yaml#/conversationCalls"
+  /api/v1/conversations/{id}/call-permission:
+    $ref: "./paths/calls.yaml#/callPermission"
   /api/v1/inboxes/{id}/call-settings:
     $ref: "./paths/calls.yaml#/inboxCallSettings"
   /api/v1/me/call-availability:
@@ -1197,6 +1201,10 @@ components:
       $ref: "./schemas/calls.yaml#/CallLiveList"
     CallAnswer:
       $ref: "./schemas/calls.yaml#/CallAnswer"
+    CallOffer:
+      $ref: "./schemas/calls.yaml#/CallOffer"
+    CallPermission:
+      $ref: "./schemas/calls.yaml#/CallPermission"
     InboxCallSettings:
       $ref: "./schemas/calls.yaml#/InboxCallSettings"
     CallAvailability:

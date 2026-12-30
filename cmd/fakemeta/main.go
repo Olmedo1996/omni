@@ -14,6 +14,7 @@
 //	curl -X POST localhost:9099/_fake/call -d '{"from":"5491155550000","name":"Beto"}'   # a WhatsApp call rings (spec 0069)
 //	curl -X POST localhost:9099/_fake/call/<call_id>/hangup                                # the customer hangs up
 //	open http://127.0.0.1:9099/phone                                                         # a test phone that calls with audio
+//	                                                                                         # it also rings when an agent calls, and answers the request to call
 //	curl localhost:9099/_fake/sent
 //	curl -X POST localhost:9099/_fake/token -d '{"ok":false}'   # the token "expires"
 //	curl -X POST localhost:9099/_fake/health -d '{"quality":"RED"}'          # quality drops
