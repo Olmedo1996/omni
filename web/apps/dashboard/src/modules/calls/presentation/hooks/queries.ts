@@ -11,13 +11,15 @@ const LIVE = [...CALLS_KEY, 'live'] as const;
 /** What rings for the person and the call they are in. It is read again on each calls.changed. */
 export function useLiveCalls(enabled = true) {
   const c = useContainer();
-  // The socket of an open inbox makes it stale at once; this slow poll covers the other pages.
+  // The socket of an open inbox makes it stale at once; this slow poll covers the other pages,
+  // and background tabs too, since each read keeps the person present while they are in a call.
   return useQuery({
     queryKey: LIVE,
     queryFn: () => c.calls.live(),
     enabled,
     staleTime: 5_000,
     refetchInterval: 15_000,
+    refetchIntervalInBackground: true,
   });
 }
 
