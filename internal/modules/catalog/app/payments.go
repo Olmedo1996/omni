@@ -32,6 +32,12 @@ type Keys struct {
 	WebhookSecret string
 }
 
+// Account is a company's account at a provider: its keys and whether they are test keys.
+type Account struct {
+	Keys
+	Test bool
+}
+
 // NoticeRequest is a notice as it reached omni.
 type NoticeRequest struct {
 	Header http.Header
@@ -42,23 +48,32 @@ type NoticeRequest struct {
 // ErrBadSignature is a notice that the provider did not sign with the company's secret.
 var ErrBadSignature = errors.New("catalog: the payment notice is not signed by the provider")
 
-// Gateway speaks to Mercado Pago and Stripe with the company's keys.
+// Gateway speaks to the providers with the company's keys.
 type Gateway interface {
-	// Check confirms that the key works; domain.ErrProviderRejected when it does not.
-	Check(ctx context.Context, p domain.Provider, secret string) error
-	// CreateLink creates the link of an order; the same idempotency key gives the same link.
-	CreateLink(ctx context.Context, p domain.Provider, secret string, c domain.Checkout) (domain.Link, error)
-	// ExpireLink closes a link so that nobody can pay it any more.
-	ExpireLink(ctx context.Context, p domain.Provider, secret, linkID string) error
+	// Check confirms that the keys work; domain.ErrProviderRejected when they do not.
+	Check(ctx context.Context, p domain.Provider, a Account) error
+	// CreateLink creates the link of an order; the same idempotency key gives the same link
+	// where the provider has one.
+	CreateLink(ctx context.Context, p domain.Provider, a Account, c domain.Checkout) (domain.Link, error)
+	// ExpireLink closes a link so that nobody can pay it any more; nil where the provider
+	// cannot.
+	ExpireLink(ctx context.Context, p domain.Provider, a Account, linkID string) error
 	// ReadNotice verifies a notice and says what it is about; ok false is a notice about
 	// something else, which omni ignores. A notice that is not signed is ErrBadSignature.
-	ReadNotice(ctx context.Context, p domain.Provider, k Keys, r NoticeRequest) (n domain.Notice, ok bool, err error)
+	// ack is what the provider wants back, also for a notice omni ignores.
+	ReadNotice(ctx context.Context, p domain.Provider, a Account, r NoticeRequest) (n domain.Notice, ok bool, ack domain.Ack, err error)
+}
+
+// Contacts reads what a provider asks of the customer, in the transaction of ctx.
+type Contacts interface {
+	Buyer(ctx context.Context, contact uuid.UUID) (domain.Buyer, error)
 }
 
 // ProviderRow is a stored provider with its sealed keys.
 type ProviderRow struct {
 	Provider         domain.Provider
 	Enabled          bool
+	TestMode         bool
 	SecretEnc        []byte
 	WebhookSecretEnc []byte
 	TokenEnc         []byte
@@ -80,10 +95,15 @@ type PaymentRepository interface {
 	InsertPaymentProvider(ctx context.Context, r ProviderRow, by uuid.UUID, now time.Time) (ProviderRow, bool, error)
 	UpdatePaymentProvider(ctx context.Context, r ProviderRow, version int, by uuid.UUID, now time.Time) (ProviderRow, bool, error)
 	DeletePaymentProvider(ctx context.Context, p domain.Provider, version int) (bool, error)
-	// SetPaymentLink keeps the link a provider made for an order before it is marked sent.
-	SetPaymentLink(ctx context.Context, order uuid.UUID, link domain.Link, ref string) error
+	// SetPaymentLink keeps the link a provider made for an order before it is marked sent,
+	// and records it among the order's links.
+	SetPaymentLink(ctx context.Context, order uuid.UUID, p domain.Provider, link domain.Link, ref string) error
 	// OrderByPaymentRef locks the order that has the reference, or domain.ErrNotFound.
 	OrderByPaymentRef(ctx context.Context, ref string) (domain.Order, error)
+	// PaymentLink returns the order and reference of a link omni created, or domain.ErrNotFound.
+	PaymentLink(ctx context.Context, p domain.Provider, linkID string) (order uuid.UUID, ref string, err error)
+	// NextProcess is a new whole number for a link (Bancard, Pagopar).
+	NextProcess(ctx context.Context) (int64, error)
 	// InsertPaymentEvent returns false when the notice of the payment was already recorded.
 	InsertPaymentEvent(ctx context.Context, e PaymentEvent) (bool, error)
 }
@@ -109,8 +129,9 @@ type ProviderView struct {
 
 // ProviderInput is what an admin saves. Empty keys keep the saved ones.
 type ProviderInput struct {
-	Enabled bool
-	Keys    domain.ProviderKeys
+	Enabled  bool
+	TestMode bool
+	Keys     domain.ProviderKeys
 }
 
 // The audit action of a change to a provider; it never carries the keys.
@@ -136,16 +157,16 @@ func aad(tenant uuid.UUID, p domain.Provider, what string) []byte {
 	return credcrypt.AAD(tenant, tenant, "catalog.payment."+string(p)+"."+what)
 }
 
-func (s *Service) open(tenant uuid.UUID, r ProviderRow) (Keys, error) {
+func (s *Service) open(tenant uuid.UUID, r ProviderRow) (Account, error) {
 	secret, err := s.d.Keyring.Open(r.SecretEnc, aad(tenant, r.Provider, "secret"), r.KeyID)
 	if err != nil {
-		return Keys{}, errors.New("catalog: cannot open the provider key")
+		return Account{}, errors.New("catalog: cannot open the provider key")
 	}
 	hook, err := s.d.Keyring.Open(r.WebhookSecretEnc, aad(tenant, r.Provider, "webhook_secret"), r.KeyID)
 	if err != nil {
-		return Keys{}, errors.New("catalog: cannot open the provider key")
+		return Account{}, errors.New("catalog: cannot open the provider key")
 	}
-	return Keys{Secret: string(secret), WebhookSecret: string(hook)}, nil
+	return Account{Keys: Keys{Secret: string(secret), WebhookSecret: string(hook)}, Test: r.TestMode && r.Provider.HasTestMode()}, nil
 }
 
 func (s *Service) webhookURL(tenant uuid.UUID, r ProviderRow) string {
@@ -158,10 +179,10 @@ func (s *Service) webhookURL(tenant uuid.UUID, r ProviderRow) string {
 
 func toView(tenant uuid.UUID, s *Service, r ProviderRow) ProviderView {
 	return ProviderView{Provider: r.Provider, Connected: true, WebhookURL: s.webhookURL(tenant, r),
-		Settings: domain.ProviderSettings{Provider: r.Provider, Enabled: r.Enabled, Hint: r.Hint, Version: r.Version, UpdatedAt: r.UpdatedAt}}
+		Settings: domain.ProviderSettings{Provider: r.Provider, Enabled: r.Enabled, TestMode: r.TestMode, Hint: r.Hint, Version: r.Version, UpdatedAt: r.UpdatedAt}}
 }
 
-// PaymentProviders lists both providers, connected or not (catalog.manage).
+// PaymentProviders lists every provider, connected or not (catalog.manage).
 func (s *Service) PaymentProviders(ctx context.Context) ([]ProviderView, error) {
 	a, err := s.d.Auth.ManageCatalog(ctx)
 	if err != nil {
@@ -204,9 +225,15 @@ func (s *Service) SavePaymentProvider(ctx context.Context, p domain.Provider, in
 	if err := keys.Validate(version == 0); err != nil {
 		return ProviderView{}, err
 	}
-	if keys.Secret != "" {
+	in.TestMode = in.TestMode && p.HasTestMode()
+	// The keys are tried when one changes, or when they move to the other environment.
+	check, err := s.checkAccount(ctx, a.TenantID, p, keys, in.TestMode, version)
+	if err != nil {
+		return ProviderView{}, err
+	}
+	if check != nil {
 		cctx, cancel := context.WithTimeout(ctx, gatewayTimeout)
-		err := s.d.Gateway.Check(cctx, p, keys.Secret)
+		err := s.d.Gateway.Check(cctx, p, *check)
 		cancel()
 		if err != nil {
 			return ProviderView{}, err
@@ -221,6 +248,7 @@ func (s *Service) SavePaymentProvider(ctx context.Context, p domain.Provider, in
 			if err != nil {
 				return err
 			}
+			r.TestMode = in.TestMode
 			var ok bool
 			if out, ok, err = s.d.Payments.InsertPaymentProvider(ctx, r, a.UserID, now); err != nil {
 				return err
@@ -229,6 +257,9 @@ func (s *Service) SavePaymentProvider(ctx context.Context, p domain.Provider, in
 				return domain.ErrVersionConflict
 			}
 			changes = []audit.Change{{Field: "connected", Old: false, New: true}}
+			if in.TestMode {
+				changes = append(changes, audit.Change{Field: "test_mode", Old: false, New: true})
+			}
 		} else {
 			cur, err := s.d.Payments.PaymentProvider(ctx, p)
 			if err != nil {
@@ -241,6 +272,7 @@ func (s *Service) SavePaymentProvider(ctx context.Context, p domain.Provider, in
 			if err != nil {
 				return err
 			}
+			r.TestMode = in.TestMode
 			var ok bool
 			if out, ok, err = s.d.Payments.UpdatePaymentProvider(ctx, r, version, a.UserID, now); err != nil {
 				return err
@@ -250,6 +282,9 @@ func (s *Service) SavePaymentProvider(ctx context.Context, p domain.Provider, in
 			}
 			if cur.Enabled != in.Enabled {
 				changes = append(changes, audit.Change{Field: "enabled", Old: cur.Enabled, New: in.Enabled})
+			}
+			if cur.TestMode != in.TestMode {
+				changes = append(changes, audit.Change{Field: "test_mode", Old: cur.TestMode, New: in.TestMode})
 			}
 			if keys.Secret != "" {
 				changes = append(changes, audit.Change{Field: "secret", Old: cur.Hint, New: out.Hint})
@@ -264,6 +299,42 @@ func (s *Service) SavePaymentProvider(ctx context.Context, p domain.Provider, in
 		return ProviderView{}, err
 	}
 	return toView(a.TenantID, s, out), nil
+}
+
+// checkAccount is the account to try before saving, or nil when nothing it depends on changed.
+// A new key is tried with the saved other one, so that a half change is tried too.
+func (s *Service) checkAccount(ctx context.Context, tenant uuid.UUID, p domain.Provider, k domain.ProviderKeys, test bool, version int) (*Account, error) {
+	if version == 0 {
+		return &Account{Keys: Keys{Secret: k.Secret, WebhookSecret: k.WebhookSecret}, Test: test}, nil
+	}
+	var cur ProviderRow
+	if err := s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
+		var err error
+		cur, err = s.d.Payments.PaymentProvider(ctx, p)
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	if cur.Version != version {
+		return nil, domain.ErrVersionConflict
+	}
+	// Mercado Pago and Stripe try only the key: the other value signs their notices.
+	pair := p == domain.ProviderBancard || p == domain.ProviderPagopar || p == domain.ProviderDlocalGo
+	if k.Secret == "" && (!pair || k.WebhookSecret == "") && cur.TestMode == test {
+		return nil, nil
+	}
+	old, err := s.open(tenant, cur)
+	if err != nil {
+		return nil, err
+	}
+	acc := Account{Keys: old.Keys, Test: test}
+	if k.Secret != "" {
+		acc.Secret = k.Secret
+	}
+	if k.WebhookSecret != "" {
+		acc.WebhookSecret = k.WebhookSecret
+	}
+	return &acc, nil
 }
 
 func (s *Service) sealNew(tenant uuid.UUID, p domain.Provider, k domain.ProviderKeys, enabled bool) (ProviderRow, error) {
@@ -340,17 +411,17 @@ func (s *Service) DeletePaymentProvider(ctx context.Context, p domain.Provider, 
 	})
 }
 
-// providerKeys returns the opened keys of an enabled provider, in the transaction of ctx.
-func (s *Service) providerKeys(ctx context.Context, tenant uuid.UUID, p domain.Provider) (Keys, error) {
+// providerKeys returns the opened account of an enabled provider, in the transaction of ctx.
+func (s *Service) providerKeys(ctx context.Context, tenant uuid.UUID, p domain.Provider) (Account, error) {
 	if s.d.Payments == nil || s.d.Keyring == nil || s.d.Gateway == nil {
-		return Keys{}, domain.ErrProviderNotConnected
+		return Account{}, domain.ErrProviderNotConnected
 	}
 	r, err := s.d.Payments.PaymentProvider(ctx, p)
 	if errors.Is(err, domain.ErrNotFound) || (err == nil && !r.Enabled) {
-		return Keys{}, domain.ErrProviderNotConnected
+		return Account{}, domain.ErrProviderNotConnected
 	}
 	if err != nil {
-		return Keys{}, err
+		return Account{}, err
 	}
 	return s.open(tenant, r)
 }
@@ -385,14 +456,40 @@ func (s *Service) notifyURL(ctx context.Context, tenant uuid.UUID, p domain.Prov
 func (s *Service) checkout(o domain.Order) domain.Checkout {
 	base := strings.TrimRight(s.d.PublicBaseURL, "/")
 	ref := domain.PaymentRef(o.ID, o.Version)
-	return domain.Checkout{OrderID: o.ID, Number: o.Number, Title: "Pedido #" + strconv.FormatInt(o.Number, 10),
-		Currency: o.Currency, TotalMinor: o.TotalMinor, ReturnURL: base + ReturnPath, IdempotencyKey: ref}
+	c := domain.Checkout{OrderID: o.ID, Number: o.Number, Title: "Pedido #" + strconv.FormatInt(o.Number, 10),
+		Currency: o.Currency, TotalMinor: o.TotalMinor, ReturnURL: base + ReturnPath, IdempotencyKey: ref,
+		PayBy: s.d.Clock.Now().Add(linkValidity)}
+	c.Lines = checkoutLines(o, c.Title)
+	return c
+}
+
+// linkValidity is how long a link takes payments, where the provider asks (Pagopar).
+const linkValidity = 7 * 24 * time.Hour
+
+// checkoutLines lists the products and the shipping; with a discount, one line with the
+// total, so that the lines add up to what the customer pays.
+func checkoutLines(o domain.Order, title string) []domain.CheckoutLine {
+	var out []domain.CheckoutLine
+	for _, l := range o.Lines {
+		switch l.Kind {
+		case domain.LineDiscount:
+			return []domain.CheckoutLine{{Name: title, Quantity: 1, AmountMinor: o.TotalMinor}}
+		case domain.LineShipping:
+			out = append(out, domain.CheckoutLine{Name: l.Name, Quantity: 1, AmountMinor: l.AmountMinor})
+		default:
+			out = append(out, domain.CheckoutLine{Name: l.Name, Quantity: l.Quantity, AmountMinor: l.AmountMinor})
+		}
+	}
+	if len(out) == 0 {
+		out = []domain.CheckoutLine{{Name: title, Quantity: 1, AmountMinor: o.TotalMinor}}
+	}
+	return out
 }
 
 // expire closes an old link of an order after its transaction, best effort: a notice for it
 // no longer matches the order anyway.
 func (s *Service) expire(ctx context.Context, tenant uuid.UUID, p domain.Provider, linkID string) {
-	var k Keys
+	var k Account
 	err := s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
 		var err error
 		k, err = s.providerKeys(ctx, tenant, p)
@@ -400,7 +497,7 @@ func (s *Service) expire(ctx context.Context, tenant uuid.UUID, p domain.Provide
 	})
 	if err == nil {
 		cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), gatewayTimeout)
-		err = s.d.Gateway.ExpireLink(cctx, p, k.Secret, linkID)
+		err = s.d.Gateway.ExpireLink(cctx, p, k, linkID)
 		cancel()
 	}
 	if err != nil {
@@ -425,17 +522,19 @@ func errKind(err error) string {
 // not signed, or that is about something else, changes nothing; a repeated notice either. A
 // notice of a paid link that the order still has, for its amount, marks the order paid.
 // ctx has no company: the token carries it.
-func (s *Service) HandleNotice(ctx context.Context, provider, token string, req NoticeRequest) error {
+// The answer is what the provider wants back with status 200, also for a notice that changed
+// nothing.
+func (s *Service) HandleNotice(ctx context.Context, provider, token string, req NoticeRequest) (domain.Ack, error) {
 	p := domain.Provider(provider)
 	if !domain.ValidProvider(provider) || s.d.Payments == nil || s.d.Gateway == nil || s.d.Keyring == nil {
-		return domain.ErrNotFound
+		return nil, domain.ErrNotFound
 	}
 	tenant, hash, err := domain.ParseWebhookToken(token)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	ctx = ptenancy.WithTenantID(ctx, tenant)
-	var keys Keys
+	var keys Account
 	if err := s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
 		r, err := s.d.Payments.PaymentProviderByToken(ctx, hash)
 		if err != nil {
@@ -447,28 +546,39 @@ func (s *Service) HandleNotice(ctx context.Context, provider, token string, req 
 		keys, err = s.open(tenant, r)
 		return err
 	}); err != nil {
-		return err
+		return nil, err
 	}
 	cctx, cancel := context.WithTimeout(ctx, gatewayTimeout)
-	n, ok, err := s.d.Gateway.ReadNotice(cctx, p, keys, req)
+	n, ok, ack, err := s.d.Gateway.ReadNotice(cctx, p, keys, req)
 	cancel()
 	switch {
 	case errors.Is(err, ErrBadSignature):
 		countNotice(ctx, p, "bad_signature")
-		return err
+		return nil, err
 	case err != nil:
 		countNotice(ctx, p, "error")
-		return err
+		return nil, err
 	case !ok:
 		countNotice(ctx, p, "other")
-		return nil
+		return ack, nil
 	case !n.Paid:
 		// Not recorded: the same payment can be paid later, and its notice then counts.
 		countNotice(ctx, p, string(domain.ReasonNotPaid))
-		return nil
+		return ack, nil
 	}
 	outcome := "applied"
 	err = s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
+		if n.Ref == "" && n.LinkID != "" {
+			// The provider repeats only its id of the link: omni's record of it says which
+			// order and version it was made for.
+			id, ref, err := s.d.Payments.PaymentLink(ctx, p, n.LinkID)
+			switch {
+			case err == nil:
+				n.OrderID, n.Ref = id, ref
+			case !errors.Is(err, domain.ErrNotFound):
+				return err
+			}
+		}
 		var order *domain.Order
 		o, err := s.d.Payments.OrderByPaymentRef(ctx, n.Ref)
 		if errors.Is(err, domain.ErrNotFound) && n.OrderID != uuid.Nil {
@@ -505,10 +615,10 @@ func (s *Service) HandleNotice(ctx context.Context, provider, token string, req 
 		return s.paidBySystem(ctx, *order, now)
 	})
 	if err != nil {
-		return err
+		return nil, err
 	}
 	countNotice(ctx, p, outcome)
-	return nil
+	return ack, nil
 }
 
 // paidBySystem marks an order paid by its provider's notice, in the transaction of ctx.

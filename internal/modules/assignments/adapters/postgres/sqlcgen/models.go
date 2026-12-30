@@ -1265,6 +1265,15 @@ type PaymentEvent struct {
 	CreatedAt time.Time
 }
 
+type PaymentLink struct {
+	TenantID  uuid.UUID
+	Provider  string
+	LinkID    string
+	OrderID   uuid.UUID
+	Ref       string
+	CreatedAt time.Time
+}
+
 type PaymentProvider struct {
 	TenantID         uuid.UUID
 	Provider         string
@@ -1278,6 +1287,7 @@ type PaymentProvider struct {
 	Version          int32
 	UpdatedBy        *uuid.UUID
 	UpdatedAt        time.Time
+	TestMode         bool
 }
 
 type Pipeline struct {

@@ -122,15 +122,15 @@ SELECT * FROM payment_providers WHERE tenant_id = @tenant_id AND provider = @pro
 SELECT * FROM payment_providers WHERE tenant_id = @tenant_id AND webhook_token_hash = @webhook_token_hash;
 
 -- name: InsertPaymentProvider :one
-INSERT INTO payment_providers (tenant_id, provider, enabled, secret_enc, webhook_secret_enc, key_id, secret_hint,
+INSERT INTO payment_providers (tenant_id, provider, enabled, test_mode, secret_enc, webhook_secret_enc, key_id, secret_hint,
     webhook_token_enc, webhook_token_hash, updated_by, updated_at)
-VALUES (@tenant_id, @provider, @enabled, @secret_enc, @webhook_secret_enc, @key_id, @secret_hint,
+VALUES (@tenant_id, @provider, @enabled, @test_mode, @secret_enc, @webhook_secret_enc, @key_id, @secret_hint,
     @webhook_token_enc, @webhook_token_hash, sqlc.narg(updated_by), @now)
 ON CONFLICT (tenant_id, provider) DO NOTHING
 RETURNING *;
 
 -- name: UpdatePaymentProvider :one
-UPDATE payment_providers SET enabled = @enabled, secret_enc = @secret_enc, webhook_secret_enc = @webhook_secret_enc,
+UPDATE payment_providers SET enabled = @enabled, test_mode = @test_mode, secret_enc = @secret_enc, webhook_secret_enc = @webhook_secret_enc,
     key_id = @key_id, secret_hint = @secret_hint, updated_by = sqlc.narg(updated_by), updated_at = @now,
     version = version + 1
 WHERE tenant_id = @tenant_id AND provider = @provider AND version = @version
@@ -148,3 +148,15 @@ INSERT INTO payment_events (id, tenant_id, provider, payment_id, order_id, outco
 VALUES (@id, @tenant_id, @provider, @payment_id, sqlc.narg(order_id), @outcome, sqlc.narg(reason), @now)
 ON CONFLICT (tenant_id, provider, payment_id) DO NOTHING
 RETURNING id;
+
+-- name: InsertPaymentLink :exec
+-- Every link omni created; the same link again (an idempotent provider) is kept once.
+INSERT INTO payment_links (tenant_id, provider, link_id, order_id, ref)
+VALUES (@tenant_id, @provider, @link_id, @order_id, @ref)
+ON CONFLICT (tenant_id, provider, link_id) DO NOTHING;
+
+-- name: GetPaymentLink :one
+SELECT order_id, ref FROM payment_links WHERE tenant_id = @tenant_id AND provider = @provider AND link_id = @link_id;
+
+-- name: NextPaymentProcess :one
+SELECT nextval('payment_process_numbers')::bigint;

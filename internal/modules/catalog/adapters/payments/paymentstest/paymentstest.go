@@ -1,14 +1,15 @@
-// Package paymentstest is a fake Mercado Pago and Stripe for tests and local trials (spec
-// 0067 part 2). It answers the few calls omni makes to each one, and serves a checkout page
-// for every link with a "Pagar" button: pressing it approves the payment and sends the
-// provider's signed notice, as the real services do.
+// Package paymentstest is a fake of the payment providers for tests and local trials: Mercado
+// Pago and Stripe (spec 0067 part 2), Bancard, Pagopar and dLocal Go (spec 0068). It answers
+// the few calls omni makes to each one, and serves a checkout page for every link with a
+// "Pagar" button: pressing it approves the payment and sends the provider's notice, as the
+// real services do.
 //
-//   - Mercado Pago sends its notice to the notification_url of the preference.
-//   - Stripe sends it to the address set on the fake's home page (or with SetStripeWebhook),
-//     as a real Stripe account sends it to the endpoint set in its dashboard.
+//   - Mercado Pago and dLocal Go send their notice to the address of the payment.
+//   - Stripe, Bancard and Pagopar send it to the address set on the fake's home page (or with
+//     SetStripeWebhook, SetBancardConfirm, SetPagoparNotify), as a real account sends it to
+//     the address set in its dashboard.
 //
-// It accepts the keys MercadoPagoToken and StripeKey and signs with MercadoPagoSecret and
-// StripeSecret, unless Options name others.
+// It accepts its own keys (the constants of this package) unless Options name others.
 package paymentstest
 
 import (
@@ -41,8 +42,11 @@ const (
 // Options change the keys of the fake.
 type Options struct {
 	MercadoPagoToken, MercadoPagoSecret, StripeKey, StripeSecret string
-	// StripeWebhook is where Stripe's notices go.
-	StripeWebhook string
+	BancardPublic, BancardPrivate, PagoparPublic, PagoparPrivate string
+	DlocalGoKey, DlocalGoSecret                                  string
+	// StripeWebhook, BancardConfirm and PagoparNotify are where the notices of Stripe, Bancard
+	// and Pagopar go.
+	StripeWebhook, BancardConfirm, PagoparNotify string
 	// Client sends the notices; http.DefaultClient when nil.
 	Client *http.Client
 }
@@ -62,6 +66,8 @@ type Link struct {
 	Paid       bool
 	PaymentID  string
 	Idempotent string
+	// Process is Bancard's id of the payment, in the address of its form.
+	Process string
 }
 
 // Fake is the fake. Use New.
@@ -90,6 +96,16 @@ func New(o Options) *Fake {
 	if o.StripeSecret == "" {
 		o.StripeSecret = StripeSecret
 	}
+	for _, d := range []struct {
+		v   *string
+		def string
+	}{{&o.BancardPublic, BancardPublicKey}, {&o.BancardPrivate, BancardPrivateKey},
+		{&o.PagoparPublic, PagoparPublicKey}, {&o.PagoparPrivate, PagoparPrivateKey}, {&o.DlocalGoKey, DlocalGoAPIKey},
+		{&o.DlocalGoSecret, DlocalGoSecretKey}} {
+		if *d.v == "" {
+			*d.v = d.def
+		}
+	}
 	if o.Client == nil {
 		o.Client = &http.Client{Timeout: 10 * time.Second}
 	}
@@ -99,7 +115,14 @@ func New(o Options) *Fake {
 	}))
 	f.mux.HandleFunc("POST /checkout/preferences", f.auth(f.mpToken, f.mpCreate))
 	f.mux.HandleFunc("PUT /checkout/preferences/{id}", f.auth(f.mpToken, f.expire))
-	f.mux.HandleFunc("GET /v1/payments/{id}", f.auth(f.mpToken, f.mpPayment))
+	// Mercado Pago and dLocal Go share this address; dLocal Go's key has a colon.
+	f.mux.HandleFunc("GET /v1/payments/{id}", func(w http.ResponseWriter, r *http.Request) {
+		if f.dlocalIsCaller(r) {
+			f.dlocalAuth(f.dlocalGet)(w, r)
+			return
+		}
+		f.auth(f.mpToken, f.mpPayment)(w, r)
+	})
 	f.mux.HandleFunc("GET /v1/balance", f.auth(f.stripeKey, func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, map[string]any{"object": "balance"})
 	}))
@@ -107,6 +130,7 @@ func New(o Options) *Fake {
 	f.mux.HandleFunc("POST /v1/checkout/sessions/{id}/expire", f.auth(f.stripeKey, f.expire))
 	f.mux.HandleFunc("GET /pay/{id}", f.page)
 	f.mux.HandleFunc("POST /pay/{id}", f.pay)
+	f.routesParaguay()
 	f.mux.HandleFunc("GET /{$}", f.home)
 	f.mux.HandleFunc("POST /{$}", f.setHome)
 	return f
@@ -258,13 +282,21 @@ func (f *Fake) mpPayment(w http.ResponseWriter, r *http.Request) {
 var pageTmpl = template.Must(template.New("pay").Parse(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Pago de prueba</title>
 <style>body{font-family:system-ui,sans-serif;max-width:28rem;margin:4rem auto;padding:0 1rem}button{font-size:1rem;padding:.6rem 1.4rem}</style></head>
-<body><p>{{if eq .Provider "stripe"}}Stripe{{else}}Mercado Pago{{end}} (prueba)</p>
+<body><p>{{if eq .Provider "stripe"}}Stripe{{else if eq .Provider "bancard"}}Bancard{{else if eq .Provider "pagopar"}}Pagopar{{else if eq .Provider "dlocalgo"}}dLocal Go{{else}}Mercado Pago{{end}} (prueba)</p>
 <h1>{{.Title}}</h1><p>{{.Amount}} {{.Currency}}</p>
 {{if .Paid}}<p>Pagado.</p>{{else if .Expired}}<p>Este enlace ya no sirve.</p>{{else}}
-<form method="post"><button type="submit">Pagar</button></form>{{end}}</body></html>`))
+<form method="post" target="_top"><button type="submit">Pagar</button></form>{{end}}</body></html>`))
+
+// linkID is the link of a page's address: /pay/{id}, /pagos/{hash} or /dlocalgo/pay/{id}.
+func linkID(r *http.Request) string {
+	if h := r.PathValue("hash"); h != "" {
+		return h
+	}
+	return r.PathValue("id")
+}
 
 func (f *Fake) page(w http.ResponseWriter, r *http.Request) {
-	l, ok := f.Get(r.PathValue("id"))
+	l, ok := f.Get(linkID(r))
 	if !ok {
 		http.NotFound(w, r)
 		return
@@ -274,7 +306,7 @@ func (f *Fake) page(w http.ResponseWriter, r *http.Request) {
 }
 
 func (f *Fake) pay(w http.ResponseWriter, r *http.Request) {
-	l, err := f.Pay(r.PathValue("id"))
+	l, err := f.Pay(linkID(r))
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusConflict)
 		return
@@ -299,10 +331,38 @@ func (f *Fake) Pay(id string) (Link, error) {
 	l.PaymentID = strconv.FormatInt(time.Now().UnixNano()%1e12, 10)
 	f.payment[l.PaymentID] = l
 	c := *l
-	hook := f.o.StripeWebhook
+	o := f.o
 	f.mu.Unlock()
-	if c.Provider == "stripe" {
-		return c, f.sendStripe(c, hook)
+	switch c.Provider {
+	case "stripe":
+		return c, f.sendStripe(c, o.StripeWebhook)
+	case "bancard":
+		if o.BancardConfirm == "" {
+			return c, fmt.Errorf("paymentstest: no address for Bancard's confirmations: set it on the fake's home page")
+		}
+		req, err := BancardConfirm(o.BancardConfirm, c, true, o.BancardPrivate)
+		if err != nil {
+			return c, err
+		}
+		return c, f.send(req)
+	case "pagopar":
+		if o.PagoparNotify == "" {
+			return c, fmt.Errorf("paymentstest: no address for Pagopar's notices: set it on the fake's home page")
+		}
+		req, err := PagoparNotice(o.PagoparNotify, c, o.PagoparPrivate)
+		if err != nil {
+			return c, err
+		}
+		return c, f.send(req)
+	case "dlocalgo":
+		if c.NotifyURL == "" {
+			return c, nil
+		}
+		req, err := DlocalGoNotice(c.NotifyURL, c.ID)
+		if err != nil {
+			return c, err
+		}
+		return c, f.send(req)
 	}
 	return c, f.sendMP(c)
 }
@@ -395,21 +455,46 @@ func (f *Fake) send(req *http.Request) error {
 var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Pagos de prueba</title>
 <style>body{font-family:system-ui,sans-serif;max-width:40rem;margin:3rem auto;padding:0 1rem}input{width:100%;padding:.4rem}</style></head>
-<body><h1>Mercado Pago y Stripe de prueba</h1>
+<body><h1>Pagos de prueba</h1>
 <p>Mercado Pago: token <code>{{.MP}}</code>, firma secreta <code>{{.MPSecret}}</code>.</p>
 <p>Stripe: clave <code>{{.Stripe}}</code>, secreto de firma <code>{{.StripeSecret}}</code>.</p>
-<form method="post"><label>Dirección de avisos de Stripe (cópiala de Omni)<br><input name="stripe_webhook" value="{{.Hook}}"></label>
+{{.Paraguay}}
+<form method="post"><p>Copia de Omni la dirección de avisos de cada proveedor que conectes:</p>
+<p><label>Stripe<br><input name="stripe_webhook" value="{{.Hook}}"></label></p>
+<p><label>Bancard (URL de confirmación)<br><input name="bancard_confirm" value="{{.Bancard}}"></label></p>
+<p><label>Pagopar (URL de respuesta)<br><input name="pagopar_notify" value="{{.Pagopar}}"></label></p>
 <p><button type="submit">Guardar</button></p></form>
-<h2>Enlaces</h2><ul>{{range .Links}}<li><a href="/pay/{{.ID}}">{{.Title}}</a> {{.Amount}} {{.Currency}}{{if .Paid}} (pagado){{else if .Expired}} (vencido){{end}}</li>{{end}}</ul>
+<h2>Enlaces</h2><ul>{{range .Links}}<li><a href="{{.Page}}">{{.Title}}</a> {{.Amount}} {{.Currency}}{{if .Paid}} (pagado){{else if .Expired}} (vencido){{end}}</li>{{end}}</ul>
 </body></html>`))
 
 func (f *Fake) home(w http.ResponseWriter, _ *http.Request) {
 	f.mu.Lock()
 	o := f.o
 	f.mu.Unlock()
+	var py strings.Builder
+	_ = homeParaguayTmpl.Execute(&py, map[string]string{"BancardPublic": o.BancardPublic, "BancardPrivate": o.BancardPrivate,
+		"PagoparPublic": o.PagoparPublic, "PagoparPrivate": o.PagoparPrivate, "DlocalGoKey": o.DlocalGoKey, "DlocalGoSecret": o.DlocalGoSecret})
+	type row struct {
+		Link
+		Page string
+	}
+	var links []row
+	for _, l := range f.Links() {
+		page := "/pay/" + l.ID
+		switch l.Provider {
+		case "bancard":
+			page = "/bancard/form/" + l.Process
+		case "pagopar":
+			page = "/pagos/" + l.ID
+		case "dlocalgo":
+			page = "/dlocalgo/pay/" + l.ID
+		}
+		links = append(links, row{l, page})
+	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_ = homeTmpl.Execute(w, map[string]any{"MP": o.MercadoPagoToken, "MPSecret": o.MercadoPagoSecret, "Stripe": o.StripeKey,
-		"StripeSecret": o.StripeSecret, "Hook": o.StripeWebhook, "Links": f.Links()})
+		"StripeSecret": o.StripeSecret, "Hook": o.StripeWebhook, "Bancard": o.BancardConfirm, "Pagopar": o.PagoparNotify,
+		"Paraguay": template.HTML(py.String()), "Links": links}) //nolint:gosec // the fake's own template
 }
 
 func (f *Fake) setHome(w http.ResponseWriter, r *http.Request) {
@@ -417,11 +502,17 @@ func (f *Fake) setHome(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad form", http.StatusBadRequest)
 		return
 	}
-	u := strings.TrimSpace(r.PostForm.Get("stripe_webhook"))
-	if p, err := url.Parse(u); u != "" && (err != nil || (p.Scheme != "http" && p.Scheme != "https")) {
-		http.Error(w, "bad address", http.StatusBadRequest)
-		return
+	var urls [3]string
+	for i, k := range []string{"stripe_webhook", "bancard_confirm", "pagopar_notify"} {
+		u := strings.TrimSpace(r.PostForm.Get(k))
+		if p, err := url.Parse(u); u != "" && (err != nil || (p.Scheme != "http" && p.Scheme != "https")) {
+			http.Error(w, "bad address", http.StatusBadRequest)
+			return
+		}
+		urls[i] = u
 	}
-	f.SetStripeWebhook(u)
+	f.SetStripeWebhook(urls[0])
+	f.SetBancardConfirm(urls[1])
+	f.SetPagoparNotify(urls[2])
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }

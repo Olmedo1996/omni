@@ -162,3 +162,24 @@ func TestUnits(t *testing.T) {
 	_, ok = MinorUnits("abc", "USD")
 	require.False(t, ok)
 }
+
+// Spec 0068: which provider charges in which currency, and which have a test address.
+func TestProvider_ChargesAndTestMode(t *testing.T) {
+	require.True(t, ProviderBancard.Charges("pyg"))
+	require.False(t, ProviderBancard.Charges("ARS"))
+	require.False(t, ProviderPagopar.Charges("USD"))
+	require.True(t, ProviderDlocalGo.Charges("PYG"))
+	require.True(t, ProviderDlocalGo.Charges("ARS"))
+	require.False(t, ProviderDlocalGo.Charges("USD"))
+	require.True(t, ProviderStripe.Charges("USD"))
+	require.Equal(t, "PY", DlocalCountry("PYG"))
+	require.True(t, ProviderBancard.HasTestMode())
+	require.True(t, ProviderDlocalGo.HasTestMode())
+	require.False(t, ProviderPagopar.HasTestMode())
+	require.True(t, ProviderPagopar.NeedsEmail())
+	require.False(t, ProviderBancard.NeedsEmail())
+	for _, p := range Providers {
+		require.True(t, p.Method().Provider(), p)
+	}
+	require.False(t, PaymentLink.Provider())
+}

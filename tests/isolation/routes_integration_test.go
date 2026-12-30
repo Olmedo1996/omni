@@ -52,7 +52,10 @@ func TestServedRoutesAreTheContract(t *testing.T) {
 	// body is Mercado Pago's or Stripe's, the token carries the company and the signature
 	// authenticates it; its attacks are in internal/bootstrap. The thank-you page after paying
 	// is plain HTML for the customer and has no session.
-	contract = append(contract, "POST /webhooks/payments/{provider}/{token}", "GET /webhooks/payments/done")
+	// Bancard gives no link to send in a chat (spec 0068): the customer pays in Bancard's form
+	// inside a page of omni, which reads nothing of any company.
+	contract = append(contract, "POST /webhooks/payments/{provider}/{token}", "GET /webhooks/payments/done",
+		"GET /webhooks/payments/bancard/checkout/{process}")
 	for _, op := range realContract(t) {
 		contract = append(contract, op.Method+" "+op.Path)
 	}

@@ -250,8 +250,30 @@ func (q *Queries) GetOrder(ctx context.Context, arg GetOrderParams) (Order, erro
 	return i, err
 }
 
+const getPaymentLink = `-- name: GetPaymentLink :one
+SELECT order_id, ref FROM payment_links WHERE tenant_id = $1 AND provider = $2 AND link_id = $3
+`
+
+type GetPaymentLinkParams struct {
+	TenantID uuid.UUID
+	Provider string
+	LinkID   string
+}
+
+type GetPaymentLinkRow struct {
+	OrderID uuid.UUID
+	Ref     string
+}
+
+func (q *Queries) GetPaymentLink(ctx context.Context, arg GetPaymentLinkParams) (GetPaymentLinkRow, error) {
+	row := q.db.QueryRow(ctx, getPaymentLink, arg.TenantID, arg.Provider, arg.LinkID)
+	var i GetPaymentLinkRow
+	err := row.Scan(&i.OrderID, &i.Ref)
+	return i, err
+}
+
 const getPaymentProvider = `-- name: GetPaymentProvider :one
-SELECT tenant_id, provider, enabled, secret_enc, webhook_secret_enc, key_id, secret_hint, webhook_token_enc, webhook_token_hash, version, updated_by, updated_at FROM payment_providers WHERE tenant_id = $1 AND provider = $2
+SELECT tenant_id, provider, enabled, secret_enc, webhook_secret_enc, key_id, secret_hint, webhook_token_enc, webhook_token_hash, version, updated_by, updated_at, test_mode FROM payment_providers WHERE tenant_id = $1 AND provider = $2
 `
 
 type GetPaymentProviderParams struct {
@@ -275,6 +297,7 @@ func (q *Queries) GetPaymentProvider(ctx context.Context, arg GetPaymentProvider
 		&i.Version,
 		&i.UpdatedBy,
 		&i.UpdatedAt,
+		&i.TestMode,
 	)
 	return i, err
 }
@@ -439,19 +462,46 @@ func (q *Queries) InsertPaymentEvent(ctx context.Context, arg InsertPaymentEvent
 	return id, err
 }
 
+const insertPaymentLink = `-- name: InsertPaymentLink :exec
+INSERT INTO payment_links (tenant_id, provider, link_id, order_id, ref)
+VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (tenant_id, provider, link_id) DO NOTHING
+`
+
+type InsertPaymentLinkParams struct {
+	TenantID uuid.UUID
+	Provider string
+	LinkID   string
+	OrderID  uuid.UUID
+	Ref      string
+}
+
+// Every link omni created; the same link again (an idempotent provider) is kept once.
+func (q *Queries) InsertPaymentLink(ctx context.Context, arg InsertPaymentLinkParams) error {
+	_, err := q.db.Exec(ctx, insertPaymentLink,
+		arg.TenantID,
+		arg.Provider,
+		arg.LinkID,
+		arg.OrderID,
+		arg.Ref,
+	)
+	return err
+}
+
 const insertPaymentProvider = `-- name: InsertPaymentProvider :one
-INSERT INTO payment_providers (tenant_id, provider, enabled, secret_enc, webhook_secret_enc, key_id, secret_hint,
+INSERT INTO payment_providers (tenant_id, provider, enabled, test_mode, secret_enc, webhook_secret_enc, key_id, secret_hint,
     webhook_token_enc, webhook_token_hash, updated_by, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7,
-    $8, $9, $10, $11)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
+    $9, $10, $11, $12)
 ON CONFLICT (tenant_id, provider) DO NOTHING
-RETURNING tenant_id, provider, enabled, secret_enc, webhook_secret_enc, key_id, secret_hint, webhook_token_enc, webhook_token_hash, version, updated_by, updated_at
+RETURNING tenant_id, provider, enabled, secret_enc, webhook_secret_enc, key_id, secret_hint, webhook_token_enc, webhook_token_hash, version, updated_by, updated_at, test_mode
 `
 
 type InsertPaymentProviderParams struct {
 	TenantID         uuid.UUID
 	Provider         string
 	Enabled          bool
+	TestMode         bool
 	SecretEnc        []byte
 	WebhookSecretEnc []byte
 	KeyID            int16
@@ -467,6 +517,7 @@ func (q *Queries) InsertPaymentProvider(ctx context.Context, arg InsertPaymentPr
 		arg.TenantID,
 		arg.Provider,
 		arg.Enabled,
+		arg.TestMode,
 		arg.SecretEnc,
 		arg.WebhookSecretEnc,
 		arg.KeyID,
@@ -490,6 +541,7 @@ func (q *Queries) InsertPaymentProvider(ctx context.Context, arg InsertPaymentPr
 		&i.Version,
 		&i.UpdatedBy,
 		&i.UpdatedAt,
+		&i.TestMode,
 	)
 	return i, err
 }
@@ -790,6 +842,17 @@ func (q *Queries) NextOrderNumber(ctx context.Context, tenantID uuid.UUID) (int6
 	return number, err
 }
 
+const nextPaymentProcess = `-- name: NextPaymentProcess :one
+SELECT nextval('payment_process_numbers')::bigint
+`
+
+func (q *Queries) NextPaymentProcess(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, nextPaymentProcess)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const orderByPaymentRef = `-- name: OrderByPaymentRef :one
 SELECT id, tenant_id, conversation_id, contact_id, number, status, currency, total_minor, payment_method, payment_url, message_id, sent_at, paid_at, paid_by, paid_note, cancelled_at, created_by, version, created_at, updated_at, payment_ref, payment_link_id FROM orders WHERE tenant_id = $1 AND payment_ref = $2 FOR UPDATE
 `
@@ -870,7 +933,7 @@ func (q *Queries) OrderLines(ctx context.Context, arg OrderLinesParams) ([]Order
 }
 
 const paymentProviderByToken = `-- name: PaymentProviderByToken :one
-SELECT tenant_id, provider, enabled, secret_enc, webhook_secret_enc, key_id, secret_hint, webhook_token_enc, webhook_token_hash, version, updated_by, updated_at FROM payment_providers WHERE tenant_id = $1 AND webhook_token_hash = $2
+SELECT tenant_id, provider, enabled, secret_enc, webhook_secret_enc, key_id, secret_hint, webhook_token_enc, webhook_token_hash, version, updated_by, updated_at, test_mode FROM payment_providers WHERE tenant_id = $1 AND webhook_token_hash = $2
 `
 
 type PaymentProviderByTokenParams struct {
@@ -894,12 +957,13 @@ func (q *Queries) PaymentProviderByToken(ctx context.Context, arg PaymentProvide
 		&i.Version,
 		&i.UpdatedBy,
 		&i.UpdatedAt,
+		&i.TestMode,
 	)
 	return i, err
 }
 
 const paymentProviders = `-- name: PaymentProviders :many
-SELECT tenant_id, provider, enabled, secret_enc, webhook_secret_enc, key_id, secret_hint, webhook_token_enc, webhook_token_hash, version, updated_by, updated_at FROM payment_providers WHERE tenant_id = $1 ORDER BY provider
+SELECT tenant_id, provider, enabled, secret_enc, webhook_secret_enc, key_id, secret_hint, webhook_token_enc, webhook_token_hash, version, updated_by, updated_at, test_mode FROM payment_providers WHERE tenant_id = $1 ORDER BY provider
 `
 
 func (q *Queries) PaymentProviders(ctx context.Context, tenantID uuid.UUID) ([]PaymentProvider, error) {
@@ -924,6 +988,7 @@ func (q *Queries) PaymentProviders(ctx context.Context, tenantID uuid.UUID) ([]P
 			&i.Version,
 			&i.UpdatedBy,
 			&i.UpdatedAt,
+			&i.TestMode,
 		); err != nil {
 			return nil, err
 		}
@@ -1095,15 +1160,16 @@ func (q *Queries) UpdateOrderDraft(ctx context.Context, arg UpdateOrderDraftPara
 }
 
 const updatePaymentProvider = `-- name: UpdatePaymentProvider :one
-UPDATE payment_providers SET enabled = $1, secret_enc = $2, webhook_secret_enc = $3,
-    key_id = $4, secret_hint = $5, updated_by = $6, updated_at = $7,
+UPDATE payment_providers SET enabled = $1, test_mode = $2, secret_enc = $3, webhook_secret_enc = $4,
+    key_id = $5, secret_hint = $6, updated_by = $7, updated_at = $8,
     version = version + 1
-WHERE tenant_id = $8 AND provider = $9 AND version = $10
-RETURNING tenant_id, provider, enabled, secret_enc, webhook_secret_enc, key_id, secret_hint, webhook_token_enc, webhook_token_hash, version, updated_by, updated_at
+WHERE tenant_id = $9 AND provider = $10 AND version = $11
+RETURNING tenant_id, provider, enabled, secret_enc, webhook_secret_enc, key_id, secret_hint, webhook_token_enc, webhook_token_hash, version, updated_by, updated_at, test_mode
 `
 
 type UpdatePaymentProviderParams struct {
 	Enabled          bool
+	TestMode         bool
 	SecretEnc        []byte
 	WebhookSecretEnc []byte
 	KeyID            int16
@@ -1118,6 +1184,7 @@ type UpdatePaymentProviderParams struct {
 func (q *Queries) UpdatePaymentProvider(ctx context.Context, arg UpdatePaymentProviderParams) (PaymentProvider, error) {
 	row := q.db.QueryRow(ctx, updatePaymentProvider,
 		arg.Enabled,
+		arg.TestMode,
 		arg.SecretEnc,
 		arg.WebhookSecretEnc,
 		arg.KeyID,
@@ -1142,6 +1209,7 @@ func (q *Queries) UpdatePaymentProvider(ctx context.Context, arg UpdatePaymentPr
 		&i.Version,
 		&i.UpdatedBy,
 		&i.UpdatedAt,
+		&i.TestMode,
 	)
 	return i, err
 }

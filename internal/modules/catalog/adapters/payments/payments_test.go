@@ -30,7 +30,12 @@ func setup(t *testing.T) (*paymentstest.Fake, *payments.Gateway) {
 	fake := paymentstest.New(paymentstest.Options{})
 	srv := httptest.NewServer(fake)
 	t.Cleanup(srv.Close)
-	return fake, payments.New(srv.Client(), srv.URL, srv.URL)
+	return fake, payments.New(srv.Client(), payments.Bases{MercadoPago: srv.URL, Stripe: srv.URL, Bancard: srv.URL,
+		Pagopar: srv.URL, DlocalGo: srv.URL, Public: "https://omni.example"})
+}
+
+func acc(secret, public string) app.Account {
+	return app.Account{Keys: app.Keys{Secret: secret, WebhookSecret: public}}
 }
 
 func checkout() domain.Checkout {
@@ -43,10 +48,17 @@ func checkout() domain.Checkout {
 func TestCheck(t *testing.T) {
 	_, g := setup(t)
 	ctx := context.Background()
-	require.NoError(t, g.Check(ctx, domain.ProviderMercadoPago, paymentstest.MercadoPagoToken))
-	require.NoError(t, g.Check(ctx, domain.ProviderStripe, paymentstest.StripeKey))
-	require.ErrorIs(t, g.Check(ctx, domain.ProviderStripe, "sk_test_wrong"), domain.ErrProviderRejected)
-	require.ErrorIs(t, g.Check(ctx, domain.ProviderMercadoPago, "APP_USR-wrong"), domain.ErrProviderRejected)
+	require.NoError(t, g.Check(ctx, domain.ProviderMercadoPago, acc(paymentstest.MercadoPagoToken, "")))
+	require.NoError(t, g.Check(ctx, domain.ProviderStripe, acc(paymentstest.StripeKey, "")))
+	require.ErrorIs(t, g.Check(ctx, domain.ProviderStripe, acc("sk_test_wrong", "")), domain.ErrProviderRejected)
+	require.ErrorIs(t, g.Check(ctx, domain.ProviderMercadoPago, acc("APP_USR-wrong", "")), domain.ErrProviderRejected)
+	require.NoError(t, g.Check(ctx, domain.ProviderBancard, acc(paymentstest.BancardPrivateKey, paymentstest.BancardPublicKey)))
+	require.ErrorIs(t, g.Check(ctx, domain.ProviderBancard, acc("bancard-other-private", paymentstest.BancardPublicKey)), domain.ErrProviderRejected)
+	require.ErrorIs(t, g.Check(ctx, domain.ProviderBancard, acc(paymentstest.BancardPrivateKey, "bancard-other-public")), domain.ErrProviderRejected)
+	require.NoError(t, g.Check(ctx, domain.ProviderPagopar, acc(paymentstest.PagoparPrivateKey, paymentstest.PagoparPublicKey)))
+	require.ErrorIs(t, g.Check(ctx, domain.ProviderPagopar, acc("pagopar-other-private", paymentstest.PagoparPublicKey)), domain.ErrProviderRejected)
+	require.NoError(t, g.Check(ctx, domain.ProviderDlocalGo, acc(paymentstest.DlocalGoSecretKey, paymentstest.DlocalGoAPIKey)))
+	require.ErrorIs(t, g.Check(ctx, domain.ProviderDlocalGo, acc("dlocalgo-other-secret", paymentstest.DlocalGoAPIKey)), domain.ErrProviderRejected)
 }
 
 func TestMercadoPago_LinkAndNotice(t *testing.T) {
@@ -56,9 +68,10 @@ func TestMercadoPago_LinkAndNotice(t *testing.T) {
 	defer sink.Close()
 	c := checkout()
 	c.NotifyURL = sink.URL + "/webhooks/payments/mercadopago/tok"
-	l, err := g.CreateLink(ctx, domain.ProviderMercadoPago, paymentstest.MercadoPagoToken, c)
+	mp := acc(paymentstest.MercadoPagoToken, paymentstest.MercadoPagoSecret)
+	l, err := g.CreateLink(ctx, domain.ProviderMercadoPago, mp, c)
 	require.NoError(t, err)
-	again, err := g.CreateLink(ctx, domain.ProviderMercadoPago, paymentstest.MercadoPagoToken, c)
+	again, err := g.CreateLink(ctx, domain.ProviderMercadoPago, mp, c)
 	require.NoError(t, err)
 	require.Equal(t, l, again, "the same idempotency key gives the same link")
 	require.Equal(t, 1, fake.Creates())
@@ -69,10 +82,9 @@ func TestMercadoPago_LinkAndNotice(t *testing.T) {
 	_, err = fake.Pay(l.ID)
 	require.NoError(t, err)
 	got, _ = fake.Get(l.ID)
-	keys := app.Keys{Secret: paymentstest.MercadoPagoToken, WebhookSecret: paymentstest.MercadoPagoSecret}
 	req, err := paymentstest.MercadoPagoNotice(c.NotifyURL, got.PaymentID, paymentstest.MercadoPagoSecret)
 	require.NoError(t, err)
-	n, ok, err := g.ReadNotice(ctx, domain.ProviderMercadoPago, keys, notice(t, req))
+	n, ok, _, err := g.ReadNotice(ctx, domain.ProviderMercadoPago, mp, notice(t, req))
 	require.NoError(t, err)
 	require.True(t, ok)
 	require.Equal(t, domain.Notice{PaymentID: got.PaymentID, OrderID: c.OrderID, Ref: c.IdempotencyKey, Paid: true,
@@ -80,10 +92,10 @@ func TestMercadoPago_LinkAndNotice(t *testing.T) {
 
 	bad, err := paymentstest.MercadoPagoNotice(c.NotifyURL, got.PaymentID, "another-secret")
 	require.NoError(t, err)
-	_, _, err = g.ReadNotice(ctx, domain.ProviderMercadoPago, keys, notice(t, bad))
+	_, _, _, err = g.ReadNotice(ctx, domain.ProviderMercadoPago, mp, notice(t, bad))
 	require.ErrorIs(t, err, app.ErrBadSignature)
 
-	require.NoError(t, g.ExpireLink(ctx, domain.ProviderMercadoPago, paymentstest.MercadoPagoToken, l.ID))
+	require.NoError(t, g.ExpireLink(ctx, domain.ProviderMercadoPago, mp, l.ID))
 	got, _ = fake.Get(l.ID)
 	require.True(t, got.Expired)
 }
@@ -92,41 +104,41 @@ func TestStripe_LinkAndNotice(t *testing.T) {
 	fake, g := setup(t)
 	ctx := context.Background()
 	c := checkout()
-	l, err := g.CreateLink(ctx, domain.ProviderStripe, paymentstest.StripeKey, c)
+	keys := acc(paymentstest.StripeKey, paymentstest.StripeSecret)
+	l, err := g.CreateLink(ctx, domain.ProviderStripe, keys, c)
 	require.NoError(t, err)
 	got, _ := fake.Get(l.ID)
 	require.Equal(t, "150050", got.Amount)
 	require.Equal(t, "ars", got.Currency)
 
-	keys := app.Keys{Secret: paymentstest.StripeKey, WebhookSecret: paymentstest.StripeSecret}
 	req, err := paymentstest.StripeNotice("https://omni.example/hook", got, true, paymentstest.StripeSecret)
 	require.NoError(t, err)
-	n, ok, err := g.ReadNotice(ctx, domain.ProviderStripe, keys, notice(t, req))
+	n, ok, _, err := g.ReadNotice(ctx, domain.ProviderStripe, keys, notice(t, req))
 	require.NoError(t, err)
 	require.True(t, ok)
 	require.Equal(t, domain.Notice{PaymentID: l.ID, OrderID: c.OrderID, Ref: c.IdempotencyKey, Paid: true, Currency: "ars", AmountMinor: 150050}, n)
 
 	unpaid, err := paymentstest.StripeNotice("https://omni.example/hook", got, false, paymentstest.StripeSecret)
 	require.NoError(t, err)
-	n, ok, err = g.ReadNotice(ctx, domain.ProviderStripe, keys, notice(t, unpaid))
+	n, ok, _, err = g.ReadNotice(ctx, domain.ProviderStripe, keys, notice(t, unpaid))
 	require.NoError(t, err)
 	require.True(t, ok)
 	require.False(t, n.Paid)
 
 	bad, err := paymentstest.StripeNotice("https://omni.example/hook", got, true, "whsec_other")
 	require.NoError(t, err)
-	_, _, err = g.ReadNotice(ctx, domain.ProviderStripe, keys, notice(t, bad))
+	_, _, _, err = g.ReadNotice(ctx, domain.ProviderStripe, keys, notice(t, bad))
 	require.ErrorIs(t, err, app.ErrBadSignature)
 
 	// A notice older than five minutes is refused.
 	g.Now = func() time.Time { return time.Now().Add(10 * time.Minute) }
 	old, err := paymentstest.StripeNotice("https://omni.example/hook", got, true, paymentstest.StripeSecret)
 	require.NoError(t, err)
-	_, _, err = g.ReadNotice(ctx, domain.ProviderStripe, keys, notice(t, old))
+	_, _, _, err = g.ReadNotice(ctx, domain.ProviderStripe, keys, notice(t, old))
 	require.ErrorIs(t, err, app.ErrBadSignature)
 	g.Now = time.Now
 
-	require.NoError(t, g.ExpireLink(ctx, domain.ProviderStripe, paymentstest.StripeKey, l.ID))
+	require.NoError(t, g.ExpireLink(ctx, domain.ProviderStripe, keys, l.ID))
 	_, err = fake.Pay(l.ID)
 	require.Error(t, err, "an expired link cannot be paid")
 }
@@ -134,7 +146,7 @@ func TestStripe_LinkAndNotice(t *testing.T) {
 func TestUnavailable(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusBadGateway) }))
 	defer srv.Close()
-	g := payments.New(srv.Client(), srv.URL, srv.URL)
-	_, err := g.CreateLink(context.Background(), domain.ProviderStripe, "sk", checkout())
+	g := payments.New(srv.Client(), payments.Bases{Stripe: srv.URL})
+	_, err := g.CreateLink(context.Background(), domain.ProviderStripe, acc("sk", ""), checkout())
 	require.True(t, errors.Is(err, domain.ErrProviderUnavailable))
 }

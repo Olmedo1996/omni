@@ -40,14 +40,23 @@ func (e AppearanceImageKind) Valid() bool {
 
 // Defines values for CatalogSettingsPaymentProviders.
 const (
+	CatalogSettingsPaymentProvidersBancard     CatalogSettingsPaymentProviders = "bancard"
+	CatalogSettingsPaymentProvidersDlocalgo    CatalogSettingsPaymentProviders = "dlocalgo"
 	CatalogSettingsPaymentProvidersMercadopago CatalogSettingsPaymentProviders = "mercadopago"
+	CatalogSettingsPaymentProvidersPagopar     CatalogSettingsPaymentProviders = "pagopar"
 	CatalogSettingsPaymentProvidersStripe      CatalogSettingsPaymentProviders = "stripe"
 )
 
 // Valid indicates whether the value is a known member of the CatalogSettingsPaymentProviders enum.
 func (e CatalogSettingsPaymentProviders) Valid() bool {
 	switch e {
+	case CatalogSettingsPaymentProvidersBancard:
+		return true
+	case CatalogSettingsPaymentProvidersDlocalgo:
+		return true
 	case CatalogSettingsPaymentProvidersMercadopago:
+		return true
+	case CatalogSettingsPaymentProvidersPagopar:
 		return true
 	case CatalogSettingsPaymentProvidersStripe:
 		return true
@@ -127,20 +136,29 @@ func (e OrderLineInputKind) Valid() bool {
 
 // Defines values for OrderPaymentMethod.
 const (
+	OrderPaymentMethodBancard     OrderPaymentMethod = "bancard"
+	OrderPaymentMethodDlocalgo    OrderPaymentMethod = "dlocalgo"
 	OrderPaymentMethodLink        OrderPaymentMethod = "link"
 	OrderPaymentMethodMercadopago OrderPaymentMethod = "mercadopago"
 	OrderPaymentMethodNone        OrderPaymentMethod = "none"
+	OrderPaymentMethodPagopar     OrderPaymentMethod = "pagopar"
 	OrderPaymentMethodStripe      OrderPaymentMethod = "stripe"
 )
 
 // Valid indicates whether the value is a known member of the OrderPaymentMethod enum.
 func (e OrderPaymentMethod) Valid() bool {
 	switch e {
+	case OrderPaymentMethodBancard:
+		return true
+	case OrderPaymentMethodDlocalgo:
+		return true
 	case OrderPaymentMethodLink:
 		return true
 	case OrderPaymentMethodMercadopago:
 		return true
 	case OrderPaymentMethodNone:
+		return true
+	case OrderPaymentMethodPagopar:
 		return true
 	case OrderPaymentMethodStripe:
 		return true
@@ -151,14 +169,23 @@ func (e OrderPaymentMethod) Valid() bool {
 
 // Defines values for PaymentProviderProvider.
 const (
+	PaymentProviderProviderBancard     PaymentProviderProvider = "bancard"
+	PaymentProviderProviderDlocalgo    PaymentProviderProvider = "dlocalgo"
 	PaymentProviderProviderMercadopago PaymentProviderProvider = "mercadopago"
+	PaymentProviderProviderPagopar     PaymentProviderProvider = "pagopar"
 	PaymentProviderProviderStripe      PaymentProviderProvider = "stripe"
 )
 
 // Valid indicates whether the value is a known member of the PaymentProviderProvider enum.
 func (e PaymentProviderProvider) Valid() bool {
 	switch e {
+	case PaymentProviderProviderBancard:
+		return true
+	case PaymentProviderProviderDlocalgo:
+		return true
 	case PaymentProviderProviderMercadopago:
+		return true
+	case PaymentProviderProviderPagopar:
 		return true
 	case PaymentProviderProviderStripe:
 		return true
@@ -169,14 +196,23 @@ func (e PaymentProviderProvider) Valid() bool {
 
 // Defines values for DeletePaymentProviderParamsProvider.
 const (
+	DeletePaymentProviderParamsProviderBancard     DeletePaymentProviderParamsProvider = "bancard"
+	DeletePaymentProviderParamsProviderDlocalgo    DeletePaymentProviderParamsProvider = "dlocalgo"
 	DeletePaymentProviderParamsProviderMercadopago DeletePaymentProviderParamsProvider = "mercadopago"
+	DeletePaymentProviderParamsProviderPagopar     DeletePaymentProviderParamsProvider = "pagopar"
 	DeletePaymentProviderParamsProviderStripe      DeletePaymentProviderParamsProvider = "stripe"
 )
 
 // Valid indicates whether the value is a known member of the DeletePaymentProviderParamsProvider enum.
 func (e DeletePaymentProviderParamsProvider) Valid() bool {
 	switch e {
+	case DeletePaymentProviderParamsProviderBancard:
+		return true
+	case DeletePaymentProviderParamsProviderDlocalgo:
+		return true
 	case DeletePaymentProviderParamsProviderMercadopago:
+		return true
+	case DeletePaymentProviderParamsProviderPagopar:
 		return true
 	case DeletePaymentProviderParamsProviderStripe:
 		return true
@@ -187,14 +223,23 @@ func (e DeletePaymentProviderParamsProvider) Valid() bool {
 
 // Defines values for PutPaymentProviderParamsProvider.
 const (
+	PutPaymentProviderParamsProviderBancard     PutPaymentProviderParamsProvider = "bancard"
+	PutPaymentProviderParamsProviderDlocalgo    PutPaymentProviderParamsProvider = "dlocalgo"
 	PutPaymentProviderParamsProviderMercadopago PutPaymentProviderParamsProvider = "mercadopago"
+	PutPaymentProviderParamsProviderPagopar     PutPaymentProviderParamsProvider = "pagopar"
 	PutPaymentProviderParamsProviderStripe      PutPaymentProviderParamsProvider = "stripe"
 )
 
 // Valid indicates whether the value is a known member of the PutPaymentProviderParamsProvider enum.
 func (e PutPaymentProviderParamsProvider) Valid() bool {
 	switch e {
+	case PutPaymentProviderParamsProviderBancard:
+		return true
+	case PutPaymentProviderParamsProviderDlocalgo:
+		return true
 	case PutPaymentProviderParamsProviderMercadopago:
+		return true
+	case PutPaymentProviderParamsProviderPagopar:
 		return true
 	case PutPaymentProviderParamsProviderStripe:
 		return true
@@ -309,14 +354,14 @@ type OrderMarkPaidRequest struct {
 
 // OrderPayment defines model for OrderPayment.
 type OrderPayment struct {
-	// Method A link pasted by a person, or one that omni creates in the company's Mercado Pago or Stripe account when it sends the order.
+	// Method A link pasted by a person, or one that omni creates in the company's account at a payment provider when it sends the order (Mercado Pago, Stripe, Bancard, Pagopar, dLocal Go).
 	Method OrderPaymentMethod `json:"method"`
 
-	// Url An https address, for the method link. For mercadopago and stripe omni sets it when it sends the order, and ignores what is sent.
+	// Url An https address, for the method link. For a provider omni sets it when it sends the order, and ignores what is sent.
 	Url *string `json:"url,omitempty"`
 }
 
-// OrderPaymentMethod A link pasted by a person, or one that omni creates in the company's Mercado Pago or Stripe account when it sends the order.
+// OrderPaymentMethod A link pasted by a person, or one that omni creates in the company's account at a payment provider when it sends the order (Mercado Pago, Stripe, Bancard, Pagopar, dLocal Go).
 type OrderPaymentMethod string
 
 // OrderSendRequest defines model for OrderSendRequest.
@@ -341,14 +386,17 @@ type PaymentProvider struct {
 	Enabled bool `json:"enabled"`
 
 	// Hint The last characters of the key, to tell accounts apart.
-	Hint      *string                 `json:"hint"`
-	Provider  PaymentProviderProvider `json:"provider"`
-	UpdatedAt *time.Time              `json:"updated_at"`
+	Hint     *string                 `json:"hint"`
+	Provider PaymentProviderProvider `json:"provider"`
+
+	// TestMode Whether the keys are of the provider's test environment (Bancard and dLocal Go).
+	TestMode  *bool      `json:"test_mode,omitempty"`
+	UpdatedAt *time.Time `json:"updated_at"`
 
 	// Version 0 when not connected.
 	Version int `json:"version"`
 
-	// WebhookUrl Where the provider sends its notices; Stripe needs it pasted in its dashboard.
+	// WebhookUrl Where the provider sends its notices; Stripe, Bancard and Pagopar need it pasted in their dashboard.
 	WebhookUrl *string `json:"webhook_url"`
 }
 
@@ -359,13 +407,16 @@ type PaymentProviderProvider string
 type PaymentProviderInput struct {
 	Enabled bool `json:"enabled"`
 
-	// Secret The access token of Mercado Pago or the secret key of Stripe. Empty keeps the saved one.
+	// Secret The access token of Mercado Pago, the secret key of Stripe or dLocal Go, or the private key of Bancard or Pagopar. Empty keeps the saved one.
 	Secret *string `json:"secret,omitempty"`
+
+	// TestMode The keys are of the test environment; only Bancard and dLocal Go have one, others ignore it.
+	TestMode *bool `json:"test_mode,omitempty"`
 
 	// Version 0 to connect it.
 	Version int `json:"version"`
 
-	// WebhookSecret The secret that signs the notices. Empty keeps the saved one.
+	// WebhookSecret The secret that signs the notices (Mercado Pago, Stripe), the public key (Bancard, Pagopar) or the API key (dLocal Go). Empty keeps the saved one.
 	WebhookSecret *string `json:"webhook_secret,omitempty"`
 }
 

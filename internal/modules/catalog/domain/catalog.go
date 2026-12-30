@@ -252,10 +252,14 @@ const (
 	PaymentLink        PaymentMethod = "link"
 	PaymentMercadoPago PaymentMethod = "mercadopago"
 	PaymentStripe      PaymentMethod = "stripe"
+	// Spec 0068: the providers of companies in Paraguay.
+	PaymentBancard  PaymentMethod = "bancard"
+	PaymentPagopar  PaymentMethod = "pagopar"
+	PaymentDlocalGo PaymentMethod = "dlocalgo"
 )
 
 // Provider reports whether omni creates the link of the method in a provider's account.
-func (m PaymentMethod) Provider() bool { return m == PaymentMercadoPago || m == PaymentStripe }
+func (m PaymentMethod) Provider() bool { return ValidProvider(string(m)) }
 
 // LinkPlaceholder stands in the text of an order paid through a provider for the link that
 // omni creates when it sends it.
@@ -322,7 +326,7 @@ func ValidatePayment(p Payment) (Payment, error) {
 			return p, err
 		}
 		return Payment{Method: PaymentLink, URL: &raw}, nil
-	case PaymentMercadoPago, PaymentStripe:
+	case PaymentMercadoPago, PaymentStripe, PaymentBancard, PaymentPagopar, PaymentDlocalGo:
 		// The link does not exist until the order is sent.
 		return Payment{Method: p.Method}, nil
 	}

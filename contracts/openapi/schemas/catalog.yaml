@@ -21,6 +21,9 @@ CatalogSettings:
         enum:
         - mercadopago
         - stripe
+        - bancard
+        - pagopar
+        - dlocalgo
 ProductInput:
   type: object
   required:
@@ -136,13 +139,16 @@ OrderPayment:
       - link
       - mercadopago
       - stripe
-      description: A link pasted by a person, or one that omni creates in the company's Mercado Pago or Stripe
-        account when it sends the order.
+      - bancard
+      - pagopar
+      - dlocalgo
+      description: A link pasted by a person, or one that omni creates in the company's account at a payment
+        provider when it sends the order (Mercado Pago, Stripe, Bancard, Pagopar, dLocal Go).
     url:
       type: string
       maxLength: 2000
-      description: An https address, for the method link. For mercadopago and stripe omni sets it when it sends the
-        order, and ignores what is sent.
+      description: An https address, for the method link. For a provider omni sets it when it sends the order, and
+        ignores what is sent.
 OrderInput:
   type: object
   required:
@@ -312,11 +318,17 @@ PaymentProvider:
       enum:
       - mercadopago
       - stripe
+      - bancard
+      - pagopar
+      - dlocalgo
     connected:
       type: boolean
     enabled:
       type: boolean
       description: Whether orders can be paid through it.
+    test_mode:
+      type: boolean
+      description: Whether the keys are of the provider's test environment (Bancard and dLocal Go).
     hint:
       type: string
       nullable: true
@@ -324,7 +336,8 @@ PaymentProvider:
     webhook_url:
       type: string
       nullable: true
-      description: Where the provider sends its notices; Stripe needs it pasted in its dashboard.
+      description: Where the provider sends its notices; Stripe, Bancard and Pagopar need it pasted in their
+        dashboard.
     version:
       type: integer
       description: 0 when not connected.
@@ -349,14 +362,19 @@ PaymentProviderInput:
   properties:
     enabled:
       type: boolean
+    test_mode:
+      type: boolean
+      description: The keys are of the test environment; only Bancard and dLocal Go have one, others ignore it.
     secret:
       type: string
       maxLength: 500
-      description: The access token of Mercado Pago or the secret key of Stripe. Empty keeps the saved one.
+      description: The access token of Mercado Pago, the secret key of Stripe or dLocal Go, or the private key of
+        Bancard or Pagopar. Empty keeps the saved one.
     webhook_secret:
       type: string
       maxLength: 500
-      description: The secret that signs the notices. Empty keeps the saved one.
+      description: The secret that signs the notices (Mercado Pago, Stripe), the public key (Bancard, Pagopar) or
+        the API key (dLocal Go). Empty keeps the saved one.
     version:
       type: integer
       description: 0 to connect it.
