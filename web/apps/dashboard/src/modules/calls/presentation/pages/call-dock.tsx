@@ -1,16 +1,20 @@
 import { Button } from '@omni/ui/components/button';
 import { Link } from '@tanstack/react-router';
-import { MicIcon, MicOffIcon, PhoneIcon, PhoneOffIcon, XIcon } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { GripIcon, MicIcon, MicOffIcon, PhoneIcon, PhoneOffIcon, PhoneOutgoingIcon, XIcon } from 'lucide-react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { useCurrentUser } from '@/modules/identity';
 import { loadLazyTexts } from '@/shared/i18n/lazy-texts';
 
-import { type Call, elapsed, formatDuration, ringingForMe } from '../../domain/calls';
+import { type Call, elapsed, formatDuration, myOutgoing, ringingForMe } from '../../domain/calls';
 import { CallProblemError } from '../../domain/errors';
 import { useAcceptCall, useEndCall, useLiveCalls, useRejectCall } from '../hooks/queries';
+import { outgoing } from '../outgoing';
 import { startRing } from '../ring-tone';
 import { CallSession, type MediaDeps, MicrophoneError } from '../webrtc';
+
+const KEYPAD = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'] as const;
 
 loadLazyTexts();
 
@@ -27,7 +31,8 @@ function problemKey(err: unknown): `calls.dock.errors.${(typeof KNOWN)[number] |
 
 /**
  * The call window (spec 0069 §6), at the bottom right of every page: the calls ringing for the
- * person, with Answer and Decline, and the call they are in, with its time, mute and hang up.
+ * person, with Answer and Decline, the call they are making while it rings at the customer's
+ * phone (§9), and the call they are in, with its time, mute, keypad and hang up.
  */
 export function CallDock({ media }: { media?: MediaDeps } = {}) {
   const { t } = useTranslation();
@@ -42,10 +47,42 @@ export function CallDock({ media }: { media?: MediaDeps } = {}) {
   const [muted, setMuted] = useState(false);
   const [notice, setNotice] = useState('');
   const [now, setNow] = useState(() => new Date());
+  const [keypad, setKeypad] = useState(false);
+  const [dialed, setDialed] = useState('');
+  const me = useCurrentUser().data?.id;
+  const pending = useSyncExternalStore(outgoing.subscribe, outgoing.get);
+  // Whether the call this tab holds was still ringing at the customer's phone.
+  const wasCalling = useRef(false);
 
   const calls = live.data ?? [];
   const ringing = ringingForMe(calls).slice(0, 3);
   const current = calls.find((c) => c.status === 'in_progress');
+  const calling = myOutgoing(calls, me);
+
+  // The «Llamar» button made the offer; once omni recorded the call, this window holds it.
+  useEffect(() => {
+    if (!pending || !calls.some((c) => c.id === pending.callId)) return;
+    const s = outgoing.take(pending.callId);
+    if (!s) return;
+    session.current?.close();
+    s.playOn((stream) => {
+      if (audio.current) audio.current.srcObject = stream;
+    });
+    session.current = s;
+    setNotice('');
+    setSessionCall(pending.callId);
+  }, [pending, calls]);
+
+  // The customer's phone took the call: its answer connects the audio.
+  const mine = calls.find((c) => c.id === sessionCall && c.direction === 'outbound');
+  const customerAnswer = mine?.sdpAnswer;
+  useEffect(() => {
+    if (customerAnswer) void session.current?.accepted(customerAnswer);
+  }, [customerAnswer]);
+  useEffect(() => {
+    if (calling && calling.id === sessionCall) wasCalling.current = true;
+    if (current && current.id === sessionCall) wasCalling.current = false;
+  }, [calling, current, sessionCall]);
 
   // The ring sounds while something rings and the person is not in a call.
   const shouldRing = ringing.length > 0 && !current && !connecting;
@@ -61,14 +98,19 @@ export function CallDock({ media }: { media?: MediaDeps } = {}) {
     return () => clearInterval(timer);
   }, [current]);
 
-  // The call ended (the customer hung up, or the server ended it): the audio goes away.
+  // The call ended (the customer hung up or did not answer, or the server ended it): the audio
+  // goes away.
   useEffect(() => {
-    if (sessionCall && !connecting && !calls.some((c) => c.id === sessionCall && c.status === 'in_progress')) {
+    const live = (c: Call) => c.id === sessionCall && (c.status === 'in_progress' || c.status === 'ringing');
+    if (sessionCall && !connecting && !calls.some(live)) {
       session.current?.close();
       session.current = null;
       setSessionCall(null);
       setMuted(false);
-      setNotice(t('calls.dock.ended'));
+      setKeypad(false);
+      setDialed('');
+      setNotice(t(wasCalling.current ? 'calls.dock.noAnswer' : 'calls.dock.ended'));
+      wasCalling.current = false;
     }
   }, [calls, sessionCall, connecting, t]);
 
@@ -97,9 +139,17 @@ export function CallDock({ media }: { media?: MediaDeps } = {}) {
   const hangUp = (c: Call) => {
     session.current?.close();
     session.current = null;
+    wasCalling.current = false;
     setSessionCall(null);
     setMuted(false);
+    setKeypad(false);
+    setDialed('');
     end.mutate(c.id);
+  };
+
+  const press = (digit: string) => {
+    session.current?.tone(digit);
+    setDialed((d) => (d + digit).slice(-24));
   };
 
   const toggleMute = () => {
@@ -110,7 +160,7 @@ export function CallDock({ media }: { media?: MediaDeps } = {}) {
 
   // biome-ignore lint/a11y/useMediaCaption: a live phone call has no caption track.
   const player = <audio ref={audio} autoPlay className="hidden" />;
-  if (ringing.length === 0 && !current && !notice) {
+  if (ringing.length === 0 && !current && !calling && !notice) {
     return player;
   }
 
@@ -132,10 +182,23 @@ export function CallDock({ media }: { media?: MediaDeps } = {}) {
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             {sessionCall === current.id ? (
-              <Button type="button" size="sm" variant="outline" onClick={toggleMute} aria-pressed={muted}>
-                {muted ? <MicOffIcon aria-hidden="true" /> : <MicIcon aria-hidden="true" />}
-                {muted ? t('calls.dock.unmute') : t('calls.dock.mute')}
-              </Button>
+              <>
+                <Button type="button" size="sm" variant="outline" onClick={toggleMute} aria-pressed={muted}>
+                  {muted ? <MicOffIcon aria-hidden="true" /> : <MicIcon aria-hidden="true" />}
+                  {muted ? t('calls.dock.unmute') : t('calls.dock.mute')}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setKeypad((k) => !k)}
+                  aria-pressed={keypad}
+                  aria-expanded={keypad}
+                >
+                  <GripIcon aria-hidden="true" />
+                  {t('calls.dock.keypad')}
+                </Button>
+              </>
             ) : null}
             <Button
               type="button"
@@ -155,9 +218,55 @@ export function CallDock({ media }: { media?: MediaDeps } = {}) {
               {t('calls.dock.open')}
             </Link>
           </div>
+          {keypad && sessionCall === current.id ? (
+            <fieldset className="mt-2 flex flex-col gap-2">
+              <legend className="sr-only">{t('calls.dock.keypad')}</legend>
+              <output className="h-5 font-mono text-sm" aria-live="polite" aria-label={t('calls.dock.dialed')}>
+                {dialed}
+              </output>
+              <div className="grid grid-cols-3 gap-1">
+                {KEYPAD.map((d) => (
+                  <Button
+                    key={d}
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => press(d)}
+                    aria-label={t('calls.dock.tone', { digit: d })}
+                  >
+                    {d}
+                  </Button>
+                ))}
+              </div>
+            </fieldset>
+          ) : null}
         </div>
       ) : null}
-      {current
+      {calling && !current ? (
+        <div role="status" className="rounded-lg border bg-popover p-3 text-sm shadow-lg">
+          <p className="flex items-center gap-2 text-muted-foreground">
+            <PhoneOutgoingIcon aria-hidden="true" className="size-4" />
+            {t('calls.dock.calling')}
+          </p>
+          <p className="font-medium">{calling.contactName}</p>
+          <p className="text-muted-foreground">
+            {calling.id === sessionCall ? t('calls.dock.callingHint') : t('calls.dock.elsewhere')}
+          </p>
+          <div className="mt-2 flex gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="destructive"
+              onClick={() => hangUp(calling)}
+              disabled={end.isPending}
+            >
+              <PhoneOffIcon aria-hidden="true" />
+              {t('calls.dock.cancel')}
+            </Button>
+          </div>
+        </div>
+      ) : null}
+      {current || calling
         ? null
         : ringing.map((c) => (
             <div

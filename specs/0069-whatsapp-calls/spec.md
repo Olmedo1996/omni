@@ -185,3 +185,16 @@ Parte 1 (llamadas entrantes), en el PR de `feat/0069-whatsapp-calls`:
 - Un administrador puede colgar cualquier llamada en curso (`POST /calls/{id}/end`), para liberar una que quedó abierta.
 - Quedan para después: avisos por correo y push de llamadas perdidas, eventos de llamadas en los webhooks salientes (spec 0043) y atajos de teclado para atender y colgar.
 - Para probar: [guía de llamadas](../../docs/guides/channels/WHATSAPP_CALLS.md), con el celular de prueba en `http://127.0.0.1:9099/phone`.
+
+Parte 2 (llamar al cliente), en el PR de `feat/0069-outbound-calls`:
+
+- El permiso vive en `contact_call_permissions` (tenant, bandeja, contacto): `none`, `requested`, `temporary`, `permanent` o `rejected`, con hasta cuándo dura y quién lo pidió. Meta es la fuente de verdad: `GET /conversations/{id}/call-permission` lo lee en Meta (`call_permissions`) y guarda lo que dice; si Meta no responde, muestra lo último que omni vio. La lectura solo va a Meta si la bandeja tiene las llamadas activadas.
+- La solicitud de permiso es el mensaje interactivo `call_permission_request` de WhatsApp con el texto de la bandeja (vacío usa el de WhatsApp). omni la deja pedir una vez cada 24 horas por contacto y bandeja, con un bloqueo de la fila para que dos personas no la pidan a la vez; si Meta no la envía, la fila vuelve a como estaba y se puede pedir otra vez. Meta además limita a 2 por semana.
+- La respuesta del cliente llega como mensaje (`interactive.call_permission_reply`) y se guarda como línea del hilo `call_permission`, no como mensaje. Un permiso temporal sin fecha dura 7 días, como dice Meta.
+- `POST /conversations/{id}/calls` manda la oferta del navegador a Meta (`action: connect`) antes de guardar la llamada; si Meta responde 138006 (sin permiso) no se guarda nada y la respuesta es `call_permission_needed`. La respuesta del teléfono llega en el webhook `connect` y la ve solo quien llamó, en `sdp_answer` de `/calls/live`. Si ese webhook llega antes de que omni guarde la llamada, el recibo se vuelve a intentar durante 2 minutos.
+- `ACCEPTED` pasa la llamada a en curso con quien llamó como `accepted_by`; `REJECTED` la termina como rechazada por el cliente; un `terminate` sin atender la deja `no_answer`. Si suena más de 90 segundos, el barrido la termina y cuelga en Meta. Quien llamó puede cancelarla mientras suena (`reason: cancelled`).
+- Una persona tiene a lo sumo una llamada a la vez, entrante o saliente: un índice único en las salientes que suenan y la lectura de ocupados lo aseguran.
+- El teclado de tonos es del navegador (`RTCDTMFSender`, RFC 4733): omni no participa.
+- `call_ended` lleva un quinto campo con la dirección, para que el hilo diga «Hablaste 0:30 con el cliente» en una llamada saliente.
+- Pedir permiso y llamar requieren `conversations.write`.
+- Atajo: Alt+L llama desde la conversación abierta cuando el cliente ya dio permiso.

@@ -120,6 +120,13 @@ func New(tokens []string, numbers ...Number) *Meta {
 	return m
 }
 
+// AddNumber makes the fake know one more phone number.
+func (m *Meta) AddNumber(n Number) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.numbers[n.PhoneNumberID] = n
+}
+
 // AcceptToken makes the fake accept (true) or refuse with code 190 (false) a token.
 func (m *Meta) AcceptToken(token string, ok bool) {
 	m.mu.Lock()

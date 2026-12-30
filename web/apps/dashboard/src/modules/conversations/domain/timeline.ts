@@ -35,7 +35,8 @@ export type ActivityKind =
   | 'order_paid'
   | 'order_cancelled'
   | 'call_started'
-  | 'call_ended';
+  | 'call_ended'
+  | 'call_permission';
 
 export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   'created',
@@ -67,6 +68,7 @@ export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   'order_cancelled',
   'call_started',
   'call_ended',
+  'call_permission',
 ];
 
 /** Why the AI assistant handed a conversation over or stopped (spec 0048). */

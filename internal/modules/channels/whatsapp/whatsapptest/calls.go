@@ -137,7 +137,7 @@ func (m *Meta) callAction(w http.ResponseWriter, r *http.Request, phone, token s
 		return
 	}
 	var body struct {
-		MessagingProduct string `json:"messaging_product"`
+		MessagingProduct string       `json:"messaging_product"`
 		CallID           string       `json:"call_id"`
 		To               string       `json:"to"`
 		Action           string       `json:"action"`

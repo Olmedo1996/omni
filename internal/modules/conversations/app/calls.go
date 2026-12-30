@@ -24,8 +24,8 @@ const (
 type CallLine struct {
 	Conversation, Call uuid.UUID
 	Kind               string
-	// Fields are what the line shows: for call_ended the state, the reason, the seconds and
-	// who answered (empty when nobody did); for call_permission what happened (requested,
+	// Fields are what the line shows: for call_ended the state, the reason, the seconds, who
+	// answered (empty when nobody did) and the direction; for call_permission what happened (requested,
 	// accepted or rejected), until when and whether it is permanent.
 	Fields []string
 	// Actor is the person who did it; nil for omni or the customer.

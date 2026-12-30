@@ -49,6 +49,37 @@ export function useEndCall() {
   return useMutation({ mutationFn: (id: string) => c.calls.end(id), onSettled: refresh });
 }
 
+export function useCallPermission(conversationId: string, enabled = true) {
+  const c = useContainer();
+  // A calls.changed event (the customer answered the request) makes it stale.
+  return useQuery({
+    queryKey: [...CALLS_KEY, 'permission', conversationId],
+    queryFn: () => c.calls.permission(conversationId),
+    enabled,
+    staleTime: 30_000,
+  });
+}
+
+export function useRequestCallPermission(conversationId: string) {
+  const c = useContainer();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => c.calls.requestPermission(conversationId),
+    onSuccess: (p) => qc.setQueryData([...CALLS_KEY, 'permission', conversationId], p),
+    onError: () => qc.invalidateQueries({ queryKey: [...CALLS_KEY, 'permission', conversationId] }),
+  });
+}
+
+export function useStartCall() {
+  const c = useContainer();
+  const refresh = useRefreshLive();
+  return useMutation({
+    mutationFn: ({ conversationId, sdpOffer }: { conversationId: string; sdpOffer: string }) =>
+      c.calls.start(conversationId, sdpOffer),
+    onSettled: refresh,
+  });
+}
+
 export function useCalls(filter: CallFilter) {
   const c = useContainer();
   return useInfiniteQuery({

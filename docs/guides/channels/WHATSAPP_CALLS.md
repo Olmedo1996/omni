@@ -1,7 +1,7 @@
 # Llamadas de WhatsApp: probar en local y activar con Meta
 
-> Coste: la llamada que hace el cliente es **gratis** en Meta. Tiempo: 5 minutos con el Meta falso.
-> Estado en omni: [spec 0069](../../../specs/0069-whatsapp-calls/spec.md), parte 1 (llamadas entrantes). Usa la bandeja de WhatsApp de la [guía de WhatsApp](WHATSAPP_CLOUD_API.md); no hace falta otra configuración del servidor.
+> Coste: la llamada que hace el cliente es **gratis** en Meta; la que hace la empresa la cobra Meta por minuto. Tiempo: 10 minutos con el Meta falso.
+> Estado en omni: [spec 0069](../../../specs/0069-whatsapp-calls/spec.md), partes 1 (llamadas entrantes) y 2 (llamar al cliente). Usa la bandeja de WhatsApp de la [guía de WhatsApp](WHATSAPP_CLOUD_API.md); no hace falta otra configuración del servidor.
 > Fuente de verdad: la documentación de llamadas de WhatsApp Cloud de Meta (consulta del 2026-12-30, resumida en [la investigación](../../research/chatwoot-voice-calls.md)).
 
 Cuando un cliente llama al WhatsApp de una bandeja con llamadas activadas, suena en el panel de los agentes de esa bandeja que tienen **Recibir llamadas** encendido y el panel abierto. El primero que atiende se queda con la llamada y con la conversación si estaba en la cola. El audio va directo entre el navegador del agente y Meta: omni solo pasa la negociación de la llamada, nunca la voz.
@@ -36,6 +36,21 @@ curl -X POST localhost:9099/_fake/call/<id>/hangup                              
 
 Para ver una llamada **perdida**: llama y pulsa **Rechazar**, o no atiendas durante 90 segundos. Con **Solo en el horario de atención de la bandeja** marcado y la bandeja cerrada a esa hora, la llamada se pierde con «Fuera de horario».
 
+## Paso 0b · Llamar al cliente desde omni (Meta falso)
+
+WhatsApp solo deja que la empresa llame a un cliente que dio permiso. omni lo pide por ti y espera la respuesta.
+
+1. Con la bandeja del Paso 0 lista, que el cliente escriba primero (así se abre la ventana de 24 horas): en el celular de prueba no hay chat, así que manda un mensaje con `curl -X POST localhost:9099/_fake/inbound -d '{"from":"5491155550000","name":"Beto","text":"hola"}'` (como en la guía de WhatsApp).
+2. Abre **http://127.0.0.1:9099/phone** con el mismo número (`5491155550000`). Déjalo abierto.
+3. En omni abre la conversación de ese cliente. Arriba aparece **Pedir permiso para llamar**. Púlsalo: el hilo dice «Pediste permiso para llamar al cliente» y el botón cambia a «Esperando que el cliente acepte las llamadas».
+4. En el celular de prueba aparece «La empresa pide permiso para llamarte». Pulsa **Permitir** (marca **Siempre** para un permiso que no vence). En omni el hilo dice «El cliente permitió las llamadas…» y aparece **Llamar**.
+5. Pulsa **Llamar** (o **Alt+L**) y permite el micrófono. La ventana de llamada dice «Llamando por WhatsApp» con **Cancelar llamada**.
+6. En el celular de prueba aparece «Te llama la empresa»: pulsa **Atender** y permite el micrófono. En omni la ventana pasa a «En llamada» con el tiempo, **Silenciar**, **Teclado** y **Colgar**. Usa auriculares.
+7. Pulsa **Teclado** y marca números: es lo que usa un cliente para un menú de opciones. Cuelga desde omni o desde el celular.
+8. Prueba también: **Rechazar** en el celular (el hilo dice «El cliente rechazó la llamada»), no atender durante 90 segundos («El cliente no atendió la llamada») o **Cancelar llamada** en omni antes de que atienda.
+
+Pedir permiso de nuevo antes de 24 horas dice «Ya le pedimos permiso hoy». En la pestaña **Llamadas** de la bandeja puedes cambiar el texto de la solicitud y marcar **Pedir permiso para devolver la llamada cuando el cliente llama**.
+
 ## Paso 1 · Activar con Meta real
 
 1. La bandeja de WhatsApp tiene que estar conectada a Cloud API (guía de WhatsApp, pasos 1 a 3).
@@ -44,12 +59,14 @@ Para ver una llamada **perdida**: llama y pulsa **Rechazar**, o no atiendas dura
 4. En omni, pestaña **Llamadas** de la bandeja: marca **Recibir llamadas de WhatsApp en esta bandeja** y guarda. omni enciende las llamadas en el número (`calling.status: ENABLED`). Si Meta lo rechaza, la pestaña dice «WhatsApp no aceptó el cambio».
 5. Cada agente enciende **Recibir llamadas** en su menú. Desde tu celular personal llama al número de la empresa por WhatsApp.
 
+Para llamar a clientes con Meta real no hace falta otro ajuste: el cliente tiene que haber escrito en las últimas 24 horas para poder pedirle permiso, y Meta deja pedirlo una vez por día y dos por semana. Si el cliente no atiende cuatro llamadas seguidas, Meta le quita el permiso y hay que pedirlo de nuevo.
+
 Con **Solo en el horario de atención de la bandeja**, omni también le pasa el horario a Meta, que muestra al cliente cuándo puede llamar. Meta avisa que ese cambio puede tardar hasta 7 días en verse en algunos celulares; omni igual no hace sonar llamadas fuera de horario.
 
-## Qué todavía no hace (partes 2 y 3 de la spec)
+## Qué todavía no hace (parte 3 de la spec)
 
-- Llamar al cliente desde omni, pedir el permiso para llamarlo y el teclado de tonos.
 - Grabar y transcribir con IA.
+- Pedir permiso fuera de la ventana de 24 horas (Meta exige una plantilla aprobada para eso).
 - Avisos por correo o push de llamadas perdidas.
 
 ## Problemas comunes
@@ -60,4 +77,6 @@ Con **Solo en el horario de atención de la bandeja**, omni también le pasa el 
 | «Permite el uso del micrófono…» | El navegador bloqueó el micrófono para omni: permítelo en el candado de la barra de direcciones. El panel tiene que abrirse en `https` o en `localhost`. |
 | «Otra persona atendió la llamada.» | Un compañero atendió primero. Es lo esperado. |
 | «Ya estás en otra llamada.» | Cuelga la llamada en curso. Si el panel se cerró en medio de una llamada, omni la termina sola en un par de minutos. |
+| «El cliente todavía no permite que lo llames» | El permiso venció (dura 7 días si no marcó «Siempre») o Meta lo quitó tras cuatro llamadas sin atender. Pídelo de nuevo. |
+| No aparece **Pedir permiso para llamar** | Ya se pidió en las últimas 24 horas, la bandeja no tiene las llamadas activadas o la conversación está resuelta. |
 | Se atiende pero no se oye | Red que bloquea WebRTC (algunas VPN o redes de empresa). Prueba en otra red. |

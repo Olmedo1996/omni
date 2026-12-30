@@ -24,24 +24,26 @@ var callToken = "EAAiso" + strings.Repeat("7", 26)
 var (
 	callMetaOnce sync.Once
 	callMetaURL  string
+	callMeta     = whatsapptest.New([]string{callToken})
 )
 
 // configureCalls points WhatsApp at a fake Meta that takes the seeded token, so answering,
 // rejecting and hanging up a call reach a provider (spec 0069).
 func configureCalls(c *config.Config) {
-	callMetaOnce.Do(func() { callMetaURL = httptest.NewServer(whatsapptest.New([]string{callToken})).URL })
+	callMetaOnce.Do(func() { callMetaURL = httptest.NewServer(callMeta).URL })
 	c.WhatsApp = config.WhatsApp{Enabled: true, GraphBaseURL: callMetaURL}
 }
 
 const isoOffer = "v=0\r\no=- 1 1 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\n"
 
-// callsModule registers the operations, jobs and tables of spec 0069 part 1. A foreign id in
+// callsModule registers the operations, jobs and tables of spec 0069. A foreign id in
 // a filter of the list reads as an empty list.
 func callsModule() Module {
 	call := Ref(func(c Company) uuid.UUID { return c.CallID })
 	ringing := Ref(func(c Company) uuid.UUID { return c.RingingCallID })
 	live := Ref(func(c Company) uuid.UUID { return c.LiveCallID })
 	inbox := Ref(func(c Company) uuid.UUID { return c.CallInboxID })
+	conversation := Ref(func(c Company) uuid.UUID { return c.CallConversationID })
 	empty := Rejection{Status: http.StatusOK}
 	settings := func(Company) map[string]any {
 		return map[string]any{"enabled": true, "missed_message": "Te llamamos enseguida", "use_inbox_hours": false,
@@ -68,6 +70,11 @@ func callsModule() Module {
 			{ID: "endCall", Class: Tenant, PathIDs: map[string]Ref{"id": live}},
 			{ID: "getInboxCallSettings", Class: Tenant, PathIDs: map[string]Ref{"id": inbox}},
 			{ID: "putInboxCallSettings", Class: Tenant, PathIDs: map[string]Ref{"id": inbox}, Body: settings},
+			{ID: "startCall", Class: Tenant, PathIDs: map[string]Ref{"id": conversation}, Body: func(Company) map[string]any {
+				return map[string]any{"sdp_offer": isoOffer}
+			}},
+			{ID: "getCallPermission", Class: Tenant, PathIDs: map[string]Ref{"id": conversation}},
+			{ID: "requestCallPermission", Class: Tenant, PathIDs: map[string]Ref{"id": conversation}},
 			{ID: "getCallAvailability", Class: Tenant},
 			{ID: "putCallAvailability", Class: Tenant, Body: func(Company) map[string]any {
 				return map[string]any{"accepts_calls": false}
@@ -111,6 +118,19 @@ func seedCalls(e *testkit.Env, c *Company) {
 		c.CallInboxID, c.ID, c.CallConnectionID, c.Mark+" llamadas "+c.CallInboxID.String(), c.AdminID)
 	e.Exec(`INSERT INTO inbox_call_settings (tenant_id, inbox_id, enabled, missed_message, updated_by) VALUES ($1, $2, true, $3, $4)`,
 		c.ID, c.CallInboxID, c.Mark+" no pudimos atender", c.AdminID)
+	callMeta.AddNumber(whatsapptest.Number{PhoneNumberID: phone, BusinessAccountID: "1", DisplayPhoneNumber: phone})
+	// The customer the agents call: their WhatsApp number in the inbox, permission at the
+	// fake Meta, and a request omni sent two days ago.
+	c.CallContactID, c.CallConversationID = id.New(), id.New()
+	waID := "59" + strings.ReplaceAll(c.CallContactID.String(), "-", "")[:11]
+	e.Exec(`INSERT INTO contacts (id, tenant_id, name, created_by) VALUES ($1, $2, $3, $4)`, c.CallContactID, c.ID, c.Mark+" calls back", c.AdminID)
+	e.Exec(`INSERT INTO contact_identities (id, tenant_id, contact_id, connection_id, external_id) VALUES ($1, $2, $3, $4, $5)`,
+		id.New(), c.ID, c.CallContactID, c.CallConnectionID, waID)
+	e.Exec(`INSERT INTO conversations (id, tenant_id, number, inbox_id, contact_id, status) VALUES ($1, $2, 69, $3, $4, 'open')`,
+		c.CallConversationID, c.ID, c.CallInboxID, c.CallContactID)
+	e.Exec(`INSERT INTO contact_call_permissions (tenant_id, inbox_id, contact_id, status, requested_at, requested_by)
+		VALUES ($1, $2, $3, 'requested', now() - interval '2 days', $4)`, c.ID, c.CallInboxID, c.CallContactID, c.AdminID)
+	callMeta.SetCallPermission(waID, whatsapptest.Permission{Status: "permanent"})
 	e.Exec(`INSERT INTO agent_call_settings (tenant_id, user_id, accepts_calls) VALUES ($1, $2, true)`, c.ID, c.AdminID)
 	e.Exec(`INSERT INTO calls (tenant_id, id, inbox_id, conversation_id, provider, provider_call_id, direction, status, accepted_by,
 		ringing_at, answered_at, ended_at, duration_seconds) VALUES ($1, $2, $3, $4, 'whatsapp', $5, 'inbound', 'completed', $6,

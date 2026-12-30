@@ -8,7 +8,9 @@ import {
   type Call,
   type CallFilter,
   type CallPage,
+  type CallPermission,
   type InboxCallSettings,
+  type PermissionStatus,
 } from '../domain/calls';
 import { CallForbiddenError, CallNotFoundError, CallProblemError, CallValidationError } from '../domain/errors';
 import type { CallsApiPort } from '../ports/calls-api-port';
@@ -71,12 +73,28 @@ export function toCall(v: unknown): Call {
     status,
     reason: CALL_REASONS.find((x) => x === r.reason) ?? null,
     acceptedBy: strOrNull(r.accepted_by),
+    startedBy: strOrNull(r.started_by),
     ringsForMe: r.rings_for_me === true,
     ringingAt: dateOrNull(r.ringing_at) ?? new Date(0),
     answeredAt: dateOrNull(r.answered_at),
     endedAt: dateOrNull(r.ended_at),
     durationSeconds: numOrNull(r.duration_seconds),
     sdpOffer: strOrNull(r.sdp_offer),
+    sdpAnswer: strOrNull(r.sdp_answer),
+  };
+}
+
+const PERMISSION_STATUSES: readonly PermissionStatus[] = ['none', 'requested', 'temporary', 'permanent', 'rejected'];
+
+export function toPermission(v: unknown): CallPermission {
+  const r = isRec(v) ? v : {};
+  return {
+    enabled: r.enabled === true,
+    status: PERMISSION_STATUSES.find((s) => s === r.status) ?? 'none',
+    expiresAt: dateOrNull(r.expires_at),
+    requestedAt: dateOrNull(r.requested_at),
+    canRequest: r.can_request === true,
+    canCall: r.can_call === true,
   };
 }
 
@@ -127,6 +145,28 @@ export class HttpCallsApiAdapter implements CallsApiPort {
 
   async end(id: string): Promise<void> {
     await ok(call(`/api/v1/calls/${encodeURIComponent(id)}/end`, 'POST'), 204);
+  }
+
+  async start(conversationId: string, sdpOffer: string): Promise<Call> {
+    const res = await ok(
+      call(`/api/v1/conversations/${encodeURIComponent(conversationId)}/calls`, 'POST', { sdp_offer: sdpOffer }),
+      201,
+    );
+    return toCall(res.data);
+  }
+
+  async permission(conversationId: string): Promise<CallPermission> {
+    return toPermission(
+      (await ok(call(`/api/v1/conversations/${encodeURIComponent(conversationId)}/call-permission`, 'GET'))).data,
+    );
+  }
+
+  async requestPermission(conversationId: string): Promise<CallPermission> {
+    const res = await ok(
+      call(`/api/v1/conversations/${encodeURIComponent(conversationId)}/call-permission`, 'POST'),
+      202,
+    );
+    return toPermission(res.data);
   }
 
   async inboxSettings(inboxId: string): Promise<InboxCallSettings> {

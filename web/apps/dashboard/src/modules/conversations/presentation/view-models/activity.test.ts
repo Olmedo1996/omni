@@ -74,4 +74,30 @@ describe('activityText', () => {
     expect(ended(['missed', 'outside_hours', '', ''])).toBe('Llamada perdida: Fuera de horario');
     expect(ended(['failed', 'provider_failed', '', ''])).toBe('La llamada falló');
   });
+
+  it('tells how a call to the customer went and their permission (spec 0069 §9)', () => {
+    loadLazyTexts();
+    const t = i18next.t.bind(i18next);
+    const by = (actorId: string) => ({ actorType: 'user' as const, actorId });
+    expect(activityText(t, a({ kind: 'call_started', ...by('u1'), fields: ['outbound'] }), names)).toBe(
+      'Ana llamó al cliente por WhatsApp',
+    );
+    expect(activityText(t, a({ kind: 'call_started', ...by('u2'), fields: ['outbound'] }), names)).toBe(
+      'Llamaste al cliente por WhatsApp',
+    );
+    const ended = (actorId: string, fields: string[]) =>
+      activityText(t, a({ kind: 'call_ended', ...by(actorId), fields: [...fields, 'outbound'] }), names);
+    expect(ended('u1', ['completed', '', '30', 'u1'])).toBe('Ana habló 0:30 con el cliente');
+    expect(ended('u2', ['completed', '', '30', 'u2'])).toBe('Hablaste 0:30 con el cliente');
+    expect(ended('u1', ['no_answer', '', '', ''])).toBe('El cliente no atendió la llamada');
+    expect(ended('u1', ['no_answer', 'cancelled', '', ''])).toBe('Llamada cancelada antes de que el cliente atendiera');
+    expect(ended('u1', ['rejected', 'customer_rejected', '', ''])).toBe('El cliente rechazó la llamada');
+    const permission = (fields: string[], actor = {}) =>
+      activityText(t, a({ kind: 'call_permission', actorType: 'system', ...actor, fields }), names);
+    expect(permission(['requested', '', ''], by('u1'))).toBe('Ana pidió permiso para llamar al cliente');
+    expect(permission(['requested', '', ''], by('u2'))).toBe('Pediste permiso para llamar al cliente');
+    expect(permission(['accepted', '2027-01-06T12:00:00Z', ''])).toMatch(/^El cliente permitió las llamadas hasta el /);
+    expect(permission(['accepted', '', 'permanent'])).toBe('El cliente permitió las llamadas');
+    expect(permission(['rejected', '', ''])).toBe('El cliente no permitió las llamadas');
+  });
 });

@@ -79,7 +79,7 @@ type Call struct {
 	// it is answered or ends, for the agent's browser.
 	SDPAnswer string
 	ErrorCode string
-	CreatedAt                   time.Time
+	CreatedAt time.Time
 }
 
 // End is how a live call ends.

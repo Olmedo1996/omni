@@ -17,7 +17,8 @@ function person(id: string | null, names: ActivityNames, fallback: string, me: s
 }
 
 function callEnded(t: TFunction, a: Activity, names: ActivityNames): string {
-  const [status, reason, seconds, acceptedBy] = a.fields;
+  const [status, reason, seconds, acceptedBy, direction] = a.fields;
+  if (direction === 'outbound') return outboundEnded(t, a, names);
   if (status === 'completed') {
     const duration = formatDuration(Number(seconds) || 0);
     if (acceptedBy && acceptedBy === names.me) return t('calls.thread.completed_you', { duration });
@@ -30,6 +31,45 @@ function callEnded(t: TFunction, a: Activity, names: ActivityNames): string {
     return t('calls.thread.missed', { reason: t(`calls.reasons.${known}`) });
   }
   return t('calls.thread.ended');
+}
+
+/** The end of a call the business started (spec 0069 §9): its actor is who called. */
+function outboundEnded(t: TFunction, a: Activity, names: ActivityNames): string {
+  const [status, reason, seconds] = a.fields;
+  switch (status) {
+    case 'completed': {
+      const duration = formatDuration(Number(seconds) || 0);
+      if (a.actorId && a.actorId === names.me) return t('calls.thread.outbound_completed_you', { duration });
+      const who = person(a.actorId, names, t('conversations.activity.someone'), t('conversations.activity.you'));
+      return t('calls.thread.outbound_completed', { actor: who, duration });
+    }
+    case 'rejected':
+      return t('calls.thread.rejected');
+    case 'no_answer':
+      return t(reason === 'cancelled' ? 'calls.thread.cancelled' : 'calls.thread.no_answer');
+    case 'failed':
+      return t('calls.thread.failed');
+    default:
+      return t('calls.thread.ended');
+  }
+}
+
+/** The customer's permission to be called (spec 0069 §9): asked, allowed until a date, or refused. */
+function callPermission(t: TFunction, a: Activity, names: ActivityNames, who: string): string {
+  const [what, until, permanent] = a.fields;
+  if (what === 'requested') {
+    return a.actorId && a.actorId === names.me
+      ? t('calls.thread.permission_requested_you')
+      : t('calls.thread.permission_requested', { actor: who });
+  }
+  if (what === 'accepted') {
+    const end = until ? new Date(until) : null;
+    if (permanent === 'permanent' || !end || Number.isNaN(end.getTime()))
+      return t('calls.thread.permission_accepted_permanent');
+    const date = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'long' }).format(end);
+    return t('calls.thread.permission_accepted', { date });
+  }
+  return t('calls.thread.permission_rejected');
 }
 
 /** Who did it, as the line names them. */
@@ -150,11 +190,17 @@ export function activityText(t: TFunction, a: Activity, names: ActivityNames): s
         actor: who,
         number: a.fields[0] ?? '?',
       });
-    // Spec 0069: a WhatsApp call; call_ended holds its status, reason, seconds and who answered.
+    // Spec 0069: a WhatsApp call; call_started holds its direction, call_ended its status,
+    // reason, seconds, who answered and direction, call_permission the customer's permission.
     case 'call_started':
+      if (a.fields[0] === 'outbound') {
+        return context === 'you' ? t('calls.thread.outbound_you') : t('calls.thread.outbound', { actor: who });
+      }
       return t('calls.thread.started');
     case 'call_ended':
       return callEnded(t, a, names);
+    case 'call_permission':
+      return callPermission(t, a, names, who);
     // Spec 0063: a flow attended the conversation; flow_started carries its name.
     case 'flow_started':
       return t('flows.activity.started', { name: a.fields[0] ?? '' });

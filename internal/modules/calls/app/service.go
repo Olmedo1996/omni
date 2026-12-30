@@ -208,7 +208,7 @@ func (s *Service) miss(ctx context.Context, tenant uuid.UUID, c domain.Call, rea
 
 // ended writes the end of a call in its conversation and tells the people it concerns.
 func (s *Service) ended(ctx context.Context, tenant uuid.UUID, c domain.Call) error {
-	fields := []string{string(c.Status), string(c.Reason), "", ""}
+	fields := []string{string(c.Status), string(c.Reason), "", "", c.Direction}
 	if c.Duration != nil {
 		fields[2] = strconv.Itoa(*c.Duration)
 	}
