@@ -3770,6 +3770,9 @@ export type CatalogSettingsPaymentProvidersItem = typeof CatalogSettingsPaymentP
 export const CatalogSettingsPaymentProvidersItem = {
   mercadopago: 'mercadopago',
   stripe: 'stripe',
+  bancard: 'bancard',
+  pagopar: 'pagopar',
+  dlocalgo: 'dlocalgo',
 } as const;
 
 export interface CatalogSettings {
@@ -3855,7 +3858,7 @@ export interface OrderLineInput {
 }
 
 /**
- * A link pasted by a person, or one that omni creates in the company's Mercado Pago or Stripe account when it sends the order.
+ * A link pasted by a person, or one that omni creates in the company's account at a payment provider when it sends the order (Mercado Pago, Stripe, Bancard, Pagopar, dLocal Go).
  */
 export type OrderPaymentMethod = typeof OrderPaymentMethod[keyof typeof OrderPaymentMethod];
 
@@ -3865,13 +3868,16 @@ export const OrderPaymentMethod = {
   link: 'link',
   mercadopago: 'mercadopago',
   stripe: 'stripe',
+  bancard: 'bancard',
+  pagopar: 'pagopar',
+  dlocalgo: 'dlocalgo',
 } as const;
 
 export interface OrderPayment {
-  /** A link pasted by a person, or one that omni creates in the company's Mercado Pago or Stripe account when it sends the order. */
+  /** A link pasted by a person, or one that omni creates in the company's account at a payment provider when it sends the order (Mercado Pago, Stripe, Bancard, Pagopar, dLocal Go). */
   method: OrderPaymentMethod;
   /**
-     * An https address, for the method link. For mercadopago and stripe omni sets it when it sends the order, and ignores what is sent.
+     * An https address, for the method link. For a provider omni sets it when it sends the order, and ignores what is sent.
      * @maxLength 2000
      */
   url?: string;
@@ -7380,6 +7386,9 @@ export type PaymentProviderProvider = typeof PaymentProviderProvider[keyof typeo
 export const PaymentProviderProvider = {
   mercadopago: 'mercadopago',
   stripe: 'stripe',
+  bancard: 'bancard',
+  pagopar: 'pagopar',
+  dlocalgo: 'dlocalgo',
 } as const;
 
 /**
@@ -7390,13 +7399,15 @@ export interface PaymentProvider {
   connected: boolean;
   /** Whether orders can be paid through it. */
   enabled: boolean;
+  /** Whether the keys are of the provider's test environment (Bancard and dLocal Go). */
+  test_mode?: boolean;
   /**
      * The last characters of the key, to tell accounts apart.
      * @nullable
      */
   hint?: string | null;
   /**
-     * Where the provider sends its notices; Stripe needs it pasted in its dashboard.
+     * Where the provider sends its notices; Stripe, Bancard and Pagopar need it pasted in their dashboard.
      * @nullable
      */
   webhook_url?: string | null;
@@ -7412,13 +7423,15 @@ export interface PaymentProviderList {
 
 export interface PaymentProviderInput {
   enabled: boolean;
+  /** The keys are of the test environment; only Bancard and dLocal Go have one, others ignore it. */
+  test_mode?: boolean;
   /**
-     * The access token of Mercado Pago or the secret key of Stripe. Empty keeps the saved one.
+     * The access token of Mercado Pago, the secret key of Stripe or dLocal Go, or the private key of Bancard or Pagopar. Empty keeps the saved one.
      * @maxLength 500
      */
   secret?: string;
   /**
-     * The secret that signs the notices. Empty keeps the saved one.
+     * The secret that signs the notices (Mercado Pago, Stripe), the public key (Bancard, Pagopar) or the API key (dLocal Go). Empty keeps the saved one.
      * @maxLength 500
      */
   webhook_secret?: string;

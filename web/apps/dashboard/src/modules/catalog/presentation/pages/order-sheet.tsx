@@ -34,6 +34,7 @@ import {
   type PaymentMethod,
   type Product,
   parseMoney,
+  providerCharges,
   validLink,
 } from '../../domain/catalog';
 import {
@@ -156,8 +157,10 @@ function OrderBody({
   const [method, setMethod] = useState<PaymentMethod>(order?.payment.method ?? 'none');
   // A provider shows when the company has it on, and on an order that already uses it.
   const providers = useCatalogSettings().data?.providers ?? [];
+  // A connected provider that does not charge in the order's currency is left out, and named.
+  const otherCurrency = providers.filter((p) => !providerCharges(p, cur));
   const methods = PAYMENT_METHODS.filter(
-    (m) => !isProviderMethod(m) || providers.includes(m) || order?.payment.method === m,
+    (m) => !isProviderMethod(m) || (providers.includes(m) && providerCharges(m, cur)) || order?.payment.method === m,
   );
   const [url, setUrl] = useState(order?.payment.url ?? '');
   // The products the lines name: the order's copies, then what the search brought up.
@@ -453,6 +456,18 @@ function OrderBody({
           {isProviderMethod(method) ? (
             <p className="text-muted-foreground text-sm sm:col-span-2">
               {t('catalog.editor.providerHint', { name: t(`catalog.providers.names.${method}`) })}
+            </p>
+          ) : null}
+          {method === 'pagopar' ? (
+            <p className="text-muted-foreground text-sm sm:col-span-2">{t('catalog.editor.needsEmail')}</p>
+          ) : null}
+          {otherCurrency.length > 0 ? (
+            <p className="text-muted-foreground text-sm sm:col-span-2">
+              {t('catalog.editor.otherCurrency', {
+                count: otherCurrency.length,
+                names: otherCurrency.map((p) => t(`catalog.providers.names.${p}`)).join(', '),
+                currency: cur,
+              })}
             </p>
           ) : null}
         </div>

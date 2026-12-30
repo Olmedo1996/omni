@@ -90,6 +90,7 @@ function toProvider(v: unknown): ProviderSettings | null {
     provider,
     connected: r.connected === true,
     enabled: r.enabled === true,
+    testMode: r.test_mode === true,
     hint: strOrNull(r.hint),
     webhookUrl: strOrNull(r.webhook_url),
     version: num(r.version),
@@ -179,7 +180,7 @@ export class HttpCatalogApiAdapter implements CatalogApiPort {
   }
 
   async savePaymentProvider(p: PaymentProvider, input: ProviderInput, version: number): Promise<ProviderSettings> {
-    const body: Record<string, unknown> = { enabled: input.enabled, version };
+    const body: Record<string, unknown> = { enabled: input.enabled, test_mode: input.testMode, version };
     if (input.secret.trim()) body.secret = input.secret.trim();
     if (input.webhookSecret.trim()) body.webhook_secret = input.webhookSecret.trim();
     const saved = toProvider((await ok(call(`/api/v1/catalog/payment-providers/${p}`, 'PUT', body))).data);

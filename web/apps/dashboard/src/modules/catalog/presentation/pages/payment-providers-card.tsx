@@ -11,14 +11,15 @@ import { CopyIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import type { ProviderSettings } from '../../domain/catalog';
+import { hasTestMode, type ProviderSettings } from '../../domain/catalog';
 import { useDeletePaymentProvider, usePaymentProviders, useSavePaymentProvider } from '../hooks/queries';
 import { providerError } from '../view-models';
 
 /**
- * Settings → Catálogo, «Cobros» (spec 0067 part 2): Mercado Pago and Stripe, each connected with
- * the company's own keys. The keys never come back: the card shows their last characters, the
- * address where the provider sends its notices, and whether orders can use it.
+ * Settings → Catálogo, «Cobros» (spec 0067 part 2, spec 0068): Mercado Pago, Stripe, Bancard,
+ * Pagopar and dLocal Go, each connected with the company's own keys. The keys never come back:
+ * the card shows their last characters, the address where the provider sends its notices, whether
+ * they are test keys and whether orders can use it.
  */
 export function PaymentProvidersCard({ canManage }: { canManage: boolean }) {
   const { t } = useTranslation();
@@ -47,13 +48,17 @@ function ProviderForm({ provider: p }: { provider: ProviderSettings }) {
   const save = useSavePaymentProvider();
   const remove = useDeletePaymentProvider();
   const [enabled, setEnabled] = useState(p.connected ? p.enabled : true);
+  const [testMode, setTestMode] = useState(p.testMode);
   const [secret, setSecret] = useState('');
   const [webhookSecret, setWebhookSecret] = useState('');
   const [copied, setCopied] = useState(false);
   const name = t(`catalog.providers.names.${p.provider}`);
   const problem = save.isError ? providerError(t, save.error) : null;
   const id = (s: string) => `provider-${p.provider}-${s}`;
-  const changed = secret.trim() !== '' || webhookSecret.trim() !== '' || (p.connected && enabled !== p.enabled);
+  const changed =
+    secret.trim() !== '' ||
+    webhookSecret.trim() !== '' ||
+    (p.connected && (enabled !== p.enabled || testMode !== p.testMode));
 
   return (
     <form
@@ -61,7 +66,7 @@ function ProviderForm({ provider: p }: { provider: ProviderSettings }) {
       aria-label={name}
       onSubmit={(e) => {
         e.preventDefault();
-        save.mutate({ provider: p.provider, input: { enabled, secret, webhookSecret }, version: p.version });
+        save.mutate({ provider: p.provider, input: { enabled, testMode, secret, webhookSecret }, version: p.version });
       }}
     >
       <div className="flex flex-wrap items-center gap-2">
@@ -73,6 +78,7 @@ function ProviderForm({ provider: p }: { provider: ProviderSettings }) {
               ? t('catalog.providers.connected', { hint: p.hint ?? '' })
               : t('catalog.providers.off')}
         </Badge>
+        {p.connected && p.testMode ? <Badge variant="outline">{t('catalog.providers.testBadge')}</Badge> : null}
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField
@@ -115,6 +121,17 @@ function ProviderForm({ provider: p }: { provider: ProviderSettings }) {
           </div>
           <p className="text-muted-foreground text-sm">{t(`catalog.providers.urlHint.${p.provider}`)}</p>
           {copied ? <FormStatus>{t('catalog.providers.copied')}</FormStatus> : null}
+        </div>
+      ) : null}
+      {hasTestMode(p.provider) ? (
+        <div className="flex flex-col gap-1">
+          <CheckboxField
+            id={id('test')}
+            label={t('catalog.providers.testMode')}
+            checked={testMode}
+            onCheckedChange={setTestMode}
+          />
+          <p className="text-muted-foreground text-sm">{t('catalog.providers.testModeHint')}</p>
         </div>
       ) : null}
       <CheckboxField

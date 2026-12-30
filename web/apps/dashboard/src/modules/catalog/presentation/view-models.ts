@@ -30,6 +30,8 @@ const ORDER_CODES = [
   'provider_not_connected',
   'provider_rejected',
   'provider_unavailable',
+  'provider_currency',
+  'provider_needs_email',
 ] as const;
 const SEND_CODES = ['reply_window_closed', 'contact_blocked'] as const;
 
