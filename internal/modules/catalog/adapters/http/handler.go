@@ -59,6 +59,10 @@ func ToHTTP(err error) error {
 		{domain.ErrEmptyOrder, http.StatusUnprocessableEntity, "empty_order", "An order needs at least one line."},
 		{domain.ErrInvalidTotal, http.StatusUnprocessableEntity, "invalid_total", "The total must be above zero."},
 		{domain.ErrProductInactive, http.StatusUnprocessableEntity, "product_inactive", "A product of the order is inactive or gone."},
+		{domain.ErrNoPlaceholder, http.StatusUnprocessableEntity, "no_link_placeholder", "The message needs {{link}} where the payment link goes."},
+		{domain.ErrProviderNotConnected, http.StatusUnprocessableEntity, "provider_not_connected", "Connect the payment provider in the catalog settings first."},
+		{domain.ErrProviderRejected, http.StatusUnprocessableEntity, "provider_rejected", "The payment provider refused the key or the request."},
+		{domain.ErrProviderUnavailable, http.StatusServiceUnavailable, "provider_unavailable", "The payment provider did not answer. Try again in a moment."},
 	} {
 		if errors.Is(err, m.err) {
 			return httpx.NewError(m.status, m.code, m.detail)
@@ -326,3 +330,57 @@ func (s *Server) MarkOrderPaid(ctx context.Context, req MarkOrderPaidRequestObje
 
 // lower is the key the list orders by (lower(name) in PostgreSQL).
 func lower(s string) string { return strings.ToLower(s) }
+
+func providerOut(v app.ProviderView) PaymentProvider {
+	out := PaymentProvider{Provider: PaymentProviderProvider(v.Provider), Connected: v.Connected, Enabled: v.Settings.Enabled,
+		Version: v.Settings.Version}
+	if v.Connected {
+		hint, at := v.Settings.Hint, v.Settings.UpdatedAt
+		out.Hint, out.UpdatedAt = &hint, &at
+		if v.WebhookURL != "" {
+			u := v.WebhookURL
+			out.WebhookUrl = &u
+		}
+	}
+	return out
+}
+
+// ListPaymentProviders implements StrictServerInterface.
+func (s *Server) ListPaymentProviders(ctx context.Context, _ ListPaymentProvidersRequestObject) (ListPaymentProvidersResponseObject, error) {
+	vs, err := s.uc.PaymentProviders(ctx)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	out := PaymentProviderList{Items: make([]PaymentProvider, 0, len(vs))}
+	for _, v := range vs {
+		out.Items = append(out.Items, providerOut(v))
+	}
+	return ListPaymentProviders200JSONResponse(out), nil
+}
+
+// PutPaymentProvider implements StrictServerInterface.
+func (s *Server) PutPaymentProvider(ctx context.Context, req PutPaymentProviderRequestObject) (PutPaymentProviderResponseObject, error) {
+	if req.Body == nil {
+		return nil, httpx.BadRequest("missing body")
+	}
+	in := app.ProviderInput{Enabled: req.Body.Enabled}
+	if req.Body.Secret != nil {
+		in.Keys.Secret = *req.Body.Secret
+	}
+	if req.Body.WebhookSecret != nil {
+		in.Keys.WebhookSecret = *req.Body.WebhookSecret
+	}
+	v, err := s.uc.SavePaymentProvider(ctx, domain.Provider(req.Provider), in, req.Body.Version)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return PutPaymentProvider200JSONResponse(providerOut(v)), nil
+}
+
+// DeletePaymentProvider implements StrictServerInterface.
+func (s *Server) DeletePaymentProvider(ctx context.Context, req DeletePaymentProviderRequestObject) (DeletePaymentProviderResponseObject, error) {
+	if err := s.uc.DeletePaymentProvider(ctx, domain.Provider(req.Provider), req.Params.Version); err != nil {
+		return nil, ToHTTP(err)
+	}
+	return DeletePaymentProvider204Response{}, nil
+}

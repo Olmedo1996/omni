@@ -64,6 +64,7 @@ var Actions = map[string]string{
 	"product.updated":          TargetProduct,
 	"product.deleted":          TargetProduct,
 	"catalog.settings_changed": TargetCompany,
+	"catalog.payment_provider_changed": TargetCompany,
 	"order.marked_paid":        TargetOrder,
 	"order.cancelled":          TargetOrder,
 

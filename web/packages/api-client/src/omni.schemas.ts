@@ -3844,18 +3844,24 @@ export interface OrderLineInput {
   amount_minor?: number;
 }
 
+/**
+ * A link pasted by a person, or one that omni creates in the company's Mercado Pago or Stripe account when it sends the order.
+ */
 export type OrderPaymentMethod = typeof OrderPaymentMethod[keyof typeof OrderPaymentMethod];
 
 
 export const OrderPaymentMethod = {
   none: 'none',
   link: 'link',
+  mercadopago: 'mercadopago',
+  stripe: 'stripe',
 } as const;
 
 export interface OrderPayment {
+  /** A link pasted by a person, or one that omni creates in the company's Mercado Pago or Stripe account when it sends the order. */
   method: OrderPaymentMethod;
   /**
-     * An https address, for the method link.
+     * An https address, for the method link. For mercadopago and stripe omni sets it when it sends the order, and ignores what is sent.
      * @maxLength 2000
      */
   url?: string;
@@ -7358,6 +7364,58 @@ export interface DealPage {
   next_cursor: string | null;
 }
 
+export type PaymentProviderProvider = typeof PaymentProviderProvider[keyof typeof PaymentProviderProvider];
+
+
+export const PaymentProviderProvider = {
+  mercadopago: 'mercadopago',
+  stripe: 'stripe',
+} as const;
+
+/**
+ * A payment provider of the company. Its keys never leave the server.
+ */
+export interface PaymentProvider {
+  provider: PaymentProviderProvider;
+  connected: boolean;
+  /** Whether orders can be paid through it. */
+  enabled: boolean;
+  /**
+     * The last characters of the key, to tell accounts apart.
+     * @nullable
+     */
+  hint?: string | null;
+  /**
+     * Where the provider sends its notices; Stripe needs it pasted in its dashboard.
+     * @nullable
+     */
+  webhook_url?: string | null;
+  /** 0 when not connected. */
+  version: number;
+  /** @nullable */
+  updated_at?: string | null;
+}
+
+export interface PaymentProviderList {
+  items: PaymentProvider[];
+}
+
+export interface PaymentProviderInput {
+  enabled: boolean;
+  /**
+     * The access token of Mercado Pago or the secret key of Stripe. Empty keeps the saved one.
+     * @maxLength 500
+     */
+  secret?: string;
+  /**
+     * The secret that signs the notices. Empty keeps the saved one.
+     * @maxLength 500
+     */
+  webhook_secret?: string;
+  /** 0 to connect it. */
+  version: number;
+}
+
 export interface DealCreate {
   /**
      * @minLength 1
@@ -8317,6 +8375,10 @@ export type ListStageDealsParams = {
    * @maximum 100
    */
   limit?: number;
+};
+
+export type DeletePaymentProviderParams = {
+  version: number;
 };
 
 export type ListProductsParams = {

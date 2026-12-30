@@ -168,7 +168,7 @@ func (Repo) DeleteProduct(ctx context.Context, id uuid.UUID) (bool, error) {
 func toOrder(r sqlcgen.Order) domain.Order {
 	return domain.Order{
 		ID: r.ID, ConversationID: r.ConversationID, ContactID: r.ContactID, Number: r.Number, Status: domain.Status(r.Status),
-		Currency: r.Currency, TotalMinor: r.TotalMinor, Payment: domain.Payment{Method: domain.PaymentMethod(r.PaymentMethod), URL: r.PaymentUrl},
+		Currency: r.Currency, TotalMinor: r.TotalMinor, Payment: domain.Payment{Method: domain.PaymentMethod(r.PaymentMethod), URL: r.PaymentUrl, Ref: r.PaymentRef, LinkID: r.PaymentLinkID},
 		MessageID: r.MessageID, SentAt: r.SentAt, PaidAt: r.PaidAt, PaidBy: r.PaidBy, PaidNote: r.PaidNote, CancelledAt: r.CancelledAt,
 		CreatedBy: r.CreatedBy, Version: int(r.Version), CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 	}

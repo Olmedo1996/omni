@@ -148,6 +148,7 @@ import type {
   DeleteCampaignParams,
   DeleteCustomRoleParams,
   DeleteDealParams,
+  DeletePaymentProviderParams,
   EditMessageRequest,
   EmailOAuthProvider,
   EmailOAuthProviders,
@@ -270,6 +271,9 @@ import type {
   PasskeyLoginOptionsRequest,
   PasskeyOptions,
   PasskeyRegistrationRequest,
+  PaymentProvider,
+  PaymentProviderInput,
+  PaymentProviderList,
   Pipeline,
   PipelineCreate,
   PipelineList,
@@ -24268,6 +24272,213 @@ export const putCatalogSettings = async (catalogSettings: CatalogSettings, optio
 
 
 
+export type listPaymentProvidersResponse200 = {
+  data: PaymentProviderList
+  status: 200
+}
+
+export type listPaymentProvidersResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listPaymentProvidersResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listPaymentProvidersResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listPaymentProvidersResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listPaymentProvidersResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type listPaymentProvidersResponseSuccess = (listPaymentProvidersResponse200) & {
+  headers: Headers;
+};
+export type listPaymentProvidersResponseError = (listPaymentProvidersResponse401 | listPaymentProvidersResponse403 | listPaymentProvidersResponse409 | listPaymentProvidersResponse429 | listPaymentProvidersResponse503) & {
+  headers: Headers;
+};
+
+export type listPaymentProvidersResponse = (listPaymentProvidersResponseSuccess | listPaymentProvidersResponseError)
+
+export const getListPaymentProvidersUrl = () => {
+
+
+
+
+  return `/api/v1/catalog/payment-providers`
+}
+
+/**
+ * Both providers, connected or not, never with their keys (spec 0067 part 2). Permission catalog.manage.
+ * @summary Mercado Pago and Stripe
+ */
+export const listPaymentProviders = async ( options?: Parameters<typeof customFetch>[1]): Promise<listPaymentProvidersResponse> => {
+
+  return customFetch<listPaymentProvidersResponse>(getListPaymentProvidersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type putPaymentProviderResponse200 = {
+  data: PaymentProvider
+  status: 200
+}
+
+export type putPaymentProviderResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type putPaymentProviderResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type putPaymentProviderResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type putPaymentProviderResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type putPaymentProviderResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type putPaymentProviderResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type putPaymentProviderResponseSuccess = (putPaymentProviderResponse200) & {
+  headers: Headers;
+};
+export type putPaymentProviderResponseError = (putPaymentProviderResponse401 | putPaymentProviderResponse403 | putPaymentProviderResponse409 | putPaymentProviderResponse422 | putPaymentProviderResponse429 | putPaymentProviderResponse503) & {
+  headers: Headers;
+};
+
+export type putPaymentProviderResponse = (putPaymentProviderResponseSuccess | putPaymentProviderResponseError)
+
+export const getPutPaymentProviderUrl = (provider: 'mercadopago' | 'stripe',) => {
+
+
+
+
+  return `/api/v1/catalog/payment-providers/${provider}`
+}
+
+/**
+ * Version 0 connects it with both keys; a higher version changes it, and an empty key keeps the saved one. A new key is tried with the provider before it is saved. Permission catalog.manage. Requires X-CSRF-Token. Codes: version_conflict (409), provider_rejected (422, the provider refused the key), provider_unavailable (503).
+ * @summary Connect or change a payment provider
+ */
+export const putPaymentProvider = async (provider: 'mercadopago' | 'stripe',
+    paymentProviderInput: PaymentProviderInput, options?: Parameters<typeof customFetch>[1]): Promise<putPaymentProviderResponse> => {
+
+  return customFetch<putPaymentProviderResponse>(getPutPaymentProviderUrl(provider),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(paymentProviderInput)
+  }
+);}
+
+
+
+export type deletePaymentProviderResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deletePaymentProviderResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type deletePaymentProviderResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type deletePaymentProviderResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type deletePaymentProviderResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type deletePaymentProviderResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type deletePaymentProviderResponseSuccess = (deletePaymentProviderResponse204) & {
+  headers: Headers;
+};
+export type deletePaymentProviderResponseError = (deletePaymentProviderResponse401 | deletePaymentProviderResponse403 | deletePaymentProviderResponse409 | deletePaymentProviderResponse429 | deletePaymentProviderResponse503) & {
+  headers: Headers;
+};
+
+export type deletePaymentProviderResponse = (deletePaymentProviderResponseSuccess | deletePaymentProviderResponseError)
+
+export const getDeletePaymentProviderUrl = (provider: 'mercadopago' | 'stripe',
+    params: DeletePaymentProviderParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/catalog/payment-providers/${provider}?${stringifiedParams}` : `/api/v1/catalog/payment-providers/${provider}`
+}
+
+/**
+ * At the version read. Orders sent through it keep their links, and its notices are no longer accepted. Permission catalog.manage. Requires X-CSRF-Token. Codes: version_conflict (409).
+ * @summary Disconnect a payment provider
+ */
+export const deletePaymentProvider = async (provider: 'mercadopago' | 'stripe',
+    params: DeletePaymentProviderParams, options?: Parameters<typeof customFetch>[1]): Promise<deletePaymentProviderResponse> => {
+
+  return customFetch<deletePaymentProviderResponse>(getDeletePaymentProviderUrl(provider,params),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
 export type listProductsResponse200 = {
   data: ProductPage
   status: 200
@@ -24962,7 +25173,7 @@ export const getSendOrderUrl = (id: string,) => {
 }
 
 /**
- * Sends the text as a message of the person and marks the order sent, at the version read; the same version again sends nothing more. Permission conversations.write. Requires X-CSRF-Token. Codes: version_conflict, order_closed (409); reply_window_closed, contact_blocked, conversation_resolved and the other reasons a reply cannot go (422).
+ * Sends the text as a message of the person and marks the order sent, at the version read; the same version again sends nothing more. Permission conversations.write. Requires X-CSRF-Token. Codes: version_conflict, order_closed (409); reply_window_closed, contact_blocked, conversation_resolved and the other reasons a reply cannot go (422). Paid through Mercado Pago or Stripe, omni first creates the link in the company's account and puts it where the text has {{link}}: no_link_placeholder, provider_not_connected, provider_rejected (422), provider_unavailable (503).
  * @summary Send an order
  */
 export const sendOrder = async (id: string,

@@ -124,10 +124,15 @@ OrderPayment:
       enum:
       - none
       - link
+      - mercadopago
+      - stripe
+      description: A link pasted by a person, or one that omni creates in the company's Mercado Pago or Stripe
+        account when it sends the order.
     url:
       type: string
       maxLength: 2000
-      description: An https address, for the method link.
+      description: An https address, for the method link. For mercadopago and stripe omni sets it when it sends the
+        order, and ignores what is sent.
 OrderInput:
   type: object
   required:
@@ -283,3 +288,65 @@ OrderList:
       type: array
       items:
         $ref: '#/Order'
+PaymentProvider:
+  type: object
+  description: A payment provider of the company. Its keys never leave the server.
+  required:
+  - provider
+  - connected
+  - enabled
+  - version
+  properties:
+    provider:
+      type: string
+      enum:
+      - mercadopago
+      - stripe
+    connected:
+      type: boolean
+    enabled:
+      type: boolean
+      description: Whether orders can be paid through it.
+    hint:
+      type: string
+      nullable: true
+      description: The last characters of the key, to tell accounts apart.
+    webhook_url:
+      type: string
+      nullable: true
+      description: Where the provider sends its notices; Stripe needs it pasted in its dashboard.
+    version:
+      type: integer
+      description: 0 when not connected.
+    updated_at:
+      type: string
+      format: date-time
+      nullable: true
+PaymentProviderList:
+  type: object
+  required:
+  - items
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/PaymentProvider'
+PaymentProviderInput:
+  type: object
+  required:
+  - enabled
+  - version
+  properties:
+    enabled:
+      type: boolean
+    secret:
+      type: string
+      maxLength: 500
+      description: The access token of Mercado Pago or the secret key of Stripe. Empty keeps the saved one.
+    webhook_secret:
+      type: string
+      maxLength: 500
+      description: The secret that signs the notices. Empty keeps the saved one.
+    version:
+      type: integer
+      description: 0 to connect it.

@@ -14,7 +14,7 @@ import (
 )
 
 const contactOrders = `-- name: ContactOrders :many
-SELECT id, tenant_id, conversation_id, contact_id, number, status, currency, total_minor, payment_method, payment_url, message_id, sent_at, paid_at, paid_by, paid_note, cancelled_at, created_by, version, created_at, updated_at FROM orders WHERE tenant_id = $1 AND contact_id = $2 ORDER BY created_at DESC, id DESC LIMIT 100
+SELECT id, tenant_id, conversation_id, contact_id, number, status, currency, total_minor, payment_method, payment_url, message_id, sent_at, paid_at, paid_by, paid_note, cancelled_at, created_by, version, created_at, updated_at, payment_ref, payment_link_id FROM orders WHERE tenant_id = $1 AND contact_id = $2 ORDER BY created_at DESC, id DESC LIMIT 100
 `
 
 type ContactOrdersParams struct {
@@ -52,6 +52,8 @@ func (q *Queries) ContactOrders(ctx context.Context, arg ContactOrdersParams) ([
 			&i.Version,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.PaymentRef,
+			&i.PaymentLinkID,
 		); err != nil {
 			return nil, err
 		}
@@ -80,7 +82,7 @@ func (q *Queries) ConversationContact(ctx context.Context, arg ConversationConta
 }
 
 const conversationOrders = `-- name: ConversationOrders :many
-SELECT id, tenant_id, conversation_id, contact_id, number, status, currency, total_minor, payment_method, payment_url, message_id, sent_at, paid_at, paid_by, paid_note, cancelled_at, created_by, version, created_at, updated_at FROM orders WHERE tenant_id = $1 AND conversation_id = $2 ORDER BY created_at DESC, id DESC LIMIT 100
+SELECT id, tenant_id, conversation_id, contact_id, number, status, currency, total_minor, payment_method, payment_url, message_id, sent_at, paid_at, paid_by, paid_note, cancelled_at, created_by, version, created_at, updated_at, payment_ref, payment_link_id FROM orders WHERE tenant_id = $1 AND conversation_id = $2 ORDER BY created_at DESC, id DESC LIMIT 100
 `
 
 type ConversationOrdersParams struct {
@@ -118,6 +120,8 @@ func (q *Queries) ConversationOrders(ctx context.Context, arg ConversationOrders
 			&i.Version,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.PaymentRef,
+			&i.PaymentLinkID,
 		); err != nil {
 			return nil, err
 		}
@@ -152,6 +156,24 @@ type DeleteOrderLinesParams struct {
 func (q *Queries) DeleteOrderLines(ctx context.Context, arg DeleteOrderLinesParams) error {
 	_, err := q.db.Exec(ctx, deleteOrderLines, arg.TenantID, arg.OrderID)
 	return err
+}
+
+const deletePaymentProvider = `-- name: DeletePaymentProvider :execrows
+DELETE FROM payment_providers WHERE tenant_id = $1 AND provider = $2 AND version = $3
+`
+
+type DeletePaymentProviderParams struct {
+	TenantID uuid.UUID
+	Provider string
+	Version  int32
+}
+
+func (q *Queries) DeletePaymentProvider(ctx context.Context, arg DeletePaymentProviderParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deletePaymentProvider, arg.TenantID, arg.Provider, arg.Version)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const deleteProduct = `-- name: DeleteProduct :execrows
@@ -190,7 +212,7 @@ func (q *Queries) GetCatalogSettings(ctx context.Context, tenantID uuid.UUID) (C
 }
 
 const getOrder = `-- name: GetOrder :one
-SELECT id, tenant_id, conversation_id, contact_id, number, status, currency, total_minor, payment_method, payment_url, message_id, sent_at, paid_at, paid_by, paid_note, cancelled_at, created_by, version, created_at, updated_at FROM orders WHERE tenant_id = $1 AND id = $2
+SELECT id, tenant_id, conversation_id, contact_id, number, status, currency, total_minor, payment_method, payment_url, message_id, sent_at, paid_at, paid_by, paid_note, cancelled_at, created_by, version, created_at, updated_at, payment_ref, payment_link_id FROM orders WHERE tenant_id = $1 AND id = $2
 `
 
 type GetOrderParams struct {
@@ -221,6 +243,37 @@ func (q *Queries) GetOrder(ctx context.Context, arg GetOrderParams) (Order, erro
 		&i.CreatedBy,
 		&i.Version,
 		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.PaymentRef,
+		&i.PaymentLinkID,
+	)
+	return i, err
+}
+
+const getPaymentProvider = `-- name: GetPaymentProvider :one
+SELECT tenant_id, provider, enabled, secret_enc, webhook_secret_enc, key_id, secret_hint, webhook_token_enc, webhook_token_hash, version, updated_by, updated_at FROM payment_providers WHERE tenant_id = $1 AND provider = $2
+`
+
+type GetPaymentProviderParams struct {
+	TenantID uuid.UUID
+	Provider string
+}
+
+func (q *Queries) GetPaymentProvider(ctx context.Context, arg GetPaymentProviderParams) (PaymentProvider, error) {
+	row := q.db.QueryRow(ctx, getPaymentProvider, arg.TenantID, arg.Provider)
+	var i PaymentProvider
+	err := row.Scan(
+		&i.TenantID,
+		&i.Provider,
+		&i.Enabled,
+		&i.SecretEnc,
+		&i.WebhookSecretEnc,
+		&i.KeyID,
+		&i.SecretHint,
+		&i.WebhookTokenEnc,
+		&i.WebhookTokenHash,
+		&i.Version,
+		&i.UpdatedBy,
 		&i.UpdatedAt,
 	)
 	return i, err
@@ -258,7 +311,7 @@ INSERT INTO orders (id, tenant_id, conversation_id, contact_id, number, currency
     created_by, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
     $9, $10, $11, $11)
-RETURNING id, tenant_id, conversation_id, contact_id, number, status, currency, total_minor, payment_method, payment_url, message_id, sent_at, paid_at, paid_by, paid_note, cancelled_at, created_by, version, created_at, updated_at
+RETURNING id, tenant_id, conversation_id, contact_id, number, status, currency, total_minor, payment_method, payment_url, message_id, sent_at, paid_at, paid_by, paid_note, cancelled_at, created_by, version, created_at, updated_at, payment_ref, payment_link_id
 `
 
 type InsertOrderParams struct {
@@ -311,6 +364,8 @@ func (q *Queries) InsertOrder(ctx context.Context, arg InsertOrderParams) (Order
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.PaymentRef,
+		&i.PaymentLinkID,
 	)
 	return i, err
 }
@@ -347,6 +402,96 @@ func (q *Queries) InsertOrderLine(ctx context.Context, arg InsertOrderLineParams
 		arg.AmountMinor,
 	)
 	return err
+}
+
+const insertPaymentEvent = `-- name: InsertPaymentEvent :one
+INSERT INTO payment_events (id, tenant_id, provider, payment_id, order_id, outcome, reason, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+ON CONFLICT (tenant_id, provider, payment_id) DO NOTHING
+RETURNING id
+`
+
+type InsertPaymentEventParams struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	Provider  string
+	PaymentID string
+	OrderID   *uuid.UUID
+	Outcome   string
+	Reason    *string
+	Now       time.Time
+}
+
+// A repeated notice of the same payment finds the row of the first and inserts nothing.
+func (q *Queries) InsertPaymentEvent(ctx context.Context, arg InsertPaymentEventParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, insertPaymentEvent,
+		arg.ID,
+		arg.TenantID,
+		arg.Provider,
+		arg.PaymentID,
+		arg.OrderID,
+		arg.Outcome,
+		arg.Reason,
+		arg.Now,
+	)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const insertPaymentProvider = `-- name: InsertPaymentProvider :one
+INSERT INTO payment_providers (tenant_id, provider, enabled, secret_enc, webhook_secret_enc, key_id, secret_hint,
+    webhook_token_enc, webhook_token_hash, updated_by, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7,
+    $8, $9, $10, $11)
+ON CONFLICT (tenant_id, provider) DO NOTHING
+RETURNING tenant_id, provider, enabled, secret_enc, webhook_secret_enc, key_id, secret_hint, webhook_token_enc, webhook_token_hash, version, updated_by, updated_at
+`
+
+type InsertPaymentProviderParams struct {
+	TenantID         uuid.UUID
+	Provider         string
+	Enabled          bool
+	SecretEnc        []byte
+	WebhookSecretEnc []byte
+	KeyID            int16
+	SecretHint       string
+	WebhookTokenEnc  []byte
+	WebhookTokenHash []byte
+	UpdatedBy        *uuid.UUID
+	Now              time.Time
+}
+
+func (q *Queries) InsertPaymentProvider(ctx context.Context, arg InsertPaymentProviderParams) (PaymentProvider, error) {
+	row := q.db.QueryRow(ctx, insertPaymentProvider,
+		arg.TenantID,
+		arg.Provider,
+		arg.Enabled,
+		arg.SecretEnc,
+		arg.WebhookSecretEnc,
+		arg.KeyID,
+		arg.SecretHint,
+		arg.WebhookTokenEnc,
+		arg.WebhookTokenHash,
+		arg.UpdatedBy,
+		arg.Now,
+	)
+	var i PaymentProvider
+	err := row.Scan(
+		&i.TenantID,
+		&i.Provider,
+		&i.Enabled,
+		&i.SecretEnc,
+		&i.WebhookSecretEnc,
+		&i.KeyID,
+		&i.SecretHint,
+		&i.WebhookTokenEnc,
+		&i.WebhookTokenHash,
+		&i.Version,
+		&i.UpdatedBy,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const insertProduct = `-- name: InsertProduct :one
@@ -452,7 +597,7 @@ func (q *Queries) ListProducts(ctx context.Context, arg ListProductsParams) ([]P
 }
 
 const lockOrder = `-- name: LockOrder :one
-SELECT id, tenant_id, conversation_id, contact_id, number, status, currency, total_minor, payment_method, payment_url, message_id, sent_at, paid_at, paid_by, paid_note, cancelled_at, created_by, version, created_at, updated_at FROM orders WHERE tenant_id = $1 AND id = $2 FOR UPDATE
+SELECT id, tenant_id, conversation_id, contact_id, number, status, currency, total_minor, payment_method, payment_url, message_id, sent_at, paid_at, paid_by, paid_note, cancelled_at, created_by, version, created_at, updated_at, payment_ref, payment_link_id FROM orders WHERE tenant_id = $1 AND id = $2 FOR UPDATE
 `
 
 type LockOrderParams struct {
@@ -484,6 +629,8 @@ func (q *Queries) LockOrder(ctx context.Context, arg LockOrderParams) (Order, er
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.PaymentRef,
+		&i.PaymentLinkID,
 	)
 	return i, err
 }
@@ -491,7 +638,7 @@ func (q *Queries) LockOrder(ctx context.Context, arg LockOrderParams) (Order, er
 const markOrderCancelled = `-- name: MarkOrderCancelled :one
 UPDATE orders SET status = 'cancelled', cancelled_at = $1::timestamptz, version = version + 1, updated_at = $1::timestamptz
 WHERE tenant_id = $2 AND id = $3
-RETURNING id, tenant_id, conversation_id, contact_id, number, status, currency, total_minor, payment_method, payment_url, message_id, sent_at, paid_at, paid_by, paid_note, cancelled_at, created_by, version, created_at, updated_at
+RETURNING id, tenant_id, conversation_id, contact_id, number, status, currency, total_minor, payment_method, payment_url, message_id, sent_at, paid_at, paid_by, paid_note, cancelled_at, created_by, version, created_at, updated_at, payment_ref, payment_link_id
 `
 
 type MarkOrderCancelledParams struct {
@@ -524,6 +671,8 @@ func (q *Queries) MarkOrderCancelled(ctx context.Context, arg MarkOrderCancelled
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.PaymentRef,
+		&i.PaymentLinkID,
 	)
 	return i, err
 }
@@ -532,7 +681,7 @@ const markOrderPaid = `-- name: MarkOrderPaid :one
 UPDATE orders SET status = 'paid', paid_at = $1::timestamptz, paid_by = $2, paid_note = $3,
     version = version + 1, updated_at = $1::timestamptz
 WHERE tenant_id = $4 AND id = $5
-RETURNING id, tenant_id, conversation_id, contact_id, number, status, currency, total_minor, payment_method, payment_url, message_id, sent_at, paid_at, paid_by, paid_note, cancelled_at, created_by, version, created_at, updated_at
+RETURNING id, tenant_id, conversation_id, contact_id, number, status, currency, total_minor, payment_method, payment_url, message_id, sent_at, paid_at, paid_by, paid_note, cancelled_at, created_by, version, created_at, updated_at, payment_ref, payment_link_id
 `
 
 type MarkOrderPaidParams struct {
@@ -573,6 +722,8 @@ func (q *Queries) MarkOrderPaid(ctx context.Context, arg MarkOrderPaidParams) (O
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.PaymentRef,
+		&i.PaymentLinkID,
 	)
 	return i, err
 }
@@ -580,7 +731,7 @@ func (q *Queries) MarkOrderPaid(ctx context.Context, arg MarkOrderPaidParams) (O
 const markOrderSent = `-- name: MarkOrderSent :one
 UPDATE orders SET status = 'sent', message_id = $1, sent_at = $2::timestamptz, version = version + 1, updated_at = $2::timestamptz
 WHERE tenant_id = $3 AND id = $4
-RETURNING id, tenant_id, conversation_id, contact_id, number, status, currency, total_minor, payment_method, payment_url, message_id, sent_at, paid_at, paid_by, paid_note, cancelled_at, created_by, version, created_at, updated_at
+RETURNING id, tenant_id, conversation_id, contact_id, number, status, currency, total_minor, payment_method, payment_url, message_id, sent_at, paid_at, paid_by, paid_note, cancelled_at, created_by, version, created_at, updated_at, payment_ref, payment_link_id
 `
 
 type MarkOrderSentParams struct {
@@ -619,6 +770,8 @@ func (q *Queries) MarkOrderSent(ctx context.Context, arg MarkOrderSentParams) (O
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.PaymentRef,
+		&i.PaymentLinkID,
 	)
 	return i, err
 }
@@ -635,6 +788,45 @@ func (q *Queries) NextOrderNumber(ctx context.Context, tenantID uuid.UUID) (int6
 	var number int64
 	err := row.Scan(&number)
 	return number, err
+}
+
+const orderByPaymentRef = `-- name: OrderByPaymentRef :one
+SELECT id, tenant_id, conversation_id, contact_id, number, status, currency, total_minor, payment_method, payment_url, message_id, sent_at, paid_at, paid_by, paid_note, cancelled_at, created_by, version, created_at, updated_at, payment_ref, payment_link_id FROM orders WHERE tenant_id = $1 AND payment_ref = $2 FOR UPDATE
+`
+
+type OrderByPaymentRefParams struct {
+	TenantID   uuid.UUID
+	PaymentRef *string
+}
+
+func (q *Queries) OrderByPaymentRef(ctx context.Context, arg OrderByPaymentRefParams) (Order, error) {
+	row := q.db.QueryRow(ctx, orderByPaymentRef, arg.TenantID, arg.PaymentRef)
+	var i Order
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.ConversationID,
+		&i.ContactID,
+		&i.Number,
+		&i.Status,
+		&i.Currency,
+		&i.TotalMinor,
+		&i.PaymentMethod,
+		&i.PaymentUrl,
+		&i.MessageID,
+		&i.SentAt,
+		&i.PaidAt,
+		&i.PaidBy,
+		&i.PaidNote,
+		&i.CancelledAt,
+		&i.CreatedBy,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.PaymentRef,
+		&i.PaymentLinkID,
+	)
+	return i, err
 }
 
 const orderLines = `-- name: OrderLines :many
@@ -666,6 +858,72 @@ func (q *Queries) OrderLines(ctx context.Context, arg OrderLinesParams) ([]Order
 			&i.UnitMinor,
 			&i.Quantity,
 			&i.AmountMinor,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const paymentProviderByToken = `-- name: PaymentProviderByToken :one
+SELECT tenant_id, provider, enabled, secret_enc, webhook_secret_enc, key_id, secret_hint, webhook_token_enc, webhook_token_hash, version, updated_by, updated_at FROM payment_providers WHERE tenant_id = $1 AND webhook_token_hash = $2
+`
+
+type PaymentProviderByTokenParams struct {
+	TenantID         uuid.UUID
+	WebhookTokenHash []byte
+}
+
+func (q *Queries) PaymentProviderByToken(ctx context.Context, arg PaymentProviderByTokenParams) (PaymentProvider, error) {
+	row := q.db.QueryRow(ctx, paymentProviderByToken, arg.TenantID, arg.WebhookTokenHash)
+	var i PaymentProvider
+	err := row.Scan(
+		&i.TenantID,
+		&i.Provider,
+		&i.Enabled,
+		&i.SecretEnc,
+		&i.WebhookSecretEnc,
+		&i.KeyID,
+		&i.SecretHint,
+		&i.WebhookTokenEnc,
+		&i.WebhookTokenHash,
+		&i.Version,
+		&i.UpdatedBy,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const paymentProviders = `-- name: PaymentProviders :many
+SELECT tenant_id, provider, enabled, secret_enc, webhook_secret_enc, key_id, secret_hint, webhook_token_enc, webhook_token_hash, version, updated_by, updated_at FROM payment_providers WHERE tenant_id = $1 ORDER BY provider
+`
+
+func (q *Queries) PaymentProviders(ctx context.Context, tenantID uuid.UUID) ([]PaymentProvider, error) {
+	rows, err := q.db.Query(ctx, paymentProviders, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PaymentProvider
+	for rows.Next() {
+		var i PaymentProvider
+		if err := rows.Scan(
+			&i.TenantID,
+			&i.Provider,
+			&i.Enabled,
+			&i.SecretEnc,
+			&i.WebhookSecretEnc,
+			&i.KeyID,
+			&i.SecretHint,
+			&i.WebhookTokenEnc,
+			&i.WebhookTokenHash,
+			&i.Version,
+			&i.UpdatedBy,
+			&i.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -756,11 +1014,37 @@ func (q *Queries) SaveCatalogSettings(ctx context.Context, arg SaveCatalogSettin
 	return i, err
 }
 
+const setOrderPaymentLink = `-- name: SetOrderPaymentLink :exec
+UPDATE orders SET payment_url = $1, payment_ref = $2, payment_link_id = $3
+WHERE tenant_id = $4 AND id = $5
+`
+
+type SetOrderPaymentLinkParams struct {
+	PaymentUrl    *string
+	PaymentRef    *string
+	PaymentLinkID *string
+	TenantID      uuid.UUID
+	ID            uuid.UUID
+}
+
+// The link a provider made for the order, set before the order is marked sent.
+func (q *Queries) SetOrderPaymentLink(ctx context.Context, arg SetOrderPaymentLinkParams) error {
+	_, err := q.db.Exec(ctx, setOrderPaymentLink,
+		arg.PaymentUrl,
+		arg.PaymentRef,
+		arg.PaymentLinkID,
+		arg.TenantID,
+		arg.ID,
+	)
+	return err
+}
+
 const updateOrderDraft = `-- name: UpdateOrderDraft :one
 UPDATE orders SET status = 'draft', total_minor = $1, payment_method = $2,
-    payment_url = $3, version = version + 1, updated_at = $4::timestamptz
+    payment_url = $3, payment_ref = NULL, payment_link_id = NULL,
+    version = version + 1, updated_at = $4::timestamptz
 WHERE tenant_id = $5 AND id = $6
-RETURNING id, tenant_id, conversation_id, contact_id, number, status, currency, total_minor, payment_method, payment_url, message_id, sent_at, paid_at, paid_by, paid_note, cancelled_at, created_by, version, created_at, updated_at
+RETURNING id, tenant_id, conversation_id, contact_id, number, status, currency, total_minor, payment_method, payment_url, message_id, sent_at, paid_at, paid_by, paid_note, cancelled_at, created_by, version, created_at, updated_at, payment_ref, payment_link_id
 `
 
 type UpdateOrderDraftParams struct {
@@ -803,6 +1087,60 @@ func (q *Queries) UpdateOrderDraft(ctx context.Context, arg UpdateOrderDraftPara
 		&i.CreatedBy,
 		&i.Version,
 		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.PaymentRef,
+		&i.PaymentLinkID,
+	)
+	return i, err
+}
+
+const updatePaymentProvider = `-- name: UpdatePaymentProvider :one
+UPDATE payment_providers SET enabled = $1, secret_enc = $2, webhook_secret_enc = $3,
+    key_id = $4, secret_hint = $5, updated_by = $6, updated_at = $7,
+    version = version + 1
+WHERE tenant_id = $8 AND provider = $9 AND version = $10
+RETURNING tenant_id, provider, enabled, secret_enc, webhook_secret_enc, key_id, secret_hint, webhook_token_enc, webhook_token_hash, version, updated_by, updated_at
+`
+
+type UpdatePaymentProviderParams struct {
+	Enabled          bool
+	SecretEnc        []byte
+	WebhookSecretEnc []byte
+	KeyID            int16
+	SecretHint       string
+	UpdatedBy        *uuid.UUID
+	Now              time.Time
+	TenantID         uuid.UUID
+	Provider         string
+	Version          int32
+}
+
+func (q *Queries) UpdatePaymentProvider(ctx context.Context, arg UpdatePaymentProviderParams) (PaymentProvider, error) {
+	row := q.db.QueryRow(ctx, updatePaymentProvider,
+		arg.Enabled,
+		arg.SecretEnc,
+		arg.WebhookSecretEnc,
+		arg.KeyID,
+		arg.SecretHint,
+		arg.UpdatedBy,
+		arg.Now,
+		arg.TenantID,
+		arg.Provider,
+		arg.Version,
+	)
+	var i PaymentProvider
+	err := row.Scan(
+		&i.TenantID,
+		&i.Provider,
+		&i.Enabled,
+		&i.SecretEnc,
+		&i.WebhookSecretEnc,
+		&i.KeyID,
+		&i.SecretHint,
+		&i.WebhookTokenEnc,
+		&i.WebhookTokenHash,
+		&i.Version,
+		&i.UpdatedBy,
 		&i.UpdatedAt,
 	)
 	return i, err

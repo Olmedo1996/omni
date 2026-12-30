@@ -245,16 +245,55 @@ func (s Status) Final() bool { return s == StatusPaid || s == StatusCancelled }
 // PaymentMethod is how the customer pays an order.
 type PaymentMethod string
 
-// The methods of part 1: none, or a link of any provider pasted by a person.
+// The methods: none, a link of any provider pasted by a person (part 1), or a link that omni
+// creates in the company's Mercado Pago or Stripe account when it sends the order (part 2).
 const (
-	PaymentNone PaymentMethod = "none"
-	PaymentLink PaymentMethod = "link"
+	PaymentNone        PaymentMethod = "none"
+	PaymentLink        PaymentMethod = "link"
+	PaymentMercadoPago PaymentMethod = "mercadopago"
+	PaymentStripe      PaymentMethod = "stripe"
 )
 
-// Payment is how an order is paid.
+// Provider reports whether omni creates the link of the method in a provider's account.
+func (m PaymentMethod) Provider() bool { return m == PaymentMercadoPago || m == PaymentStripe }
+
+// LinkPlaceholder stands in the text of an order paid through a provider for the link that
+// omni creates when it sends it.
+const LinkPlaceholder = "{{link}}"
+
+// ErrNoPlaceholder: the text of an order paid through a provider has no place for its link.
+var ErrNoPlaceholder = errors.New("catalog: the message has no place for the payment link")
+
+// Payment is how an order is paid. Through a provider, URL, Ref and LinkID are set when the
+// order is sent: Ref is omni's reference that the provider repeats in its notices, LinkID the
+// provider's id of the link (a checkout preference or session).
 type Payment struct {
 	Method PaymentMethod
 	URL    *string
+	Ref    *string
+	LinkID *string
+}
+
+// PaymentRef is omni's reference of an order sent at a version: the provider repeats it in
+// its notices, so a notice for a link the order no longer has is told apart.
+func PaymentRef(order uuid.UUID, version int) string {
+	return "order-" + order.String() + "-" + strconv.Itoa(version)
+}
+
+// ParsePaymentRef returns the order of a reference, or false.
+func ParsePaymentRef(ref string) (uuid.UUID, bool) {
+	rest, ok := strings.CutPrefix(ref, "order-")
+	if !ok || len(rest) < 38 {
+		return uuid.Nil, false
+	}
+	id, err := uuid.Parse(rest[:36])
+	if err != nil || rest[36] != '-' {
+		return uuid.Nil, false
+	}
+	if _, err := strconv.Atoi(rest[37:]); err != nil {
+		return uuid.Nil, false
+	}
+	return id, true
 }
 
 // ValidatePayment checks the method and, for a link, that it is an https address of at most
@@ -283,6 +322,9 @@ func ValidatePayment(p Payment) (Payment, error) {
 			return p, err
 		}
 		return Payment{Method: PaymentLink, URL: &raw}, nil
+	case PaymentMercadoPago, PaymentStripe:
+		// The link does not exist until the order is sent.
+		return Payment{Method: p.Method}, nil
 	}
 	v.add("payment.method", "invalid")
 	return p, &v
@@ -324,6 +366,14 @@ func CleanNote(n *string) (*string, error) {
 		return nil, &ValidationError{Fields: []FieldError{{"note", "too_long"}}}
 	}
 	return &s, nil
+}
+
+// FillLink puts the provider's link in the place the person left for it in the text.
+func FillLink(text, link string) (string, error) {
+	if !strings.Contains(text, LinkPlaceholder) {
+		return "", ErrNoPlaceholder
+	}
+	return strings.ReplaceAll(text, LinkPlaceholder, link), nil
 }
 
 // ValidateMessage checks the text of the message that sends an order.

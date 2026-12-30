@@ -13105,6 +13105,112 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/catalog/payment-providers:
+    get:
+      operationId: listPaymentProviders
+      summary: Mercado Pago and Stripe
+      description: Both providers, connected or not, never with their keys (spec 0067 part 2). Permission catalog.manage.
+      tags:
+        - catalog
+      responses:
+        '200':
+          description: The providers.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentProviderList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/catalog/payment-providers/{provider}:
+    put:
+      operationId: putPaymentProvider
+      summary: Connect or change a payment provider
+      description: 'Version 0 connects it with both keys; a higher version changes it, and an empty key keeps the saved one. A new key is tried with the provider before it is saved. Permission catalog.manage. Requires X-CSRF-Token. Codes: version_conflict (409), provider_rejected (422, the provider refused the key), provider_unavailable (503).'
+      tags:
+        - catalog
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema:
+            type: string
+            enum:
+              - mercadopago
+              - stripe
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentProviderInput'
+      responses:
+        '200':
+          description: The provider as saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentProvider'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          description: 'Codes: version_conflict. Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      operationId: deletePaymentProvider
+      summary: Disconnect a payment provider
+      description: 'At the version read. Orders sent through it keep their links, and its notices are no longer accepted. Permission catalog.manage. Requires X-CSRF-Token. Codes: version_conflict (409).'
+      tags:
+        - catalog
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema:
+            type: string
+            enum:
+              - mercadopago
+              - stripe
+        - name: version
+          in: query
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204':
+          description: Disconnected.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          description: 'Codes: version_conflict. Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/catalog/products:
     get:
       operationId: listProducts
@@ -13444,7 +13550,7 @@ paths:
     post:
       operationId: sendOrder
       summary: Send an order
-      description: 'Sends the text as a message of the person and marks the order sent, at the version read; the same version again sends nothing more. Permission conversations.write. Requires X-CSRF-Token. Codes: version_conflict, order_closed (409); reply_window_closed, contact_blocked, conversation_resolved and the other reasons a reply cannot go (422).'
+      description: 'Sends the text as a message of the person and marks the order sent, at the version read; the same version again sends nothing more. Permission conversations.write. Requires X-CSRF-Token. Codes: version_conflict, order_closed (409); reply_window_closed, contact_blocked, conversation_resolved and the other reasons a reply cannot go (422). Paid through Mercado Pago or Stripe, omni first creates the link in the company''s account and puts it where the text has {{link}}: no_link_placeholder, provider_not_connected, provider_rejected (422), provider_unavailable (503).'
       tags:
         - catalog
       parameters:
@@ -19096,10 +19202,13 @@ components:
           enum:
             - none
             - link
+            - mercadopago
+            - stripe
+          description: A link pasted by a person, or one that omni creates in the company's Mercado Pago or Stripe account when it sends the order.
         url:
           type: string
           maxLength: 2000
-          description: An https address, for the method link.
+          description: An https address, for the method link. For mercadopago and stripe omni sets it when it sends the order, and ignores what is sent.
     OrderInput:
       type: object
       required:
@@ -24714,6 +24823,68 @@ components:
         next_cursor:
           type: string
           nullable: true
+    PaymentProvider:
+      type: object
+      description: A payment provider of the company. Its keys never leave the server.
+      required:
+        - provider
+        - connected
+        - enabled
+        - version
+      properties:
+        provider:
+          type: string
+          enum:
+            - mercadopago
+            - stripe
+        connected:
+          type: boolean
+        enabled:
+          type: boolean
+          description: Whether orders can be paid through it.
+        hint:
+          type: string
+          nullable: true
+          description: The last characters of the key, to tell accounts apart.
+        webhook_url:
+          type: string
+          nullable: true
+          description: Where the provider sends its notices; Stripe needs it pasted in its dashboard.
+        version:
+          type: integer
+          description: 0 when not connected.
+        updated_at:
+          type: string
+          format: date-time
+          nullable: true
+    PaymentProviderList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentProvider'
+    PaymentProviderInput:
+      type: object
+      required:
+        - enabled
+        - version
+      properties:
+        enabled:
+          type: boolean
+        secret:
+          type: string
+          maxLength: 500
+          description: The access token of Mercado Pago or the secret key of Stripe. Empty keeps the saved one.
+        webhook_secret:
+          type: string
+          maxLength: 500
+          description: The secret that signs the notices. Empty keeps the saved one.
+        version:
+          type: integer
+          description: 0 to connect it.
     DealCreate:
       type: object
       required:

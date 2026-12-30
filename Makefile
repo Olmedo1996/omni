@@ -39,7 +39,7 @@ db-shell-ro: ## psql como usuario de solo lectura (seguro para Claude)
 	$(COMPOSE) exec -e PGPASSWORD=omni_ro postgres psql -h localhost -U omni_ro -d omni
 
 # ---------- Canales y referencias ----------
-.PHONY: tunnel telegram-fake ai-fake email-fake whatsapp-hello whatsapp-fake meta-fake sso-fake chatwoot-ref
+.PHONY: tunnel telegram-fake pay-fake ai-fake email-fake whatsapp-hello whatsapp-fake meta-fake sso-fake chatwoot-ref
 TUNNEL_IMAGE ?= cloudflare/cloudflared:latest
 tunnel: ## URL pública temporal hacia el backend local (webhooks de Telegram/Meta). Copia la URL a PUBLIC_BASE_URL
 	@if command -v cloudflared >/dev/null; then cloudflared tunnel --no-autoupdate --url http://localhost:$${API_PORT:-8080}; \
@@ -54,6 +54,8 @@ whatsapp-fake: ## Meta falso local para probar WhatsApp sin cuenta de Meta (cmd/
 	go run ./cmd/fakemeta
 meta-fake: ## Meta falso local para probar Messenger e Instagram sin app de Meta (cmd/fakemetachat, docs/guides/channels/MESSENGER_INSTAGRAM.md)
 	go run ./cmd/fakemetachat
+pay-fake: ## Mercado Pago y Stripe falsos locales para probar los cobros sin cuenta (cmd/fakepay, docs/guides/catalog/README.md)
+	go run ./cmd/fakepay
 ai-fake: ## Proveedor de IA falso local (compatible con OpenAI y Anthropic) para probar la IA sin cuenta (cmd/fakeai, docs/guides/ai/README.md)
 	go run ./cmd/fakeai
 sso-fake: ## Proveedor OIDC falso local para probar el inicio de sesión por empresa (cmd/fakeoidc, docs/guides/sso/README.md)

@@ -87,6 +87,8 @@ type Config struct {
 	Meta Meta
 	// Telegram configures the Telegram Bot API channel (spec 0021).
 	Telegram Telegram
+	// Payments points the payment providers at fakes (spec 0067 part 2).
+	Payments Payments
 	// Email configures the email channel (spec 0035).
 	Email Email
 	// SSO configures company sign-in with OpenID Connect (spec 0022).
@@ -233,6 +235,9 @@ func LoadFrom(role Role, getenv func(string) string) (Config, error) {
 	if err := loadMeta(&cfg, getenv); err != nil {
 		return Config{}, err
 	}
+	if err := loadPayments(&cfg, getenv); err != nil {
+		return Config{}, err
+	}
 	if err := loadTelegram(&cfg, getenv); err != nil {
 		return Config{}, err
 	}
@@ -371,6 +376,37 @@ func loadTelegram(cfg *Config, getenv func(string) string) error {
 			return fmt.Errorf("config: TELEGRAM_API_BASE_URL %q is not an http(s) URL", v)
 		}
 		cfg.Telegram.APIBaseURL = strings.TrimRight(v, "/")
+	}
+	return nil
+}
+
+// Payments configures Mercado Pago and Stripe (spec 0067 part 2). The keys are per company
+// and typed in Settings → Catálogo, never here.
+type Payments struct {
+	// MercadoPagoBaseURL and StripeBaseURL replace https://api.mercadopago.com and
+	// https://api.stripe.com (MERCADOPAGO_API_BASE_URL, STRIPE_API_BASE_URL): only for the
+	// fake of cmd/fakepay in tests and local runs, never accepted in production.
+	MercadoPagoBaseURL string
+	StripeBaseURL      string
+}
+
+func loadPayments(cfg *Config, getenv func(string) string) error {
+	for _, v := range []struct {
+		name string
+		dst  *string
+	}{{"MERCADOPAGO_API_BASE_URL", &cfg.Payments.MercadoPagoBaseURL}, {"STRIPE_API_BASE_URL", &cfg.Payments.StripeBaseURL}} {
+		raw := strings.TrimSpace(getenv(v.name))
+		if raw == "" {
+			continue
+		}
+		if cfg.Env == Production {
+			return fmt.Errorf("config: %s is for tests and cannot be set with APP_ENV=production", v.name)
+		}
+		u, err := url.Parse(raw)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil {
+			return fmt.Errorf("config: %s %q is not an http(s) URL", v.name, raw)
+		}
+		*v.dst = strings.TrimRight(raw, "/")
 	}
 	return nil
 }

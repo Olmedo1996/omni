@@ -1237,6 +1237,8 @@ type Order struct {
 	Version        int32
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
+	PaymentRef     pgtype.Text
+	PaymentLinkID  pgtype.Text
 }
 
 type OrderLine struct {
@@ -1250,6 +1252,32 @@ type OrderLine struct {
 	UnitMinor   int64
 	Quantity    int32
 	AmountMinor int64
+}
+
+type PaymentEvent struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	Provider  string
+	PaymentID string
+	OrderID   *uuid.UUID
+	Outcome   string
+	Reason    pgtype.Text
+	CreatedAt time.Time
+}
+
+type PaymentProvider struct {
+	TenantID         uuid.UUID
+	Provider         string
+	Enabled          bool
+	SecretEnc        []byte
+	WebhookSecretEnc []byte
+	KeyID            int16
+	SecretHint       string
+	WebhookTokenEnc  []byte
+	WebhookTokenHash []byte
+	Version          int32
+	UpdatedBy        *uuid.UUID
+	UpdatedAt        time.Time
 }
 
 type Pipeline struct {

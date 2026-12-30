@@ -86,9 +86,15 @@ SELECT * FROM orders WHERE tenant_id = @tenant_id AND contact_id = @contact_id O
 -- name: UpdateOrderDraft :one
 -- New lines, total and payment: the order goes back to draft.
 UPDATE orders SET status = 'draft', total_minor = @total_minor, payment_method = @payment_method,
-    payment_url = sqlc.narg(payment_url), version = version + 1, updated_at = @now::timestamptz
+    payment_url = sqlc.narg(payment_url), payment_ref = NULL, payment_link_id = NULL,
+    version = version + 1, updated_at = @now::timestamptz
 WHERE tenant_id = @tenant_id AND id = @id
 RETURNING *;
+
+-- name: SetOrderPaymentLink :exec
+-- The link a provider made for the order, set before the order is marked sent.
+UPDATE orders SET payment_url = @payment_url, payment_ref = @payment_ref, payment_link_id = @payment_link_id
+WHERE tenant_id = @tenant_id AND id = @id;
 
 -- name: MarkOrderSent :one
 UPDATE orders SET status = 'sent', message_id = @message_id, sent_at = @now::timestamptz, version = version + 1, updated_at = @now::timestamptz
@@ -105,3 +111,40 @@ RETURNING *;
 UPDATE orders SET status = 'cancelled', cancelled_at = @now::timestamptz, version = version + 1, updated_at = @now::timestamptz
 WHERE tenant_id = @tenant_id AND id = @id
 RETURNING *;
+
+-- name: PaymentProviders :many
+SELECT * FROM payment_providers WHERE tenant_id = @tenant_id ORDER BY provider;
+
+-- name: GetPaymentProvider :one
+SELECT * FROM payment_providers WHERE tenant_id = @tenant_id AND provider = @provider;
+
+-- name: PaymentProviderByToken :one
+SELECT * FROM payment_providers WHERE tenant_id = @tenant_id AND webhook_token_hash = @webhook_token_hash;
+
+-- name: InsertPaymentProvider :one
+INSERT INTO payment_providers (tenant_id, provider, enabled, secret_enc, webhook_secret_enc, key_id, secret_hint,
+    webhook_token_enc, webhook_token_hash, updated_by, updated_at)
+VALUES (@tenant_id, @provider, @enabled, @secret_enc, @webhook_secret_enc, @key_id, @secret_hint,
+    @webhook_token_enc, @webhook_token_hash, sqlc.narg(updated_by), @now)
+ON CONFLICT (tenant_id, provider) DO NOTHING
+RETURNING *;
+
+-- name: UpdatePaymentProvider :one
+UPDATE payment_providers SET enabled = @enabled, secret_enc = @secret_enc, webhook_secret_enc = @webhook_secret_enc,
+    key_id = @key_id, secret_hint = @secret_hint, updated_by = sqlc.narg(updated_by), updated_at = @now,
+    version = version + 1
+WHERE tenant_id = @tenant_id AND provider = @provider AND version = @version
+RETURNING *;
+
+-- name: DeletePaymentProvider :execrows
+DELETE FROM payment_providers WHERE tenant_id = @tenant_id AND provider = @provider AND version = @version;
+
+-- name: OrderByPaymentRef :one
+SELECT * FROM orders WHERE tenant_id = @tenant_id AND payment_ref = @payment_ref FOR UPDATE;
+
+-- name: InsertPaymentEvent :one
+-- A repeated notice of the same payment finds the row of the first and inserts nothing.
+INSERT INTO payment_events (id, tenant_id, provider, payment_id, order_id, outcome, reason, created_at)
+VALUES (@id, @tenant_id, @provider, @payment_id, sqlc.narg(order_id), @outcome, sqlc.narg(reason), @now)
+ON CONFLICT (tenant_id, provider, payment_id) DO NOTHING
+RETURNING id;
