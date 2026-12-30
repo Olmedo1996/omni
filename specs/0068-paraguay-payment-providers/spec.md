@@ -121,4 +121,8 @@ Decididas por mí el 2026-12-30 con la regla de Diego «Continúa automáticamen
 - dLocal Go: confirmar en el ambiente de pruebas el cuerpo exacto del aviso (omni acepta `payment_id` o `id`).
 
 ## 16. Notas de implementación
-Se completan con la implementación.
+- El editor del pedido no muestra desactivados los proveedores que no cobran en la moneda de la empresa: los deja fuera y dice cuáles quedaron fuera y por qué. Un borrador que ya tenía ese proveedor lo conserva, y el envío responde `provider_currency`.
+- La falta de email del cliente para Pagopar se ve al enviar (`provider_needs_email`); el editor lo avisa antes con un texto cuando el cobro es Pagopar.
+- La página de pago de Bancard que sirve omni muestra solo el formulario de Bancard, sin el nombre de la empresa ni el total, porque el formulario ya muestra el monto.
+- dLocal Go sigue mostrando la dirección de avisos en su tarjeta, con el texto de que no hace falta pegarla, como Mercado Pago.
+- Hay una guía por proveedor en `docs/guides/catalog/payments/`, y la guía del catálogo enlaza al índice.
