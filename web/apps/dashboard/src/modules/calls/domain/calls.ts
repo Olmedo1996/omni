@@ -50,7 +50,21 @@ export interface Call {
   sdpOffer: string | null;
   /** For a call the person started, the customer's answer once their phone took it. */
   sdpAnswer: string | null;
+  /** Its inbox recorded calls when it was answered: the browser of who is in it records it. */
+  record: boolean;
+  /** How its recording stands (spec 0069 part 3); null before the first part. */
+  recording: RecordingState | null;
 }
+
+export const RECORDING_STATES = ['recording', 'finishing', 'done', 'empty', 'failed'] as const;
+export type RecordingState = (typeof RECORDING_STATES)[number];
+
+/** The formats omni keeps a recording in, as the browser's recorder names them. */
+export const RECORDING_TYPES = ['audio/webm', 'audio/ogg'] as const;
+export type RecordingType = (typeof RECORDING_TYPES)[number];
+
+/** omni takes the recording in parts of up to 1 MB. */
+export const RECORDING_PART_MAX = 1 << 20;
 
 /** The customer's permission to be called from a conversation's inbox (spec 0069 §9). */
 export type PermissionStatus = 'none' | 'requested' | 'temporary' | 'permanent' | 'rejected';

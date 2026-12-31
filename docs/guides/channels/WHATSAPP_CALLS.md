@@ -1,7 +1,7 @@
 # Llamadas de WhatsApp: probar en local y activar con Meta
 
 > Coste: la llamada que hace el cliente es **gratis** en Meta; la que hace la empresa la cobra Meta por minuto. Tiempo: 10 minutos con el Meta falso.
-> Estado en omni: [spec 0069](../../../specs/0069-whatsapp-calls/spec.md), partes 1 (llamadas entrantes) y 2 (llamar al cliente). Usa la bandeja de WhatsApp de la [guía de WhatsApp](WHATSAPP_CLOUD_API.md); no hace falta otra configuración del servidor.
+> Estado en omni: [spec 0069](../../../specs/0069-whatsapp-calls/spec.md), partes 1 (llamadas entrantes), 2 (llamar al cliente) y 3 (grabar y transcribir). Usa la bandeja de WhatsApp de la [guía de WhatsApp](WHATSAPP_CLOUD_API.md); no hace falta otra configuración del servidor.
 > Fuente de verdad: la documentación de llamadas de WhatsApp Cloud de Meta (consulta del 2026-12-30, resumida en [la investigación](../../research/chatwoot-voice-calls.md)).
 
 Cuando un cliente llama al WhatsApp de una bandeja con llamadas activadas, suena en el panel de los agentes de esa bandeja que tienen **Recibir llamadas** encendido y el panel abierto. El primero que atiende se queda con la llamada y con la conversación si estaba en la cola. El audio va directo entre el navegador del agente y Meta: omni solo pasa la negociación de la llamada, nunca la voz.
@@ -51,6 +51,19 @@ WhatsApp solo deja que la empresa llame a un cliente que dio permiso. omni lo pi
 
 Pedir permiso de nuevo antes de 24 horas dice «Ya le pedimos permiso hoy». En la pestaña **Llamadas** de la bandeja puedes cambiar el texto de la solicitud y marcar **Pedir permiso para devolver la llamada cuando el cliente llama**.
 
+## Paso 0c · Grabar y transcribir (Meta falso)
+
+La grabación la hace el navegador de quien atiende: mezcla tu micrófono con la voz del cliente y la manda a omni en partes mientras dura la llamada. Al colgar, el audio queda como nota en la conversación.
+
+1. omni necesita guardar archivos: el almacenamiento de la [guía de adjuntos](../attachments/README.md) tiene que estar andando (con `make dev` ya lo está).
+2. En la pestaña **Llamadas** de la bandeja marca **Grabar las llamadas atendidas** y guarda. Para la transcripción marca también **Transcribir las grabaciones con IA**: necesita la IA activada con un modelo de transcripción (**Ajustes → IA**, como en la [guía de IA](../ai/README.md)).
+3. Llama desde el celular de prueba (Paso 0) o llama al cliente (Paso 0b) y atiende. La ventana muestra **Grabando** con un punto rojo.
+4. Habla unos segundos y cuelga. En la conversación aparece una nota de «Llamadas» con el audio `llamada-AAAA-MM-DD-HHMM.weba` (o `.ogg` en Firefox). Reprodúcelo: se oyen las dos voces.
+5. Con la transcripción marcada, el texto aparece junto al audio unos segundos después, como en las notas de voz.
+6. Prueba cerrar la pestaña de omni en medio de una llamada grabada y cortar desde el celular: unos 2 minutos después de colgar, la nota aparece igual con lo que se grabó hasta ahí.
+
+Avisa al cliente que la llamada se graba (por ejemplo en el mensaje de bienvenida): según el país, puede ser obligatorio.
+
 ## Paso 1 · Activar con Meta real
 
 1. La bandeja de WhatsApp tiene que estar conectada a Cloud API (guía de WhatsApp, pasos 1 a 3).
@@ -63,9 +76,8 @@ Para llamar a clientes con Meta real no hace falta otro ajuste: el cliente tiene
 
 Con **Solo en el horario de atención de la bandeja**, omni también le pasa el horario a Meta, que muestra al cliente cuándo puede llamar. Meta avisa que ese cambio puede tardar hasta 7 días en verse en algunos celulares; omni igual no hace sonar llamadas fuera de horario.
 
-## Qué todavía no hace (parte 3 de la spec)
+## Qué todavía no hace
 
-- Grabar y transcribir con IA.
 - Pedir permiso fuera de la ventana de 24 horas (Meta exige una plantilla aprobada para eso).
 - Avisos por correo o push de llamadas perdidas.
 
@@ -77,6 +89,8 @@ Con **Solo en el horario de atención de la bandeja**, omni también le pasa el 
 | «Permite el uso del micrófono…» | El navegador bloqueó el micrófono para omni: permítelo en el candado de la barra de direcciones. El panel tiene que abrirse en `https` o en `localhost`. |
 | «Otra persona atendió la llamada.» | Un compañero atendió primero. Es lo esperado. |
 | «Ya estás en otra llamada.» | Cuelga la llamada en curso. Si el panel se cerró en medio de una llamada, omni la termina sola en un par de minutos. |
+| No aparece **Grabando** | La bandeja tiene que tener **Grabar las llamadas atendidas** marcado *antes* de atender, y omni el almacenamiento de adjuntos configurado. «Este navegador no puede grabar la llamada.» aparece en navegadores sin `MediaRecorder` (Safari viejo): usa Chrome, Edge o Firefox. |
+| La nota con el audio no aparece | Espera 2 minutos después de colgar si se cerró la pestaña. Si el audio pasa el tamaño máximo de adjuntos, la grabación queda como fallida y no se agrega. |
 | «El cliente todavía no permite que lo llames» | El permiso venció (dura 7 días si no marcó «Siempre») o Meta lo quitó tras cuatro llamadas sin atender. Pídelo de nuevo. |
 | No aparece **Pedir permiso para llamar** | Ya se pidió en las últimas 24 horas, la bandeja no tiene las llamadas activadas o la conversación está resuelta. |
 | Se atiende pero no se oye | Red que bloquea WebRTC (algunas VPN o redes de empresa). Prueba en otra red. |

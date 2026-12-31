@@ -23,6 +23,8 @@ export const calls = {
     keypad: 'Teclado',
     dialed: 'Tonos enviados',
     tone: 'Tono {{digit}}',
+    recording: 'Grabando',
+    cannotRecord: 'Este navegador no puede grabar la llamada.',
     errors: {
       call_taken: 'Otra persona atendió la llamada.',
       call_ended: 'La llamada ya terminó.',
@@ -111,7 +113,11 @@ export const calls = {
     permissionText: 'Texto de la solicitud de permiso',
     permissionTextHint: 'Lo ve el cliente cuando le pides permiso para llamarlo. Vacío usa el texto de WhatsApp.',
     permissionTooLong: 'Usa hasta 500 caracteres.',
-    later: 'La grabación y la transcripción llegan en una próxima versión.',
+    record: 'Grabar las llamadas atendidas',
+    recordHint:
+      'El navegador de quien atiende graba las dos voces y, al colgar, el audio queda como nota en la conversación. Avisa al cliente que la llamada se graba, por ejemplo en el mensaje de bienvenida.',
+    transcribe: 'Transcribir las grabaciones con IA',
+    transcribeHint: 'Usa el modelo de transcripción de los ajustes de IA y deja el texto junto al audio.',
     save: 'Guardar',
     saved: 'Ajustes de llamadas guardados.',
     loadError: 'No pudimos cargar los ajustes de llamadas.',

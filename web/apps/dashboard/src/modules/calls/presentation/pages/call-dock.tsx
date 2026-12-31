@@ -1,16 +1,18 @@
 import { Button } from '@omni/ui/components/button';
 import { Link } from '@tanstack/react-router';
 import { GripIcon, MicIcon, MicOffIcon, PhoneIcon, PhoneOffIcon, PhoneOutgoingIcon, XIcon } from 'lucide-react';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useCurrentUser } from '@/modules/identity';
+import { useContainer } from '@/shared/di/container-context';
 import { loadLazyTexts } from '@/shared/i18n/lazy-texts';
 
 import { type Call, elapsed, formatDuration, myOutgoing, ringingForMe } from '../../domain/calls';
 import { CallProblemError } from '../../domain/errors';
 import { useAcceptCall, useEndCall, useLiveCalls, useRejectCall } from '../hooks/queries';
 import { outgoing } from '../outgoing';
+import { CallRecorder, type RecorderDeps } from '../recorder';
 import { startRing } from '../ring-tone';
 import { CallSession, type MediaDeps, MicrophoneError } from '../webrtc';
 
@@ -34,8 +36,9 @@ function problemKey(err: unknown): `calls.dock.errors.${(typeof KNOWN)[number] |
  * person, with Answer and Decline, the call they are making while it rings at the customer's
  * phone (§9), and the call they are in, with its time, mute, keypad and hang up.
  */
-export function CallDock({ media }: { media?: MediaDeps } = {}) {
+export function CallDock({ media, recorder }: { media?: MediaDeps; recorder?: RecorderDeps } = {}) {
   const { t } = useTranslation();
+  const container = useContainer();
   const live = useLiveCalls();
   const accept = useAcceptCall();
   const reject = useRejectCall();
@@ -53,6 +56,23 @@ export function CallDock({ media }: { media?: MediaDeps } = {}) {
   const pending = useSyncExternalStore(outgoing.subscribe, outgoing.get);
   // Whether the call this tab holds was still ringing at the customer's phone.
   const wasCalling = useRef(false);
+  // The recording of the call this tab holds, when its inbox records calls (spec 0069 part 3).
+  const recording = useRef<CallRecorder | null>(null);
+  const remote = useRef<MediaStream | null>(null);
+  const [recordState, setRecordState] = useState<'off' | 'on' | 'unsupported'>('off');
+  const play = useCallback((stream: MediaStream) => {
+    remote.current = stream;
+    if (audio.current) audio.current.srcObject = stream;
+    recording.current?.add(stream);
+  }, []);
+  // The recorder stops at once; it says the recording is complete once the hang-up is in.
+  const stopRecording = useCallback(() => {
+    const r = recording.current;
+    recording.current = null;
+    remote.current = null;
+    setRecordState('off');
+    void r?.finish();
+  }, []);
 
   const calls = live.data ?? [];
   const ringing = ringingForMe(calls).slice(0, 3);
@@ -65,13 +85,11 @@ export function CallDock({ media }: { media?: MediaDeps } = {}) {
     const s = outgoing.take(pending.callId);
     if (!s) return;
     session.current?.close();
-    s.playOn((stream) => {
-      if (audio.current) audio.current.srcObject = stream;
-    });
+    s.playOn(play);
     session.current = s;
     setNotice('');
     setSessionCall(pending.callId);
-  }, [pending, calls]);
+  }, [pending, calls, play]);
 
   // The customer's phone took the call: its answer connects the audio.
   const mine = calls.find((c) => c.id === sessionCall && c.direction === 'outbound');
@@ -83,6 +101,16 @@ export function CallDock({ media }: { media?: MediaDeps } = {}) {
     if (calling && calling.id === sessionCall) wasCalling.current = true;
     if (current && current.id === sessionCall) wasCalling.current = false;
   }, [calling, current, sessionCall]);
+
+  // Once the call is on, this tab records it if its inbox asks for it.
+  const recordId = current && current.id === sessionCall && current.record ? current.id : null;
+  useEffect(() => {
+    if (!recordId || recording.current) return;
+    const streams = [session.current?.microphone, remote.current].filter((s): s is MediaStream => !!s);
+    const r = CallRecorder.start(recordId, streams, container.calls, recorder);
+    recording.current = r;
+    setRecordState(r ? 'on' : 'unsupported');
+  }, [recordId, container.calls, recorder]);
 
   // The ring sounds while something rings and the person is not in a call.
   const shouldRing = ringing.length > 0 && !current && !connecting;
@@ -103,6 +131,7 @@ export function CallDock({ media }: { media?: MediaDeps } = {}) {
   useEffect(() => {
     const live = (c: Call) => c.id === sessionCall && (c.status === 'in_progress' || c.status === 'ringing');
     if (sessionCall && !connecting && !calls.some(live)) {
+      stopRecording();
       session.current?.close();
       session.current = null;
       setSessionCall(null);
@@ -112,9 +141,15 @@ export function CallDock({ media }: { media?: MediaDeps } = {}) {
       setNotice(t(wasCalling.current ? 'calls.dock.noAnswer' : 'calls.dock.ended'));
       wasCalling.current = false;
     }
-  }, [calls, sessionCall, connecting, t]);
+  }, [calls, sessionCall, connecting, t, stopRecording]);
 
-  useEffect(() => () => session.current?.close(), []);
+  useEffect(
+    () => () => {
+      void recording.current?.finish();
+      session.current?.close();
+    },
+    [],
+  );
 
   const answer = async (c: Call) => {
     if (!c.sdpOffer || connecting) return;
@@ -122,9 +157,7 @@ export function CallDock({ media }: { media?: MediaDeps } = {}) {
     setConnecting(c.id);
     const s = new CallSession(media);
     try {
-      const sdp = await s.answer(c.sdpOffer, (stream) => {
-        if (audio.current) audio.current.srcObject = stream;
-      });
+      const sdp = await s.answer(c.sdpOffer, play);
       await accept.mutateAsync({ id: c.id, sdpAnswer: sdp });
       session.current = s;
       setSessionCall(c.id);
@@ -137,6 +170,7 @@ export function CallDock({ media }: { media?: MediaDeps } = {}) {
   };
 
   const hangUp = (c: Call) => {
+    stopRecording();
     session.current?.close();
     session.current = null;
     wasCalling.current = false;
@@ -180,6 +214,15 @@ export function CallDock({ media }: { media?: MediaDeps } = {}) {
               ? `${t('calls.dock.inCall')} · ${formatDuration(elapsed(current, now))}`
               : t('calls.dock.elsewhere')}
           </p>
+          {sessionCall === current.id && recordState === 'on' ? (
+            <p className="flex items-center gap-1.5 font-medium text-destructive">
+              <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-destructive" />
+              {t('calls.dock.recording')}
+            </p>
+          ) : null}
+          {sessionCall === current.id && recordState === 'unsupported' ? (
+            <p className="text-muted-foreground">{t('calls.dock.cannotRecord')}</p>
+          ) : null}
           <div className="mt-2 flex flex-wrap items-center gap-2">
             {sessionCall === current.id ? (
               <>
