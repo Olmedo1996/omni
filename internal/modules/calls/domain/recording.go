@@ -10,6 +10,7 @@ import (
 // in the conversation (done), or finds none (empty), or cannot (failed).
 type RecordingState string
 
+// States of a recording.
 const (
 	RecordingRecording RecordingState = "recording"
 	RecordingFinishing RecordingState = "finishing"
