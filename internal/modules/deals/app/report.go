@@ -67,7 +67,6 @@ func (r Report) WinRate() *int {
 	return &rate
 }
 
-
 // Report reads the report of a pipeline for the last days days. Permission deals.read.
 func (s *Service) Report(ctx context.Context, pipeline uuid.UUID, days int) (Report, error) {
 	if _, err := s.d.Auth.Read(ctx); err != nil {
