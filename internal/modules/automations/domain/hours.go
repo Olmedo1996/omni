@@ -33,8 +33,17 @@ type AutoReplies struct {
 	Hours       Schedule
 	Greeting    string // "" = none
 	OutOfOffice string // "" = none
-	Version     int32
+	// Spec 0082: resolve the conversations idle this many hours (0 = off), sending
+	// AutoResolveMessage first when set; AutoResolveWaiting also closes those whose contact
+	// waits for a reply.
+	AutoResolveHours   int
+	AutoResolveMessage string
+	AutoResolveWaiting bool
+	Version            int32
 }
+
+// MaxAutoResolveHours is the longest idle time an inbox can wait before closing (90 days).
+const MaxAutoResolveHours = 2160
 
 // Normalize validates the settings. loadZone checks a time zone name.
 func (a AutoReplies) Normalize(loadZone func(string) error) (AutoReplies, error) {
@@ -57,7 +66,7 @@ func (a AutoReplies) Normalize(loadZone func(string) error) (AutoReplies, error)
 	for _, t := range []struct {
 		field string
 		v     *string
-	}{{"greeting_message", &a.Greeting}, {"out_of_office_message", &a.OutOfOffice}} {
+	}{{"greeting_message", &a.Greeting}, {"out_of_office_message", &a.OutOfOffice}, {"auto_resolve_message", &a.AutoResolveMessage}} {
 		*t.v = strings.TrimRight(*t.v, " \t\r\n")
 		if strings.TrimSpace(*t.v) == "" {
 			*t.v = ""
@@ -65,6 +74,13 @@ func (a AutoReplies) Normalize(loadZone func(string) error) (AutoReplies, error)
 		if utf8.RuneCountInString(*t.v) > MaxAutoReplyLen || hasControl(*t.v, true) {
 			errs = append(errs, FieldError{t.field, "invalid"})
 		}
+	}
+	if a.AutoResolveHours < 0 || a.AutoResolveHours > MaxAutoResolveHours {
+		errs = append(errs, FieldError{"auto_resolve_hours", "out_of_range"})
+	}
+	if a.AutoResolveHours == 0 {
+		// Off: nothing else of the close is kept.
+		a.AutoResolveMessage, a.AutoResolveWaiting = "", false
 	}
 	if len(errs) > 0 {
 		return AutoReplies{}, &ValidationError{Fields: errs}

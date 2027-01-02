@@ -8,6 +8,7 @@ Qué trae:
 - **El aviso**: a la hora llega a la campana («Tienes un recordatorio»), al correo y al push según **Ajustes → Avisos → Llega la hora de uno de mis recordatorios**. La conversación no cambia.
 - **Mis recordatorios**: en la barra lateral, con pestañas Pendientes, Vencidos y Hechos, cada uno con su conversación.
 - **Posponer**: en la cabecera de la conversación, durante 1 o 3 horas, hasta mañana o el lunes a las 9, hasta que el cliente responda, o hasta una fecha. «Volver a abrir ahora» la saca antes.
+- **Mensajes programados** (spec 0083): en el editor, **Programar envío** deja escrita una respuesta que sale sola a la hora elegida, a tu nombre.
 - **Reglas que esperan**: en **Ajustes → Automatizaciones**, dos eventos nuevos, «Sin respuesta del equipo durante…» y «El cliente no responde durante…», con una espera de 10 minutos a 30 días. La regla actúa una vez por episodio y solo si al vencer sigue sin respuesta.
 
 ## Paso 0 · Preparar
@@ -67,6 +68,18 @@ Qué trae:
    En menos de 30 segundos llega a Beto «¿Pudiste ver el presupuesto?», escrito por la regla, y la espera pasa a `executed`.
 4. Vuelve a responder, haz que el cliente escriba antes de adelantarla (el `curl` del paso 2) y adelántala: esta vez no se envía nada y la espera queda `skipped` con `episode_moved`.
 5. Prueba «Sin respuesta del equipo durante…» con 30 minutos y la acción **Agregar etiquetas** `sin-respuesta`: el cliente escribe, nadie responde, la adelantas y la conversación recibe la etiqueta.
+
+## Paso 6 · Un mensaje programado
+
+1. En la conversación de Beto escribe «¿Pudiste ver el presupuesto?» y toca el botón del calendario con reloj (**Programar envío**) junto a **Enviar**.
+2. Elige **En 1 hora** y **Programar**. El editor queda vacío y sobre él aparece «Se envía el … · lo programó tú», con **Editar** y **Cancelar envío**.
+3. Para no esperar, adelántalo desde la base; el trabajo revisa cada 30 segundos:
+   ```bash
+   psql "$DATABASE_URL" -c "UPDATE scheduled_messages SET send_at = now() WHERE status = 'pending'"
+   ```
+4. El mensaje aparece en la conversación como tuyo y le llega a Beto.
+5. Programa otro y haz que Beto escriba antes de que salga (el `curl` del paso 0). Al adelantarlo, queda «No se envió: el contacto escribió antes». **Quitar** lo saca de la lista.
+6. Si al programar desmarcas **No enviarlo si el contacto escribe antes**, sale igual aunque Beto haya escrito.
 
 ## Qué mirar si algo falla
 

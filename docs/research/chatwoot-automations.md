@@ -77,3 +77,27 @@ Viven en la bandeja, no en las automatizaciones:
 | Nadie sabe por qué pasó algo. | — | Línea en la conversación y registro por regla. |
 | Sin forma de probar una regla antes de activarla. | — | Prueba contra conversaciones recientes que muestra qué habría hecho. |
 | Editar una regla no deja rastro. | — | Versión por cambio; el registro dice qué versión actuó. |
+
+## Cierre automático (spec 0082)
+
+Chatwoot v4.21.0, sin `enterprise/`.
+
+- **Ajuste por cuenta, no por bandeja** (`app/models/account.rb`, `store_accessor :settings`): `auto_resolve_after`
+  en minutos, `auto_resolve_message`, `auto_resolve_ignore_waiting` y `auto_resolve_label`.
+- **Cada minuto** (`config/schedule.yml`) un programador recorre las cuentas con el ajuste
+  (`Account.with_auto_resolve`, `app/jobs/account/conversations_resolution_scheduler_job.rb`) y encola
+  `Conversations::ResolutionJob`.
+- **El trabajo** (`app/jobs/conversations/resolution_job.rb`) toma hasta `BULK_ACTIONS_LIMIT` conversaciones
+  abiertas con `last_activity_at` anterior al corte (`resolvable_all`); con `ignore_waiting`, solo las que tienen
+  `waiting_since IS NULL` (`resolvable_not_waiting`, `app/models/conversation.rb`). Por cada una manda el mensaje,
+  pone la etiqueta y llama a `toggle_status`.
+- **El mensaje** (`app/services/message_templates/template/auto_resolve.rb`) sale solo dentro de la ventana del
+  canal; fuera, deja una actividad «no se envió por la ventana».
+
+| Problema en Chatwoot | En Omni |
+|---|---|
+| Un solo tiempo para toda la cuenta. | Por bandeja. |
+| Por defecto cierra también las que esperan respuesta: un cliente sin contestar ve su conversación cerrada. | Por defecto las deja abiertas; cerrarlas es una opción explícita. |
+| Sin orden ni bloqueo: un mensaje que llega durante el lote no impide el cierre. | Lote de las más viejas primero; cada una se comprueba otra vez bajo bloqueo de fila. |
+| `toggle_status` no mira atributos obligatorios. | Respeta los atributos obligatorios para resolver (0053). |
+| Un reintento puede repetir el mensaje. | Cierre y mensaje en una transacción, con un id de mensaje por período sin actividad. |

@@ -96,6 +96,8 @@ func automationsModule() Module {
 			{Kind: "automations.purge", Class: SystemJob},
 			// Spec 0052: global; it lists the companies, then each one claims its own due waits.
 			{Kind: "automations.waits", Class: SystemJob},
+			// Spec 0082: global; it lists the companies, then closes the idle conversations of each.
+			{Kind: "automations.auto_resolve", Class: SystemJob},
 		},
 	}
 }

@@ -5051,7 +5051,7 @@ export interface BusinessDay {
 }
 
 /**
- * The business hours of an inbox and its automatic replies (spec 0031 §5.7). hours is empty (always open) or seven days, Sunday first. An empty time_zone uses the company's. An empty message sends nothing. Version 0 = never saved.
+ * The business hours of an inbox and its automatic replies (spec 0031 §5.7). hours is empty (always open) or seven days, Sunday first. An empty time_zone uses the company's. An empty message sends nothing. Version 0 = never saved. Spec 0082: auto_resolve_hours > 0 resolves the open conversations with no activity for that many hours, sending auto_resolve_message first when it is set; those whose contact waits for a reply stay open unless auto_resolve_waiting.
  */
 export interface InboxAutoReplies {
   /** @maxLength 64 */
@@ -5062,6 +5062,15 @@ export interface InboxAutoReplies {
   greeting_message: string;
   /** @maxLength 1000 */
   out_of_office_message: string;
+  /**
+     * 0 = off.
+     * @minimum 0
+     * @maximum 2160
+     */
+  auto_resolve_hours: number;
+  /** @maxLength 1000 */
+  auto_resolve_message: string;
+  auto_resolve_waiting: boolean;
   version: number;
 }
 
@@ -5876,6 +5885,94 @@ export interface Signature {
   body: string;
   /** Where the composer starts with the signature on. email is mail inboxes only. */
   default_on: SignatureDefaultOn;
+}
+
+export type ScheduledMessageFormat = typeof ScheduledMessageFormat[keyof typeof ScheduledMessageFormat];
+
+
+export const ScheduledMessageFormat = {
+  text: 'text',
+  markdown: 'markdown',
+} as const;
+
+export type ScheduledMessageStatus = typeof ScheduledMessageStatus[keyof typeof ScheduledMessageStatus];
+
+
+export const ScheduledMessageStatus = {
+  pending: 'pending',
+  sent: 'sent',
+  skipped: 'skipped',
+  failed: 'failed',
+  cancelled: 'cancelled',
+} as const;
+
+/**
+ * Spec 0083. A reply omni sends at send_at as author_id. status pending waits; skipped did not go because it was no longer needed (reason contact_replied or conversation_resolved); failed could not go (reason such as reply_window_closed, not_assignee, author_gone or author_no_access). message_id is the message it became.
+ */
+export interface ScheduledMessage {
+  id: string;
+  conversation_id: string;
+  author_id: string;
+  body: string;
+  format: ScheduledMessageFormat;
+  send_at: string;
+  cancel_on_reply: boolean;
+  status: ScheduledMessageStatus;
+  /** @nullable */
+  reason: string | null;
+  /** @nullable */
+  message_id: string | null;
+  version: number;
+  created_at: string;
+}
+
+export interface ScheduledMessageList {
+  items: ScheduledMessage[];
+}
+
+export type ScheduleMessageRequestFormat = typeof ScheduleMessageRequestFormat[keyof typeof ScheduleMessageRequestFormat];
+
+
+export const ScheduleMessageRequestFormat = {
+  text: 'text',
+  markdown: 'markdown',
+} as const;
+
+export interface ScheduleMessageRequest {
+  /**
+     * @minLength 1
+     * @maxLength 20000
+     */
+  body: string;
+  format?: ScheduleMessageRequestFormat;
+  send_at: string;
+  /** Defaults to true. */
+  cancel_on_reply?: boolean;
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  client_id: string;
+}
+
+export type UpdateScheduledMessageRequestFormat = typeof UpdateScheduledMessageRequestFormat[keyof typeof UpdateScheduledMessageRequestFormat];
+
+
+export const UpdateScheduledMessageRequestFormat = {
+  text: 'text',
+  markdown: 'markdown',
+} as const;
+
+export interface UpdateScheduledMessageRequest {
+  /**
+     * @minLength 1
+     * @maxLength 20000
+     */
+  body: string;
+  format?: UpdateScheduledMessageRequestFormat;
+  send_at: string;
+  cancel_on_reply: boolean;
+  version: number;
 }
 
 export interface MessageEmailBody {

@@ -267,6 +267,9 @@ type Repository interface {
 	CountForContact(ctx context.Context, contact uuid.UUID) (int64, error)
 	// RecentIDs are the latest conversations of the company by activity.
 	RecentIDs(ctx context.Context, limit int) ([]uuid.UUID, error)
+	// AutoResolveDue are the open conversations of the inbox idle since before, oldest first
+	// (spec 0082); without waiting, those whose contact waits for a reply are left out.
+	AutoResolveDue(ctx context.Context, inbox uuid.UUID, before time.Time, waiting bool, limit int) ([]uuid.UUID, error)
 	// CompanyTags are the most used tags of the company, over every inbox.
 	CompanyTags(ctx context.Context, limit int) ([]string, error)
 	// Spec 0048. The caller holds the row lock. StartAssistant makes an active conversation
@@ -334,7 +337,11 @@ type Deps struct {
 	Repo     Repository
 	Messages MessageRepository
 	Bulk     BulkRepository // spec 0026
-	Macros   MacroApplier   // spec 0026; set late with UseMacros, nil until then
+	// Scheduled keeps the scheduled messages and ActAs sends them as their authors (spec
+	// 0083); ActAs is set late with UseActAs, nil until then (then nothing is sent).
+	Scheduled ScheduledRepository
+	ActAs     ActAs
+	Macros    MacroApplier // spec 0026; set late with UseMacros, nil until then
 	// Attributes checks custom attribute values (spec 0038); set late with UseAttributes.
 	Attributes customattrs.Checker
 	Auto       AutoRepository    // spec 0027

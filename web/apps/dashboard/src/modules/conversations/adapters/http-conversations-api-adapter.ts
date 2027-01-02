@@ -90,6 +90,7 @@ import {
   ReplyToNotFoundError,
   ReplyWindowClosedError,
   RequiredAttributesMissingError,
+  ScheduleError,
   StorageUnavailableError,
   TemplateNotFoundError,
   TemplateVariablesError,
@@ -99,6 +100,7 @@ import {
 } from '../domain/errors';
 import type { MessageOptions, OptionsToSend } from '../domain/options';
 import type { Reaction, ReactionActor, ReactionDelivery } from '../domain/reactions';
+import type { ScheduleChange, ScheduledMessage, ScheduledStatus, ScheduleToSend } from '../domain/scheduled';
 import {
   ACTIVITY_KINDS,
   type Activity,
@@ -126,6 +128,9 @@ const bad = (res: Res) => new ApiError(res.status);
 
 const CODES: Record<string, () => Error> = {
   already_claimed: () => new AlreadyClaimedError(),
+  invalid_schedule: () => new ScheduleError('invalid_schedule'),
+  too_many_scheduled: () => new ScheduleError('too_many_scheduled'),
+  schedule_done: () => new ScheduleError('schedule_done'),
   new_messages: () => new NewMessagesError(),
   not_assignee: () => new NotAssigneeError(),
   not_assignable: () => new NotAssignableError(),
@@ -925,4 +930,79 @@ export class HttpConversationsApiAdapter implements ConversationsApiPort {
     const { status: _s, failureReason: _f, ...uploaded } = a;
     return uploaded;
   }
+
+  // Spec 0083. customFetch keeps these calls out of the initial bundle (ADR-0023).
+  async scheduled(id: string): Promise<ScheduledMessage[]> {
+    const res = await customFetch<Res>(`/api/v1/conversations/${id}/scheduled-messages`, { method: 'GET' });
+    ensure(res, 200);
+    const d = res.data as unknown;
+    if (!isRec(d) || !Array.isArray(d.items)) throw bad(res);
+    return d.items.map((m) => toScheduled(res, m));
+  }
+
+  async schedule(id: string, m: ScheduleToSend): Promise<ScheduledMessage> {
+    const res = await customFetch<Res>(`/api/v1/conversations/${id}/scheduled-messages`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        body: m.body,
+        ...(m.format ? { format: m.format } : {}),
+        send_at: m.sendAt.toISOString(),
+        cancel_on_reply: m.cancelOnReply,
+        client_id: m.clientId,
+      }),
+    });
+    if (res.status !== 200) ensure(res, 201);
+    return toScheduled(res, res.data);
+  }
+
+  async updateScheduled(id: string, scheduledId: string, c: ScheduleChange): Promise<ScheduledMessage> {
+    const res = await customFetch<Res>(`/api/v1/conversations/${id}/scheduled-messages/${scheduledId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        body: c.body,
+        ...(c.format ? { format: c.format } : {}),
+        send_at: c.sendAt.toISOString(),
+        cancel_on_reply: c.cancelOnReply,
+        version: c.version,
+      }),
+    });
+    ensure(res, 200);
+    return toScheduled(res, res.data);
+  }
+
+  async cancelScheduled(id: string, scheduledId: string): Promise<void> {
+    const res = await customFetch<Res>(`/api/v1/conversations/${id}/scheduled-messages/${scheduledId}`, {
+      method: 'DELETE',
+    });
+    ensure(res, 204);
+  }
+}
+
+const SCHEDULED_STATUSES: readonly ScheduledStatus[] = ['pending', 'sent', 'skipped', 'failed', 'cancelled'];
+
+function toScheduled(res: Res, m: unknown): ScheduledMessage {
+  if (
+    !isRec(m) ||
+    !str(m.id) ||
+    !str(m.author_id) ||
+    !str(m.body) ||
+    !str(m.send_at) ||
+    !str(m.status) ||
+    !SCHEDULED_STATUSES.includes(m.status as ScheduledStatus) ||
+    !num(m.version)
+  )
+    throw bad(res);
+  return {
+    id: m.id,
+    authorId: m.author_id,
+    body: m.body,
+    format: m.format === 'markdown' ? 'markdown' : 'text',
+    sendAt: new Date(m.send_at),
+    cancelOnReply: m.cancel_on_reply === true,
+    status: m.status as ScheduledStatus,
+    reason: str(m.reason) ? m.reason : null,
+    version: m.version,
+  };
 }

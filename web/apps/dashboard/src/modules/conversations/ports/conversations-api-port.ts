@@ -22,6 +22,7 @@ import type {
   UploadedFile,
 } from '../domain/conversation';
 import type { Reaction } from '../domain/reactions';
+import type { ScheduleChange, ScheduledMessage, ScheduleToSend } from '../domain/scheduled';
 import type { Activity } from '../domain/timeline';
 
 /**
@@ -100,4 +101,12 @@ export interface ConversationsApiPort {
   fileSettings(): Promise<FileSettings>;
   /** Uploads one file for this conversation; it is sent later with the message. */
   upload(conversationId: string, file: File): Promise<UploadedFile>;
+  /** Spec 0083. The messages waiting to go, and those that did not go in the last week. */
+  scheduled(id: string): Promise<ScheduledMessage[]>;
+  /** Spec 0083. Schedules a reply; a retry with the same client id returns the first one. */
+  schedule(id: string, m: ScheduleToSend): Promise<ScheduledMessage>;
+  /** Spec 0083. Changes one that waits. */
+  updateScheduled(id: string, scheduledId: string, c: ScheduleChange): Promise<ScheduledMessage>;
+  /** Spec 0083. Cancels one that waits, or takes one that did not go off the list. */
+  cancelScheduled(id: string, scheduledId: string): Promise<void>;
 }

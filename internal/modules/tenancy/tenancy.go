@@ -181,6 +181,18 @@ func (m *Module) MemberRoleTx(ctx context.Context, tenantID, userID uuid.UUID) (
 	return m.svc.MemberRoleTx(ctx, tenantID, userID)
 }
 
+// ActAs looks up the member user of the company tenant and returns what makes a context
+// act as them, with the rights of their role today; ok=false when they are no longer a
+// member. Only a job that does what the person asked for at a later time uses it: the
+// scheduled messages of spec 0083.
+func (m *Module) ActAs(ctx context.Context, tenantID, userID uuid.UUID) (func(context.Context) context.Context, bool, error) {
+	mem, ok, err := m.svc.ResolveMember(ctx, userID, tenantID)
+	if err != nil || !ok {
+		return nil, false, err
+	}
+	return func(ctx context.Context) context.Context { return app.WithMember(ctx, mem) }, true, nil
+}
+
 // TenantNameTx returns the name of the company.
 func (m *Module) TenantNameTx(ctx context.Context, tenantID uuid.UUID) (string, error) {
 	return m.svc.TenantNameTx(ctx, tenantID)

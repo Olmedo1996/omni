@@ -56,6 +56,30 @@ Qué trae:
 1. Regla «Bajas»: mensaje con `cancelar` → «Posponer» 2 horas.
 2. El cliente escribe «quiero cancelar»: la conversación pasa a «Pospuesta». Un mensaje nuevo del cliente la vuelve a abrir; si no, se abre sola cuando llega la hora (el trabajo revisa cada minuto).
 
+## Paso 5 · Cierre automático
+
+1. **Ajustes → Bandejas → (tu bandeja) → Horario**, recuadro **Cierre automático**.
+2. Marca **Resolver solas las conversaciones sin actividad**, pon **1** **Horas**, escribe un mensaje de cierre
+   (`Cerramos la conversación por falta de actividad. Escríbenos cuando quieras.`) y **Guardar**.
+3. Para no esperar una hora, mueve la última actividad de dos conversaciones en la base local:
+
+   ```sql
+   -- la primera: nadie espera respuesta; la segunda: el cliente escribió último
+   UPDATE conversations SET last_activity_at = now() - interval '2 hours', awaiting_reply_since = NULL WHERE number = 1;
+   UPDATE conversations SET last_activity_at = now() - interval '2 hours', awaiting_reply_since = now() - interval '2 hours' WHERE number = 2;
+   ```
+
+4. El trabajo revisa cada 15 minutos y al arrancar el servidor. Para no esperar, reinícialo o encola uno:
+
+   ```sql
+   INSERT INTO river_job (kind, args, max_attempts) VALUES ('automations.auto_resolve', '{}', 1);
+   ```
+
+5. La conversación 1 queda **Resuelta**, con el mensaje de cierre (autor «Cierre automático») y la línea «El cierre
+   automático resolvió la conversación». La 2 sigue abierta: el cliente espera respuesta.
+6. Marca **Cerrar también las que esperan tu respuesta**, guarda y repite el paso 4: ahora se cierra la 2.
+7. Con un atributo obligatorio para resolver vacío, o con un mensaje programado esperando salir (spec 0083), la conversación queda abierta.
+
 ## Qué no hace (todavía)
 
 - Las acciones con correo, webhooks a terceros, reglas por hora del día sin evento, condiciones sobre atributos personalizados y SLA llegan con sus propias specs.

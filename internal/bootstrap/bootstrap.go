@@ -508,6 +508,8 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 		Teams: tms, Jobs: conversationJobs(inserter), Deliverer: dl, Reactor: dl, Changer: dl, Publisher: conversationPublisher{}, Channels: conversationChannels{integrations: integ},
 	})
 	conv.AddWorkers(ws)
+	// Spec 0083: the scheduled messages go from here, as the people who wrote them.
+	conv.UseActAs(ten.ActAs)
 	// Attachments (spec 0029): the downloads of customers' files and the sweep of uploads
 	// never sent; incoming files are recorded by the receipts processed here.
 	wireAttachments(att, conv, integ, cfg)

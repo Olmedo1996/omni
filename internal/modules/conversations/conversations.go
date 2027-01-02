@@ -343,7 +343,7 @@ func New(d Deps) *Module {
 		d.Logger = slog.Default()
 	}
 	return &Module{logger: d.Logger, svc: app.NewService(app.Deps{
-		Auth: authAdapter{}, Tx: tx.NewRunner(d.Pool, d.Logger), Repo: postgres.Repo{}, Messages: postgres.Messages{}, Bulk: postgres.Bulk{}, Auto: postgres.Auto{}, Contact: postgres.Contact{},
+		Auth: authAdapter{}, Tx: tx.NewRunner(d.Pool, d.Logger), Repo: postgres.Repo{}, Messages: postgres.Messages{}, Bulk: postgres.Bulk{}, Scheduled: postgres.Scheduled{}, Auto: postgres.Auto{}, Contact: postgres.Contact{},
 		Enqueuer: cvjobs.Enqueuer{Jobs: d.Jobs}, Deliverer: d.Deliverer, Publisher: d.Publisher, Inboxes: d.Inboxes,
 		Reactions: postgres.Reactions{}, ReactionJobs: cvjobs.Enqueuer{Jobs: d.Jobs}, Reactor: d.Reactor, Changer: d.Changer,
 		Contacts: d.Contacts, Teams: d.Teams, Channels: d.Channels, Clock: d.Clock, IDs: id.Random{}, Logger: d.Logger,
@@ -449,12 +449,26 @@ func (m *Module) AddWorkers(ws *jobs.Workers) {
 	cvjobs.AddReactionWorker(ws, m.svc)
 	cvjobs.AddPurgeBulkWorker(ws, m.svc, m.logger)
 	cvjobs.AddWakeWorker(ws, m.svc, m.logger)
+	cvjobs.AddScheduledWorker(ws, m.svc, m.logger)
 }
 
 // PeriodicJobs are the module's scheduled jobs: the daily purge of bulk operations and, every
 // minute, opening the snoozed conversations whose time came (spec 0031).
 func PeriodicJobs() []*river.PeriodicJob {
-	return []*river.PeriodicJob{cvjobs.PurgeBulkPeriodicJob(), cvjobs.WakeSnoozedPeriodicJob()}
+	return []*river.PeriodicJob{cvjobs.PurgeBulkPeriodicJob(), cvjobs.WakeSnoozedPeriodicJob(), cvjobs.SendScheduledPeriodicJob()}
+}
+
+// ActAs makes a context act as a member of a company (spec 0083), for the job that sends
+// scheduled messages as their authors.
+type ActAs = app.ActAs
+
+// UseActAs connects the tenancy lookup that sends scheduled messages as their authors
+// (spec 0083). Bootstrap calls it in the processes that run jobs.
+func (m *Module) UseActAs(f ActAs) { m.svc.UseActAs(f) }
+
+// SendDueScheduled sends the scheduled messages whose time came (spec 0083).
+func (m *Module) SendDueScheduled(ctx context.Context, limit int) (int, error) {
+	return m.svc.SendDueScheduled(ctx, limit)
 }
 
 // UseMacros lets bulk operations apply macros (spec 0026). Bootstrap calls it once the
@@ -1083,4 +1097,16 @@ func (m *Module) FlowHandoff(ctx context.Context, id, run uuid.UUID, h FlowHando
 // it went to the people because no assistant was ready.
 func (m *Module) FlowToAssistant(ctx context.Context, id, run uuid.UUID) (bool, error) {
 	return m.svc.FlowToAssistant(ctx, id, run)
+}
+
+// AutoResolveDue are the open conversations of the inbox idle since before, oldest first,
+// acting as the automatic close of ctx (spec 0082).
+func (m *Module) AutoResolveDue(ctx context.Context, inbox uuid.UUID, before time.Time, waiting bool, limit int) ([]uuid.UUID, error) {
+	return m.svc.AutoResolveDue(ctx, inbox, before, waiting, limit)
+}
+
+// AutoResolve resolves an idle conversation as the inbox's automatic close, after sending
+// message when there is one (spec 0082). False: it was no longer idle, or needs a person.
+func (m *Module) AutoResolve(ctx context.Context, id uuid.UUID, before time.Time, waiting bool, message string) (bool, error) {
+	return m.svc.AutoResolve(ctx, id, before, waiting, message)
 }

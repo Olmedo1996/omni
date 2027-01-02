@@ -121,6 +121,46 @@ func (q *Queries) ArmWait(ctx context.Context, arg ArmWaitParams) error {
 	return err
 }
 
+const autoResolveInboxes = `-- name: AutoResolveInboxes :many
+SELECT a.inbox_id, a.auto_resolve_hours, a.auto_resolve_message, a.auto_resolve_waiting
+FROM inbox_auto_replies a
+WHERE a.tenant_id = $1 AND a.auto_resolve_hours IS NOT NULL
+ORDER BY a.inbox_id
+`
+
+type AutoResolveInboxesRow struct {
+	InboxID            uuid.UUID
+	AutoResolveHours   pgtype.Int2
+	AutoResolveMessage *string
+	AutoResolveWaiting bool
+}
+
+// Spec 0082: the inboxes of the company that resolve idle conversations, with their settings.
+func (q *Queries) AutoResolveInboxes(ctx context.Context, tenantID uuid.UUID) ([]AutoResolveInboxesRow, error) {
+	rows, err := q.db.Query(ctx, autoResolveInboxes, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AutoResolveInboxesRow
+	for rows.Next() {
+		var i AutoResolveInboxesRow
+		if err := rows.Scan(
+			&i.InboxID,
+			&i.AutoResolveHours,
+			&i.AutoResolveMessage,
+			&i.AutoResolveWaiting,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const claimAutoReply = `-- name: ClaimAutoReply :execrows
 INSERT INTO auto_reply_sends (tenant_id, conversation_id, kind, day)
 VALUES ($1, $2, $3, $4)
@@ -270,7 +310,7 @@ func (q *Queries) FinishWait(ctx context.Context, arg FinishWaitParams) error {
 }
 
 const getAutoReplies = `-- name: GetAutoReplies :one
-SELECT tenant_id, inbox_id, time_zone, hours, greeting_message, out_of_office_message, version, updated_by, updated_at FROM inbox_auto_replies WHERE tenant_id = $1 AND inbox_id = $2
+SELECT tenant_id, inbox_id, time_zone, hours, greeting_message, out_of_office_message, version, updated_by, updated_at, auto_resolve_hours, auto_resolve_message, auto_resolve_waiting FROM inbox_auto_replies WHERE tenant_id = $1 AND inbox_id = $2
 `
 
 type GetAutoRepliesParams struct {
@@ -291,6 +331,9 @@ func (q *Queries) GetAutoReplies(ctx context.Context, arg GetAutoRepliesParams) 
 		&i.Version,
 		&i.UpdatedBy,
 		&i.UpdatedAt,
+		&i.AutoResolveHours,
+		&i.AutoResolveMessage,
+		&i.AutoResolveWaiting,
 	)
 	return i, err
 }
@@ -369,11 +412,13 @@ func (q *Queries) HasWork(ctx context.Context, arg HasWorkParams) (pgtype.Bool, 
 }
 
 const insertAutoReplies = `-- name: InsertAutoReplies :one
-INSERT INTO inbox_auto_replies (tenant_id, inbox_id, time_zone, hours, greeting_message, out_of_office_message, version, updated_by, updated_at)
+INSERT INTO inbox_auto_replies (tenant_id, inbox_id, time_zone, hours, greeting_message, out_of_office_message,
+                                auto_resolve_hours, auto_resolve_message, auto_resolve_waiting, version, updated_by, updated_at)
 VALUES ($1, $2, $3::text, $4, $5::text,
-        $6::text, 1, $7, $8)
+        $6::text, $7::smallint, $8::text,
+        $9, 1, $10, $11)
 ON CONFLICT (tenant_id, inbox_id) DO NOTHING
-RETURNING tenant_id, inbox_id, time_zone, hours, greeting_message, out_of_office_message, version, updated_by, updated_at
+RETURNING tenant_id, inbox_id, time_zone, hours, greeting_message, out_of_office_message, version, updated_by, updated_at, auto_resolve_hours, auto_resolve_message, auto_resolve_waiting
 `
 
 type InsertAutoRepliesParams struct {
@@ -383,6 +428,9 @@ type InsertAutoRepliesParams struct {
 	Hours              []byte
 	GreetingMessage    *string
 	OutOfOfficeMessage *string
+	AutoResolveHours   pgtype.Int2
+	AutoResolveMessage *string
+	AutoResolveWaiting bool
 	UserID             *uuid.UUID
 	Now                time.Time
 }
@@ -395,6 +443,9 @@ func (q *Queries) InsertAutoReplies(ctx context.Context, arg InsertAutoRepliesPa
 		arg.Hours,
 		arg.GreetingMessage,
 		arg.OutOfOfficeMessage,
+		arg.AutoResolveHours,
+		arg.AutoResolveMessage,
+		arg.AutoResolveWaiting,
 		arg.UserID,
 		arg.Now,
 	)
@@ -409,6 +460,9 @@ func (q *Queries) InsertAutoReplies(ctx context.Context, arg InsertAutoRepliesPa
 		&i.Version,
 		&i.UpdatedBy,
 		&i.UpdatedAt,
+		&i.AutoResolveHours,
+		&i.AutoResolveMessage,
+		&i.AutoResolveWaiting,
 	)
 	return i, err
 }
@@ -872,9 +926,11 @@ func (q *Queries) SetRunDetails(ctx context.Context, arg SetRunDetailsParams) (i
 const updateAutoReplies = `-- name: UpdateAutoReplies :one
 UPDATE inbox_auto_replies
 SET time_zone = $1::text, hours = $2, greeting_message = $3::text,
-    out_of_office_message = $4::text, version = version + 1, updated_by = $5, updated_at = $6
-WHERE tenant_id = $7 AND inbox_id = $8 AND version = $9
-RETURNING tenant_id, inbox_id, time_zone, hours, greeting_message, out_of_office_message, version, updated_by, updated_at
+    out_of_office_message = $4::text,
+    auto_resolve_hours = $5::smallint, auto_resolve_message = $6::text,
+    auto_resolve_waiting = $7, version = version + 1, updated_by = $8, updated_at = $9
+WHERE tenant_id = $10 AND inbox_id = $11 AND version = $12
+RETURNING tenant_id, inbox_id, time_zone, hours, greeting_message, out_of_office_message, version, updated_by, updated_at, auto_resolve_hours, auto_resolve_message, auto_resolve_waiting
 `
 
 type UpdateAutoRepliesParams struct {
@@ -882,6 +938,9 @@ type UpdateAutoRepliesParams struct {
 	Hours              []byte
 	GreetingMessage    *string
 	OutOfOfficeMessage *string
+	AutoResolveHours   pgtype.Int2
+	AutoResolveMessage *string
+	AutoResolveWaiting bool
 	UserID             *uuid.UUID
 	Now                time.Time
 	TenantID           uuid.UUID
@@ -895,6 +954,9 @@ func (q *Queries) UpdateAutoReplies(ctx context.Context, arg UpdateAutoRepliesPa
 		arg.Hours,
 		arg.GreetingMessage,
 		arg.OutOfOfficeMessage,
+		arg.AutoResolveHours,
+		arg.AutoResolveMessage,
+		arg.AutoResolveWaiting,
 		arg.UserID,
 		arg.Now,
 		arg.TenantID,
@@ -912,6 +974,9 @@ func (q *Queries) UpdateAutoReplies(ctx context.Context, arg UpdateAutoRepliesPa
 		&i.Version,
 		&i.UpdatedBy,
 		&i.UpdatedAt,
+		&i.AutoResolveHours,
+		&i.AutoResolveMessage,
+		&i.AutoResolveWaiting,
 	)
 	return i, err
 }

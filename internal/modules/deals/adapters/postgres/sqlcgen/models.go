@@ -965,6 +965,9 @@ type InboxAutoReply struct {
 	Version            int32
 	UpdatedBy          *uuid.UUID
 	UpdatedAt          time.Time
+	AutoResolveHours   pgtype.Int2
+	AutoResolveMessage *string
+	AutoResolveWaiting bool
 }
 
 type InboxCallSetting struct {
@@ -1512,6 +1515,24 @@ type SavedView struct {
 	CreatedBy   uuid.UUID
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+}
+
+type ScheduledMessage struct {
+	TenantID       uuid.UUID
+	ID             uuid.UUID
+	ConversationID uuid.UUID
+	AuthorID       uuid.UUID
+	Body           string
+	Format         string
+	SendAt         time.Time
+	CancelOnReply  bool
+	Status         string
+	Reason         *string
+	MessageID      *uuid.UUID
+	ClientID       string
+	Version        int32
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
 }
 
 type Session struct {

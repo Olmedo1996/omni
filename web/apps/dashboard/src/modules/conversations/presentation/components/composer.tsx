@@ -4,6 +4,7 @@ import { Input } from '@omni/ui/components/input';
 import { Textarea } from '@omni/ui/components/textarea';
 import {
   BoldIcon,
+  CalendarClockIcon,
   ClockIcon,
   CodeIcon,
   FileTextIcon,
@@ -24,6 +25,7 @@ import {
 } from 'lucide-react';
 import { lazy, type ReactNode, Suspense, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { quickTime } from '@/shared/time/quick-times';
 import {
   type ChannelFeatures,
   canQuote,
@@ -38,10 +40,11 @@ import {
   windowAt,
   windowDeadline,
 } from '../../domain/conversation';
-import { AttachmentNotSupportedError, NewMessagesError } from '../../domain/errors';
+import { AttachmentNotSupportedError, NewMessagesError, ScheduleError } from '../../domain/errors';
 import { type Edit, insertLink, type Mark, shortcutMark, toggleList, toggleMark } from '../../domain/format';
 import { filterMentionables, type Mentionable, type MentionQuery, mentionAt, mentionIds } from '../../domain/mentions';
 import { cleanOptions, type OptionDraft, type OptionsToSend, optionsReady } from '../../domain/options';
+import type { ScheduleToSend } from '../../domain/scheduled';
 import { type ComposerSignature, signatureLength, signsByDefault, withSignature } from '../../domain/signature';
 import { cx as cn } from '../view-models/classes';
 import { useDateText } from '../view-models/dates';
@@ -57,6 +60,7 @@ import { VoiceBar } from './voice-bar';
 
 // CC, BCC and subject load only in an email inbox (spec 0035).
 const EmojiPicker = lazy(() => import('./emoji-picker').then((m) => ({ default: m.EmojiPicker })));
+const ScheduleDialog = lazy(() => import('./schedule-dialog').then((m) => ({ default: m.ScheduleDialog })));
 const EmailReplyFields = lazy(() => import('./email-reply-fields').then((m) => ({ default: m.EmailReplyFields })));
 
 /** Longest text the composer takes when the channel sets no limit (messages.body). */
@@ -231,6 +235,7 @@ export function Composer({
   replyTo,
   onCancelReply,
   signature,
+  schedule,
 }: {
   lastSeenSeq: number;
   disabledHint: string | null;
@@ -268,6 +273,8 @@ export function Composer({
   onCancelReply?: () => void;
   /** The person's signature in the company (spec 0080): added below a reply, never a note. */
   signature?: ComposerSignature;
+  /** Spec 0083: schedules the reply for later; without it there is no «Programar envío». */
+  schedule?: (m: ScheduleToSend) => Promise<unknown>;
 }) {
   const { t } = useTranslation();
   const [saved] = useState(() => (draftKey ? readDraft(draftKey) : { message: '', note: '' }));
@@ -283,6 +290,9 @@ export function Composer({
   const templateDraftId = useRef(crypto.randomUUID());
   const [emojiOpen, setEmojiOpen] = useState(false);
   const voice = useVoiceRecorder();
+  const scheduleId = useRef(crypto.randomUUID());
+  const [scheduling, setScheduling] = useState<{ body: string; sendAt: Date; cancelOnReply: boolean } | null>(null);
+  const [scheduleError, setScheduleError] = useState<string | undefined>();
   const state = useWindowState(window);
   const area = useRef<HTMLTextAreaElement>(null);
   const quotedId = replyTo?.draft.id;
@@ -372,6 +382,15 @@ export function Composer({
   const canVoice = filesSlot !== undefined && !withOptions && canRecordVoice();
   const ready = (text: string) =>
     withOptions ? optionsAlone && optionsReady(text, opts, listButton) : canSend(text, files);
+  // A scheduled reply is text alone (spec 0083 §2): no files, options, quote or mail fields.
+  const canSchedule =
+    schedule !== undefined &&
+    kind === 'message' &&
+    !closed &&
+    !mailing &&
+    !withOptions &&
+    files.length === 0 &&
+    !replyTo;
 
   const selection = () => {
     const el = area.current;
@@ -552,6 +571,43 @@ export function Composer({
       if (e instanceof AttachmentNotSupportedError) setFiles((cur) => markUnsupported(cur, e.attachmentId));
       // The text stays; only a rejected-by-content error needs a new idempotency key.
       if (e instanceof NewMessagesError) draftId.current = crypto.randomUUID();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const openSchedule = () => {
+    const text = body.trim();
+    if (!text || busy) return;
+    setScheduleError(undefined);
+    setScheduling({ body: text, sendAt: quickTime('in1h', new Date()), cancelOnReply: true });
+  };
+
+  const saveSchedule = async (v: { body: string; sendAt: Date; cancelOnReply: boolean }) => {
+    if (!schedule) return;
+    setBusy(true);
+    setScheduleError(undefined);
+    try {
+      const text = v.body.trim();
+      await schedule({
+        body: signed ? withSignature(text, signature.body, rich) : text,
+        ...(rich ? { format: 'markdown' as const } : {}),
+        sendAt: v.sendAt,
+        cancelOnReply: v.cancelOnReply,
+        clientId: scheduleId.current,
+      });
+      setScheduling(null);
+      setBody('');
+      setInserted([]);
+      scheduleId.current = crypto.randomUUID();
+    } catch (e) {
+      setScheduleError(
+        t(
+          e instanceof ScheduleError
+            ? `conversations.scheduled.errors.${e.reason}`
+            : 'conversations.scheduled.errors.other',
+        ),
+      );
     } finally {
       setBusy(false);
     }
@@ -1088,6 +1144,19 @@ export function Composer({
                 {t('conversations.templates.open')}
               </Button>
             ) : null}
+            {canSchedule ? (
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                aria-label={t('conversations.scheduled.open')}
+                title={t('conversations.scheduled.open')}
+                disabled={busy || body.trim() === ''}
+                onClick={openSchedule}
+              >
+                <CalendarClockIcon aria-hidden="true" />
+              </Button>
+            ) : null}
             <Button type="submit" disabled={busy || !ready(body.trim())}>
               {busy ? t('conversations.composer.sending') : t('conversations.composer.send')}
             </Button>
@@ -1096,6 +1165,20 @@ export function Composer({
       </form>
       {/* Outside the form: React events of the dialog's own form would bubble into this one. */}
       {templates ? templatePicker?.({ open: picker, onOpenChange: setPicker, send: sendTemplate }) : null}
+      {scheduling ? (
+        <Suspense fallback={null}>
+          <ScheduleDialog
+            open
+            onOpenChange={(open) => {
+              if (!open) setScheduling(null);
+            }}
+            initial={scheduling}
+            busy={busy}
+            error={scheduleError}
+            onSubmit={(v) => void saveSchedule(v)}
+          />
+        </Suspense>
+      ) : null}
     </>
   );
 }

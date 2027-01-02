@@ -9,7 +9,16 @@ import { Textarea } from '@omni/ui/components/textarea';
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { type AutoReplies, type Day, type DayMode, defaultWeek, LIMITS } from '../../domain/automation';
+import {
+  type AutoReplies,
+  type Day,
+  type DayMode,
+  defaultWeek,
+  type IdleUnit,
+  idleAmount,
+  idleHours,
+  LIMITS,
+} from '../../domain/automation';
 
 const DAY_KEYS = [0, 1, 2, 3, 4, 5, 6] as const;
 
@@ -34,11 +43,30 @@ export function AutoRepliesForm({
   const [always, setAlways] = useState(initial.hours.length === 0);
   const [greeting, setGreeting] = useState(initial.greeting);
   const [outOfOffice, setOutOfOffice] = useState(initial.outOfOffice);
+  const idle = idleAmount(initial.autoResolveHours || 24);
+  const [closeOn, setCloseOn] = useState(initial.autoResolveHours > 0);
+  const [closeAmount, setCloseAmount] = useState(String(idle.amount));
+  const [closeUnit, setCloseUnit] = useState<IdleUnit>(idle.unit);
+  const [closeMessage, setCloseMessage] = useState(initial.autoResolveMessage);
+  const [closeWaiting, setCloseWaiting] = useState(initial.autoResolveWaiting);
+  const [closeError, setCloseError] = useState(false);
 
   const setDay = (i: number, d: Partial<Day>) => setHours((all) => all.map((x, j) => (j === i ? { ...x, ...d } : x)));
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    onSubmit({ timeZone, hours: always ? [] : hours, greeting, outOfOffice, version: initial.version });
+    const closeHours = closeOn ? idleHours(Number(closeAmount), closeUnit) : 0;
+    setCloseError(closeHours === null);
+    if (closeHours === null) return;
+    onSubmit({
+      timeZone,
+      hours: always ? [] : hours,
+      greeting,
+      outOfOffice,
+      autoResolveHours: closeHours,
+      autoResolveMessage: closeOn ? closeMessage : '',
+      autoResolveWaiting: closeOn && closeWaiting,
+      version: initial.version,
+    });
   };
 
   return (
@@ -133,6 +161,68 @@ export function AutoRepliesForm({
       <span id="auto-empty-hint" className="text-xs text-muted-foreground">
         {t('automations.replies.emptyHint')}
       </span>
+      <fieldset className="flex flex-col gap-3 rounded-md border p-4">
+        <legend className="px-1 text-sm font-medium">{t('automations.replies.close.title')}</legend>
+        <CheckboxField
+          id="auto-close"
+          label={t('automations.replies.close.on')}
+          checked={closeOn}
+          onCheckedChange={setCloseOn}
+        />
+        {closeOn ? (
+          <>
+            <div className="grid items-end gap-2 sm:grid-cols-[8rem_10rem]">
+              <Field>
+                <FieldLabel htmlFor="auto-close-amount">{t('automations.replies.close.after')}</FieldLabel>
+                <Input
+                  id="auto-close-amount"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  value={closeAmount}
+                  aria-invalid={closeError || undefined}
+                  aria-describedby="auto-close-hint"
+                  onChange={(e) => setCloseAmount(e.target.value)}
+                />
+              </Field>
+              <SelectField
+                id="auto-close-unit"
+                label={t('automations.replies.close.unit')}
+                value={closeUnit}
+                onValueChange={(v) => setCloseUnit(v as IdleUnit)}
+                options={(['hours', 'days'] as const).map((u) => ({
+                  value: u,
+                  label: t(`automations.replies.close.units.${u}`),
+                }))}
+              />
+            </div>
+            <span
+              id="auto-close-hint"
+              className={closeError ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'}
+            >
+              {closeError ? t('automations.replies.close.range') : t('automations.replies.close.hint')}
+            </span>
+            <Field>
+              <FieldLabel htmlFor="auto-close-message">{t('automations.replies.close.message')}</FieldLabel>
+              <Textarea
+                id="auto-close-message"
+                rows={3}
+                maxLength={LIMITS.reply}
+                value={closeMessage}
+                aria-describedby="auto-empty-hint"
+                onChange={(e) => setCloseMessage(e.target.value)}
+              />
+            </Field>
+            <CheckboxField
+              id="auto-close-waiting"
+              label={t('automations.replies.close.waiting')}
+              checked={closeWaiting}
+              onCheckedChange={setCloseWaiting}
+            />
+            <span className="text-xs text-muted-foreground">{t('automations.replies.close.waitingHint')}</span>
+          </>
+        ) : null}
+      </fieldset>
       {error ? <FormError message={error} /> : null}
       {notice ? <FormStatus>{notice}</FormStatus> : null}
       <Button type="submit" className="self-start" disabled={busy}>
