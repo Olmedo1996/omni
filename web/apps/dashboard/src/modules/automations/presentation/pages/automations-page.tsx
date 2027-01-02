@@ -14,7 +14,6 @@ import { ArrowDownIcon, ArrowUpIcon, CopyIcon, HistoryIcon, PencilIcon, PlusIcon
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { usePipelines } from '@/modules/deals';
 import { FlowsTab, usePublishedFlows } from '@/modules/flows';
 import { useInboxes } from '@/modules/inboxes';
 import { useSlaPolicies } from '@/modules/sla';
@@ -36,6 +35,7 @@ import {
   useRuns,
   useSaveRule,
   useSetActive,
+  useStageChoices,
   useTestRule,
 } from '../hooks/queries';
 import { useDateText } from '../view-models/dates';
@@ -49,9 +49,7 @@ function useChoices(): Choices {
   const teams = (useTeams().data ?? []).map((x) => ({ value: x.id, label: x.name }));
   const policies = (useSlaPolicies().data ?? []).map((p) => ({ value: p.id, label: p.name }));
   const flows = (usePublishedFlows().data ?? []).map((f) => ({ value: f.id, label: f.name }));
-  const stages = (usePipelines().data ?? []).flatMap((p) =>
-    p.stages.map((s) => ({ value: s.id, label: `${p.name} · ${s.name}` })),
-  );
+  const stages = useStageChoices().data ?? [];
   return { inboxes, people, teams, policies, flows, stages };
 }
 
