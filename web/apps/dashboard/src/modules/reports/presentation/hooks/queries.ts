@@ -82,6 +82,16 @@ export function useMe(range: DayRange | null, business: boolean) {
   });
 }
 
+export function useToneReport(range: DayRange | null, teamId: string | undefined, inboxId: string | undefined) {
+  const c = useContainer();
+  return useQuery({
+    queryKey: [...REPORTS_KEY, 'tone', range, teamId, inboxId],
+    queryFn: () => c.reports.tone(range as DayRange, teamId, inboxId),
+    enabled: range !== null,
+    ...read,
+  });
+}
+
 export function useAssistantReport(range: DayRange | null, teamId: string | undefined, inboxId: string | undefined) {
   const c = useContainer();
   return useQuery({

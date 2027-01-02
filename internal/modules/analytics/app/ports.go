@@ -55,6 +55,15 @@ type AssistantOutcome struct {
 	Count       int64
 }
 
+// ToneRow is a group of conversations by the customer's last tone and urgency (spec 0076).
+type ToneRow struct {
+	Tone                    string
+	Urgent                  bool
+	Conversations, Resolved int64
+	Replied                 int64
+	ReplySeconds            float64
+}
+
 // LiveAgent is a member, its presence and its open conversations now.
 type LiveAgent struct {
 	UserID           uuid.UUID
@@ -108,6 +117,10 @@ type Repository interface {
 	LiveTeams(ctx context.Context, tenant uuid.UUID, inbox *uuid.UUID) ([]LiveTeam, error)
 	// AssistantOutcomes reads the attentions of the AI assistant that started in [since, until).
 	AssistantOutcomes(ctx context.Context, tenant uuid.UUID, team, inbox *uuid.UUID, since, until time.Time) ([]AssistantOutcome, error)
+	// ToneRows and TonePriorityRaises read the tone of the conversations created in
+	// [since, until) and the priorities the AI raised for it (spec 0076).
+	ToneRows(ctx context.Context, tenant uuid.UUID, team, inbox *uuid.UUID, since, until time.Time) ([]ToneRow, error)
+	TonePriorityRaises(ctx context.Context, tenant uuid.UUID, team, inbox *uuid.UUID, since, until time.Time) (int64, error)
 
 	// Totals and Series read the daily aggregates for no filter or one, and the facts for
 	// more than one.

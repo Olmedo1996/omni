@@ -897,6 +897,106 @@ func (q *Queries) TeamNames(ctx context.Context, arg TeamNamesParams) ([]TeamNam
 	return items, nil
 }
 
+const toneByConversation = `-- name: ToneByConversation :many
+SELECT c.tone::text AS tone, c.tone_urgent,
+       count(*)::bigint AS conversations,
+       count(*) FILTER (WHERE c.status = 'resolved')::bigint AS resolved,
+       count(c.first_reply_at)::bigint AS replied,
+       COALESCE(avg(EXTRACT(EPOCH FROM (c.first_reply_at - c.created_at)))
+                FILTER (WHERE c.first_reply_at IS NOT NULL), 0)::float8 AS reply_seconds
+FROM conversations c
+WHERE c.tenant_id = $1
+  AND c.created_at >= $2::timestamptz AND c.created_at < $3::timestamptz
+  AND ($4::uuid IS NULL OR c.team_id = $4::uuid)
+  AND ($5::uuid IS NULL OR c.inbox_id = $5::uuid)
+GROUP BY 1, 2
+`
+
+type ToneByConversationParams struct {
+	TenantID uuid.UUID
+	Since    time.Time
+	Until    time.Time
+	TeamID   *uuid.UUID
+	InboxID  *uuid.UUID
+}
+
+type ToneByConversationRow struct {
+	Tone          string
+	ToneUrgent    bool
+	Conversations int64
+	Resolved      int64
+	Replied       int64
+	ReplySeconds  float64
+}
+
+// Spec 0076: the conversations created in [since, until) by the customer's tone as the AI last
+// read it ('none' before any reading) and its urgency, with how many are resolved and the
+// average seconds to the first reply of the ones answered.
+func (q *Queries) ToneByConversation(ctx context.Context, arg ToneByConversationParams) ([]ToneByConversationRow, error) {
+	rows, err := q.db.Query(ctx, toneByConversation,
+		arg.TenantID,
+		arg.Since,
+		arg.Until,
+		arg.TeamID,
+		arg.InboxID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ToneByConversationRow
+	for rows.Next() {
+		var i ToneByConversationRow
+		if err := rows.Scan(
+			&i.Tone,
+			&i.ToneUrgent,
+			&i.Conversations,
+			&i.Resolved,
+			&i.Replied,
+			&i.ReplySeconds,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const tonePriorityRaises = `-- name: TonePriorityRaises :one
+SELECT count(*)::bigint
+FROM conversation_events e
+JOIN conversations c ON c.tenant_id = e.tenant_id AND c.id = e.conversation_id
+WHERE e.tenant_id = $1 AND e.kind = 'tone_priority_raised'
+  AND e.created_at >= $2::timestamptz AND e.created_at < $3::timestamptz
+  AND ($4::uuid IS NULL OR c.team_id = $4::uuid)
+  AND ($5::uuid IS NULL OR c.inbox_id = $5::uuid)
+`
+
+type TonePriorityRaisesParams struct {
+	TenantID uuid.UUID
+	Since    time.Time
+	Until    time.Time
+	TeamID   *uuid.UUID
+	InboxID  *uuid.UUID
+}
+
+// Spec 0076: how many times the AI raised a priority for the tone in [since, until).
+func (q *Queries) TonePriorityRaises(ctx context.Context, arg TonePriorityRaisesParams) (int64, error) {
+	row := q.db.QueryRow(ctx, tonePriorityRaises,
+		arg.TenantID,
+		arg.Since,
+		arg.Until,
+		arg.TeamID,
+		arg.InboxID,
+	)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const totals = `-- name: Totals :many
 SELECT metric, sum(count)::bigint AS count, sum(sum_seconds)::float8 AS sum_seconds,
        sum(sum_business_seconds)::float8 AS sum_business_seconds

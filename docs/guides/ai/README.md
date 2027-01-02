@@ -133,6 +133,7 @@ Spec 0058. Sigue al paso 9, con el WhatsApp falso y la IA falsa.
 5. Manda «Es urgente»: la marca pasa a **Urgente** y la prioridad sube a **Urgente**.
 6. Manda «Muchas gracias»: la marca desaparece y la prioridad no baja.
 7. El filtro **Molestos o urgentes** de la lista muestra solo las abiertas con el cliente molesto o con urgencia.
+8. (Spec 0076) En **Informes → Tono**, con el rango de hoy: **Leídas por la IA** cuenta la conversación de Ana, **Prioridades subidas** muestra 2 (Alta y Urgente) y la tabla la pone en **Positivo** (su último tono). Responde a otra conversación sin leer y verás su primera respuesta media en **Sin leer**.
 
 La IA falsa decide por palabras de la última línea («molesto», «terrible», «urgente», «gracias»). Con un modelo real, el motivo sale en el idioma en que escribe el cliente. Solo se envían al proveedor los últimos 10 mensajes del cliente (hasta 4000 caracteres), nunca los del equipo ni las notas.
 

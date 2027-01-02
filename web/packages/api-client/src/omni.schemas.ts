@@ -6018,6 +6018,40 @@ export interface UpdateReminderRequest {
   status?: UpdateReminderRequestStatus;
 }
 
+export type ReportToneGroupTone = typeof ReportToneGroupTone[keyof typeof ReportToneGroupTone];
+
+
+export const ReportToneGroupTone = {
+  urgent: 'urgent',
+  negative: 'negative',
+  neutral: 'neutral',
+  positive: 'positive',
+  unread: 'unread',
+} as const;
+
+export interface ReportToneGroup {
+  tone: ReportToneGroupTone;
+  conversations: number;
+  resolved: number;
+  /**
+     * Average seconds to the first reply of the answered ones; null with none answered.
+     * @nullable
+     */
+  reply_seconds: number | null;
+}
+
+/**
+ * The customer tone in the conversations created in a range (spec 0076), as the AI last read it. groups always holds urgent, negative, neutral, positive and unread, in that order; urgent is any reading with urgency.
+ */
+export interface ReportTone {
+  range: ReportRange;
+  time_zone: string;
+  conversations: number;
+  groups: ReportToneGroup[];
+  /** How many times the AI raised a priority for the tone in the range. */
+  priority_raises: number;
+}
+
 export interface AIActionToggle {
   enabled: boolean;
 }
@@ -8431,6 +8465,15 @@ export type GetReportsMeParams = {
 };
 
 export type GetReportsAssistantParams = {
+  /** First day, YYYY-MM-DD in the company time zone. */
+  from: string;
+  /** Last day, not after today; at most 366 days after from. */
+  to: string;
+  team_id?: string;
+  inbox_id?: string;
+};
+
+export type GetReportsToneParams = {
   /** First day, YYYY-MM-DD in the company time zone. */
   from: string;
   /** Last day, not after today; at most 366 days after from. */

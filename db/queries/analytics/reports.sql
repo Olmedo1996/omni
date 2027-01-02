@@ -222,3 +222,30 @@ LEFT JOIN LATERAL (
     LIMIT 1
 ) n ON true
 GROUP BY 1, 2;
+
+-- name: ToneByConversation :many
+-- Spec 0076: the conversations created in [since, until) by the customer's tone as the AI last
+-- read it ('none' before any reading) and its urgency, with how many are resolved and the
+-- average seconds to the first reply of the ones answered.
+SELECT c.tone::text AS tone, c.tone_urgent,
+       count(*)::bigint AS conversations,
+       count(*) FILTER (WHERE c.status = 'resolved')::bigint AS resolved,
+       count(c.first_reply_at)::bigint AS replied,
+       COALESCE(avg(EXTRACT(EPOCH FROM (c.first_reply_at - c.created_at)))
+                FILTER (WHERE c.first_reply_at IS NOT NULL), 0)::float8 AS reply_seconds
+FROM conversations c
+WHERE c.tenant_id = @tenant_id
+  AND c.created_at >= @since::timestamptz AND c.created_at < @until::timestamptz
+  AND (sqlc.narg(team_id)::uuid IS NULL OR c.team_id = sqlc.narg(team_id)::uuid)
+  AND (sqlc.narg(inbox_id)::uuid IS NULL OR c.inbox_id = sqlc.narg(inbox_id)::uuid)
+GROUP BY 1, 2;
+
+-- name: TonePriorityRaises :one
+-- Spec 0076: how many times the AI raised a priority for the tone in [since, until).
+SELECT count(*)::bigint
+FROM conversation_events e
+JOIN conversations c ON c.tenant_id = e.tenant_id AND c.id = e.conversation_id
+WHERE e.tenant_id = @tenant_id AND e.kind = 'tone_priority_raised'
+  AND e.created_at >= @since::timestamptz AND e.created_at < @until::timestamptz
+  AND (sqlc.narg(team_id)::uuid IS NULL OR c.team_id = sqlc.narg(team_id)::uuid)
+  AND (sqlc.narg(inbox_id)::uuid IS NULL OR c.inbox_id = sqlc.narg(inbox_id)::uuid);

@@ -185,6 +185,7 @@ import type {
   GetReportsSeriesParams,
   GetReportsSummaryParams,
   GetReportsTeamsParams,
+  GetReportsToneParams,
   GetTenantAppearanceImageParams,
   Health,
   HelpCenter,
@@ -325,6 +326,7 @@ import type {
   ReportSeries,
   ReportSummary,
   ReportTable,
+  ReportTone,
   ResetPasswordRequest,
   ResolveRequest,
   SSODiscoverRequest,
@@ -15565,6 +15567,82 @@ export const getGetReportsAssistantUrl = (params: GetReportsAssistantParams,) =>
 export const getReportsAssistant = async (params: GetReportsAssistantParams, options?: Parameters<typeof customFetch>[1]): Promise<getReportsAssistantResponse> => {
 
   return customFetch<getReportsAssistantResponse>(getGetReportsAssistantUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getReportsToneResponse200 = {
+  data: ReportTone
+  status: 200
+}
+
+export type getReportsToneResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getReportsToneResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getReportsToneResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getReportsToneResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type getReportsToneResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getReportsToneResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getReportsToneResponseSuccess = (getReportsToneResponse200) & {
+  headers: Headers;
+};
+export type getReportsToneResponseError = (getReportsToneResponse401 | getReportsToneResponse403 | getReportsToneResponse409 | getReportsToneResponse422 | getReportsToneResponse429 | getReportsToneResponse503) & {
+  headers: Headers;
+};
+
+export type getReportsToneResponse = (getReportsToneResponseSuccess | getReportsToneResponseError)
+
+export const getGetReportsToneUrl = (params: GetReportsToneParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/reports/tone?${stringifiedParams}` : `/api/v1/reports/tone`
+}
+
+/**
+ * The conversations created in a range of days of the company by the customer tone as the AI last read it, with how many are resolved and the average time to the first reply, and the priorities the AI raised for the tone (spec 0076). Permission reports.read.
+ * @summary The customer tone in a range
+ */
+export const getReportsTone = async (params: GetReportsToneParams, options?: Parameters<typeof customFetch>[1]): Promise<getReportsToneResponse> => {
+
+  return customFetch<getReportsToneResponse>(getGetReportsToneUrl(params),
   {
     ...options,
     method: 'GET'
