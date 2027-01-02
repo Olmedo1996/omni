@@ -205,15 +205,17 @@ describe('/settings/profile', () => {
   it('closing this browser session is a logout', async () => {
     const revoked = sessionsBackend();
     const { router } = renderApp('/settings/profile');
+    const list = await screen.findByRole('list', { name: 'Sesiones activas' });
+    await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(3));
     // After the session is closed, /me answers 401.
-    const user = userEvent.setup();
-    const button = await screen.findByRole('button', { name: 'Cerrar esta sesión' });
     server.use(http.get('*/api/v1/me', () => problem(401, 'unauthorized')));
-    await user.click(button);
-    // The sign-in page loads lazily: on a busy CI runner it takes more than the default second.
-    expect(await screen.findByRole('heading', { name: 'Iniciar sesión' }, { timeout: 5000 })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/login');
-    expect(revoked).toEqual(['s-me']);
+    const user = userEvent.setup();
+    // Looked up right before the click, so a re-render of the list cannot leave a stale node.
+    await user.click(screen.getByRole('button', { name: 'Cerrar esta sesión' }));
+    // Each step waits on its own, so a failure says whether the close or the navigation failed.
+    await waitFor(() => expect(revoked).toEqual(['s-me']));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'), { timeout: 5000 });
+    expect(await screen.findByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument();
   });
 
   it('goes to /login?expired=1 when the session ended elsewhere', async () => {
