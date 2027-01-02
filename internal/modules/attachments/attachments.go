@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"mime/multipart"
 	"net/http"
+	"net/netip"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -95,6 +96,7 @@ var (
 	ErrEmpty              = domain.ErrEmpty
 	ErrStorageUnavailable = domain.ErrStorageUnavailable
 	ErrMediaGone          = domain.ErrMediaGone
+	ErrNoSharing          = domain.ErrNoSharing
 )
 
 // Inserter enqueues jobs in the transaction of the context (*jobs.Client).
@@ -115,6 +117,10 @@ type Deps struct {
 	// MaxBytes is the size limit of one file (ATTACHMENTS_MAX_MB).
 	MaxBytes int64
 	Clock    clock.Clock
+	// Secret is the server's secret (the shared links' key comes from it) and PublicURL the
+	// public address of omni, without trailing slash (spec 0074).
+	Secret    []byte
+	PublicURL string
 }
 
 // Module wires the use cases and adapters of attachments.
@@ -134,7 +140,10 @@ func New(d Deps) *Module {
 	ad := app.Deps{
 		Tx: tx.NewRunner(d.Pool, d.Logger), Repo: postgres.Repo{}, Jobs: ajobs.Enqueuer{Jobs: d.Jobs},
 		Fetchers: d.Fetcher, Notifier: d.Notifier, Clock: d.Clock, IDs: id.Random{}, Logger: d.Logger,
-		MaxBytes: d.MaxBytes,
+		MaxBytes: d.MaxBytes, PublicURL: d.PublicURL,
+	}
+	if len(d.Secret) > 0 {
+		ad.SharedKey = domain.SharedKey(d.Secret)
 	}
 	if d.Store != nil {
 		ad.Store = store{d.Store}
@@ -269,9 +278,15 @@ type Limiter = ahttp.Limiter
 // PolicyUpload is the rate limit policy of uploads, per person.
 const PolicyUpload = ahttp.PolicyUpload
 
+// PolicyShared is the rate limit policy of the shared links, per client IP (spec 0074).
+const PolicyShared = ahttp.PolicyShared
+
 // RateLimits are the rate limit policies of the module.
 func RateLimits() map[string]ratelimit.Limit {
-	return map[string]ratelimit.Limit{PolicyUpload: {Rate: ahttp.UploadLimit.Rate, Period: ahttp.UploadLimit.Period}}
+	return map[string]ratelimit.Limit{
+		PolicyUpload:       {Rate: ahttp.UploadLimit.Rate, Period: ahttp.UploadLimit.Period},
+		ahttp.PolicyShared: ahttp.SharedLimit,
+	}
 }
 
 // Routes returns the panel routes (spec 0029 §7): uploads, downloads and the limits.
@@ -279,6 +294,25 @@ func RateLimits() map[string]ratelimit.Limit {
 func (m *Module) Routes(access Access, limiter Limiter, mapTilesURL string) func(chi.Router) {
 	s := &ahttp.Server{UC: m.svc, Conversations: access, Limiter: limiter, MapTilesURL: mapTilesURL, Logger: m.logger}
 	return s.Mount
+}
+
+// CanShare reports whether files can be shared by a link (spec 0074).
+func (m *Module) CanShare() bool { return m.svc.CanShare() }
+
+// Ready is a ready attachment without its file, outside any transaction of the caller.
+func (m *Module) Ready(ctx context.Context, tenant, id uuid.UUID) (Attachment, error) {
+	return m.svc.Ready(ctx, tenant, id)
+}
+
+// SharedLink is a public address of one file that works a few minutes (spec 0074).
+func (m *Module) SharedLink(tenant, id uuid.UUID) (string, error) {
+	return m.svc.SharedLink(tenant, id)
+}
+
+// SharedRoutes returns the public route of the shared links; limiter caps it per client IP.
+func (m *Module) SharedRoutes(limiter Limiter, trusted []netip.Prefix) func(chi.Router) {
+	p := &ahttp.Shared{UC: m.svc, Limiter: limiter, TrustedProxies: trusted, Logger: m.logger}
+	return p.Mount
 }
 
 // FilePart reads a multipart/form-data upload up to its part named file.

@@ -205,11 +205,14 @@ func (d metaDeliverer) failure(ctx context.Context, connection uuid.UUID, s inte
 	return &conversations.PermanentError{Code: e.CodeString()}
 }
 
-// metaFiles sends files to Messenger, one message each; the text goes after them.
+// metaFiles sends files to Messenger and Instagram, one message each; the text goes after them.
 type metaFiles struct {
 	sender meta.Sender
 	to     string
 }
+
+// byLink: Instagram downloads the file from a shared link; Messenger takes it in the request.
+func (m metaFiles) byLink() bool { return m.sender.Channel == meta.Instagram }
 
 func (metaFiles) takesCaption(string) bool { return false }
 

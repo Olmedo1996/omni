@@ -292,4 +292,23 @@ describe('WhatsApp composer (spec 0020)', () => {
     expect(screen.getByText('No se pudo entregar: Telegram no encuentra este chat')).toBeInTheDocument();
     expect(screen.getByText('No se pudo entregar')).toBeInTheDocument();
   });
+
+  it('says why a file did not reach Instagram (spec 0074)', async () => {
+    const out = { direction: 'outgoing', sender_type: 'user', sender_id: ME.id, delivery_status: 'failed' };
+    server.use(
+      ...base(conv({ channel: { templates: false, max_text_length: 1000 } }), [
+        message({ id: 'a', seq: 1, body: 'Catálogo', ...out, failure_code: '100_2018047' }),
+        message({ id: 'b', seq: 2, body: 'Precios', ...out, failure_code: 'files_not_shared' }),
+      ]),
+    );
+    renderApp('/c/k1');
+    expect(
+      await screen.findByText('No se pudo entregar: Instagram no pudo descargar el archivo; vuelve a enviarlo'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'No se pudo entregar: omni no tiene una dirección pública para compartir el archivo con Instagram',
+      ),
+    ).toBeInTheDocument();
+  });
 });

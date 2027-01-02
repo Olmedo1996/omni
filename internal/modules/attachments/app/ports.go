@@ -136,6 +136,10 @@ type Deps struct {
 	MaxBytes int64
 	// TempDir holds files while they are checked; "" is the system default.
 	TempDir string
+	// SharedKey signs the shared links and PublicURL is where they hang (spec 0074); without
+	// either, files are not shared.
+	SharedKey []byte
+	PublicURL string
 }
 
 // Service implements the use cases.

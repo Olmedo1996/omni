@@ -112,9 +112,9 @@ func (p Provider) Capabilities() integrations.Capabilities {
 		FileFits: MessengerFileFits, MaxDownloadBytes: MaxDownloadBytes, HumanAgentWindow: HumanAgentWindow,
 		Comments: true, Options: true}
 	if p.Channel == Instagram {
-		// Instagram takes files only by a public link, which omni does not give yet. Its
-		// contacts see the company's reactions; Messenger's Send API has none (§5.5).
-		c.MaxTextLength, c.FileFits, c.Reactions = MaxInstagramText, noFiles, true
+		// Instagram takes files by a shared link (spec 0074). Its contacts see the company's
+		// reactions; Messenger's Send API has none (§5.5).
+		c.MaxTextLength, c.FileFits, c.Reactions = MaxInstagramText, InstagramFileFits, true
 	}
 	return c
 }

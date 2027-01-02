@@ -105,7 +105,11 @@ func TestValkeyKeys(t *testing.T) {
 			policies[rest[:strings.LastIndex(rest, ":")]] = true
 		}
 	}
+	// The shared links of spec 0074 are a public route without a session, which the operations
+	// here never call (like the survey and unsubscribe pages); their tests are in bootstrap.
+	attachmentPolicies := attachments.RateLimits()
+	delete(attachmentPolicies, attachments.PolicyShared)
 	expected := slices.Concat([]string{"ip"},
-		slices.Collect(maps.Keys(identity.RateLimits())), slices.Collect(maps.Keys(tenancy.RateLimits())), slices.Collect(maps.Keys(inboxes.RateLimits())), slices.Collect(maps.Keys(contacts.RateLimits())), slices.Collect(maps.Keys(sso.RateLimits())), slices.Collect(maps.Keys(attachments.RateLimits())), slices.Collect(maps.Keys(search.RateLimits())), slices.Collect(maps.Keys(analytics.RateLimits())), slices.Collect(maps.Keys(attributes.RateLimits())), slices.Collect(maps.Keys(views.RateLimits())), slices.Collect(maps.Keys(audit.RateLimits())), slices.Collect(maps.Keys(ai.RateLimits())), slices.Collect(maps.Keys(privacy.RateLimits())))
+		slices.Collect(maps.Keys(identity.RateLimits())), slices.Collect(maps.Keys(tenancy.RateLimits())), slices.Collect(maps.Keys(inboxes.RateLimits())), slices.Collect(maps.Keys(contacts.RateLimits())), slices.Collect(maps.Keys(sso.RateLimits())), slices.Collect(maps.Keys(attachmentPolicies)), slices.Collect(maps.Keys(search.RateLimits())), slices.Collect(maps.Keys(analytics.RateLimits())), slices.Collect(maps.Keys(attributes.RateLimits())), slices.Collect(maps.Keys(views.RateLimits())), slices.Collect(maps.Keys(audit.RateLimits())), slices.Collect(maps.Keys(ai.RateLimits())), slices.Collect(maps.Keys(privacy.RateLimits())))
 	require.ElementsMatch(t, expected, slices.Collect(maps.Keys(policies)))
 }

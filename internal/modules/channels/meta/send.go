@@ -1,6 +1,7 @@
 package meta
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -61,7 +62,27 @@ func MessengerFileFits(mimeType string, size int64) bool {
 	return size > 0 && size <= limit
 }
 
-func noFiles(string, int64) bool { return false }
+// instagramTypes are the types Instagram takes by link (spec 0074): images up to 8 MB, audio,
+// video and PDF up to 25 MB.
+var instagramTypes = map[string]string{
+	"image/jpeg": AttachImage, "image/png": AttachImage,
+	"audio/aac": AttachAudio, "audio/mp4": AttachAudio, "audio/wav": AttachAudio,
+	"video/mp4": AttachVideo, "video/ogg": AttachVideo, "video/quicktime": AttachVideo, "video/webm": AttachVideo,
+	"application/pdf": AttachFile,
+}
+
+// InstagramFileFits reports whether Instagram takes a file of this type and size.
+func InstagramFileFits(mimeType string, size int64) bool {
+	kind, ok := instagramTypes[mimeType]
+	if !ok {
+		return false
+	}
+	limit := int64(25 * mb)
+	if kind == AttachImage {
+		limit = 8 * mb
+	}
+	return size > 0 && size <= limit
+}
 
 // Sender sends from one connected page or Instagram account.
 type Sender struct {
@@ -188,11 +209,15 @@ func (s Sender) SendReaction(ctx context.Context, to, mid, emoji string) error {
 	return s.Client.call(ctx, base, http.MethodPost, path, s.Token, nil, body, nil)
 }
 
-// SendFile sends a file to a Messenger contact in the same request (multipart upload)
-// and returns Meta's message id. Instagram takes files only by a public link.
+// SendFile sends a file and returns Meta's message id: to Messenger in the same request
+// (multipart upload), to Instagram by the shared link in f.URL, which Meta downloads while the
+// request runs (spec 0074).
 func (s Sender) SendFile(ctx context.Context, to string, f channels.OutboundFile) (_ string, err error) {
 	if !validRecipient(to) {
 		return "", ErrBadRecipient
+	}
+	if s.Channel == Instagram {
+		return s.sendLink(ctx, to, f)
 	}
 	if s.Channel != Messenger || f.Body == nil || !MessengerFileFits(f.MimeType, f.Size) {
 		return "", ErrBadMedia
@@ -228,6 +253,36 @@ func (s Sender) SendFile(ctx context.Context, to string, f channels.OutboundFile
 	}
 	if out.MessageID == "" || len(out.MessageID) > channels.MaxIDLen {
 		return "", &Error{Class: ClassUnknown, Status: http.StatusOK}
+	}
+	return out.MessageID, nil
+}
+
+func (s Sender) sendLink(ctx context.Context, to string, f channels.OutboundFile) (_ string, err error) {
+	if !strings.HasPrefix(f.URL, "https://") && !strings.HasPrefix(f.URL, "http://") || !InstagramFileFits(f.MimeType, f.Size) {
+		return "", ErrBadMedia
+	}
+	body := map[string]any{"attachment": map[string]any{
+		"type": instagramTypes[f.MimeType], "payload": map[string]any{"url": f.URL}}}
+	if s.Metadata != "" {
+		body["metadata"] = s.Metadata
+	}
+	base, path, err := s.path()
+	if err != nil {
+		return "", err
+	}
+	defer func(start time.Time) { observeSend(ctx, s.Channel, start, err) }(time.Now())
+	b, err := json.Marshal(s.message(to, body))
+	if err != nil {
+		return "", &Error{Class: ClassPermanent}
+	}
+	// Meta downloads the file while the request runs: the client of files, with its longer timeout.
+	var out sendResponse
+	if err = s.Client.send(ctx, s.Client.Files, base, http.MethodPost, path, s.Token, nil, "application/json", bytes.NewReader(b), &out); err != nil {
+		return "", err
+	}
+	if out.MessageID == "" || len(out.MessageID) > channels.MaxIDLen {
+		err = &Error{Class: ClassUnknown, Status: http.StatusOK}
+		return "", err
 	}
 	return out.MessageID, nil
 }

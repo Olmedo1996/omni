@@ -81,6 +81,8 @@ var (
 	ErrStorageUnavailable = errors.New("attachments: storage unavailable")
 	// ErrMediaGone: the provider says the file no longer exists or was never there.
 	ErrMediaGone = errors.New("attachments: the provider has no such file")
+	// ErrNoSharing: the server has no public address or no key, so it cannot share a file (spec 0074).
+	ErrNoSharing = errors.New("attachments: files cannot be shared by link")
 	// ErrJobTenantMismatch: a job's company differs from the company it runs for.
 	ErrJobTenantMismatch = errors.New("attachments: job tenant mismatch")
 )

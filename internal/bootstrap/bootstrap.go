@@ -301,7 +301,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		// Webhooks of providers: no session, no CSRF, no per-IP limit (a provider or the
 		// simulator sends many from one address); the token, the signature, the limit per
 		// connection and a generous limit per IP (it caps token probing) protect them.
-		Public: []func(chi.Router){webhooks, widgetRoutes(cfg, wc, rt, att, limiter), csm.Public(limiter, cfg.TrustedProxies), cmp.Public(limiter, cfg.TrustedProxies),
+		Public: []func(chi.Router){webhooks, att.SharedRoutes(limiter, cfg.TrustedProxies), widgetRoutes(cfg, wc, rt, att, limiter), csm.Public(limiter, cfg.TrustedProxies), cmp.Public(limiter, cfg.TrustedProxies),
 			kb.Public(knowledge.PublicOptions{
 				Limiter: limiter, TrustedProxies: cfg.TrustedProxies, PublicURL: cfg.Auth.PublicOrigin(), WidgetOrigin: cfg.Widget.Origin(),
 			})},

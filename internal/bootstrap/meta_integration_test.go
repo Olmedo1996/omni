@@ -48,14 +48,14 @@ type metaEnv struct {
 	tenant  uuid.UUID
 }
 
-func newMeta(t *testing.T) *metaEnv {
+func newMeta(t *testing.T, opts ...testkit.Option) *metaEnv {
 	t.Helper()
 	fake := metatest.New(fbPage, igAcct)
 	srv := httptest.NewServer(fake)
 	t.Cleanup(srv.Close)
-	e := testkit.New(t, func(c *config.Config) {
+	e := testkit.New(t, append([]testkit.Option{func(c *config.Config) {
 		c.Meta = config.Meta{MessengerEnabled: true, InstagramEnabled: true, GraphBaseURL: srv.URL, InstagramBaseURL: srv.URL}
-	})
+	}}, opts...)...)
 	e.WithWorker()
 	tenant := e.Company("Acme", nil)
 	admin := e.Login(mustUser(e, "admin@example.com", tenant, "admin"))
