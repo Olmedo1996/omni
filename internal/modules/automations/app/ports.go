@@ -70,6 +70,9 @@ type ConversationFacts struct {
 	FirstForContact bool
 	// LastTeamMessageAt is when somebody of the team last wrote to the contact.
 	LastTeamMessageAt *time.Time
+	// Tone and ToneUrgent are the customer's tone as the AI last read it (spec 0075).
+	Tone       string
+	ToneUrgent bool
 }
 
 // Run is a rule acting: what the conversations module records as the actor.

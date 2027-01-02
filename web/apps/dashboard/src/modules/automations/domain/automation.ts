@@ -11,6 +11,8 @@ export const EVENTS = [
   'sla_missed',
   // Spec 0042: a customer answered the satisfaction survey.
   'csat_received',
+  // Spec 0075: the AI read the customer's tone again and it changed.
+  'tone_changed',
   // Spec 0052: nobody of the team answered, or the customer did not answer, for a while.
   'no_team_reply',
   'no_customer_reply',
@@ -58,6 +60,8 @@ export const CONDITION_FIELDS = [
   'first_conversation',
   'sla_target',
   'csat_rating',
+  // Spec 0075: the customer's tone as the AI last read it.
+  'tone',
 ] as const;
 export type ConditionField = (typeof CONDITION_FIELDS)[number];
 
@@ -96,7 +100,8 @@ export type ValueKind =
   | 'bool'
   | 'hours'
   | 'slaTargets'
-  | 'ratings';
+  | 'ratings'
+  | 'tones';
 
 export const CHANNELS = ['whatsapp', 'telegram', 'messenger', 'instagram', 'webchat', 'simulator'] as const;
 export const STATUSES = ['open', 'pending', 'snoozed', 'resolved'] as const;
@@ -104,6 +109,7 @@ export const PRIORITIES = ['none', 'low', 'medium', 'high', 'urgent'] as const;
 export type Priority = (typeof PRIORITIES)[number];
 export const SLA_TARGETS = ['first_response', 'next_response', 'resolution'] as const;
 export const CSAT_RATINGS = ['1', '2', '3', '4', '5'] as const;
+export const TONES = ['positive', 'neutral', 'negative', 'urgent'] as const;
 
 const contact: Partial<Record<Operator, ValueKind>> = {
   contains: 'one',
@@ -131,6 +137,7 @@ export const FIELD_OPS: Record<ConditionField, Partial<Record<Operator, ValueKin
   first_conversation: { is: 'bool' },
   sla_target: { in: 'slaTargets' },
   csat_rating: { in: 'ratings' },
+  tone: { in: 'tones', not_in: 'tones', absent: 'none' },
 };
 
 /**
