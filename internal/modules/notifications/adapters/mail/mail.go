@@ -50,6 +50,11 @@ func what(locale string, r domain.Reason, count int32) string {
 			return "has a reminder for you"
 		}
 		return "tiene un recordatorio para ti"
+	case domain.ReasonOrderPaid:
+		if en {
+			return "has an order that was paid"
+		}
+		return "tiene un pedido que se pagó"
 	default:
 		switch {
 		case en && count > 1:

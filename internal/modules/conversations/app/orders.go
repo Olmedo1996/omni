@@ -11,11 +11,13 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/conversations/domain"
 )
 
-// The timeline lines of an order (spec 0067): sent, paid and cancelled. TargetID names the order.
+// The timeline lines of an order (spec 0067): sent, paid and cancelled, and expired (spec
+// 0078). TargetID names the order.
 const (
 	EventOrderSent      = "order_sent"
 	EventOrderPaid      = "order_paid"
 	EventOrderCancelled = "order_cancelled"
+	EventOrderExpired   = "order_expired"
 )
 
 // OrderLine is a line of an order in a conversation's history.
@@ -33,7 +35,7 @@ type OrderLine struct {
 // OrderEvent records an order line in the transaction of ctx and announces the conversation.
 func (s *Service) OrderEvent(ctx context.Context, l OrderLine) error {
 	switch l.Kind {
-	case EventOrderSent, EventOrderPaid, EventOrderCancelled:
+	case EventOrderSent, EventOrderPaid, EventOrderCancelled, EventOrderExpired:
 	default:
 		return errors.New("conversations: not an order line")
 	}

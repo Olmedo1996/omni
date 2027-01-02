@@ -41,6 +41,7 @@ const PREFS = {
     mention: media(true, true, true),
     sla_missed: media(true, true, true),
     reminder: media(true, true, true),
+    order_paid: media(true, false, true),
   },
   sound: { mode: 'mine', always: false },
 };

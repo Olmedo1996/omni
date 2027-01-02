@@ -77,6 +77,7 @@ export const apikeys = {
       'order.sent': 'Pedido enviado',
       'order.paid': 'Pedido pagado',
       'order.cancelled': 'Pedido cancelado',
+      'order.expired': 'Pedido vencido (el link de pago venció sin pago)',
     },
     form: {
       createTitle: 'Nuevo webhook',

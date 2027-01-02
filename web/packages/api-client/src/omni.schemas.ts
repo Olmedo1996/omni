@@ -105,6 +105,7 @@ export const NotificationReason = {
   mention: 'mention',
   sla_missed: 'sla_missed',
   reminder: 'reminder',
+  order_paid: 'order_paid',
 } as const;
 
 export type NotificationActorType = typeof NotificationActorType[keyof typeof NotificationActorType];
@@ -152,6 +153,8 @@ export type NotificationPreferencesTypes = {
   mention: NotificationMedia;
   sla_missed: NotificationMedia;
   reminder: NotificationMedia;
+  /** An order of a conversation assigned to the person was paid (spec 0078). */
+  order_paid: NotificationMedia;
 };
 
 /**
@@ -1897,6 +1900,7 @@ export const ConversationEventKind = {
   order_sent: 'order_sent',
   order_paid: 'order_paid',
   order_cancelled: 'order_cancelled',
+  order_expired: 'order_expired',
   call_started: 'call_started',
   call_ended: 'call_ended',
   call_permission: 'call_permission',
@@ -1973,7 +1977,7 @@ export interface ConversationEvent {
   target_id?: string | null;
   /** Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5. Spec 0048: why the assistant handed over (no_answer, asked_human, reply_limit, ai_unavailable, window_closed, no_text) or who stopped it (agent_replied, stopped). Spec 0063: why a flow_ended happened (completed, handoff, assistant, no_answer, failed, loop, agent_replied, assigned, closed, stopped). Spec 0064: team when the assistant handed it to a team, action_failed after two failed calls to the company's systems, and for an assistant_action, whose fields are the kind of action and what it named, refused or what came of an external action (done, confirmed, failed, unconfirmed). */
   reason?: ConversationEventReason;
-  /** Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values). Spec 0058. For tone_priority_raised, the priority before and after. Spec 0063. For flow_started, the name of the flow. Spec 0067. For order_sent, order_paid and order_cancelled, the order's number (target_id is the order). Spec 0069. For call_started, the direction (inbound or outbound); for call_ended, the state, the reason (empty when none), the seconds talked (empty when unanswered), who answered (empty when nobody) and the direction; target_id is the call. For call_permission, what happened (requested, accepted or rejected), until when it lasts (empty when permanent or rejected) and permanent when the customer allowed it for good. */
+  /** Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values). Spec 0058. For tone_priority_raised, the priority before and after. Spec 0063. For flow_started, the name of the flow. Spec 0067. For order_sent, order_paid, order_cancelled and order_expired (spec 0078), the order's number (target_id is the order). Spec 0069. For call_started, the direction (inbound or outbound); for call_ended, the state, the reason (empty when none), the seconds talked (empty when unanswered), who answered (empty when nobody) and the direction; target_id is the call. For call_permission, what happened (requested, accepted or rejected), until when it lasts (empty when permanent or rejected) and permanent when the customer allowed it for good. */
   fields?: string[];
   /**
      * Spec 0027. For auto_assigned, how many open or pending conversations the person had when receiving it.
@@ -3981,6 +3985,12 @@ export interface CatalogSettings {
   currency: string;
   /** 0 until saved once. */
   version: number;
+  /**
+     * Spec 0078. How many hours a payment link made by a provider takes payments; after that the sent order expires. 72 until saved; left out on input, it keeps its value.
+     * @minimum 1
+     * @maximum 720
+     */
+  link_hours?: number;
   /** The payment providers connected and turned on (spec 0067 part 2), which orders can be paid through. Ignored on input. */
   readonly payment_providers?: readonly CatalogSettingsPaymentProvidersItem[];
 }
@@ -4162,6 +4172,11 @@ export interface Order {
   paid_note?: string | null;
   /** @nullable */
   cancelled_at?: string | null;
+  /**
+     * Spec 0078. When a sent order paid through a provider expires unpaid; null for the other methods and before sending.
+     * @nullable
+     */
+  expires_at?: string | null;
   /** @nullable */
   created_by?: string | null;
   lines: OrderLine[];
@@ -7052,6 +7067,7 @@ export const WebhookEvent = {
   ordersent: 'order.sent',
   orderpaid: 'order.paid',
   ordercancelled: 'order.cancelled',
+  orderexpired: 'order.expired',
 } as const;
 
 export type WebhookDeliveryStatus = typeof WebhookDeliveryStatus[keyof typeof WebhookDeliveryStatus];

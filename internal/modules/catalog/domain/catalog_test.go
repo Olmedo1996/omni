@@ -124,6 +124,22 @@ func TestJudge(t *testing.T) {
 	closed := *order
 	closed.Status = StatusPaid
 	require.Equal(t, ReasonOrderClosed, Judge(paid, &closed))
+	// Spec 0078: an expired order still takes a payment of its last link, not of an older one.
+	expired := *order
+	expired.Status = StatusExpired
+	require.Equal(t, NoticeReason(""), Judge(paid, &expired))
+	require.Equal(t, ReasonStaleLink, Judge(other, &expired))
+	draft := *order
+	draft.Status = StatusDraft
+	require.Equal(t, ReasonStaleLink, Judge(paid, &draft))
+}
+
+func TestValidLinkHours(t *testing.T) {
+	require.True(t, ValidLinkHours(DefaultLinkHours))
+	require.True(t, ValidLinkHours(1))
+	require.True(t, ValidLinkHours(720))
+	require.False(t, ValidLinkHours(0))
+	require.False(t, ValidLinkHours(721))
 }
 
 func TestProviderKeys_Validate(t *testing.T) {

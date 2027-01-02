@@ -30,3 +30,7 @@ Referencias: Chatwoot v4.21.0 (sin leer `enterprise/`) y libredesk (fork pdf3rn)
 - **Pedidos** dentro de la conversación: productos, cantidades, total en la moneda de la empresa, y un mensaje con el resumen que se manda desde omni.
 - **Link de pago** en dos pasos: primero un link propio que se pega y el pedido que se marca pagado a mano (sirve con cualquier proveedor), después Mercado Pago y Stripe con su clave, el link creado solo y el aviso de pago que marca el pedido como pagado.
 - El aviso del proveedor nunca se cree solo por su cuerpo: se verifica la firma y se lee el pago en la API del proveedor.
+
+## Aviso de pago y vencimiento (spec 0078, 2027-01-02)
+- Chatwoot y libredesk no crean links de pago, así que no los vencen ni avisan pagos. Chatwoot avisa a la persona asignada de lo que pasa en sus conversaciones (asignación, mensaje, mención, SLA); seguimos esa idea: el aviso es para quien atiende, no para toda la bandeja.
+- Mercado Pago deja cerrar una preferencia y Stripe expirar una sesión de checkout; Bancard, Pagopar y dLocal Go no publican cómo cerrar un link, así que pueden cobrar después de que omni lo dio por vencido. Por eso un pago del último link de un pedido vencido se acepta.

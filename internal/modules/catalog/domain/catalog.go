@@ -239,6 +239,16 @@ const (
 	StatusExpired   Status = "expired"
 )
 
+// The hours a payment link takes payments (spec 0078): the company chooses, 72 until then.
+const (
+	DefaultLinkHours = 72
+	MinLinkHours     = 1
+	MaxLinkHours     = 720
+)
+
+// ValidLinkHours reports whether h is a number of hours a company may choose.
+func ValidLinkHours(h int) bool { return h >= MinLinkHours && h <= MaxLinkHours }
+
 // Final reports whether nothing can change the order any more.
 func (s Status) Final() bool { return s == StatusPaid || s == StatusCancelled }
 
@@ -350,11 +360,13 @@ type Order struct {
 	PaidBy         *uuid.UUID
 	PaidNote       *string
 	CancelledAt    *time.Time
-	CreatedBy      *uuid.UUID
-	Version        int
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
-	Lines          []Line
+	// ExpiresAt is when a sent order with a provider's link expires unpaid (spec 0078).
+	ExpiresAt *time.Time
+	CreatedBy *uuid.UUID
+	Version   int
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	Lines     []Line
 }
 
 // CleanNote trims a note of a payment and drops an empty one.

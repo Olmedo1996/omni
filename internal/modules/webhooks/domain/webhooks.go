@@ -34,6 +34,8 @@ const (
 	EventOrderSent      = "order.sent"
 	EventOrderPaid      = "order.paid"
 	EventOrderCancelled = "order.cancelled"
+	// Spec 0078: an order whose payment link expired unpaid.
+	EventOrderExpired = "order.expired"
 	// EventTest is the event of the Probar button; no webhook subscribes to it.
 	EventTest = "webhook.test"
 )
@@ -42,7 +44,7 @@ const (
 var Events = []string{
 	EventConversationCreated, EventConversationStatusChanged, EventConversationAssigned, EventMessageCreated,
 	EventMessageUpdated, EventMessageDeleted, EventContactCreated, EventContactUpdated, EventCSATReceived,
-	EventOrderSent, EventOrderPaid, EventOrderCancelled,
+	EventOrderSent, EventOrderPaid, EventOrderCancelled, EventOrderExpired,
 }
 
 // Version is the version of the body (spec 0043 §5.7).

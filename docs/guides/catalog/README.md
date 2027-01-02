@@ -10,7 +10,7 @@ El catálogo guarda los productos que tu equipo vende. Desde una conversación s
 - **Marcar pagado** (con nota opcional, como el número de comprobante) y **Cancelar pedido**.
 - **Hilo**: «Enviaste el pedido #3», «Marcaste pagado el pedido #3» y «Cancelaste el pedido #3», como los demás eventos.
 - **Ficha del contacto → Pedidos**: los de todas sus conversaciones.
-- **Webhooks** (Ajustes → Integraciones): `order.sent`, `order.paid` y `order.cancelled`.
+- **Webhooks** (Ajustes → Integraciones): `order.sent`, `order.paid`, `order.cancelled` y `order.expired` (spec 0078).
 - **Registro de auditoría**: productos creados, cambiados y borrados, la moneda, pedidos marcados pagados y cancelados. La nota del pago no se guarda en el registro.
 
 ## Reglas
@@ -40,6 +40,20 @@ El catálogo guarda los productos que tu equipo vende. Desde una conversación s
 
 Mercado Pago, Stripe, Bancard, Pagopar y dLocal Go crean el link del pedido y lo marcan **Pagado** cuando llega el pago. Cada uno tiene su guía, con los pasos para conectarlo y para probarlo en local sin cuentas reales: [payments/README.md](payments/README.md).
 
+## Aviso de pago y vencimiento de links (spec 0078)
+
+- Cuando se paga un pedido, por el proveedor o marcado a mano por otra persona, quien tiene asignada la conversación recibe el aviso «Se pagó un pedido» en la campana y por push (por correo, si lo activa en **Ajustes → Avisos**). Sin persona asignada no avisa a nadie.
+- **Ajustes → Ventas → Catálogo → Vencimiento de los links de pago**: cuántas horas acepta pagos un link creado con un proveedor (72 si no eliges otra cosa, de 1 a 720). El editor del pedido muestra «El link de pago vence el…».
+- Pasada esa hora, el pedido queda **Vencido**, el hilo dice «Venció el link de pago del pedido #N», sale el webhook `order.expired` y omni cierra el link en Mercado Pago o Stripe (Bancard, Pagopar y dLocal Go no dejan cerrarlo). El pedido se puede volver a enviar con un link nuevo.
+- Si igual llega el pago de ese último link (un proveedor que no lo cerró), el pedido queda **Pagado**: la plata está. Un pago de un link anterior sigue sin contar.
+- Los links propios pegados a mano no vencen: omni no sabe hasta cuándo sirven.
+
+Para probarlo en local con el Mercado Pago falso ([guía](payments/MERCADOPAGO.md)):
+
+1. Asigna la conversación a otra persona de la bandeja. Envía un pedido con Mercado Pago y págalo en la página del falso: esa persona ve «Se pagó un pedido» en la campana.
+2. En **Vencimiento de los links de pago** pon `1` y guarda. Envía otro pedido con Mercado Pago.
+3. Para no esperar una hora: `make db-shell` y `UPDATE orders SET expires_at = now() WHERE status = 'sent';`. En menos de un minuto el pedido queda **Vencido**, el hilo lo dice y en la página del falso el link figura «(vencido)».
+
 ## Lo que viene
 
-Avisar a la persona asignada cuando llega un pago, y vencer los links de los pedidos que vencen.
+Nada pendiente en esta parte.

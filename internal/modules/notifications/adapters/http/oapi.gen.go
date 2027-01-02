@@ -85,6 +85,7 @@ const (
 	NotificationReasonMention         NotificationReason = "mention"
 	NotificationReasonNewConversation NotificationReason = "new_conversation"
 	NotificationReasonNewMessage      NotificationReason = "new_message"
+	NotificationReasonOrderPaid       NotificationReason = "order_paid"
 	NotificationReasonReminder        NotificationReason = "reminder"
 	NotificationReasonSlaMissed       NotificationReason = "sla_missed"
 )
@@ -99,6 +100,8 @@ func (e NotificationReason) Valid() bool {
 	case NotificationReasonNewConversation:
 		return true
 	case NotificationReasonNewMessage:
+		return true
+	case NotificationReasonOrderPaid:
 		return true
 	case NotificationReasonReminder:
 		return true
@@ -280,6 +283,7 @@ type NotificationPreferences struct {
 		Mention         NotificationMedia `json:"mention"`
 		NewConversation NotificationMedia `json:"new_conversation"`
 		NewMessage      NotificationMedia `json:"new_message"`
+		OrderPaid       NotificationMedia `json:"order_paid"`
 		Reminder        NotificationMedia `json:"reminder"`
 		SlaMissed       NotificationMedia `json:"sla_missed"`
 	} `json:"types"`
