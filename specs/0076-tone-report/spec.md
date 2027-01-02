@@ -91,4 +91,4 @@ Ninguna.
 ## 16. Notas de implementación
 - Consultas `ToneByConversation` y `TonePriorityRaises` en `db/queries/analytics/reports.sql`; el
   reparto en grupos vive en `analytics/app/tone.go`.
-- Para probar: [guía de IA](../../docs/guides/ai/README.md), Paso 10, punto 8.
+- Para probar: [guía de IA](../../docs/guides/ai/README.md), Paso 10, punto 9.
