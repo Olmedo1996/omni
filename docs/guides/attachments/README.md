@@ -68,6 +68,13 @@ El equipo puede enviar cualquier tipo; esta opción solo filtra lo que llega de 
 
 `MAP_TILES_URL` es la plantilla de los mosaicos del mapa. Por defecto, la de OpenStreetMap (`https://tile.openstreetmap.org/{z}/{x}/{y}.png`), cuya política de uso pide poco tráfico: para una instalación con mucho uso, pon la de un proveedor propio (siempre `https://` con `{z}`, `{x}` y `{y}`). Con `MAP_TILES_URL=off` no se carga ningún mapa: la tarjeta muestra las coordenadas y los enlaces.
 
+## Paso 6 · Notas de voz y emojis (spec 0084)
+
+1. En la conversación del paso 1, junto al clip, toca el micrófono (**Grabar nota de voz**). El navegador pide permiso la primera vez; el micrófono solo funciona en `localhost` o con HTTPS.
+2. Habla unos segundos y toca **Detener**. Aparece un reproductor para escucharla: **Adjuntar** la suma como una pastilla más, **Descartar** la tira.
+3. Envía. `curl localhost:9099/_fake/sent` muestra un mensaje de tipo `audio` con un archivo `nota-de-voz-….ogg`: Chrome y Edge graban en WebM y omni lo pasa a Ogg antes de subirlo, sin perder calidad; Firefox ya graba en Ogg. En Telegram la misma nota llega como nota de voz (`sendVoice`). Safari graba en M4A, que WhatsApp también reproduce.
+4. Toca la carita (**Emojis**): busca «gracias» o «corazón» (en español o inglés, con o sin tilde) y elige uno; entra donde estaba el cursor. Los que usas quedan en **Recientes**.
+
 ## Producción
 
 El compose de producción trae su propio S3 (servicio `s3`, volumen `omni_s3data`) y `init-env.sh` genera su clave. La copia de seguridad de la base no incluye los archivos: la [guía de self-hosting](../self-hosting/README.md#5-copias-de-seguridad) dice cómo copiar el volumen y cómo usar un S3 externo (AWS, R2, B2) cambiando `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` y `S3_BUCKET`.

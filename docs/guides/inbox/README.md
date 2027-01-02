@@ -72,5 +72,5 @@ Sin celular a mano, usa las herramientas del navegador (F12 → ícono de celula
 
 - Citar un mensaje y las reacciones: van juntas en su propia spec.
 - Fotos de perfil de los contactos: se usan iniciales con un color fijo.
-- Selector de emoji y el hueco para la IA en el cuadro de respuesta: llegan con la spec 0040.
+- El hueco para la IA en el cuadro de respuesta llega con la spec 0040; el selector de emojis ya está (spec 0084, ver la guía de adjuntos, paso 6).
 - Edición visual del formato (WYSIWYG): se escriben las marcas y el hilo muestra el resultado (ADR-0048).
