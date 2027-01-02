@@ -1514,6 +1514,24 @@ type SavedView struct {
 	UpdatedAt   time.Time
 }
 
+type ScheduledMessage struct {
+	TenantID       uuid.UUID
+	ID             uuid.UUID
+	ConversationID uuid.UUID
+	AuthorID       uuid.UUID
+	Body           string
+	Format         string
+	SendAt         time.Time
+	CancelOnReply  bool
+	Status         string
+	Reason         pgtype.Text
+	MessageID      *uuid.UUID
+	ClientID       string
+	Version        int32
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
 type Session struct {
 	ID             uuid.UUID
 	TokenHash      []byte

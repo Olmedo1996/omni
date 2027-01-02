@@ -61,6 +61,7 @@ import { FORMATTING_PROVIDERS } from '../../domain/format';
 import { reactionMode } from '../../domain/reactions';
 import { neighbor, shortcutFor } from '../../domain/shortcuts';
 import { type ComposeRequest, Composer } from '../components/composer';
+import { ScheduledPanel } from '../components/scheduled-panel';
 import { ShortcutsHelp } from '../components/shortcuts-help';
 import { senderName, Thread } from '../components/thread';
 import { useComposerOffer } from '../hooks/composer-offer';
@@ -78,6 +79,7 @@ import {
 } from '../hooks/mutations';
 import { useActivity, useConversation, useConversationList, useFileSettings, useThread } from '../hooks/queries';
 import { useRealtime } from '../hooks/realtime';
+import { useSchedule } from '../hooks/scheduled';
 import { useAgentTyping } from '../hooks/typing';
 import { errorMessage } from '../view-models/messages';
 import { AdvancedFilter } from './advanced-filter';
@@ -133,6 +135,7 @@ function ReplyingComposer({
   const upload = useUploadFile(c.id);
   const mentionables = useMentionables(c.inboxId);
   const offer = useComposerOffer(c.id);
+  const schedule = useSchedule(c.id);
   const values = buildReplyValues({
     contactName: contact?.name,
     contactEmail: contact?.email,
@@ -142,32 +145,36 @@ function ReplyingComposer({
     number: c.number,
   });
   return (
-    <Composer
-      lastSeenSeq={lastSeenSeq}
-      disabledHint={hint}
-      window={c.replyWindow}
-      channel={c.channel}
-      templatePicker={(p) => <TemplatePicker inboxId={c.inboxId} {...p} />}
-      replyMenu={(p) => <ComposerReplyMenu values={values} {...p} />}
-      aiMenu={(p) => <ComposerAiMenu conversationId={c.id} {...p} />}
-      unresolved={unresolved}
-      openReplies={openReplies}
-      compose={compose}
-      send={(m) => {
-        typing.stop();
-        return send(m);
-      }}
-      onTyping={typing.typing}
-      files={fileSettings?.enabled ? { maxBytes: fileSettings.maxBytes, upload } : undefined}
-      mentionables={mentionables}
-      emailDefaults={emailDefaults}
-      draftKey={me ? `${me.id}:${c.id}` : undefined}
-      formatting={FORMATTING_PROVIDERS.includes(inbox?.connection.provider ?? '')}
-      offer={offer}
-      replyTo={replyTo}
-      onCancelReply={onCancelReply}
-      signature={signature}
-    />
+    <>
+      <ScheduledPanel c={c} me={me?.id ?? null} />
+      <Composer
+        lastSeenSeq={lastSeenSeq}
+        disabledHint={hint}
+        window={c.replyWindow}
+        channel={c.channel}
+        templatePicker={(p) => <TemplatePicker inboxId={c.inboxId} {...p} />}
+        replyMenu={(p) => <ComposerReplyMenu values={values} {...p} />}
+        aiMenu={(p) => <ComposerAiMenu conversationId={c.id} {...p} />}
+        unresolved={unresolved}
+        openReplies={openReplies}
+        compose={compose}
+        send={(m) => {
+          typing.stop();
+          return send(m);
+        }}
+        onTyping={typing.typing}
+        files={fileSettings?.enabled ? { maxBytes: fileSettings.maxBytes, upload } : undefined}
+        mentionables={mentionables}
+        emailDefaults={emailDefaults}
+        draftKey={me ? `${me.id}:${c.id}` : undefined}
+        formatting={FORMATTING_PROVIDERS.includes(inbox?.connection.provider ?? '')}
+        offer={offer}
+        replyTo={replyTo}
+        onCancelReply={onCancelReply}
+        signature={signature}
+        schedule={(m) => schedule.mutateAsync(m)}
+      />
+    </>
   );
 }
 

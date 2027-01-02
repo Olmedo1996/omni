@@ -70,6 +70,8 @@ export function staleKeys(raw: string): (readonly unknown[])[] {
   if (f.type === 'message.created' || f.type === 'message.updated') keys.push([...CONVERSATIONS_KEY, 'messages', id]);
   // An order of the conversation was sent, paid or cancelled (spec 0067): the orders refetch.
   if (f.type === 'conversation.updated') keys.push([...CATALOG_KEY, 'orders']);
+  // A scheduled message was scheduled, changed, sent or skipped (spec 0083): the list refetches.
+  if (f.type === 'conversation.updated') keys.push([...CONVERSATIONS_KEY, 'scheduled', id]);
   // A file of the conversation was read by the AI (spec 0054): its transcripts refetch.
   if (f.type === 'message.updated') keys.push([...AI_KEY, 'readings', id]);
   return keys;

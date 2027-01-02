@@ -334,6 +334,10 @@ type Deps struct {
 	Repo     Repository
 	Messages MessageRepository
 	Bulk     BulkRepository // spec 0026
+	// Scheduled keeps the scheduled messages and ActAs sends them as their authors (spec
+	// 0083); ActAs is set late with UseActAs, nil until then (then nothing is sent).
+	Scheduled ScheduledRepository
+	ActAs     ActAs
 	Macros   MacroApplier   // spec 0026; set late with UseMacros, nil until then
 	// Attributes checks custom attribute values (spec 0038); set late with UseAttributes.
 	Attributes customattrs.Checker

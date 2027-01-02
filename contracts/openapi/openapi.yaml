@@ -395,6 +395,10 @@ paths:
     $ref: "./paths/conversations.yaml#/conversationEvents"
   /api/v1/conversations/{id}/messages:
     $ref: "./paths/conversations.yaml#/conversationMessages"
+  /api/v1/conversations/{id}/scheduled-messages:
+    $ref: "./paths/conversations.yaml#/conversationScheduledMessages"
+  /api/v1/conversations/{id}/scheduled-messages/{scheduled_id}:
+    $ref: "./paths/conversations.yaml#/conversationScheduledMessage"
   /api/v1/conversations/{id}/messages/{message_id}/email:
     $ref: "./paths/conversations.yaml#/conversationMessageEmail"
   /api/v1/conversations/{id}/messages/{message_id}:

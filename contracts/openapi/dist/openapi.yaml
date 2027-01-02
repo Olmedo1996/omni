@@ -5949,6 +5949,154 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/conversations/{id}/scheduled-messages:
+    get:
+      operationId: listScheduledMessages
+      summary: Scheduled messages of a conversation
+      description: Spec 0083. Permission conversations.read. The messages waiting to go and those that did not go in the last 7 days (skipped or failed, with their reason), sooner first.
+      tags:
+        - conversations
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The scheduled messages.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduledMessageList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    post:
+      operationId: scheduleMessage
+      summary: Schedule a message
+      description: 'Spec 0083. Permission conversations.write. omni sends it at send_at as the person who schedules it, with the rights they have then. send_at goes from 1 minute to 180 days ahead; at most 10 wait per conversation (409 too_many_scheduled). With cancel_on_reply it is skipped when the contact writes after it was scheduled or changed. Idempotent per client_id: a retry returns the first one with 200.'
+      tags:
+        - conversations
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScheduleMessageRequest'
+      responses:
+        '200':
+          description: The same client_id was scheduled before.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduledMessage'
+        '201':
+          description: Scheduled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduledMessage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/conversations/{id}/scheduled-messages/{scheduled_id}:
+    patch:
+      operationId: updateScheduledMessage
+      summary: Change a scheduled message
+      description: Spec 0083. Permission conversations.write; its author, a supervisor or an administrator. Only while it waits (409 schedule_done); version is the one read (409 version_conflict).
+      tags:
+        - conversations
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: scheduled_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateScheduledMessageRequest'
+      responses:
+        '200':
+          description: Changed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduledMessage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      operationId: cancelScheduledMessage
+      summary: Cancel a scheduled message
+      description: Spec 0083. Permission conversations.write. Cancels one that waits (its author, a supervisor or an administrator) or takes one that did not go off the list. Repeating it changes nothing.
+      tags:
+        - conversations
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: scheduled_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Cancelled.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/conversations/{id}/messages/{message_id}/email:
     get:
       operationId: getConversationMessageEmail
@@ -23398,6 +23546,125 @@ components:
         quote_previous:
           type: boolean
           description: Left out, true (when there is a previous mail).
+    ScheduledMessage:
+      type: object
+      description: Spec 0083. A reply omni sends at send_at as author_id. status pending waits; skipped did not go because it was no longer needed (reason contact_replied or conversation_resolved); failed could not go (reason such as reply_window_closed, not_assignee, author_gone or author_no_access). message_id is the message it became.
+      required:
+        - id
+        - conversation_id
+        - author_id
+        - body
+        - format
+        - send_at
+        - cancel_on_reply
+        - status
+        - reason
+        - message_id
+        - version
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        conversation_id:
+          type: string
+          format: uuid
+        author_id:
+          type: string
+          format: uuid
+        body:
+          type: string
+        format:
+          type: string
+          enum:
+            - text
+            - markdown
+        send_at:
+          type: string
+          format: date-time
+        cancel_on_reply:
+          type: boolean
+        status:
+          type: string
+          enum:
+            - pending
+            - sent
+            - skipped
+            - failed
+            - cancelled
+        reason:
+          type: string
+          nullable: true
+        message_id:
+          type: string
+          format: uuid
+          nullable: true
+        version:
+          type: integer
+          format: int32
+        created_at:
+          type: string
+          format: date-time
+    ScheduledMessageList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScheduledMessage'
+    ScheduleMessageRequest:
+      type: object
+      required:
+        - body
+        - send_at
+        - client_id
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 20000
+        format:
+          type: string
+          enum:
+            - text
+            - markdown
+        send_at:
+          type: string
+          format: date-time
+        cancel_on_reply:
+          type: boolean
+          description: Defaults to true.
+        client_id:
+          type: string
+          minLength: 1
+          maxLength: 100
+    UpdateScheduledMessageRequest:
+      type: object
+      required:
+        - body
+        - send_at
+        - cancel_on_reply
+        - version
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 20000
+        format:
+          type: string
+          enum:
+            - text
+            - markdown
+        send_at:
+          type: string
+          format: date-time
+        cancel_on_reply:
+          type: boolean
+        version:
+          type: integer
+          format: int32
     MessageEmailBody:
       type: object
       required:

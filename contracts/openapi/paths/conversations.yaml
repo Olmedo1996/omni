@@ -1526,3 +1526,161 @@ conversationMessageHidden:
         $ref: ../responses/errors.yaml#/TooManyRequests
       '503':
         $ref: ../responses/errors.yaml#/ServiceUnavailable
+conversationScheduledMessages:
+  get:
+    operationId: listScheduledMessages
+    summary: Scheduled messages of a conversation
+    description: >-
+      Spec 0083. Permission conversations.read. The messages waiting to go and those that did not go in the last
+      7 days (skipped or failed, with their reason), sooner first.
+    tags:
+    - conversations
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: The scheduled messages.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/conversations.yaml#/ScheduledMessageList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+  post:
+    operationId: scheduleMessage
+    summary: Schedule a message
+    description: >-
+      Spec 0083. Permission conversations.write. omni sends it at send_at as the person who schedules it, with the
+      rights they have then. send_at goes from 1 minute to 180 days ahead; at most 10 wait per conversation (409
+      too_many_scheduled). With cancel_on_reply it is skipped when the contact writes after it was scheduled or
+      changed. Idempotent per client_id: a retry returns the first one with 200.
+    tags:
+    - conversations
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/conversations.yaml#/ScheduleMessageRequest
+    responses:
+      '201':
+        description: Scheduled.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/conversations.yaml#/ScheduledMessage
+      '200':
+        description: The same client_id was scheduled before.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/conversations.yaml#/ScheduledMessage
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/Conflict
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+conversationScheduledMessage:
+  patch:
+    operationId: updateScheduledMessage
+    summary: Change a scheduled message
+    description: >-
+      Spec 0083. Permission conversations.write; its author, a supervisor or an administrator. Only while it waits
+      (409 schedule_done); version is the one read (409 version_conflict).
+    tags:
+    - conversations
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: scheduled_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/conversations.yaml#/UpdateScheduledMessageRequest
+    responses:
+      '200':
+        description: Changed.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/conversations.yaml#/ScheduledMessage
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/Conflict
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+  delete:
+    operationId: cancelScheduledMessage
+    summary: Cancel a scheduled message
+    description: >-
+      Spec 0083. Permission conversations.write. Cancels one that waits (its author, a supervisor or an
+      administrator) or takes one that did not go off the list. Repeating it changes nothing.
+    tags:
+    - conversations
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: scheduled_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '204':
+        description: Cancelled.
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
