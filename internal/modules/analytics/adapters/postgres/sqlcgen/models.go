@@ -965,6 +965,9 @@ type InboxAutoReply struct {
 	Version            int32
 	UpdatedBy          *uuid.UUID
 	UpdatedAt          time.Time
+	AutoResolveHours   pgtype.Int2
+	AutoResolveMessage *string
+	AutoResolveWaiting bool
 }
 
 type InboxCallSetting struct {

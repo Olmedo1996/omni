@@ -401,7 +401,8 @@ func (s *Server) ListAutomationRuns(ctx context.Context, req ListAutomationRunsR
 func toAutoReplies(a domain.AutoReplies) InboxAutoReplies {
 	out := InboxAutoReplies{
 		TimeZone: a.TimeZone, Hours: make([]BusinessDay, len(a.Hours)), GreetingMessage: a.Greeting,
-		OutOfOfficeMessage: a.OutOfOffice, Version: a.Version,
+		OutOfOfficeMessage: a.OutOfOffice, AutoResolveHours: a.AutoResolveHours, AutoResolveMessage: a.AutoResolveMessage,
+		AutoResolveWaiting: a.AutoResolveWaiting, Version: a.Version,
 	}
 	for i, d := range a.Hours {
 		out.Hours[i] = BusinessDay{Mode: BusinessDayMode(d.Mode)}
@@ -428,7 +429,11 @@ func (s *Server) SaveInboxAutoReplies(ctx context.Context, req SaveInboxAutoRepl
 		return nil, badBody()
 	}
 	b := req.Body
-	a := domain.AutoReplies{TimeZone: b.TimeZone, Greeting: b.GreetingMessage, OutOfOffice: b.OutOfOfficeMessage, Version: b.Version}
+	a := domain.AutoReplies{
+		TimeZone: b.TimeZone, Greeting: b.GreetingMessage, OutOfOffice: b.OutOfOfficeMessage,
+		AutoResolveHours: b.AutoResolveHours, AutoResolveMessage: b.AutoResolveMessage, AutoResolveWaiting: b.AutoResolveWaiting,
+		Version: b.Version,
+	}
 	if len(b.Hours) > 0 {
 		a.Hours = make(domain.Schedule, len(b.Hours))
 		for i, d := range b.Hours {

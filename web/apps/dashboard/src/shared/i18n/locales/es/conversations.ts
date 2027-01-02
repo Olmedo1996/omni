@@ -92,6 +92,7 @@ export const conversations = {
     system: 'Omni',
     rule: 'La regla «{{name}}»',
     anyRule: 'Una regla',
+    autoResolve: 'El cierre automático',
     created: 'Conversación iniciada',
     reopened: '{{actor}} reabrió la conversación',
     resolved: '{{actor}} resolvió la conversación',

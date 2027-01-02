@@ -173,7 +173,7 @@ func (m *Module) AddWorkers(ws *jobs.Workers) { ajobs.AddWorkers(ws, m.svc) }
 // PeriodicJobs are the module's scheduled jobs: the daily retention of the history and the
 // waits of rules (spec 0052).
 func PeriodicJobs() []*river.PeriodicJob {
-	return []*river.PeriodicJob{ajobs.PurgePeriodicJob(), ajobs.WaitsPeriodicJob()}
+	return []*river.PeriodicJob{ajobs.PurgePeriodicJob(), ajobs.WaitsPeriodicJob(), ajobs.AutoResolvePeriodicJob()}
 }
 
 // ValidFlowConditions reports whether raw is a group of conditions a Condition block of a

@@ -21852,12 +21852,15 @@ components:
           pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
     InboxAutoReplies:
       type: object
-      description: The business hours of an inbox and its automatic replies (spec 0031 §5.7). hours is empty (always open) or seven days, Sunday first. An empty time_zone uses the company's. An empty message sends nothing. Version 0 = never saved.
+      description: 'The business hours of an inbox and its automatic replies (spec 0031 §5.7). hours is empty (always open) or seven days, Sunday first. An empty time_zone uses the company''s. An empty message sends nothing. Version 0 = never saved. Spec 0082: auto_resolve_hours > 0 resolves the open conversations with no activity for that many hours, sending auto_resolve_message first when it is set; those whose contact waits for a reply stay open unless auto_resolve_waiting.'
       required:
         - time_zone
         - hours
         - greeting_message
         - out_of_office_message
+        - auto_resolve_hours
+        - auto_resolve_message
+        - auto_resolve_waiting
         - version
       properties:
         time_zone:
@@ -21874,6 +21877,16 @@ components:
         out_of_office_message:
           type: string
           maxLength: 1000
+        auto_resolve_hours:
+          type: integer
+          minimum: 0
+          maximum: 2160
+          description: 0 = off.
+        auto_resolve_message:
+          type: string
+          maxLength: 1000
+        auto_resolve_waiting:
+          type: boolean
         version:
           type: integer
           format: int32

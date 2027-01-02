@@ -167,6 +167,50 @@ func (q *Queries) AssistantReplied(ctx context.Context, arg AssistantRepliedPara
 	return i, err
 }
 
+const autoResolveDue = `-- name: AutoResolveDue :many
+SELECT id FROM conversations
+WHERE tenant_id = $1 AND inbox_id = $2 AND status = 'open' AND last_activity_at < $3
+  AND ($4::boolean OR awaiting_reply_since IS NULL)
+ORDER BY last_activity_at, id
+LIMIT $5
+`
+
+type AutoResolveDueParams struct {
+	TenantID uuid.UUID
+	InboxID  uuid.UUID
+	Before   time.Time
+	Waiting  bool
+	Max      int32
+}
+
+// Spec 0082: the open conversations of the inbox with no activity since @before, the oldest
+// first. Without @waiting, those whose contact waits for a reply are left out.
+func (q *Queries) AutoResolveDue(ctx context.Context, arg AutoResolveDueParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, autoResolveDue,
+		arg.TenantID,
+		arg.InboxID,
+		arg.Before,
+		arg.Waiting,
+		arg.Max,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countContactConversationsByInbox = `-- name: CountContactConversationsByInbox :many
 SELECT inbox_id, count(*)::bigint AS total
 FROM conversations

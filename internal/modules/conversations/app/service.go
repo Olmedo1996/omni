@@ -267,6 +267,9 @@ type Repository interface {
 	CountForContact(ctx context.Context, contact uuid.UUID) (int64, error)
 	// RecentIDs are the latest conversations of the company by activity.
 	RecentIDs(ctx context.Context, limit int) ([]uuid.UUID, error)
+	// AutoResolveDue are the open conversations of the inbox idle since before, oldest first
+	// (spec 0082); without waiting, those whose contact waits for a reply are left out.
+	AutoResolveDue(ctx context.Context, inbox uuid.UUID, before time.Time, waiting bool, limit int) ([]uuid.UUID, error)
 	// CompanyTags are the most used tags of the company, over every inbox.
 	CompanyTags(ctx context.Context, limit int) ([]string, error)
 	// Spec 0048. The caller holds the row lock. StartAssistant makes an active conversation

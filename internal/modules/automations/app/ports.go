@@ -133,6 +133,18 @@ type Conversations interface {
 	CompanyTags(ctx context.Context, limit int) ([]string, error)
 	// Episodes are where the open episodes of rules that wait start (spec 0052).
 	Episodes(ctx context.Context, id uuid.UUID) (domain.Episodes, error)
+	// AutoResolveDue are the open conversations of the inbox idle since before, oldest first
+	// (spec 0082); AutoResolve closes one as r, after sending message when there is one.
+	AutoResolveDue(ctx context.Context, r Run, inbox uuid.UUID, before time.Time, waiting bool, limit int) ([]uuid.UUID, error)
+	AutoResolve(ctx context.Context, r Run, id uuid.UUID, before time.Time, waiting bool, message string) (bool, error)
+}
+
+// AutoResolveInbox is how one inbox closes idle conversations (spec 0082).
+type AutoResolveInbox struct {
+	InboxID uuid.UUID
+	Hours   int
+	Message string
+	Waiting bool
 }
 
 // Texts are the variables of replies and macros (spec 0024), shared by the texts of rules.
@@ -265,6 +277,8 @@ type Repository interface {
 	// SaveAutoReplies stores them at version (0 = a new row); domain.ErrVersionConflict
 	// when the stored row moved on.
 	SaveAutoReplies(ctx context.Context, inbox uuid.UUID, a domain.AutoReplies, user uuid.UUID, now time.Time) (domain.AutoReplies, error)
+	// AutoResolveInboxes are the inboxes of the company that close idle conversations (spec 0082).
+	AutoResolveInboxes(ctx context.Context) ([]AutoResolveInbox, error)
 	// ClaimAutoReply records that the reply of the kind goes out for the conversation on
 	// day; false when it already went.
 	ClaimAutoReply(ctx context.Context, conversation uuid.UUID, kind string, day time.Time) (bool, error)
