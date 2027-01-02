@@ -163,7 +163,7 @@ function RetentionForm({ saved }: { saved: Retention }) {
           <ConfirmDialog
             trigger={
               <Button type="button" disabled={!ok || save.isPending}>
-                {t('privacy.save')}
+                {t('privacy.retention.save')}
               </Button>
             }
             title={t('privacy.retention.confirmTitle')}
@@ -174,7 +174,7 @@ function RetentionForm({ saved }: { saved: Retention }) {
           />
         ) : (
           <Button type="button" disabled={!ok || save.isPending} onClick={submit}>
-            {t('privacy.save')}
+            {t('privacy.retention.save')}
           </Button>
         )}
       </div>

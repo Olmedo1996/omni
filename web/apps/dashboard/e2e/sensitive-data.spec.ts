@@ -32,7 +32,7 @@ test('an admin turns rules on, tries a text and saves them', async ({ page }) =>
   await expect(page.getByText('CUIT **-********-*, pedido **********, tarjeta **** **** **** 3704')).toBeVisible();
   await expect(page.getByText('Datos ocultos: tarjeta, CUIT o CUIL, Pedido')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Guardar' }).click();
+  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
   await expect(page.getByText('Guardado. Las reglas valen para lo que llega desde ahora.')).toBeVisible();
   await page.reload();
   await expect(page.getByRole('checkbox', { name: 'CUIT y CUIL' })).toBeChecked();

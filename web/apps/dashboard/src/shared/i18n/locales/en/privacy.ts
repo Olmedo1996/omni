@@ -84,6 +84,7 @@ export const privacy: typeof es = {
     lastRun:
       'Last time, on {{date}}, {{conversations}} conversations and the files of {{files}} messages were deleted.',
     count: 'See how much would go',
+    save: 'Save retention',
     preview: 'Today {{conversations}} conversations and {{files}} files would be deleted.',
     previewError: 'It could not be counted. Try again.',
     invalid: 'Check the days and the tag.',

@@ -58,7 +58,7 @@ describe('Retención', () => {
     await user.type(screen.getByRole('textbox', { name: 'Etiqueta que conserva' }), 'legal');
     await user.click(screen.getByRole('button', { name: 'Ver cuánto se borraría' }));
     expect(await screen.findByText('Hoy se borrarían 12 conversaciones y 40 archivos.')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Guardar' }));
+    await user.click(screen.getByRole('button', { name: 'Guardar retención' }));
     await user.click(await screen.findByRole('button', { name: 'Guardar y borrar' }));
     await waitFor(() =>
       expect(saved).toEqual({ conversations_days: 365, files_days: null, keep_tag: 'legal', version: 0 }),
@@ -73,6 +73,6 @@ describe('Retención', () => {
     await user.clear(days);
     await user.type(days, '3');
     expect(screen.getByText('Entre 7 y 3650 días.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Guardar retención' })).toBeDisabled();
   });
 });

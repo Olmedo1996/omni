@@ -61,14 +61,14 @@ Lo que no hace todavía: revisar el historial con las reglas nuevas. Lo que ya e
 1. En **Datos sensibles**, abajo, en **Retención**, marca **Borrar las conversaciones resueltas hace más de** y deja
    `365` días. Escribe `legal` en **Etiqueta que conserva**.
 2. Pulsa **Ver cuánto se borraría**: dice cuántas conversaciones y archivos se borrarían hoy, sin borrar nada.
-3. Pulsa **Guardar**. Como borra más que antes, pide confirmación; confirma con **Guardar y borrar**.
+3. Pulsa **Guardar retención**. Como borra más que antes, pide confirmación; confirma con **Guardar y borrar**.
 4. Para verlo sin esperar un año, en una base de prueba resuelve una conversación y pon su cierre viejo:
    `UPDATE conversations SET resolved_at = now() - interval '400 days' WHERE id = '<id>';`
    Reinicia el worker (el pase corre al arrancar y luego cada 24 h). La conversación desaparece; una con la etiqueta
    `legal` queda.
 5. Con **Borrar los archivos de más de** en `7` días, un mensaje viejo con archivos conserva su texto y su marca dice
    «Datos ocultos: archivos borrados por la retención».
-6. La sección muestra la fecha del último pase y cuánto borró. Si pones `3` días en archivos, **Guardar** queda
+6. La sección muestra la fecha del último pase y cuánto borró. Si pones `3` días en archivos, **Guardar retención** queda
    desactivado (mínimo 7).
 
 ## Para revisar

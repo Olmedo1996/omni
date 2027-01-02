@@ -84,6 +84,7 @@ export const privacy = {
     lastRun:
       'La última vez, el {{date}}, se borraron {{conversations}} conversaciones y los archivos de {{files}} mensajes.',
     count: 'Ver cuánto se borraría',
+    save: 'Guardar retención',
     preview: 'Hoy se borrarían {{conversations}} conversaciones y {{files}} archivos.',
     previewError: 'No se pudo calcular. Prueba de nuevo.',
     invalid: 'Revisa los días y la etiqueta.',
