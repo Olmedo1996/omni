@@ -4,9 +4,9 @@ import { expect, type Frame, type Page, test } from '@playwright/test';
 
 import { login, turnOffAutoAssign, useDemoCompany } from './helpers';
 
-// Journey of spec 0042 against the real backend: an admin turns the satisfaction survey on for a
-// web chat inbox, the agent answers and resolves, the visitor gets the link in the chat and rates
-// the conversation, and the panel and the reports show the rating.
+// Journey of specs 0042 and 0079 against the real backend: an admin turns the satisfaction survey
+// on for a web chat inbox, the agent answers and resolves, the visitor rates the conversation in
+// the card inside the chat (no link), and the panel and the reports show the rating.
 
 const SITE_PORT = 4598;
 const SITE = `http://127.0.0.1:${SITE_PORT}`;
@@ -27,10 +27,7 @@ async function widgetFrame(site: Page): Promise<Frame> {
   return frame;
 }
 
-test('a visitor rates a resolved conversation from the survey link and the panel shows it', async ({
-  page,
-  browser,
-}) => {
+test('a visitor rates a resolved conversation in the chat and the panel shows it', async ({ page, browser }) => {
   const stamp = Date.now();
   const name = `Encuesta ${stamp}`;
   let conversationUrl = '';
@@ -74,7 +71,7 @@ test('a visitor rates a resolved conversation from the survey link and the panel
     await composer.press('Enter');
     const visitorLog = frame.getByRole('log', { name: 'Mensajes' });
 
-    // The agent answers and resolves: the survey goes to the chat with its link.
+    // The agent answers and resolves: the survey shows in the chat as a card.
     await page.goto('/');
     await page
       .getByRole('link')
@@ -92,18 +89,13 @@ test('a visitor rates a resolved conversation from the survey link and the panel
 
     const survey = visitorLog.getByText(new RegExp(`¿Qué tal te atendimos\\? ${stamp}`));
     await expect(survey).toBeVisible({ timeout: 20_000 });
-    const text = (await visitorLog.textContent()) ?? '';
-    const link = text.match(/https?:\/\/\S+\/survey\/[A-Za-z0-9_-]{64}/)?.[0];
-    expect(link).toBeTruthy();
+    expect((await visitorLog.textContent()) ?? '').not.toMatch(/\/survey\//);
 
-    // The visitor opens the link and rates it.
-    const rate = await visitorContext.newPage();
-    await rate.goto(link as string);
-    const faces = rate.getByRole('group', { name: /¿Cómo te atendió/ });
-    await faces.getByText('Excelente').click();
-    await rate.getByLabel('Cuéntanos más (opcional)').fill(`Muy amables ${stamp}`);
-    await rate.getByRole('button', { name: 'Enviar' }).click();
-    await expect(rate.getByRole('heading', { name: '¡Gracias por tu respuesta!' })).toBeVisible();
+    // The visitor rates it in the card, inside the chat.
+    await frame.getByRole('button', { name: 'Calificar con 5 de 5' }).click();
+    await frame.getByRole('textbox', { name: 'Cuéntanos algo más (opcional)' }).fill(`Muy amables ${stamp}`);
+    await frame.getByRole('button', { name: 'Enviar calificación' }).click();
+    await expect(frame.getByText('¡Gracias! Puedes cambiarla mientras la encuesta siga abierta.')).toBeVisible();
   } finally {
     await visitorContext.close();
     await new Promise((resolve) => server.close(resolve));
