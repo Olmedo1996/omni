@@ -39,6 +39,9 @@ test('an admin connects an AI provider, and an agent rewrites a draft, summarize
   page,
   browser,
 }) => {
+  // A long journey (a new account, the AI settings, a web chat and three AI answers) that runs
+  // first in its worker, while Vite still compiles the pages it opens: 30 seconds fall short.
+  test.setTimeout(60_000);
   const up = await page.request.get(`${AI}/_fake/calls`).catch(() => null);
   test.skip(!up?.ok(), 'the fake AI provider is not running (make ai-fake)');
   await page.request.post(`${AI}/_fake/fail`, { data: {} });

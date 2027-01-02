@@ -107,7 +107,9 @@ export async function createCompany(page: Page, name: string): Promise<string> {
 /**
  * Signs in as a new admin of a new company of their own, for a journey that changes company
  * settings another journey also changes (the AI settings of the demo company, for example):
- * running side by side, they would overwrite each other. Returns the admin's email.
+ * running side by side, they would overwrite each other. Returns the admin's email. `name` starts
+ * the email address, so it takes plain ASCII letters: with an accent the confirmation email never
+ * arrived.
  */
 export async function signInToOwnCompany(page: Page, name: string, password: string): Promise<string> {
   const email = await newAccount(page, name, password);

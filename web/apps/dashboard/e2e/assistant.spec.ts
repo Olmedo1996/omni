@@ -26,7 +26,7 @@ test('an admin sets up the AI assistant, tries it and hands it new conversations
 
   // Its own company: the AI journey changes the AI settings of a company too, and the assistant
   // left on would answer the conversations of other journeys.
-  await signInToOwnCompany(page, `Lía ${stamp}`, 'e2e-password-assistant');
+  await signInToOwnCompany(page, `Lia ${stamp}`, 'e2e-password-assistant');
 
   // A provider and a model for suggested replies, which the assistant uses by default.
   await page.goto('/settings/ai');
