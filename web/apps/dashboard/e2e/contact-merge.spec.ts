@@ -63,7 +63,9 @@ test('an admin merges two contacts from the duplicate notice and undoes it', asy
 // one phone, and the possible duplicates page carries the automatic merge setting.
 test('equivalent phones are one contact and the duplicates page has the setting', async ({ page }) => {
   const stamp = Date.now();
-  const number = String(stamp).slice(-8);
+  // A Buenos Aires mobile never starts with 15, which is the mobile prefix itself: the last
+  // digits of the time would start with it for a quarter of an hour every day.
+  const number = `4${String(stamp).slice(-7)}`;
   const name = `Cliente AR ${stamp}`;
 
   await login(page);
