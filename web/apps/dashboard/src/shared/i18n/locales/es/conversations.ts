@@ -38,6 +38,10 @@ export const conversations = {
   status: { open: 'Abierta', pending: 'Pendiente', snoozed: 'Pospuesta', resolved: 'Resuelta' },
   thread: {
     back: 'Volver a la lista',
+    openContact: 'Ver el contacto',
+    closeContact: 'Cerrar el contacto',
+    contactTitle: 'Contacto',
+    contactDescription: 'Datos, atributos y acciones del contacto de esta conversación.',
     messages: 'Mensajes',
     older: 'Ver mensajes anteriores',
     empty: 'Aún no hay mensajes.',

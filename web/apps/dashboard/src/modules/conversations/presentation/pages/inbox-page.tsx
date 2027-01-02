@@ -1,6 +1,8 @@
 import { AppColumns } from '@omni/ui/components/app-columns';
 import { Button } from '@omni/ui/components/button';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@omni/ui/components/empty';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@omni/ui/components/sheet';
+import { useBelowLg } from '@omni/ui/hooks/use-narrow';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { AlertTriangleIcon, MessageSquareIcon } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -167,6 +169,7 @@ function OpenConversation({
   openReplies,
   compose,
   onResolved,
+  onContact,
 }: {
   id: string;
   /** The address of the list, kept when going back to it. */
@@ -174,6 +177,7 @@ function OpenConversation({
   openReplies: number;
   compose: ComposeRequest | undefined;
   onResolved: () => void;
+  onContact?: () => void;
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -248,6 +252,7 @@ function OpenConversation({
       <ConversationHeader
         c={c}
         onBack={() => void navigate({ to: '/', search })}
+        onContact={onContact}
         onResolved={onResolved}
         showActivity={showActivity}
         onShowActivity={setShowActivity}
@@ -436,6 +441,9 @@ export function InboxPage() {
   const navigate = useNavigate();
   const [palette, setPalette] = useState(false);
   const [help, setHelp] = useState(false);
+  // Below lg the contact panel opens as a sheet (spec 0070); another conversation closes it.
+  const narrow = useBelowLg();
+  const [contactOpen, setContactOpen] = useState<string | null>(null);
   // The palette's "Insert reply…" bumps this; the composer opens its `/` menu.
   const [openReplies, setOpenReplies] = useState(0);
   // Alt + R and Alt + N ask the composer for a tab (spec 0057).
@@ -547,10 +555,10 @@ export function InboxPage() {
       {/* The inbox takes the height of the window below the shell's header (h-12 in app-shell.tsx),
           so the list, the thread and the contact panel each scroll on their own and the composer
           stays at the bottom, instead of the whole page growing with the thread. */}
-      <div className="flex h-[calc(100svh-3rem)] min-h-0 flex-col">
+      <div className="flex h-[calc(100dvh-3rem)] min-h-0 flex-col">
         <AppColumns
           open={id !== null}
-          panel={id ? <ConversationContact id={id} onResolved={resolvedOpen} /> : undefined}
+          panel={id && !narrow ? <ConversationContact id={id} onResolved={resolvedOpen} /> : undefined}
           list={
             <>
               <h1 className="border-b p-4 text-base font-semibold">{title}</h1>
@@ -592,6 +600,7 @@ export function InboxPage() {
               openReplies={openReplies}
               compose={compose}
               onResolved={resolvedOpen}
+              onContact={narrow ? () => setContactOpen(id) : undefined}
             />
           ) : (
             <Empty>
@@ -621,6 +630,27 @@ export function InboxPage() {
         onResolved={resolvedOpen}
       />
       <ShortcutsHelp open={help} onOpenChange={setHelp} />
+      {narrow && id ? (
+        <Sheet open={contactOpen === id} onOpenChange={(open) => setContactOpen(open ? id : null)}>
+          <SheetContent
+            side="right"
+            closeLabel={t('conversations.thread.closeContact')}
+            className="w-full gap-0 overflow-y-auto p-0 sm:max-w-sm"
+          >
+            <SheetHeader className="sr-only">
+              <SheetTitle>{t('conversations.thread.contactTitle')}</SheetTitle>
+              <SheetDescription>{t('conversations.thread.contactDescription')}</SheetDescription>
+            </SheetHeader>
+            <ConversationContact
+              id={id}
+              onResolved={() => {
+                setContactOpen(null);
+                resolvedOpen();
+              }}
+            />
+          </SheetContent>
+        </Sheet>
+      ) : null}
       <ResolvePromptHost onResolved={(done) => (done === id ? resolvedOpen() : undefined)} />
     </>
   );

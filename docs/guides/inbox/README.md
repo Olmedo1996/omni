@@ -59,6 +59,15 @@ Qué trae:
 - **Correo** (`make email-fake`, [guía](../email/README.md)): la fila muestra el asunto del último correo. Una respuesta con negrita llega como HTML con `<strong>` y además como texto plano sin los asteriscos.
 - **Telegram** (`make telegram-fake`, [guía](../channels/TELEGRAM.md)): la respuesta con formato se manda con `parse_mode: HTML`, también en el pie de un archivo.
 
+## Paso 7 · En el celular
+
+Sin celular a mano, usa las herramientas del navegador (F12 → ícono de celular) con un ancho de 390 px.
+
+1. Abre la bandeja: se ve solo la lista. Toca una conversación: se ve solo la conversación, con **Volver a la lista** arriba a la izquierda.
+2. Arriba a la derecha toca el ícono de persona (**Ver el contacto**): el panel del contacto se abre en una hoja lateral. Cambia una etiqueta y ciérrala con la X, **Esc** o tocando fuera; el hilo sigue donde estaba.
+3. En un celular de verdad (la app instalada o el navegador), toca el cuadro de respuesta: el teclado sube y el cuadro sigue visible. En el iPhone el cuadro no queda pegado a la barra de inicio.
+4. Entre 768 y 1024 px (una tableta) se ven la lista y la conversación, y el contacto se abre con el mismo botón.
+
 ## Lo que no hace todavía
 
 - Citar un mensaje y las reacciones: van juntas en su propia spec.

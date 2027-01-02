@@ -1,10 +1,11 @@
 import { getGetMeMockHandler } from '@omni/api-client/msw';
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
+import { setNarrowScreen } from '@/test/browser-apis';
 import { realtimeHandler } from '@/test/realtime-handler';
 import { renderApp } from '@/test/render-app';
 
@@ -264,6 +265,29 @@ describe('/ (inbox)', () => {
     const panel = await screen.findByRole('region', { name: 'Contacto' });
     expect(panel).toHaveTextContent('Beto Ruiz');
     expect(screen.getByRole('link', { name: 'Abrir ficha del contacto' })).toBeInTheDocument();
+  });
+
+  it('opens the contact in a sheet on a narrow screen and closes it with Escape (spec 0070)', async () => {
+    const user = userEvent.setup();
+    act(() => setNarrowScreen(true));
+    try {
+      server.use(
+        ...base(),
+        http.get('*/api/v1/conversations', () => HttpResponse.json({ items: [conv()] })),
+        http.get('*/api/v1/conversations/k1', () => HttpResponse.json(conv())),
+        http.get('*/api/v1/conversations/k1/messages', () => HttpResponse.json({ items: [], has_more: false })),
+      );
+      renderApp('/c/k1');
+      const open = await screen.findByRole('button', { name: 'Ver el contacto' });
+      expect(screen.queryByRole('region', { name: 'Contacto' })).not.toBeInTheDocument();
+      await user.click(open);
+      const sheet = await screen.findByRole('dialog', { name: 'Contacto' });
+      expect(await within(sheet).findByRole('region', { name: 'Contacto' })).toHaveTextContent('Beto Ruiz');
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Contacto' })).not.toBeInTheDocument());
+    } finally {
+      act(() => setNarrowScreen(false));
+    }
   });
 
   it("lists the contact's other conversations and remembers a folded section (spec 0039)", async () => {

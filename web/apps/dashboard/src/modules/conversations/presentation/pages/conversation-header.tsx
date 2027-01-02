@@ -18,6 +18,7 @@ import {
   ChevronDownIcon,
   RotateCcwIcon,
   UserCheckIcon,
+  UserRoundIcon,
   WorkflowIcon,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -52,12 +53,15 @@ import { ContactName } from './conversation-list';
 export function ConversationHeader({
   c,
   onBack,
+  onContact,
   onResolved,
   showActivity,
   onShowActivity,
 }: {
   c: Conversation;
   onBack: () => void;
+  /** Opens the contact panel on a screen too narrow to show it beside the thread (spec 0070). */
+  onContact?: () => void;
   /** Whether the thread shows its activity, and how to change it (spec 0039). */
   showActivity?: boolean;
   onShowActivity?: (on: boolean) => void;
@@ -121,6 +125,18 @@ export function ConversationHeader({
         </h2>
         {urgency ? <SlaChip urgency={urgency} now={now} /> : null}
         <Badge variant={resolved ? 'outline' : 'secondary'}>{t(`conversations.status.${c.status}`)}</Badge>
+        {onContact ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="lg:hidden"
+            aria-label={t('conversations.thread.openContact')}
+            onClick={onContact}
+          >
+            <UserRoundIcon aria-hidden="true" />
+          </Button>
+        ) : null}
       </div>
       {snoozed ? (
         <p className="text-xs text-muted-foreground" data-testid="snoozed-until">
