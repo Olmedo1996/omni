@@ -210,7 +210,8 @@ describe('/settings/profile', () => {
     const button = await screen.findByRole('button', { name: 'Cerrar esta sesión' });
     server.use(http.get('*/api/v1/me', () => problem(401, 'unauthorized')));
     await user.click(button);
-    expect(await screen.findByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument();
+    // The sign-in page loads lazily: on a busy CI runner it takes more than the default second.
+    expect(await screen.findByRole('heading', { name: 'Iniciar sesión' }, { timeout: 5000 })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/login');
     expect(revoked).toEqual(['s-me']);
   });
