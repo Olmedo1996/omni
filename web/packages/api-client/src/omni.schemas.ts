@@ -5887,6 +5887,94 @@ export interface Signature {
   default_on: SignatureDefaultOn;
 }
 
+export type ScheduledMessageFormat = typeof ScheduledMessageFormat[keyof typeof ScheduledMessageFormat];
+
+
+export const ScheduledMessageFormat = {
+  text: 'text',
+  markdown: 'markdown',
+} as const;
+
+export type ScheduledMessageStatus = typeof ScheduledMessageStatus[keyof typeof ScheduledMessageStatus];
+
+
+export const ScheduledMessageStatus = {
+  pending: 'pending',
+  sent: 'sent',
+  skipped: 'skipped',
+  failed: 'failed',
+  cancelled: 'cancelled',
+} as const;
+
+/**
+ * Spec 0083. A reply omni sends at send_at as author_id. status pending waits; skipped did not go because it was no longer needed (reason contact_replied or conversation_resolved); failed could not go (reason such as reply_window_closed, not_assignee, author_gone or author_no_access). message_id is the message it became.
+ */
+export interface ScheduledMessage {
+  id: string;
+  conversation_id: string;
+  author_id: string;
+  body: string;
+  format: ScheduledMessageFormat;
+  send_at: string;
+  cancel_on_reply: boolean;
+  status: ScheduledMessageStatus;
+  /** @nullable */
+  reason: string | null;
+  /** @nullable */
+  message_id: string | null;
+  version: number;
+  created_at: string;
+}
+
+export interface ScheduledMessageList {
+  items: ScheduledMessage[];
+}
+
+export type ScheduleMessageRequestFormat = typeof ScheduleMessageRequestFormat[keyof typeof ScheduleMessageRequestFormat];
+
+
+export const ScheduleMessageRequestFormat = {
+  text: 'text',
+  markdown: 'markdown',
+} as const;
+
+export interface ScheduleMessageRequest {
+  /**
+     * @minLength 1
+     * @maxLength 20000
+     */
+  body: string;
+  format?: ScheduleMessageRequestFormat;
+  send_at: string;
+  /** Defaults to true. */
+  cancel_on_reply?: boolean;
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  client_id: string;
+}
+
+export type UpdateScheduledMessageRequestFormat = typeof UpdateScheduledMessageRequestFormat[keyof typeof UpdateScheduledMessageRequestFormat];
+
+
+export const UpdateScheduledMessageRequestFormat = {
+  text: 'text',
+  markdown: 'markdown',
+} as const;
+
+export interface UpdateScheduledMessageRequest {
+  /**
+     * @minLength 1
+     * @maxLength 20000
+     */
+  body: string;
+  format?: UpdateScheduledMessageRequestFormat;
+  send_at: string;
+  cancel_on_reply: boolean;
+  version: number;
+}
+
 export interface MessageEmailBody {
   /** The sanitized HTML. Show it in a sandboxed iframe, never in the page. */
   html: string;

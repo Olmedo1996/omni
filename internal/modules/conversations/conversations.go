@@ -343,7 +343,7 @@ func New(d Deps) *Module {
 		d.Logger = slog.Default()
 	}
 	return &Module{logger: d.Logger, svc: app.NewService(app.Deps{
-		Auth: authAdapter{}, Tx: tx.NewRunner(d.Pool, d.Logger), Repo: postgres.Repo{}, Messages: postgres.Messages{}, Bulk: postgres.Bulk{}, Auto: postgres.Auto{}, Contact: postgres.Contact{},
+		Auth: authAdapter{}, Tx: tx.NewRunner(d.Pool, d.Logger), Repo: postgres.Repo{}, Messages: postgres.Messages{}, Bulk: postgres.Bulk{}, Scheduled: postgres.Scheduled{}, Auto: postgres.Auto{}, Contact: postgres.Contact{},
 		Enqueuer: cvjobs.Enqueuer{Jobs: d.Jobs}, Deliverer: d.Deliverer, Publisher: d.Publisher, Inboxes: d.Inboxes,
 		Reactions: postgres.Reactions{}, ReactionJobs: cvjobs.Enqueuer{Jobs: d.Jobs}, Reactor: d.Reactor, Changer: d.Changer,
 		Contacts: d.Contacts, Teams: d.Teams, Channels: d.Channels, Clock: d.Clock, IDs: id.Random{}, Logger: d.Logger,
@@ -449,12 +449,26 @@ func (m *Module) AddWorkers(ws *jobs.Workers) {
 	cvjobs.AddReactionWorker(ws, m.svc)
 	cvjobs.AddPurgeBulkWorker(ws, m.svc, m.logger)
 	cvjobs.AddWakeWorker(ws, m.svc, m.logger)
+	cvjobs.AddScheduledWorker(ws, m.svc, m.logger)
 }
 
 // PeriodicJobs are the module's scheduled jobs: the daily purge of bulk operations and, every
 // minute, opening the snoozed conversations whose time came (spec 0031).
 func PeriodicJobs() []*river.PeriodicJob {
-	return []*river.PeriodicJob{cvjobs.PurgeBulkPeriodicJob(), cvjobs.WakeSnoozedPeriodicJob()}
+	return []*river.PeriodicJob{cvjobs.PurgeBulkPeriodicJob(), cvjobs.WakeSnoozedPeriodicJob(), cvjobs.SendScheduledPeriodicJob()}
+}
+
+// ActAs makes a context act as a member of a company (spec 0083), for the job that sends
+// scheduled messages as their authors.
+type ActAs = app.ActAs
+
+// UseActAs connects the tenancy lookup that sends scheduled messages as their authors
+// (spec 0083). Bootstrap calls it in the processes that run jobs.
+func (m *Module) UseActAs(f ActAs) { m.svc.UseActAs(f) }
+
+// SendDueScheduled sends the scheduled messages whose time came (spec 0083).
+func (m *Module) SendDueScheduled(ctx context.Context, limit int) (int, error) {
+	return m.svc.SendDueScheduled(ctx, limit)
 }
 
 // UseMacros lets bulk operations apply macros (spec 0026). Bootstrap calls it once the

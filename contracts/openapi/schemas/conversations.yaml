@@ -1165,3 +1165,94 @@ ContactChannelList:
           count:
             type: integer
             format: int64
+ScheduledMessage:
+  type: object
+  description: >-
+    Spec 0083. A reply omni sends at send_at as author_id. status pending waits; skipped did not go because it was
+    no longer needed (reason contact_replied or conversation_resolved); failed could not go (reason such as
+    reply_window_closed, not_assignee, author_gone or author_no_access). message_id is the message it became.
+  required: [id, conversation_id, author_id, body, format, send_at, cancel_on_reply, status, reason, message_id, version, created_at]
+  properties:
+    id:
+      type: string
+      format: uuid
+    conversation_id:
+      type: string
+      format: uuid
+    author_id:
+      type: string
+      format: uuid
+    body:
+      type: string
+    format:
+      type: string
+      enum: [text, markdown]
+    send_at:
+      type: string
+      format: date-time
+    cancel_on_reply:
+      type: boolean
+    status:
+      type: string
+      enum: [pending, sent, skipped, failed, cancelled]
+    reason:
+      type: string
+      nullable: true
+    message_id:
+      type: string
+      format: uuid
+      nullable: true
+    version:
+      type: integer
+      format: int32
+    created_at:
+      type: string
+      format: date-time
+ScheduledMessageList:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: "#/ScheduledMessage"
+ScheduleMessageRequest:
+  type: object
+  required: [body, send_at, client_id]
+  properties:
+    body:
+      type: string
+      minLength: 1
+      maxLength: 20000
+    format:
+      type: string
+      enum: [text, markdown]
+    send_at:
+      type: string
+      format: date-time
+    cancel_on_reply:
+      type: boolean
+      description: Defaults to true.
+    client_id:
+      type: string
+      minLength: 1
+      maxLength: 100
+UpdateScheduledMessageRequest:
+  type: object
+  required: [body, send_at, cancel_on_reply, version]
+  properties:
+    body:
+      type: string
+      minLength: 1
+      maxLength: 20000
+    format:
+      type: string
+      enum: [text, markdown]
+    send_at:
+      type: string
+      format: date-time
+    cancel_on_reply:
+      type: boolean
+    version:
+      type: integer
+      format: int32

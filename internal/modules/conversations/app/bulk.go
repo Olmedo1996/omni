@@ -501,3 +501,7 @@ func (s *Service) PurgeBulk(ctx context.Context) (int64, error) {
 	}
 	return total, nil
 }
+
+// UseActAs lets the job send scheduled messages as their authors (spec 0083). Bootstrap
+// calls it once the tenancy module exists.
+func (s *Service) UseActAs(f ActAs) { s.d.ActAs = f }

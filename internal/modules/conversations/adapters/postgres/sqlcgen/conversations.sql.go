@@ -168,10 +168,13 @@ func (q *Queries) AssistantReplied(ctx context.Context, arg AssistantRepliedPara
 }
 
 const autoResolveDue = `-- name: AutoResolveDue :many
-SELECT id FROM conversations
-WHERE tenant_id = $1 AND inbox_id = $2 AND status = 'open' AND last_activity_at < $3
-  AND ($4::boolean OR awaiting_reply_since IS NULL)
-ORDER BY last_activity_at, id
+SELECT c.id FROM conversations c
+WHERE c.tenant_id = $1 AND c.inbox_id = $2 AND c.status = 'open' AND c.last_activity_at < $3
+  AND ($4::boolean OR c.awaiting_reply_since IS NULL)
+  -- Spec 0083: a reply scheduled to go keeps the conversation open.
+  AND NOT EXISTS (SELECT 1 FROM scheduled_messages s
+                  WHERE s.tenant_id = c.tenant_id AND s.conversation_id = c.id AND s.status = 'pending')
+ORDER BY c.last_activity_at, c.id
 LIMIT $5
 `
 
@@ -184,7 +187,8 @@ type AutoResolveDueParams struct {
 }
 
 // Spec 0082: the open conversations of the inbox with no activity since @before, the oldest
-// first. Without @waiting, those whose contact waits for a reply are left out.
+// first. Without @waiting, those whose contact waits for a reply are left out, and always those
+// with a scheduled message waiting to go.
 func (q *Queries) AutoResolveDue(ctx context.Context, arg AutoResolveDueParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, autoResolveDue,
 		arg.TenantID,

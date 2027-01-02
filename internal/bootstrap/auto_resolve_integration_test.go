@@ -81,6 +81,13 @@ func TestAutoResolve_ClosesIdleConversations(t *testing.T) {
 	assert.Equal(t, 0, w.e.Count(`SELECT count(*) FROM messages WHERE conversation_id = $1 AND direction = 'outgoing'`, waiting),
 		"without a closing message nothing is sent")
 
+	// A reply scheduled to go keeps it open (spec 0083).
+	sched := w.write("c5", "te aviso mañana")
+	w.schedule(w.admin, sched, "¿Pudiste verlo?", "ar1", "")
+	w.idle(sched, "30 hours", false)
+	w.autoResolve()
+	assert.Equal(t, "open", w.status(sched))
+
 	// A conversation with a required attribute empty waits for a person.
 	testkit.Decode[attrDef](t, w.admin.Do(http.MethodPost, "/api/v1/attributes",
 		`{"model":"conversation","key":"reason","name":"Motivo","type":"list","options":["Precio","Otro"],"required_to_resolve":true}`), http.StatusCreated)

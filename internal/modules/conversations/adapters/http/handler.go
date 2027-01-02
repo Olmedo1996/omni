@@ -23,6 +23,11 @@ const MaxBodyBytes = 64 << 10
 // UseCases are the conversation use cases as the handler needs them (*app.Service). Each
 // one checks its own permission.
 type UseCases interface {
+	// Spec 0083: scheduled messages.
+	ListScheduled(ctx context.Context, conversation uuid.UUID) ([]domain.Scheduled, error)
+	Schedule(ctx context.Context, conversation uuid.UUID, in domain.ScheduleInput, clientID string) (domain.Scheduled, bool, error)
+	UpdateScheduled(ctx context.Context, conversation, id uuid.UUID, in domain.ScheduleInput, version int32) (domain.Scheduled, error)
+	CancelScheduled(ctx context.Context, conversation, id uuid.UUID) error
 	List(ctx context.Context, f app.ListFilter) (app.Page, error)
 	Counts(ctx context.Context) (app.Counts, error)
 	ContactChannels(ctx context.Context, contact uuid.UUID) ([]app.ChannelCount, error)
@@ -107,6 +112,9 @@ func ToHTTP(err error) error {
 		detail string
 	}{
 		{domain.ErrNotFound, http.StatusNotFound, httpx.CodeNotFound, ""},
+		{domain.ErrInvalidSchedule, http.StatusUnprocessableEntity, "invalid_schedule", "Write the message and pick a time from 1 minute to 180 days ahead."},
+		{domain.ErrTooManyScheduled, http.StatusConflict, "too_many_scheduled", "This conversation already has 10 scheduled messages."},
+		{domain.ErrScheduleDone, http.StatusConflict, "schedule_done", "The scheduled message already went or was cancelled."},
 		{domain.ErrVersionConflict, http.StatusConflict, "version_conflict", "Someone changed this conversation. Reload."},
 		{domain.ErrInvalidTransition, http.StatusConflict, "invalid_transition", "The conversation is not in a state that allows this."},
 		{domain.ErrActiveExists, http.StatusConflict, "active_conversation_exists", "The contact already has an active conversation in this inbox."},

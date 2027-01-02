@@ -11,6 +11,8 @@ describe('staleKeys', () => {
     const conv = staleKeys(JSON.stringify({ v: 1, type: 'conversation.updated', conversation_id: C }));
     expect(conv).not.toContainEqual(['conversations', 'messages', C]);
     expect(conv).toContainEqual(['conversations', 'list']);
+    // Spec 0083: and its scheduled messages.
+    expect(conv).toContainEqual(['conversations', 'scheduled', C]);
   });
 
   it('typing refetches nothing (spec 0028)', () => {

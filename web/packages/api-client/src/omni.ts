@@ -336,6 +336,9 @@ import type {
   SaveHelpCenterRequest,
   SavedView,
   SavedViewList,
+  ScheduleMessageRequest,
+  ScheduledMessage,
+  ScheduledMessageList,
   SearchContactList,
   SearchContactsParams,
   SearchConversationList,
@@ -402,6 +405,7 @@ import type {
   UpdateMemberRequest,
   UpdateReminderRequest,
   UpdateReplyRequest,
+  UpdateScheduledMessageRequest,
   UpdateTeamRequest,
   UpdateTenantAppearanceRequest,
   UpdateTenantRequest,
@@ -11243,6 +11247,273 @@ export const sendConversationMessage = async (id: string,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(sendMessageRequest)
+  }
+);}
+
+
+
+export type listScheduledMessagesResponse200 = {
+  data: ScheduledMessageList
+  status: 200
+}
+
+export type listScheduledMessagesResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listScheduledMessagesResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listScheduledMessagesResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type listScheduledMessagesResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type listScheduledMessagesResponseSuccess = (listScheduledMessagesResponse200) & {
+  headers: Headers;
+};
+export type listScheduledMessagesResponseError = (listScheduledMessagesResponse401 | listScheduledMessagesResponse403 | listScheduledMessagesResponse404 | listScheduledMessagesResponse503) & {
+  headers: Headers;
+};
+
+export type listScheduledMessagesResponse = (listScheduledMessagesResponseSuccess | listScheduledMessagesResponseError)
+
+export const getListScheduledMessagesUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/scheduled-messages`
+}
+
+/**
+ * Spec 0083. Permission conversations.read. The messages waiting to go and those that did not go in the last 7 days (skipped or failed, with their reason), sooner first.
+ * @summary Scheduled messages of a conversation
+ */
+export const listScheduledMessages = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<listScheduledMessagesResponse> => {
+
+  return customFetch<listScheduledMessagesResponse>(getListScheduledMessagesUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type scheduleMessageResponse200 = {
+  data: ScheduledMessage
+  status: 200
+}
+
+export type scheduleMessageResponse201 = {
+  data: ScheduledMessage
+  status: 201
+}
+
+export type scheduleMessageResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type scheduleMessageResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type scheduleMessageResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type scheduleMessageResponse409 = {
+  data: ConflictResponse
+  status: 409
+}
+
+export type scheduleMessageResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type scheduleMessageResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type scheduleMessageResponseSuccess = (scheduleMessageResponse200 | scheduleMessageResponse201) & {
+  headers: Headers;
+};
+export type scheduleMessageResponseError = (scheduleMessageResponse401 | scheduleMessageResponse403 | scheduleMessageResponse404 | scheduleMessageResponse409 | scheduleMessageResponse422 | scheduleMessageResponse503) & {
+  headers: Headers;
+};
+
+export type scheduleMessageResponse = (scheduleMessageResponseSuccess | scheduleMessageResponseError)
+
+export const getScheduleMessageUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/scheduled-messages`
+}
+
+/**
+ * Spec 0083. Permission conversations.write. omni sends it at send_at as the person who schedules it, with the rights they have then. send_at goes from 1 minute to 180 days ahead; at most 10 wait per conversation (409 too_many_scheduled). With cancel_on_reply it is skipped when the contact writes after it was scheduled or changed. Idempotent per client_id: a retry returns the first one with 200.
+ * @summary Schedule a message
+ */
+export const scheduleMessage = async (id: string,
+    scheduleMessageRequest: ScheduleMessageRequest, options?: Parameters<typeof customFetch>[1]): Promise<scheduleMessageResponse> => {
+
+  return customFetch<scheduleMessageResponse>(getScheduleMessageUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(scheduleMessageRequest)
+  }
+);}
+
+
+
+export type updateScheduledMessageResponse200 = {
+  data: ScheduledMessage
+  status: 200
+}
+
+export type updateScheduledMessageResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type updateScheduledMessageResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type updateScheduledMessageResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type updateScheduledMessageResponse409 = {
+  data: ConflictResponse
+  status: 409
+}
+
+export type updateScheduledMessageResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type updateScheduledMessageResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type updateScheduledMessageResponseSuccess = (updateScheduledMessageResponse200) & {
+  headers: Headers;
+};
+export type updateScheduledMessageResponseError = (updateScheduledMessageResponse401 | updateScheduledMessageResponse403 | updateScheduledMessageResponse404 | updateScheduledMessageResponse409 | updateScheduledMessageResponse422 | updateScheduledMessageResponse503) & {
+  headers: Headers;
+};
+
+export type updateScheduledMessageResponse = (updateScheduledMessageResponseSuccess | updateScheduledMessageResponseError)
+
+export const getUpdateScheduledMessageUrl = (id: string,
+    scheduledId: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/scheduled-messages/${scheduledId}`
+}
+
+/**
+ * Spec 0083. Permission conversations.write; its author, a supervisor or an administrator. Only while it waits (409 schedule_done); version is the one read (409 version_conflict).
+ * @summary Change a scheduled message
+ */
+export const updateScheduledMessage = async (id: string,
+    scheduledId: string,
+    updateScheduledMessageRequest: UpdateScheduledMessageRequest, options?: Parameters<typeof customFetch>[1]): Promise<updateScheduledMessageResponse> => {
+
+  return customFetch<updateScheduledMessageResponse>(getUpdateScheduledMessageUrl(id,scheduledId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateScheduledMessageRequest)
+  }
+);}
+
+
+
+export type cancelScheduledMessageResponse204 = {
+  data: void
+  status: 204
+}
+
+export type cancelScheduledMessageResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type cancelScheduledMessageResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type cancelScheduledMessageResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type cancelScheduledMessageResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type cancelScheduledMessageResponseSuccess = (cancelScheduledMessageResponse204) & {
+  headers: Headers;
+};
+export type cancelScheduledMessageResponseError = (cancelScheduledMessageResponse401 | cancelScheduledMessageResponse403 | cancelScheduledMessageResponse404 | cancelScheduledMessageResponse503) & {
+  headers: Headers;
+};
+
+export type cancelScheduledMessageResponse = (cancelScheduledMessageResponseSuccess | cancelScheduledMessageResponseError)
+
+export const getCancelScheduledMessageUrl = (id: string,
+    scheduledId: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/scheduled-messages/${scheduledId}`
+}
+
+/**
+ * Spec 0083. Permission conversations.write. Cancels one that waits (its author, a supervisor or an administrator) or takes one that did not go off the list. Repeating it changes nothing.
+ * @summary Cancel a scheduled message
+ */
+export const cancelScheduledMessage = async (id: string,
+    scheduledId: string, options?: Parameters<typeof customFetch>[1]): Promise<cancelScheduledMessageResponse> => {
+
+  return customFetch<cancelScheduledMessageResponse>(getCancelScheduledMessageUrl(id,scheduledId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
   }
 );}
 
