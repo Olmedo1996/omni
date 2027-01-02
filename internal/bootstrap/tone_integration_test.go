@@ -131,4 +131,28 @@ func TestAI_ReadsTone(t *testing.T) {
 
 	// Another company sees nothing.
 	assert.Equal(t, http.StatusNotFound, out.Do(http.MethodGet, "/api/v1/conversations/"+conv.ID, "").Code)
+
+	// Spec 0076: the tone report counts the conversation by its last tone and the two raises.
+	type toneGroup struct {
+		Tone          string `json:"tone"`
+		Conversations int64  `json:"conversations"`
+		ReplySeconds  *int64 `json:"reply_seconds"`
+	}
+	type toneReport struct {
+		Conversations  int64       `json:"conversations"`
+		Groups         []toneGroup `json:"groups"`
+		PriorityRaises int64       `json:"priority_raises"`
+	}
+	day := time.Now().UTC().Format("2006-01-02")
+	rep := testkit.Decode[toneReport](t, w.admin.Do(http.MethodGet, "/api/v1/reports/tone?from="+day+"&to="+day, ""), http.StatusOK)
+	assert.Equal(t, int64(1), rep.Conversations)
+	require.Len(t, rep.Groups, 5)
+	assert.Equal(t, []string{"urgent", "negative", "neutral", "positive", "unread"},
+		[]string{rep.Groups[0].Tone, rep.Groups[1].Tone, rep.Groups[2].Tone, rep.Groups[3].Tone, rep.Groups[4].Tone})
+	assert.Equal(t, int64(1), rep.Groups[3].Conversations, "the last reading was positive")
+	assert.Nil(t, rep.Groups[3].ReplySeconds, "nobody answered yet")
+	assert.Equal(t, int64(2), rep.PriorityRaises, "high, then urgent")
+	outRep := testkit.Decode[toneReport](t, out.Do(http.MethodGet, "/api/v1/reports/tone?from="+day+"&to="+day, ""), http.StatusOK)
+	assert.Equal(t, int64(0), outRep.Conversations)
+	assert.Equal(t, int64(0), outRep.PriorityRaises)
 }

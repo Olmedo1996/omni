@@ -107,6 +107,26 @@ func (r Repo) AssistantOutcomes(ctx context.Context, tenant uuid.UUID, team, inb
 	})
 }
 
+// ToneRows reads the conversations of a range by their tone.
+func (r Repo) ToneRows(ctx context.Context, tenant uuid.UUID, team, inbox *uuid.UUID, since, until time.Time) ([]app.ToneRow, error) {
+	return run(ctx, r.Timeout, "tone", func(ctx context.Context, q *sqlcgen.Queries) ([]app.ToneRow, error) {
+		rows, err := q.ToneByConversation(ctx, sqlcgen.ToneByConversationParams{TenantID: tenant, Since: since, Until: until, TeamID: team, InboxID: inbox})
+		out := make([]app.ToneRow, 0, len(rows))
+		for _, x := range rows {
+			out = append(out, app.ToneRow{Tone: x.Tone, Urgent: x.ToneUrgent, Conversations: x.Conversations, Resolved: x.Resolved,
+				Replied: x.Replied, ReplySeconds: x.ReplySeconds})
+		}
+		return out, err
+	})
+}
+
+// TonePriorityRaises counts the priorities the AI raised for the tone in a range.
+func (r Repo) TonePriorityRaises(ctx context.Context, tenant uuid.UUID, team, inbox *uuid.UUID, since, until time.Time) (int64, error) {
+	return run(ctx, r.Timeout, "tone raises", func(ctx context.Context, q *sqlcgen.Queries) (int64, error) {
+		return q.TonePriorityRaises(ctx, sqlcgen.TonePriorityRaisesParams{TenantID: tenant, Since: since, Until: until, TeamID: team, InboxID: inbox})
+	})
+}
+
 // LiveAgents lists the members now.
 func (r Repo) LiveAgents(ctx context.Context, tenant uuid.UUID, team, inbox *uuid.UUID, staleBefore time.Time) ([]app.LiveAgent, error) {
 	return run(ctx, r.Timeout, "live agents", func(ctx context.Context, q *sqlcgen.Queries) ([]app.LiveAgent, error) {

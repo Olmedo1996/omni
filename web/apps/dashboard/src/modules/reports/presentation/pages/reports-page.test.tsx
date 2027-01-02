@@ -168,6 +168,40 @@ describe('reports (spec 0033)', () => {
     expect(asked?.get('agent_id')).toBeNull();
   });
 
+  it('shows the customer tone by the last reading, without the agent filter (spec 0076)', async () => {
+    let asked: URLSearchParams | undefined;
+    server.use(
+      ...base('admin'),
+      http.get('*/api/v1/reports/tone', ({ request }) => {
+        asked = new URL(request.url).searchParams;
+        return HttpResponse.json({
+          range: { from: '2026-11-26', to: '2026-12-25' },
+          time_zone: 'UTC',
+          conversations: 10,
+          groups: [
+            { tone: 'urgent', conversations: 1, resolved: 1, reply_seconds: 45 },
+            { tone: 'negative', conversations: 2, resolved: 1, reply_seconds: 600 },
+            { tone: 'neutral', conversations: 3, resolved: 0, reply_seconds: null },
+            { tone: 'positive', conversations: 0, resolved: 0, reply_seconds: null },
+            { tone: 'unread', conversations: 4, resolved: 2, reply_seconds: 120 },
+          ],
+          priority_raises: 2,
+        });
+      }),
+    );
+    renderApp('/reports?tab=tone');
+    const strip = await screen.findByRole('region', { name: 'Tono del cliente' });
+    expect(within(strip).getByText('Leídas por la IA').nextSibling).toHaveTextContent('6');
+    expect(within(strip).getByText('Piden atención').nextSibling).toHaveTextContent('3');
+    expect(within(strip).getByText('Prioridades subidas').nextSibling).toHaveTextContent('2');
+    const negative = screen.getByRole('cell', { name: 'Negativo' }).parentElement as HTMLElement;
+    expect(within(negative).getByText('1 (50 %)')).toBeInTheDocument();
+    expect(within(negative).getByText('10 min')).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: 'Urgente' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Agente')).not.toBeInTheDocument();
+    expect(asked?.get('from')).toBeTruthy();
+  });
+
   it('gives an agent their own numbers and no company reports', async () => {
     server.use(
       ...base('agent'),

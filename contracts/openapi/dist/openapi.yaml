@@ -8753,6 +8753,63 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/reports/tone:
+    get:
+      operationId: getReportsTone
+      summary: The customer tone in a range
+      description: The conversations created in a range of days of the company by the customer tone as the AI last read it, with how many are resolved and the average time to the first reply, and the priorities the AI raised for the tone (spec 0076). Permission reports.read.
+      tags:
+        - reports
+      parameters:
+        - name: from
+          in: query
+          required: true
+          description: First day, YYYY-MM-DD in the company time zone.
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          description: Last day, not after today; at most 366 days after from.
+          schema:
+            type: string
+            format: date
+        - name: team_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: inbox_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The report.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportTone'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          description: invalid_range, with the field.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/reports/sla:
     get:
       operationId: getReportsSLA
@@ -23643,6 +23700,58 @@ components:
           enum:
             - pending
             - done
+    ReportToneGroup:
+      type: object
+      required:
+        - tone
+        - conversations
+        - resolved
+        - reply_seconds
+      properties:
+        tone:
+          type: string
+          enum:
+            - urgent
+            - negative
+            - neutral
+            - positive
+            - unread
+        conversations:
+          type: integer
+          format: int64
+        resolved:
+          type: integer
+          format: int64
+        reply_seconds:
+          type: integer
+          format: int64
+          nullable: true
+          description: Average seconds to the first reply of the answered ones; null with none answered.
+    ReportTone:
+      type: object
+      description: The customer tone in the conversations created in a range (spec 0076), as the AI last read it. groups always holds urgent, negative, neutral, positive and unread, in that order; urgent is any reading with urgency.
+      required:
+        - range
+        - time_zone
+        - conversations
+        - groups
+        - priority_raises
+      properties:
+        range:
+          $ref: '#/components/schemas/ReportRange'
+        time_zone:
+          type: string
+        conversations:
+          type: integer
+          format: int64
+        groups:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportToneGroup'
+        priority_raises:
+          type: integer
+          format: int64
+          description: How many times the AI raised a priority for the tone in the range.
     AIActionToggle:
       type: object
       required:
