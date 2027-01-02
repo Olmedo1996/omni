@@ -1,4 +1,3 @@
-import { customFetch } from '@omni/api-client/custom-fetch';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useContainer } from '@/shared/di/container-context';
@@ -100,26 +99,13 @@ export function useSaveAutoReplies(inboxId: string) {
   });
 }
 
-type Rec = Record<string, unknown>;
-const recs = (v: unknown): Rec[] =>
-  Array.isArray(v) ? v.filter((x): x is Rec => typeof x === 'object' && x !== null) : [];
-const text = (v: unknown) => (typeof v === 'string' ? v : '');
-
-/**
- * The stages of the pipelines as «Pipeline · Stage» (spec 0077), for the deal_stage condition. It
- * reads the pipelines API with customFetch so the deals module stays out of this page's imports.
- */
+/** The stages of the pipelines as «Pipeline · Stage» (spec 0077), for the deal_stage condition. */
 export function useStageChoices() {
+  const c = useContainer();
   return useQuery({
-    queryKey: ['deals', 'pipelines', 'stage-choices'],
-    queryFn: async () => {
-      const res = await customFetch<{ status: number; data: unknown }>('/api/v1/pipelines', { method: 'GET' });
-      if (res.status !== 200) return [];
-      const d = typeof res.data === 'object' && res.data !== null ? (res.data as Rec) : {};
-      return recs(d.items).flatMap((p) =>
-        recs(p.stages).map((s) => ({ value: text(s.id), label: `${text(p.name)} · ${text(s.name)}` })),
-      );
-    },
+    queryKey: [...AUTOMATIONS_KEY, 'stages'],
+    queryFn: async () =>
+      (await c.automations.stageChoices()).map((s) => ({ value: s.id, label: `${s.pipeline} · ${s.stage}` })),
     staleTime: 30_000,
   });
 }
