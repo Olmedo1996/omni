@@ -1505,6 +1505,19 @@ type ReportEvent struct {
 	Rolled          bool
 }
 
+type RetentionSetting struct {
+	TenantID          uuid.UUID
+	ConversationsDays pgtype.Int2
+	FilesDays         pgtype.Int2
+	KeepTag           pgtype.Text
+	Version           int32
+	UpdatedBy         *uuid.UUID
+	UpdatedAt         time.Time
+	LastRunAt         *time.Time
+	LastConversations int32
+	LastFiles         int32
+}
+
 type SavedView struct {
 	ID          uuid.UUID
 	TenantID    uuid.UUID

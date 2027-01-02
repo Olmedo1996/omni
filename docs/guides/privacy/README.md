@@ -56,6 +56,21 @@ Lo que no hace todavía: revisar el historial con las reglas nuevas. Lo que ya e
 5. El mensaje del paso 1 queda `pedido ********** y clave: ********` en la bandeja, en la vista previa de la lista y en la búsqueda.
 6. Mientras una revisión corre, el botón queda desactivado; por API, otra da `409 review_running`.
 
+## Paso 6 · Retención
+
+1. En **Datos sensibles**, abajo, en **Retención**, marca **Borrar las conversaciones resueltas hace más de** y deja
+   `365` días. Escribe `legal` en **Etiqueta que conserva**.
+2. Pulsa **Ver cuánto se borraría**: dice cuántas conversaciones y archivos se borrarían hoy, sin borrar nada.
+3. Pulsa **Guardar retención**. Como borra más que antes, pide confirmación; confirma con **Guardar y borrar**.
+4. Para verlo sin esperar un año, en una base de prueba resuelve una conversación y pon su cierre viejo:
+   `UPDATE conversations SET resolved_at = now() - interval '400 days' WHERE id = '<id>';`
+   Reinicia el worker (el pase corre al arrancar y luego cada 24 h). La conversación desaparece; una con la etiqueta
+   `legal` queda.
+5. Con **Borrar los archivos de más de** en `7` días, un mensaje viejo con archivos conserva su texto y su marca dice
+   «Datos ocultos: archivos borrados por la retención».
+6. La sección muestra la fecha del último pase y cuánto borró. Si pones `3` días en archivos, **Guardar retención** queda
+   desactivado (mínimo 7).
+
 ## Para revisar
 
 - Un agente o un supervisor no ven **Datos sensibles** y la API les responde `403`.
@@ -66,3 +81,5 @@ Lo que no hace todavía: revisar el historial con las reglas nuevas. Lo que ya e
 - Por API: `POST /api/v1/conversations/{id}/messages/{message_id}/redact` con `{"ranges":[{"start":0,"end":4}]}`, `{"all_text":true}` o `{"attachment_ids":[...]}` (`422 invalid_range`, `422 file_not_in_message`, `403` sin el permiso).
 - El registro de auditoría muestra `privacy.history_review_started` y `privacy.history_review_finished` (con cuántos mensajes y registros cambiaron).
 - Por API: `POST /api/v1/privacy/history-review` (`202`, `409 review_running`) y `GET /api/v1/privacy/history-review` para ver el avance.
+- El registro de auditoría muestra `privacy.retention_changed` (días y etiqueta antes y después) y `privacy.retention_ran` (actor Sistema, cuánto borró).
+- Por API: `GET/PUT /api/v1/privacy/retention` (`422 out_of_range`, `422 invalid_tag`, `409 version_conflict`) y `POST /api/v1/privacy/retention/preview`.

@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useContainer } from '@/shared/di/container-context';
 
-import type { BuiltinRule, CustomRule, PrivacySettings } from '../../domain/privacy';
+import type { BuiltinRule, CustomRule, PrivacySettings, RetentionInput } from '../../domain/privacy';
 
 export const PRIVACY_KEY = ['privacy', 'settings'] as const;
 
@@ -50,4 +50,27 @@ export function useStartHistoryReview() {
     onSuccess: (r) => qc.setQueryData(REVIEW_KEY, r),
     onError: () => void qc.invalidateQueries({ queryKey: REVIEW_KEY }),
   });
+}
+
+export const RETENTION_KEY = ['privacy', 'retention'] as const;
+
+/** The company's retention (spec 0085). */
+export function useRetention() {
+  const c = useContainer();
+  return useQuery({ queryKey: RETENTION_KEY, queryFn: () => c.privacy.retention() });
+}
+
+export function useSaveRetention() {
+  const c = useContainer();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (r: RetentionInput) => c.privacy.saveRetention(r),
+    onSuccess: (saved) => qc.setQueryData(RETENTION_KEY, saved),
+  });
+}
+
+/** What a retention would delete now; nothing changes. */
+export function usePreviewRetention() {
+  const c = useContainer();
+  return useMutation({ mutationFn: (r: RetentionInput) => c.privacy.previewRetention(r) });
 }

@@ -343,7 +343,7 @@ func New(d Deps) *Module {
 		d.Logger = slog.Default()
 	}
 	return &Module{logger: d.Logger, svc: app.NewService(app.Deps{
-		Auth: authAdapter{}, Tx: tx.NewRunner(d.Pool, d.Logger), Repo: postgres.Repo{}, Messages: postgres.Messages{}, Bulk: postgres.Bulk{}, Scheduled: postgres.Scheduled{}, Auto: postgres.Auto{}, Contact: postgres.Contact{},
+		Auth: authAdapter{}, Tx: tx.NewRunner(d.Pool, d.Logger), Repo: postgres.Repo{}, Messages: postgres.Messages{}, Bulk: postgres.Bulk{}, Scheduled: postgres.Scheduled{}, Retention: postgres.Retention{}, Auto: postgres.Auto{}, Contact: postgres.Contact{},
 		Enqueuer: cvjobs.Enqueuer{Jobs: d.Jobs}, Deliverer: d.Deliverer, Publisher: d.Publisher, Inboxes: d.Inboxes,
 		Reactions: postgres.Reactions{}, ReactionJobs: cvjobs.Enqueuer{Jobs: d.Jobs}, Reactor: d.Reactor, Changer: d.Changer,
 		Contacts: d.Contacts, Teams: d.Teams, Channels: d.Channels, Clock: d.Clock, IDs: id.Random{}, Logger: d.Logger,
@@ -1109,4 +1109,22 @@ func (m *Module) AutoResolveDue(ctx context.Context, inbox uuid.UUID, before tim
 // message when there is one (spec 0082). False: it was no longer idle, or needs a person.
 func (m *Module) AutoResolve(ctx context.Context, id uuid.UUID, before time.Time, waiting bool, message string) (bool, error) {
 	return m.svc.AutoResolve(ctx, id, before, waiting, message)
+}
+
+// Spec 0085: the company's retention, run by the privacy module as the system in the company
+// of ctx; they check no permission.
+
+// RetentionCounts says how many resolved conversations and files the retention would delete now.
+func (m *Module) RetentionCounts(ctx context.Context, convBefore, filesBefore *time.Time, keepTag string) (int64, int64, error) {
+	return m.svc.RetentionCounts(ctx, convBefore, filesBefore, keepTag)
+}
+
+// PurgeResolved deletes up to limit conversations resolved before before, the oldest first.
+func (m *Module) PurgeResolved(ctx context.Context, before time.Time, keepTag string, limit int) (int, error) {
+	return m.svc.PurgeResolved(ctx, before, keepTag, limit)
+}
+
+// ExpireFiles deletes the files of up to limit messages with files older than before.
+func (m *Module) ExpireFiles(ctx context.Context, before time.Time, keepTag string, limit int) (int, error) {
+	return m.svc.ExpireFiles(ctx, before, keepTag, limit)
 }

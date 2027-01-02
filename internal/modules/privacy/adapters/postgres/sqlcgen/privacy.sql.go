@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const advancePrivacyReview = `-- name: AdvancePrivacyReview :one
@@ -98,6 +99,30 @@ func (q *Queries) GetPrivacySettings(ctx context.Context, tenantID uuid.UUID) (P
 	return i, err
 }
 
+const getRetention = `-- name: GetRetention :one
+
+SELECT tenant_id, conversations_days, files_days, keep_tag, version, updated_by, updated_at, last_run_at, last_conversations, last_files FROM retention_settings WHERE tenant_id = $1
+`
+
+// Spec 0085: retention.
+func (q *Queries) GetRetention(ctx context.Context, tenantID uuid.UUID) (RetentionSetting, error) {
+	row := q.db.QueryRow(ctx, getRetention, tenantID)
+	var i RetentionSetting
+	err := row.Scan(
+		&i.TenantID,
+		&i.ConversationsDays,
+		&i.FilesDays,
+		&i.KeepTag,
+		&i.Version,
+		&i.UpdatedBy,
+		&i.UpdatedAt,
+		&i.LastRunAt,
+		&i.LastConversations,
+		&i.LastFiles,
+	)
+	return i, err
+}
+
 const insertPrivacyReview = `-- name: InsertPrivacyReview :one
 INSERT INTO privacy_reviews (id, tenant_id, status, stage, requested_by, created_at, updated_at)
 VALUES ($1, $2, 'running', 'messages', $3::uuid, $4, $4)
@@ -136,6 +161,47 @@ func (q *Queries) InsertPrivacyReview(ctx context.Context, arg InsertPrivacyRevi
 	return i, err
 }
 
+const insertRetention = `-- name: InsertRetention :one
+INSERT INTO retention_settings (tenant_id, conversations_days, files_days, keep_tag, version, updated_by, updated_at)
+VALUES ($1, $2::smallint, $3::smallint, $4::text, 1, $5, $6)
+ON CONFLICT (tenant_id) DO NOTHING
+RETURNING tenant_id, conversations_days, files_days, keep_tag, version, updated_by, updated_at, last_run_at, last_conversations, last_files
+`
+
+type InsertRetentionParams struct {
+	TenantID          uuid.UUID
+	ConversationsDays pgtype.Int2
+	FilesDays         pgtype.Int2
+	KeepTag           *string
+	UserID            *uuid.UUID
+	Now               time.Time
+}
+
+func (q *Queries) InsertRetention(ctx context.Context, arg InsertRetentionParams) (RetentionSetting, error) {
+	row := q.db.QueryRow(ctx, insertRetention,
+		arg.TenantID,
+		arg.ConversationsDays,
+		arg.FilesDays,
+		arg.KeepTag,
+		arg.UserID,
+		arg.Now,
+	)
+	var i RetentionSetting
+	err := row.Scan(
+		&i.TenantID,
+		&i.ConversationsDays,
+		&i.FilesDays,
+		&i.KeepTag,
+		&i.Version,
+		&i.UpdatedBy,
+		&i.UpdatedAt,
+		&i.LastRunAt,
+		&i.LastConversations,
+		&i.LastFiles,
+	)
+	return i, err
+}
+
 const latestPrivacyReview = `-- name: LatestPrivacyReview :one
 SELECT id, tenant_id, status, stage, cursor_id, scanned, changed, changed_other, requested_by, created_at, updated_at, finished_at FROM privacy_reviews WHERE tenant_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1
 `
@@ -158,6 +224,31 @@ func (q *Queries) LatestPrivacyReview(ctx context.Context, tenantID uuid.UUID) (
 		&i.FinishedAt,
 	)
 	return i, err
+}
+
+const listTenantIDs = `-- name: ListTenantIDs :many
+SELECT id FROM tenants ORDER BY id
+`
+
+// Runs without a company: tenants is global, and each company then reads its own retention.
+func (q *Queries) ListTenantIDs(ctx context.Context) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listTenantIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const lockPrivacyReview = `-- name: LockPrivacyReview :one
@@ -185,6 +276,72 @@ func (q *Queries) LockPrivacyReview(ctx context.Context, arg LockPrivacyReviewPa
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.FinishedAt,
+	)
+	return i, err
+}
+
+const recordRetentionRun = `-- name: RecordRetentionRun :exec
+UPDATE retention_settings SET last_run_at = $1, last_conversations = $2, last_files = $3
+WHERE tenant_id = $4
+`
+
+type RecordRetentionRunParams struct {
+	Now           *time.Time
+	Conversations int32
+	Files         int32
+	TenantID      uuid.UUID
+}
+
+func (q *Queries) RecordRetentionRun(ctx context.Context, arg RecordRetentionRunParams) error {
+	_, err := q.db.Exec(ctx, recordRetentionRun,
+		arg.Now,
+		arg.Conversations,
+		arg.Files,
+		arg.TenantID,
+	)
+	return err
+}
+
+const updateRetention = `-- name: UpdateRetention :one
+UPDATE retention_settings
+SET conversations_days = $1::smallint, files_days = $2::smallint,
+    keep_tag = $3::text, version = version + 1, updated_by = $4, updated_at = $5
+WHERE tenant_id = $6 AND version = $7
+RETURNING tenant_id, conversations_days, files_days, keep_tag, version, updated_by, updated_at, last_run_at, last_conversations, last_files
+`
+
+type UpdateRetentionParams struct {
+	ConversationsDays pgtype.Int2
+	FilesDays         pgtype.Int2
+	KeepTag           *string
+	UserID            *uuid.UUID
+	Now               time.Time
+	TenantID          uuid.UUID
+	Version           int32
+}
+
+func (q *Queries) UpdateRetention(ctx context.Context, arg UpdateRetentionParams) (RetentionSetting, error) {
+	row := q.db.QueryRow(ctx, updateRetention,
+		arg.ConversationsDays,
+		arg.FilesDays,
+		arg.KeepTag,
+		arg.UserID,
+		arg.Now,
+		arg.TenantID,
+		arg.Version,
+	)
+	var i RetentionSetting
+	err := row.Scan(
+		&i.TenantID,
+		&i.ConversationsDays,
+		&i.FilesDays,
+		&i.KeepTag,
+		&i.Version,
+		&i.UpdatedBy,
+		&i.UpdatedAt,
+		&i.LastRunAt,
+		&i.LastConversations,
+		&i.LastFiles,
 	)
 	return i, err
 }

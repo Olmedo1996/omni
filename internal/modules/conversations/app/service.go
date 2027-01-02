@@ -337,6 +337,8 @@ type Deps struct {
 	Repo     Repository
 	Messages MessageRepository
 	Bulk     BulkRepository // spec 0026
+	// Retention reads and deletes what the company's retention takes (spec 0085).
+	Retention RetentionRepository
 	// Scheduled keeps the scheduled messages and ActAs sends them as their authors (spec
 	// 0083); ActAs is set late with UseActAs, nil until then (then nothing is sent).
 	Scheduled ScheduledRepository

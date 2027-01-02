@@ -258,6 +258,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 	prv := privacy.New(privacy.Deps{Pool: pool, Logger: logger, Limiter: limiter})
 	useRedactor(prv, chn, conv, aim, con)
 	useReview(prv, chn, conv, aim, infra.Jobs) // spec 0066 §4.6: the review of the history
+	prv.UseRetention(conv)                     // spec 0085: the preview of the retention counts there
 	conv.UseReceipts(chn)                      // spec 0066 §4.5: a text hidden by hand leaves the receipts too
 	if cfg.SimulatorEnabled {
 		if err := chn.RegisterAdapter(simulator.New()); err != nil {
@@ -634,7 +635,8 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	prvw := privacy.New(privacy.Deps{Pool: pool, Logger: logger})
 	useRedactor(prvw, chn, conv, aiw, con)
 	useReview(prvw, chn, conv, aiw, inserter)
-	prvw.AddWorkers(ws) // spec 0066 §4.6: the review of the history, batch by batch
+	prvw.UseRetention(conv) // spec 0085: the daily retention deletes through conversations
+	prvw.AddWorkers(ws)     // spec 0066 §4.6: the review of the history, batch by batch
 	if len(metaChannels(cfg)) > 0 {
 		// Spec 0051: the name of a new Messenger or Instagram contact, read from Meta.
 		metajobs.AddWorkers(ws, newMetaProfiles(pool, logger, integ, con, cfg))
@@ -656,7 +658,7 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	periodic := slices.Concat(identity.PeriodicJobs(), channels.PeriodicJobs(), sso.PeriodicJobs(), replies.PeriodicJobs(), contacts.PeriodicJobs(),
 		conversations.PeriodicJobs(), assignments.PeriodicJobs(), webchat.PeriodicJobs(), attachments.PeriodicJobs(),
 		notifications.PeriodicJobs(), automations.PeriodicJobs(), analytics.PeriodicJobs(), sla.PeriodicJobs(), ai.PeriodicJobs(),
-		knowledge.PeriodicJobs(), csat.PeriodicJobs(), campaigns.PeriodicJobs(), flows.PeriodicJobs(), calls.PeriodicJobs(), catalog.PeriodicJobs(), audit.PeriodicJobs(), outhooks.PeriodicJobs(), inboxes.PeriodicJobs(), ops.PeriodicJobs())
+		knowledge.PeriodicJobs(), csat.PeriodicJobs(), campaigns.PeriodicJobs(), flows.PeriodicJobs(), calls.PeriodicJobs(), catalog.PeriodicJobs(), audit.PeriodicJobs(), outhooks.PeriodicJobs(), inboxes.PeriodicJobs(), ops.PeriodicJobs(), privacy.PeriodicJobs())
 	if cfg.HealthChecksEnabled {
 		periodic = slices.Concat(periodic, integrations.PeriodicJobs())
 	}

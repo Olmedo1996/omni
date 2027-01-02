@@ -74,10 +74,12 @@ type Deps struct {
 	Tx      TxRunner
 	Repo    Repository
 	Reviews ReviewRepository
-	Limiter Limiter
-	Clock   clock.Clock
-	IDs     id.Generator
-	Logger  *slog.Logger
+	// Retention keeps the company's retention (spec 0085).
+	Retention RetentionRepository
+	Limiter   Limiter
+	Clock     clock.Clock
+	IDs       id.Generator
+	Logger    *slog.Logger
 }
 
 // Service runs the use cases. It keeps the compiled rules of each company until they change.
@@ -86,6 +88,7 @@ type Service struct {
 	cache      sync.Map // tenant uuid.UUID -> cached
 	review     ReviewSource
 	reviewJobs ReviewEnqueuer
+	retention  RetentionTarget
 }
 
 type cached struct {
