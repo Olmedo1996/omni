@@ -140,7 +140,7 @@ func (s *Service) decide(ctx context.Context, t Trigger, r domain.Rule, rec *Run
 	if err != nil {
 		return err
 	}
-	f.SLATarget = t.SLATarget
+	f.SLATarget, f.DealStage = t.SLATarget, t.DealStageID
 	if t.CSATRating > 0 {
 		f.CSATRating = strconv.Itoa(t.CSATRating)
 	}

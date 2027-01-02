@@ -59,6 +59,8 @@ const (
 	// FieldTone is the customer's tone as the AI last read it (spec 0075): positive, neutral,
 	// negative, or urgent for a reading with urgency.
 	FieldTone = "tone"
+	// FieldDealStage is the stage the deal moved to (spec 0077), only with deal_stage_changed.
+	FieldDealStage = "deal_stage"
 )
 
 // The operators.
@@ -133,6 +135,7 @@ var fields = map[string]fieldSpec{
 	FieldSLATarget:       {only: EventSLAMissed, ops: map[string]opSpec{OpIn: {values: kindEnum, enum: slaTargets}}},
 	FieldCSATRating:      {only: EventCSATReceived, ops: map[string]opSpec{OpIn: {values: kindEnum, enum: ratings}}},
 	FieldTone:            {ops: map[string]opSpec{OpIn: {values: kindEnum, enum: tones}, OpNotIn: {values: kindEnum, enum: tones}, OpAbsent: {}}},
+	FieldDealStage:       {only: EventDealStageChanged, ops: map[string]opSpec{OpIn: {values: kindIDs}, OpNotIn: {values: kindIDs}}},
 }
 
 // normalize validates the group at depth (0 = the root), counting conditions in total.
@@ -342,6 +345,8 @@ type Facts struct {
 	// reading; ToneUrgent says the reading found urgency.
 	Tone       string
 	ToneUrgent bool
+	// DealStage is the stage the deal of a deal_stage_changed event moved to, nil otherwise.
+	DealStage *uuid.UUID
 	// Missing holds the references that no longer exist in the company: a condition that
 	// names one never matches (§5.2).
 	Missing map[uuid.UUID]bool
@@ -419,6 +424,11 @@ func (c Condition) Matches(f Facts) bool {
 		}
 		has := slices.Contains(c.Values, f.Tone) || (f.ToneUrgent && slices.Contains(c.Values, "urgent"))
 		return has == (c.Op == OpIn)
+	case FieldDealStage:
+		if f.DealStage == nil {
+			return false
+		}
+		return c.hasID(f.DealStage) == (c.Op == OpIn)
 	case FieldTags:
 		has := slices.ContainsFunc(c.Values, func(t string) bool { return slices.Contains(f.Tags, t) })
 		return has == (c.Op == OpHasAny)

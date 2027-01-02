@@ -10,6 +10,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/automations/domain"
 	"github.com/Olmedo1996/omni/internal/modules/contacts"
 	"github.com/Olmedo1996/omni/internal/modules/conversations"
+	"github.com/Olmedo1996/omni/internal/modules/deals"
 	"github.com/Olmedo1996/omni/internal/modules/identity"
 	"github.com/Olmedo1996/omni/internal/modules/inboxes"
 	"github.com/Olmedo1996/omni/internal/modules/integrations"
@@ -278,6 +279,21 @@ func (textsAdapter) Render(text string, v app.Values) string {
 
 // automator turns the changes of the conversations module into triggers.
 type automator struct{ svc *app.Service }
+
+// dealAutomator tells the rules about the stage changes of the deals (spec 0077).
+type dealAutomator struct{ svc *app.Service }
+
+var _ deals.Automator = dealAutomator{}
+
+func (a dealAutomator) DealStageChanged(ctx context.Context, c deals.StageChange) error {
+	tenant, ok := ptenancy.TenantID(ctx)
+	if !ok {
+		return ptenancy.ErrNoTenant
+	}
+	stage := c.StageID
+	return a.svc.Trigger(ctx, app.Trigger{TenantID: tenant, Event: domain.EventDealStageChanged, ConversationID: c.ConversationID,
+		EventID: c.EventID, DealStageID: &stage})
+}
 
 var _ conversations.Automator = automator{}
 

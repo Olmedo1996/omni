@@ -349,3 +349,35 @@ func TestToneCondition(t *testing.T) {
 		t.Error("tone_changed is an event")
 	}
 }
+
+func TestDealStageCondition(t *testing.T) {
+	won, open := uuid.New(), uuid.New()
+	in := func(op string, v ...string) Group {
+		return Group{Conditions: []Condition{{Field: FieldDealStage, Op: op, Values: v}}}
+	}
+	moved := Facts{DealStage: &won}
+	if !in(OpIn, won.String()).Matches(moved) {
+		t.Error("the stage it moved to must match")
+	}
+	if in(OpIn, open.String()).Matches(moved) {
+		t.Error("another stage must not match")
+	}
+	if !in(OpNotIn, open.String()).Matches(moved) {
+		t.Error("not_in another stage must match")
+	}
+	if in(OpIn, won.String()).Matches(Facts{}) || in(OpNotIn, open.String()).Matches(Facts{}) {
+		t.Error("without a move nothing matches")
+	}
+	n := 0
+	if _, err := in(OpIn, won.String()).normalize(EventDealStageChanged, 0, &n, "conditions"); err != nil {
+		t.Errorf("deal_stage with its event: %v", err)
+	}
+	n = 0
+	if _, err := in(OpIn, won.String()).normalize(EventConversationCreated, 0, &n, "conditions"); err == nil {
+		t.Error("deal_stage with another event must be refused")
+	}
+	n = 0
+	if _, err := in(OpIn, "nope").normalize(EventDealStageChanged, 0, &n, "conditions"); err == nil {
+		t.Error("a stage that is no id must be refused")
+	}
+}
