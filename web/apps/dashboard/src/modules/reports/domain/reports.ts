@@ -190,6 +190,19 @@ export function toCSV(header: (string | number | null)[], rows: (string | number
   return [header, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }
 
+/** The groups of the tone report (spec 0076), in their order; urgent is any reading with urgency. */
+export const TONE_GROUPS = ['urgent', 'negative', 'neutral', 'positive', 'unread'] as const;
+export type ToneGroupName = (typeof TONE_GROUPS)[number];
+
+/** The customer tone of the conversations created in a range, as the AI last read it. */
+export interface ToneReport {
+  range: DayRange;
+  timeZone: string;
+  conversations: number;
+  groups: { tone: ToneGroupName; conversations: number; resolved: number; replySeconds: number | null }[];
+  priorityRaises: number;
+}
+
 /** Why the AI assistant handed a conversation to the people (spec 0048). */
 export const ASSISTANT_REASONS = [
   'no_answer',

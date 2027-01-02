@@ -11,6 +11,7 @@ import type {
   Series,
   Summary,
   Table,
+  ToneReport,
 } from '../domain/reports';
 
 /**
@@ -25,6 +26,8 @@ export interface ReportsApiPort {
   series(range: DayRange, filters: Filters, metric: MetricName, group: Group): Promise<Series>;
   table(dimension: Dimension, range: DayRange, business: boolean): Promise<Table>;
   me(range: DayRange, business: boolean): Promise<Summary>;
+  /** The customer tone of the conversations of a range (spec 0076), narrowed to a team or an inbox. */
+  tone(range: DayRange, teamId?: string, inboxId?: string): Promise<ToneReport>;
   /** The AI assistant's attentions of a range (spec 0048), narrowed to a team or an inbox. */
   assistant(range: DayRange, teamId?: string, inboxId?: string): Promise<AssistantReport>;
 }
