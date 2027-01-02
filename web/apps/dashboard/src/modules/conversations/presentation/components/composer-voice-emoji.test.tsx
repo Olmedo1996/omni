@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -23,9 +23,8 @@ describe('emojis in the composer (spec 0084)', () => {
     await user.type(await screen.findByRole('searchbox', { name: 'Buscar emoji' }), 'gracias');
     await user.click(screen.getByRole('button', { name: '🙏' }));
     expect(box).toHaveValue('Gracias 🙏');
-    await user.click(screen.getByRole('searchbox', { name: 'Buscar emoji' }));
-    await user.keyboard('{Escape}');
-    expect(screen.queryByRole('dialog', { name: 'Elegir un emoji' })).not.toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('searchbox', { name: 'Buscar emoji' }), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Elegir un emoji' })).not.toBeInTheDocument());
   });
 });
 
