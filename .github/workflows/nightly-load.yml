@@ -1,6 +1,7 @@
 name: nightly-load
 
 # Línea base de carga de la ingesta (spec 0016): 200 eventos/s durante 10 min con el simulador.
+# Carga del panel de agentes (spec 0072): 200 agentes sin pausas sobre 5000 conversaciones durante 5 min.
 on:
   schedule:
     - cron: "17 3 * * *"
@@ -25,3 +26,10 @@ jobs:
           LOAD_RATE: ${{ inputs.rate || '200' }}
           LOAD_SECONDS: ${{ inputs.seconds || '600' }}
         run: go test -tags='integration load' -run 'TestLoad_IngestionBaseline|TestLoad_RealtimeFanout' -timeout 40m -v ./internal/bootstrap
+      - name: Carga del panel de agentes
+        env:
+          LOAD_PANEL_AGENTS: "200"
+          LOAD_PANEL_CONVERSATIONS: "5000"
+          LOAD_PANEL_SECONDS: "300"
+          LOAD_PANEL_P95_MS: "500"
+        run: go test -tags='integration load' -run 'TestLoad_AgentPanel' -timeout 30m -v ./internal/bootstrap
