@@ -20,6 +20,7 @@ import { ContainerProvider } from '@/shared/di/container-context';
 import { realtimeHandler } from '@/test/realtime-handler';
 import { renderApp } from '@/test/render-app';
 
+import type { RecorderDeps } from '../recorder';
 import type { MediaDeps } from '../webrtc';
 import { CallDock } from './call-dock';
 import { InboxCallSettings } from './inbox-call-settings';
@@ -160,6 +161,76 @@ describe('the call window', () => {
     expect(media.closed()).toBe(true);
   });
 
+  it('records a call of an inbox that records them and says when it is complete', async () => {
+    const user = userEvent.setup();
+    let state: 'ringing' | 'in_progress' | 'completed' = 'ringing';
+    const events: string[] = [];
+    let emit: (b: Blob) => void = () => {};
+    const recorder: RecorderDeps = {
+      start: (_streams, onPart) => {
+        emit = onPart;
+        return {
+          type: 'audio/webm',
+          mixer: {
+            add: () => {},
+            stop: async () => {
+              events.push('stopped');
+            },
+          },
+        };
+      },
+      wait: async () => {},
+    };
+    server.use(
+      http.get('*/api/v1/calls/live', () =>
+        HttpResponse.json({
+          items:
+            state === 'ringing'
+              ? [call({ record: true })]
+              : state === 'in_progress'
+                ? [
+                    call({
+                      status: 'in_progress',
+                      accepted_by: ME,
+                      rings_for_me: false,
+                      answered_at: new Date().toISOString(),
+                      record: true,
+                    }),
+                  ]
+                : [],
+        }),
+      ),
+      http.post(`*/api/v1/calls/${CALL}/accept`, () => {
+        state = 'in_progress';
+        return HttpResponse.json(call({ status: 'in_progress', accepted_by: ME, record: true }));
+      }),
+      http.post(`*/api/v1/calls/${CALL}/recording/parts/:n`, async ({ request, params }) => {
+        const type = new URL(request.url).searchParams.get('type');
+        events.push(`part ${params.n} ${type} ${(await request.arrayBuffer()).byteLength}`);
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.post(`*/api/v1/calls/${CALL}/end`, () => {
+        events.push('end');
+        state = 'completed';
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.post(`*/api/v1/calls/${CALL}/recording/finish`, () => {
+        events.push('finish');
+        return new HttpResponse(null, { status: 202 });
+      }),
+    );
+    withRouter(<CallDock media={fakeMedia()} recorder={recorder} />);
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Atender' }));
+    expect(await screen.findByText('Grabando')).toBeInTheDocument();
+    emit(new Blob(['hola']));
+    emit(new Blob(['chau!']));
+    await user.click(screen.getByRole('button', { name: 'Colgar' }));
+    await waitFor(() => expect(events).toContain('finish'));
+    expect(events.filter((e) => e.startsWith('part'))).toEqual(['part 0 audio/webm 4', 'part 1 audio/webm 5']);
+    expect(events.indexOf('stopped')).toBeLessThan(events.indexOf('finish'));
+    expect(screen.queryByText('Grabando')).not.toBeInTheDocument();
+  });
+
   it('lets the agent know when the customer hangs up', async () => {
     const user = userEvent.setup();
     let state: 'ringing' | 'in_progress' | 'completed' = 'ringing';
@@ -267,6 +338,26 @@ describe('the Llamadas tab of an inbox', () => {
       use_inbox_hours: true,
       version: 1,
     });
+  });
+
+  it('records calls and transcribes them only when they are recorded', async () => {
+    const user = userEvent.setup();
+    let saved: Record<string, unknown> | null = null;
+    server.use(
+      http.get(`*/api/v1/inboxes/${INBOX}/call-settings`, () => HttpResponse.json(settings({ enabled: true }))),
+      http.put(`*/api/v1/inboxes/${INBOX}/call-settings`, async ({ request }) => {
+        saved = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json(settings({ ...saved, version: 2 }));
+      }),
+    );
+    withRouter(<InboxCallSettings inboxId={INBOX} />);
+    const transcribe = await screen.findByRole('checkbox', { name: 'Transcribir las grabaciones con IA' });
+    expect(transcribe).toBeDisabled();
+    await user.click(screen.getByRole('checkbox', { name: 'Grabar las llamadas atendidas' }));
+    expect(screen.getByText(/Avisa al cliente que la llamada se graba/)).toBeInTheDocument();
+    await user.click(transcribe);
+    await user.click(screen.getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(saved).toMatchObject({ record: true, transcribe: true }));
   });
 
   it('says what Meta refused', async () => {

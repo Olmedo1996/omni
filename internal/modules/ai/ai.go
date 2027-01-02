@@ -120,6 +120,12 @@ func (m *Module) UseFiles(att *attachments.Module, conv *conversations.Module, j
 	})
 }
 
+// TranscribeFile queues the transcript of an audio of a conversation, in the transaction of
+// ctx, when the company's AI transcribes (spec 0069 part 3: a call's recording).
+func (m *Module) TranscribeFile(ctx context.Context, tenant, attachment uuid.UUID) error {
+	return m.svc.TranscribeFile(ctx, tenant, attachment)
+}
+
 // filesAdapter reads the files of the attachments module.
 type filesAdapter struct{ m *attachments.Module }
 

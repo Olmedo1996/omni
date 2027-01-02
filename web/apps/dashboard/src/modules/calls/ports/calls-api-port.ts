@@ -1,4 +1,4 @@
-import type { Call, CallFilter, CallPage, CallPermission, InboxCallSettings } from '../domain/calls';
+import type { Call, CallFilter, CallPage, CallPermission, InboxCallSettings, RecordingType } from '../domain/calls';
 
 /** WhatsApp calls (spec 0069). */
 export interface CallsApiPort {
@@ -13,6 +13,10 @@ export interface CallsApiPort {
   end(id: string): Promise<void>;
   /** Calls the customer of a conversation with the browser's offer. */
   start(conversationId: string, sdpOffer: string): Promise<Call>;
+  /** Sends part n of the recording of the person's call (spec 0069 part 3). */
+  saveRecordingPart(id: string, n: number, type: RecordingType, data: Blob): Promise<void>;
+  /** Says the recording is complete, once the call ended; omni adds it as a note. */
+  finishRecording(id: string): Promise<void>;
   permission(conversationId: string): Promise<CallPermission>;
   /** Sends the customer WhatsApp's request to call them. */
   requestPermission(conversationId: string): Promise<CallPermission>;

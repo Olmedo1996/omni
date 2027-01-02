@@ -11,6 +11,8 @@ import {
   type CallPermission,
   type InboxCallSettings,
   type PermissionStatus,
+  RECORDING_STATES,
+  type RecordingType,
 } from '../domain/calls';
 import { CallForbiddenError, CallNotFoundError, CallProblemError, CallValidationError } from '../domain/errors';
 import type { CallsApiPort } from '../ports/calls-api-port';
@@ -81,6 +83,8 @@ export function toCall(v: unknown): Call {
     durationSeconds: numOrNull(r.duration_seconds),
     sdpOffer: strOrNull(r.sdp_offer),
     sdpAnswer: strOrNull(r.sdp_answer),
+    record: r.record === true,
+    recording: RECORDING_STATES.find((x) => x === r.recording) ?? null,
   };
 }
 
@@ -153,6 +157,20 @@ export class HttpCallsApiAdapter implements CallsApiPort {
       201,
     );
     return toCall(res.data);
+  }
+
+  async saveRecordingPart(id: string, n: number, type: RecordingType, data: Blob): Promise<void> {
+    const q = new URLSearchParams({ type });
+    const res = await customFetch<Res>(`/api/v1/calls/${encodeURIComponent(id)}/recording/parts/${n}?${q}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/octet-stream' },
+      body: data,
+    });
+    if (res.status !== 204) throw toError(res);
+  }
+
+  async finishRecording(id: string): Promise<void> {
+    await ok(call(`/api/v1/calls/${encodeURIComponent(id)}/recording/finish`, 'POST'), 202);
   }
 
   async permission(conversationId: string): Promise<CallPermission> {

@@ -22,6 +22,8 @@ const base: Call = {
   durationSeconds: null,
   sdpOffer: 'v=0',
   sdpAnswer: null,
+  record: false,
+  recording: null,
 };
 
 describe('calls domain', () => {

@@ -198,3 +198,13 @@ Parte 2 (llamar al cliente), en el PR de `feat/0069-outbound-calls`:
 - `call_ended` lleva un quinto campo con la dirección, para que el hilo diga «Hablaste 0:30 con el cliente» en una llamada saliente.
 - Pedir permiso y llamar requieren `conversations.write`.
 - Atajo: Alt+L llama desde la conversación abierta cuando el cliente ya dio permiso.
+
+Parte 3 (grabación y transcripción), en el PR de `feat/0069-call-recording`:
+
+- El audio queda como **nota de omni** («Llamadas») en la conversación, con el archivo como adjunto subido por quien atendió, en lugar de un campo de la llamada. Así se ve, se descarga y se borra como cualquier adjunto (spec 0029), y la transcripción es la lectura de IA de ese audio (spec 0054): aparece junto al audio, entra en la búsqueda y en el contexto de la IA sin código nuevo. Por eso `calls` no tiene `recording_attachment_id` ni `transcript`: tiene `record` (la bandeja grababa al atender), `recording_state` (`recording`, `finishing`, `done`, `empty`, `failed`), `recording_type` y `recording_bytes`.
+- El formato es el que graba el navegador: WebM con Opus en Chrome y Edge (archivo `.weba`, que omni toma como audio y no como video) y Ogg en Firefox. Las partes de `MediaRecorder` puestas en orden forman un archivo válido, así que unirlas es concatenarlas, sin recodificar.
+- Las partes se guardan en la tabla `call_recording_parts` (bytea, hasta 1 MB cada una) y no en el almacenamiento S3: viven unos minutos, se borran al unirlas y así no hay objetos sueltos si algo falla. El total no pasa del tamaño máximo de adjuntos.
+- La ruta es `POST /api/v1/calls/{id}/recording/parts/{n}?type=audio/webm|audio/ogg` (cuerpo `application/octet-stream`). Solo quien atendió puede mandar partes (a los demás, 404), mientras dura la llamada y hasta 2 minutos después. Una parte repetida se guarda una vez.
+- `POST /calls/{id}/recording/finish` pasa la grabación a `finishing` y encola `calls.recording`. Si el navegador nunca lo dice (pestaña cerrada), el barrido lo hace 2 minutos después de colgar. El trabajo guarda el archivo fuera de la transacción y después, en una sola, agrega la nota (con id de cliente `call-recording-<llamada>`, así un reintento no la duplica), pide la transcripción si la bandeja la pide y la IA tiene modelo de transcripción, marca `done` y borra las partes.
+- La ventana mezcla el micrófono y la voz del cliente con Web Audio y graba con partes cada 5 segundos. Si el navegador no puede grabar, la ventana lo dice y la llamada sigue sin grabación.
+- Para probar: [guía de llamadas](../../docs/guides/channels/WHATSAPP_CALLS.md), Paso 0c.

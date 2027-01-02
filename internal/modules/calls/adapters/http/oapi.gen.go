@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"time"
 
@@ -97,6 +98,36 @@ func (e CallReason) Valid() bool {
 	}
 }
 
+// Defines values for CallRecording.
+const (
+	CallRecordingDone        CallRecording = "done"
+	CallRecordingEmpty       CallRecording = "empty"
+	CallRecordingFailed      CallRecording = "failed"
+	CallRecordingFinishing   CallRecording = "finishing"
+	CallRecordingLessThannil CallRecording = "<nil>"
+	CallRecordingRecording   CallRecording = "recording"
+)
+
+// Valid indicates whether the value is a known member of the CallRecording enum.
+func (e CallRecording) Valid() bool {
+	switch e {
+	case CallRecordingDone:
+		return true
+	case CallRecordingEmpty:
+		return true
+	case CallRecordingFailed:
+		return true
+	case CallRecordingFinishing:
+		return true
+	case CallRecordingLessThannil:
+		return true
+	case CallRecordingRecording:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CallStatus.
 const (
 	CallStatusCompleted  CallStatus = "completed"
@@ -175,6 +206,24 @@ func (e ListCallsParamsDirection) Valid() bool {
 	}
 }
 
+// Defines values for SaveCallRecordingPartParamsType.
+const (
+	Audioogg  SaveCallRecordingPartParamsType = "audio/ogg"
+	Audiowebm SaveCallRecordingPartParamsType = "audio/webm"
+)
+
+// Valid indicates whether the value is a known member of the SaveCallRecordingPartParamsType enum.
+func (e SaveCallRecordingPartParamsType) Valid() bool {
+	switch e {
+	case Audioogg:
+		return true
+	case Audiowebm:
+		return true
+	default:
+		return false
+	}
+}
+
 // AppearanceImageKind defines model for AppearanceImageKind.
 type AppearanceImageKind string
 
@@ -193,7 +242,13 @@ type Call struct {
 	InboxId            openapi_types.UUID  `json:"inbox_id"`
 	InboxName          string              `json:"inbox_name"`
 	Reason             *CallReason         `json:"reason"`
-	RingingAt          time.Time           `json:"ringing_at"`
+
+	// Record Its inbox recorded calls when it was answered, so the browser of who is in it records it (spec 0069 part 3).
+	Record *bool `json:"record,omitempty"`
+
+	// Recording How its recording stands; null before the first part. Once done, the audio is a note of the conversation.
+	Recording *CallRecording `json:"recording"`
+	RingingAt time.Time      `json:"ringing_at"`
 
 	// RingsForMe Whether it still rings for the person asking.
 	RingsForMe bool `json:"rings_for_me"`
@@ -214,6 +269,9 @@ type CallDirection string
 
 // CallReason defines model for Call.Reason.
 type CallReason string
+
+// CallRecording How its recording stands; null before the first part. Once done, the audio is a note of the conversation.
+type CallRecording string
 
 // CallStatus defines model for Call.Status.
 type CallStatus string
@@ -434,6 +492,15 @@ type ListCallsParams struct {
 // ListCallsParamsDirection defines parameters for ListCalls.
 type ListCallsParamsDirection string
 
+// SaveCallRecordingPartParams defines parameters for SaveCallRecordingPart.
+type SaveCallRecordingPartParams struct {
+	// Type The format the browser records in.
+	Type SaveCallRecordingPartParamsType `form:"type" json:"type"`
+}
+
+// SaveCallRecordingPartParamsType defines parameters for SaveCallRecordingPart.
+type SaveCallRecordingPartParamsType string
+
 // AcceptCallJSONRequestBody defines body for AcceptCall for application/json ContentType.
 type AcceptCallJSONRequestBody = CallAnswer
 
@@ -463,6 +530,12 @@ type ServerInterface interface {
 	// EndCall Hang up a call in progress
 	// (POST /api/v1/calls/{id}/end)
 	EndCall(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// FinishCallRecording Say the recording of the person's call is complete
+	// (POST /api/v1/calls/{id}/recording/finish)
+	FinishCallRecording(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// SaveCallRecordingPart Send a part of the recording of the person's call
+	// (POST /api/v1/calls/{id}/recording/parts/{n})
+	SaveCallRecordingPart(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, n int, params SaveCallRecordingPartParams)
 	// RejectCall Stop a call ringing for the person
 	// (POST /api/v1/calls/{id}/reject)
 	RejectCall(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -519,6 +592,18 @@ func (_ Unimplemented) AcceptCall(w http.ResponseWriter, r *http.Request, id ope
 // EndCall Hang up a call in progress
 // (POST /api/v1/calls/{id}/end)
 func (_ Unimplemented) EndCall(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// FinishCallRecording Say the recording of the person's call is complete
+// (POST /api/v1/calls/{id}/recording/finish)
+func (_ Unimplemented) FinishCallRecording(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SaveCallRecordingPart Send a part of the recording of the person's call
+// (POST /api/v1/calls/{id}/recording/parts/{n})
+func (_ Unimplemented) SaveCallRecordingPart(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, n int, params SaveCallRecordingPartParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -773,6 +858,83 @@ func (siw *ServerInterfaceWrapper) EndCall(w http.ResponseWriter, r *http.Reques
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.EndCall(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FinishCallRecording operation middleware
+func (siw *ServerInterfaceWrapper) FinishCallRecording(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FinishCallRecording(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SaveCallRecordingPart operation middleware
+func (siw *ServerInterfaceWrapper) SaveCallRecordingPart(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "n" -------------
+	var n int
+
+	err = runtime.BindStyledParameterWithOptions("simple", "n", chi.URLParam(r, "n"), &n, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "n", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SaveCallRecordingPartParams
+
+	// ------------- Required query parameter "type" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "type", r.URL.Query(), &params.Type, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "type"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "type", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SaveCallRecordingPart(w, r, id, n, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1097,6 +1259,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/calls/{id}/end", wrapper.EndCall)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/calls/{id}/recording/parts/{n}", wrapper.SaveCallRecordingPart)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/calls/{id}/recording/finish", wrapper.FinishCallRecording)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/conversations/{id}/calls", wrapper.StartCall)
@@ -1768,6 +1936,261 @@ type EndCall503ApplicationProblemPlusJSONResponse struct {
 }
 
 func (response EndCall503ApplicationProblemPlusJSONResponse) VisitEndCallResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FinishCallRecordingRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type FinishCallRecordingResponseObject interface {
+	VisitFinishCallRecordingResponse(w http.ResponseWriter) error
+}
+
+type FinishCallRecording202Response struct {
+}
+
+func (response FinishCallRecording202Response) VisitFinishCallRecordingResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
+	return nil
+}
+
+type FinishCallRecording401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response FinishCallRecording401ApplicationProblemPlusJSONResponse) VisitFinishCallRecordingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FinishCallRecording403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response FinishCallRecording403ApplicationProblemPlusJSONResponse) VisitFinishCallRecordingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FinishCallRecording404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response FinishCallRecording404ApplicationProblemPlusJSONResponse) VisitFinishCallRecordingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FinishCallRecording409ApplicationProblemPlusJSONResponse Problem
+
+func (response FinishCallRecording409ApplicationProblemPlusJSONResponse) VisitFinishCallRecordingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FinishCallRecording429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response FinishCallRecording429ApplicationProblemPlusJSONResponse) VisitFinishCallRecordingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FinishCallRecording503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response FinishCallRecording503ApplicationProblemPlusJSONResponse) VisitFinishCallRecordingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveCallRecordingPartRequestObject struct {
+	Id     openapi_types.UUID `json:"id"`
+	N      int                `json:"n"`
+	Params SaveCallRecordingPartParams
+	Body   io.Reader
+}
+
+type SaveCallRecordingPartResponseObject interface {
+	VisitSaveCallRecordingPartResponse(w http.ResponseWriter) error
+}
+
+type SaveCallRecordingPart204Response struct {
+}
+
+func (response SaveCallRecordingPart204Response) VisitSaveCallRecordingPartResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SaveCallRecordingPart401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SaveCallRecordingPart401ApplicationProblemPlusJSONResponse) VisitSaveCallRecordingPartResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveCallRecordingPart403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response SaveCallRecordingPart403ApplicationProblemPlusJSONResponse) VisitSaveCallRecordingPartResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveCallRecordingPart404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SaveCallRecordingPart404ApplicationProblemPlusJSONResponse) VisitSaveCallRecordingPartResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveCallRecordingPart409ApplicationProblemPlusJSONResponse Problem
+
+func (response SaveCallRecordingPart409ApplicationProblemPlusJSONResponse) VisitSaveCallRecordingPartResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveCallRecordingPart422ApplicationProblemPlusJSONResponse Problem
+
+func (response SaveCallRecordingPart422ApplicationProblemPlusJSONResponse) VisitSaveCallRecordingPartResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveCallRecordingPart429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response SaveCallRecordingPart429ApplicationProblemPlusJSONResponse) VisitSaveCallRecordingPartResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveCallRecordingPart503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response SaveCallRecordingPart503ApplicationProblemPlusJSONResponse) VisitSaveCallRecordingPartResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
@@ -2869,6 +3292,12 @@ type StrictServerInterface interface {
 	// EndCall Hang up a call in progress
 	// (POST /api/v1/calls/{id}/end)
 	EndCall(ctx context.Context, request EndCallRequestObject) (EndCallResponseObject, error)
+	// FinishCallRecording Say the recording of the person's call is complete
+	// (POST /api/v1/calls/{id}/recording/finish)
+	FinishCallRecording(ctx context.Context, request FinishCallRecordingRequestObject) (FinishCallRecordingResponseObject, error)
+	// SaveCallRecordingPart Send a part of the recording of the person's call
+	// (POST /api/v1/calls/{id}/recording/parts/{n})
+	SaveCallRecordingPart(ctx context.Context, request SaveCallRecordingPartRequestObject) (SaveCallRecordingPartResponseObject, error)
 	// RejectCall Stop a call ringing for the person
 	// (POST /api/v1/calls/{id}/reject)
 	RejectCall(ctx context.Context, request RejectCallRequestObject) (RejectCallResponseObject, error)
@@ -3065,6 +3494,62 @@ func (sh *strictHandler) EndCall(w http.ResponseWriter, r *http.Request, id open
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(EndCallResponseObject); ok {
 		if err := validResponse.VisitEndCallResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// FinishCallRecording operation middleware
+func (sh *strictHandler) FinishCallRecording(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request FinishCallRecordingRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.FinishCallRecording(ctx, request.(FinishCallRecordingRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "FinishCallRecording")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(FinishCallRecordingResponseObject); ok {
+		if err := validResponse.VisitFinishCallRecordingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SaveCallRecordingPart operation middleware
+func (sh *strictHandler) SaveCallRecordingPart(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, n int, params SaveCallRecordingPartParams) {
+	var request SaveCallRecordingPartRequestObject
+
+	request.Id = id
+	request.N = n
+	request.Params = params
+
+	request.Body = r.Body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SaveCallRecordingPart(ctx, request.(SaveCallRecordingPartRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SaveCallRecordingPart")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SaveCallRecordingPartResponseObject); ok {
+		if err := validResponse.VisitSaveCallRecordingPartResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -17,6 +17,9 @@ type Automation struct {
 	RuleID   uuid.UUID
 	RuleName string
 	Depth    int
+	// FilesOf is the person whose uploads a note of omni carries: the agent of a recorded call
+	// (spec 0069 part 3). uuid.Nil for a rule, which carries none.
+	FilesOf uuid.UUID
 }
 
 type automationKey struct{}

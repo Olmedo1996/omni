@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/Olmedo1996/omni/internal/modules/channels/whatsapp/whatsapptest"
+	"github.com/Olmedo1996/omni/internal/platform/config"
 	"github.com/Olmedo1996/omni/tests/testkit"
 )
 
@@ -36,9 +37,9 @@ type callWorld struct {
 
 // newCallWorld is a WhatsApp inbox with calls on and two agents who take calls and have the
 // panel open; the customer wrote first, so the reply window is open.
-func newCallWorld(t *testing.T) *callWorld {
+func newCallWorld(t *testing.T, opts ...func(*config.Config)) *callWorld {
 	t.Helper()
-	w := &callWorld{waEnv: newWhatsApp(t)}
+	w := &callWorld{waEnv: newWhatsApp(t, opts...)}
 	w.ana = w.e.Login(mustUser(w.e, "ana@example.com", w.tenant, "agent"))
 	w.ana.Activate(w.tenant)
 	w.bob = w.e.Login(mustUser(w.e, "bob@example.com", w.tenant, "agent"))

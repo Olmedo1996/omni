@@ -23,6 +23,8 @@ export const calls = {
     keypad: 'Keypad',
     dialed: 'Tones sent',
     tone: 'Tone {{digit}}',
+    recording: 'Recording',
+    cannotRecord: 'This browser cannot record the call.',
     errors: {
       call_taken: 'Someone else answered the call.',
       call_ended: 'The call already ended.',
@@ -111,7 +113,11 @@ export const calls = {
     permissionText: 'Text of the permission request',
     permissionTextHint: "The customer sees it when you ask permission to call them. Empty uses WhatsApp's text.",
     permissionTooLong: 'Use up to 500 characters.',
-    later: 'Recording and transcription come in a later version.',
+    record: 'Record answered calls',
+    recordHint:
+      'The browser of whoever answers records both voices and, after the hang-up, the audio becomes a note in the conversation. Tell the customer the call is recorded, for example in the welcome message.',
+    transcribe: 'Transcribe the recordings with AI',
+    transcribeHint: 'Uses the transcription model of the AI settings and keeps the text next to the audio.',
     save: 'Save',
     saved: 'Call settings saved.',
     loadError: 'We could not load the call settings.',

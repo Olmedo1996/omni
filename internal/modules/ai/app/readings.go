@@ -217,6 +217,27 @@ func (s *Service) FileReady(ctx context.Context, tenant uuid.UUID, f FileInfo) e
 	return s.queue(ctx, tenant, f, kind, nil)
 }
 
+// TranscribeFile queues the transcript of an audio of a conversation, in the transaction of
+// ctx, when the company's AI is on with a transcription model: the recording of a call whose
+// inbox transcribes them (spec 0069 part 3). Anything else does nothing.
+func (s *Service) TranscribeFile(ctx context.Context, tenant, attachment uuid.UUID) error {
+	if s.d.Files == nil || s.d.ReadingJobs == nil {
+		return nil
+	}
+	f, err := s.d.Files.File(ctx, tenant, attachment)
+	if err != nil || readable(f, domain.ReadingTranscript) != "" {
+		return err
+	}
+	st, err := s.d.Repo.Settings(ctx, tenant)
+	if err != nil {
+		return err
+	}
+	if _, ok := st.Models[domain.FeatureTranscription]; !ok || !st.Enabled {
+		return nil
+	}
+	return s.queue(ctx, tenant, f, domain.ReadingTranscript, nil)
+}
+
 // Readings lists what the AI read from the files of a conversation the person may write in.
 func (s *Service) Readings(ctx context.Context, conversation uuid.UUID) ([]domain.Reading, error) {
 	tenant, _, err := s.d.Conversations.Access(ctx, conversation)

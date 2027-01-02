@@ -76,7 +76,11 @@ func (s *Service) linkFiles(ctx context.Context, a Actor, m *domain.Message, ids
 	if s.d.Files == nil {
 		return domain.ErrAttachmentNotAvailable
 	}
-	files, err := s.d.Files.Link(ctx, a.TenantID, m.ConversationID, m.ID, a.UserID, ids)
+	owner := a.UserID
+	if a.Rule != nil && a.Rule.FilesOf != uuid.Nil {
+		owner = a.Rule.FilesOf
+	}
+	files, err := s.d.Files.Link(ctx, a.TenantID, m.ConversationID, m.ID, owner, ids)
 	if err != nil {
 		return err
 	}

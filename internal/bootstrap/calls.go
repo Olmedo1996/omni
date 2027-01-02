@@ -3,12 +3,15 @@ package bootstrap
 import (
 	"context"
 	"errors"
+	"io"
 	"log/slog"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/Olmedo1996/omni/internal/modules/ai"
 	"github.com/Olmedo1996/omni/internal/modules/assignments"
+	"github.com/Olmedo1996/omni/internal/modules/attachments"
 	"github.com/Olmedo1996/omni/internal/modules/automations"
 	"github.com/Olmedo1996/omni/internal/modules/calls"
 	"github.com/Olmedo1996/omni/internal/modules/channels/whatsapp"
@@ -29,6 +32,8 @@ type callModules struct {
 	integrations  *integrations.Module
 	assignments   *assignments.Module
 	automations   *automations.Module
+	attachments   *attachments.Module // nil records no call
+	ai            *ai.Module
 }
 
 // newCalls wires WhatsApp calls (spec 0069): the API process rings and answers them, the
@@ -42,6 +47,9 @@ func newCalls(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger, insert
 		Presence:      m.assignments,
 		Hours:         callHours{automations: m.automations},
 		Provider:      callProvider{integrations: m.integrations, graph: graphClient(cfg)},
+	}
+	if m.attachments != nil && m.attachments.Enabled() {
+		d.Recordings = callRecordings{attachments: m.attachments, conversations: m.conversations, ai: m.ai}
 	}
 	if inserter != nil {
 		d.Jobs = inserter
@@ -303,4 +311,42 @@ func (p callProvider) Permission(ctx context.Context, tenant, connection uuid.UU
 		out.Status = calls.PermissionPermanent
 	}
 	return out, nil
+}
+
+// callRecordings keeps the recordings of calls (spec 0069 part 3) as the agent's files of the
+// conversation, a note of omni that carries them, and the AI's transcript.
+type callRecordings struct {
+	attachments   *attachments.Module
+	conversations *conversations.Module
+	ai            *ai.Module
+}
+
+var _ calls.Recordings = callRecordings{}
+
+func (r callRecordings) MaxBytes() int64 { return r.attachments.MaxBytes() }
+
+func (r callRecordings) Store(ctx context.Context, tenant, conversation, agent uuid.UUID, filename string, body io.Reader) (uuid.UUID, error) {
+	a, err := r.attachments.Upload(ctx, attachments.UploadInput{
+		TenantID: tenant, ByType: attachments.ByUser, ByID: agent, ConversationID: &conversation, Filename: filename, Body: body,
+	})
+	switch {
+	case errors.Is(err, attachments.ErrTooLarge):
+		return uuid.Nil, calls.ErrRecordingTooLarge
+	case errors.Is(err, attachments.ErrTypeNotAllowed), errors.Is(err, attachments.ErrKindNotAccepted):
+		return uuid.Nil, calls.ErrRecordingType
+	case err != nil:
+		return uuid.Nil, err
+	}
+	return a.ID, nil
+}
+
+func (r callRecordings) Note(ctx context.Context, conversation, agent, file uuid.UUID, clientID string) error {
+	return r.conversations.SendCallRecording(ctx, conversation, agent, file, clientID)
+}
+
+func (r callRecordings) Transcribe(ctx context.Context, tenant, file uuid.UUID) error {
+	if r.ai == nil {
+		return nil
+	}
+	return r.ai.TranscribeFile(ctx, tenant, file)
 }

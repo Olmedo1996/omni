@@ -5,6 +5,7 @@ package app
 
 import (
 	"context"
+	"io"
 	"log/slog"
 	"time"
 
@@ -77,6 +78,17 @@ type Repository interface {
 	SetAnswer(ctx context.Context, id uuid.UUID, sdp string) (domain.Call, bool, error)
 	// AcceptOutbound starts a call the customer picked up; false when it no longer rings.
 	AcceptOutbound(ctx context.Context, id uuid.UUID, now time.Time) (domain.Call, bool, error)
+	// SetRecord marks an answered call as recorded (spec 0069 part 3).
+	SetRecord(ctx context.Context, id uuid.UUID) (domain.Call, error)
+	// AddRecordingPart keeps part n of a call's recording; false when it was already kept.
+	AddRecordingPart(ctx context.Context, call uuid.UUID, n int, contentType string, data []byte) (domain.Call, bool, error)
+	RecordingPartCount(ctx context.Context, call uuid.UUID) (int, error)
+	// RecordingParts are the parts of a call's recording in order.
+	RecordingParts(ctx context.Context, call uuid.UUID) ([][]byte, error)
+	SetRecordingState(ctx context.Context, call uuid.UUID, state domain.RecordingState) (domain.Call, error)
+	DeleteRecordingParts(ctx context.Context, call uuid.UUID) error
+	// OpenRecordings are recorded calls that ended before before and were not joined, locked.
+	OpenRecordings(ctx context.Context, before time.Time, limit int) ([]domain.Call, error)
 	// Permission is the customer's permission to be called from the inbox (none without a row).
 	Permission(ctx context.Context, inbox, contact uuid.UUID, lock bool) (domain.Permission, error)
 	SavePermission(ctx context.Context, p domain.Permission, now time.Time) (domain.Permission, error)
@@ -201,6 +213,24 @@ const (
 type Enqueuer interface {
 	ProviderAction(ctx context.Context, tenant, call uuid.UUID, action string) error
 	MissedMessage(ctx context.Context, tenant, call uuid.UUID) error
+	// Recording joins the parts of a call's recording (spec 0069 part 3).
+	Recording(ctx context.Context, tenant, call uuid.UUID) error
+}
+
+// Recordings keeps the audio of a recorded call in its conversation (spec 0069 part 3).
+type Recordings interface {
+	// MaxBytes is the most a file may weigh; 0 when the company cannot keep files.
+	MaxBytes() int64
+	// Store keeps the audio as a file the agent uploaded to the conversation, outside any
+	// transaction, and returns its id. domain.ErrRecordingTooLarge and domain.ErrRecordingType
+	// are final; any other error may go away by itself.
+	Store(ctx context.Context, tenant, conversation, agent uuid.UUID, filename string, body io.Reader) (uuid.UUID, error)
+	// Note adds the file to the conversation as a note of omni, in the transaction of ctx. A
+	// repeat with the same client id adds nothing.
+	Note(ctx context.Context, conversation, agent, file uuid.UUID, clientID string) error
+	// Transcribe asks the company's AI to transcribe the file, in the transaction of ctx; it
+	// does nothing when the AI does not transcribe.
+	Transcribe(ctx context.Context, tenant, file uuid.UUID) error
 }
 
 // Publisher tells the people's open panels that their calls changed, when the transaction of
@@ -226,7 +256,8 @@ type Deps struct {
 	Provider      Provider
 	Jobs          Enqueuer
 	Publish       Publisher
-	Audit         Audit // nil records nothing
+	Recordings    Recordings // nil records no call
+	Audit         Audit      // nil records nothing
 	Clock         clock.Clock
 	IDs           IDs
 	Logger        *slog.Logger

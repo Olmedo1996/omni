@@ -242,7 +242,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 	go rt.Run(ctx) // ends with the process context
 	// WhatsApp calls (spec 0069): a call rings the agents of its inbox who take calls.
 	cls := newCalls(cfg, pool, logger, infra.Jobs, callModules{conversations: conv, contacts: con, inboxes: inb,
-		integrations: integ, assignments: asg, automations: aut})
+		integrations: integ, assignments: asg, automations: aut, attachments: att, ai: aim})
 	chn := channels.New(channels.Deps{
 		Pool: pool, Logger: logger, Jobs: jobsInserter(infra.Jobs), Resolver: channelResolver{integrations: integ},
 		Contacts: channelContacts{contacts: con}, Sink: conversationSink{conversations: conv, inboxes: inb, attachments: att, integrations: integ, metaJobs: metaJobs(cfg, infra.Jobs), calls: cls}, Limiter: limiter,
@@ -611,7 +611,7 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	// WhatsApp calls (spec 0069): the provider actions, the missed-call messages and the sweep;
 	// the call notices of the receipts processed here ring the agents.
 	clw := newCalls(cfg, pool, logger, inserter, callModules{conversations: conv, contacts: con, inboxes: inb,
-		integrations: integ, assignments: asg, automations: aut})
+		integrations: integ, assignments: asg, automations: aut, attachments: att, ai: aiw})
 	clw.AddWorkers(ws)
 	chn := channels.New(channels.Deps{
 		Pool: pool, Logger: logger, Contacts: channelContacts{contacts: con}, Jobs: jobsInserter(inserter),

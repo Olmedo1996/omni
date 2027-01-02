@@ -79,7 +79,13 @@ type Call struct {
 	// it is answered or ends, for the agent's browser.
 	SDPAnswer string
 	ErrorCode string
-	CreatedAt time.Time
+	// Record says the inbox recorded calls when this one was answered (spec 0069 part 3);
+	// Recording is how its recording stands, "" before the first part.
+	Record         bool
+	Recording      RecordingState
+	RecordingType  string
+	RecordingBytes int64
+	CreatedAt      time.Time
 }
 
 // End is how a live call ends.

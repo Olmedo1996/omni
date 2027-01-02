@@ -55,6 +55,8 @@ type (
 	Provider = app.Provider
 	// ProviderSettings is what the provider must know of an inbox's call settings.
 	ProviderSettings = app.ProviderSettings
+	// Recordings keeps the recordings of calls in their conversations.
+	Recordings = app.Recordings
 	// ProviderPermission is the customer's permission to be called, as the provider says it.
 	ProviderPermission = app.ProviderPermission
 	// Weekly is one day of the call hours WhatsApp keeps.
@@ -73,6 +75,9 @@ var (
 	ErrNoAddress        = domain.ErrNoAddress
 	ErrPermissionNeeded = domain.ErrPermissionNeeded
 	ErrNotYet           = domain.ErrNotYet
+	// ErrRecordingTooLarge and ErrRecordingType are a recording omni cannot keep.
+	ErrRecordingTooLarge = domain.ErrRecordingTooLarge
+	ErrRecordingType     = domain.ErrRecordingType
 )
 
 // The states of the customer's permission to be called.
@@ -92,6 +97,8 @@ type Deps struct {
 	Presence      Presence
 	Hours         Hours
 	Provider      Provider
+	// Recordings keeps the recordings of calls (spec 0069 part 3); nil records none.
+	Recordings Recordings
 	// Jobs queues the provider actions and the missed-call messages; nil where none are queued.
 	Jobs Inserter
 }
@@ -111,7 +118,8 @@ func New(d Deps) *Module {
 		Auth: authAdapter{}, Tx: tx.NewRunner(d.Pool, d.Logger), Repo: postgres.Repo{},
 		Conversations: d.Conversations, Inboxes: d.Inboxes, Presence: d.Presence, Hours: d.Hours,
 		Provider: d.Provider, Jobs: cjobs.Enqueuer{Jobs: d.Jobs}, Publish: publisher{}, Audit: auditAdapter{},
-		Clock: d.Clock, IDs: id.Random{}, Logger: d.Logger,
+		Recordings: d.Recordings,
+		Clock:      d.Clock, IDs: id.Random{}, Logger: d.Logger,
 	})}
 }
 
@@ -153,6 +161,11 @@ func (m *Module) Sweep(ctx context.Context) error { return m.svc.Sweep(ctx) }
 // RunProviderAction runs a queued provider action now (tests; the job does it otherwise).
 func (m *Module) RunProviderAction(ctx context.Context, tenant, call uuid.UUID, action string) error {
 	return m.svc.RunProviderAction(ctx, tenant, call, action)
+}
+
+// JoinRecording joins a queued recording now (tests; the job does it otherwise).
+func (m *Module) JoinRecording(ctx context.Context, tenant, call uuid.UUID) error {
+	return m.svc.JoinRecording(ctx, tenant, call)
 }
 
 // SendMissedMessage sends a queued missed-call message now (tests; the job does it otherwise).

@@ -75,3 +75,16 @@ func (s *Service) SendMissedCall(ctx context.Context, conversation uuid.UUID, te
 	}
 	return created, "", err
 }
+
+// SendCallRecording adds the recording of a call to the conversation as a note of omni
+// («Llamadas»), with the file the agent's browser recorded, in the transaction of ctx (spec 0069
+// part 3). A repeat with the same client id adds nothing.
+func (s *Service) SendCallRecording(ctx context.Context, conversation, agent, file uuid.UUID, clientID string) error {
+	tenant, ok := ptenancy.TenantID(ctx)
+	if !ok {
+		return domain.ErrForbidden
+	}
+	ctx = WithAutomation(ctx, Automation{TenantID: tenant, RuleName: CallSender, FilesOf: agent})
+	_, _, err := s.Send(ctx, conversation, SendInput{Kind: domain.KindNote, ClientMessageID: clientID, AttachmentIDs: []uuid.UUID{file}})
+	return err
+}

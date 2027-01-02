@@ -43,7 +43,15 @@ function Form({ inboxId, initial, readOnly }: { inboxId: string; initial: Settin
   const save = useSaveInboxCallSettings(inboxId);
   const [draft, setDraft] = useState(initial);
   const [saved, setSaved] = useState(false);
-  const ids = { enabled: useId(), message: useId(), hours: useId(), callback: useId(), permission: useId() };
+  const ids = {
+    enabled: useId(),
+    message: useId(),
+    hours: useId(),
+    callback: useId(),
+    permission: useId(),
+    record: useId(),
+    transcribe: useId(),
+  };
   const tooLong = draft.missedMessage.length > MISSED_MESSAGE_MAX;
   const permissionTooLong = draft.permissionText.length > PERMISSION_TEXT_MAX;
   const invalid = tooLong || permissionTooLong;
@@ -122,7 +130,26 @@ function Form({ inboxId, initial, readOnly }: { inboxId: string; initial: Settin
             {permissionTooLong ? t('calls.settings.permissionTooLong') : t('calls.settings.permissionTextHint')}
           </p>
         </div>
-        <p className="text-muted-foreground text-sm">{t('calls.settings.later')}</p>
+        <div className="flex flex-col gap-1">
+          <CheckboxField
+            id={ids.record}
+            label={t('calls.settings.record')}
+            checked={draft.record}
+            onCheckedChange={(record) => set(record ? { record } : { record, transcribe: false })}
+            disabled={readOnly}
+          />
+          <p className="text-muted-foreground text-sm">{t('calls.settings.recordHint')}</p>
+        </div>
+        <div className="flex flex-col gap-1">
+          <CheckboxField
+            id={ids.transcribe}
+            label={t('calls.settings.transcribe')}
+            checked={draft.transcribe}
+            onCheckedChange={(transcribe) => set({ transcribe })}
+            disabled={readOnly || !draft.record}
+          />
+          <p className="text-muted-foreground text-sm">{t('calls.settings.transcribeHint')}</p>
+        </div>
         <FormError message={save.error ? t(errorKey(save.error)) : undefined} />
         {saved ? <FormStatus>{t('calls.settings.saved')}</FormStatus> : null}
         {readOnly ? null : (

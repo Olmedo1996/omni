@@ -537,7 +537,9 @@ func (s *Service) Accept(ctx context.Context, id uuid.UUID, sdp string) (View, e
 		if !ok {
 			return domain.ErrTaken
 		}
-		c = got
+		if c, err = s.recordIfAsked(ctx, got); err != nil {
+			return err
+		}
 		return s.tell(ctx, a.TenantID, c)
 	})
 	if err != nil || connection == uuid.Nil {
@@ -734,6 +736,9 @@ func (s *Service) sweep(ctx context.Context, tenant uuid.UUID) error {
 			if err := s.miss(ctx, tenant, c, domain.ReasonNobodyAnswered, now, true); err != nil {
 				return err
 			}
+		}
+		if err := s.sweepRecordings(ctx, tenant, now); err != nil {
+			return err
 		}
 		live, err := s.d.Repo.InProgress(ctx, sweepBatch)
 		if err != nil || len(live) == 0 {

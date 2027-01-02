@@ -16,7 +16,7 @@ import (
 const acceptOutboundCall = `-- name: AcceptOutboundCall :one
 UPDATE calls SET status = 'in_progress', accepted_by = started_by, answered_at = $1::timestamptz
 WHERE tenant_id = $2 AND id = $3 AND status = 'ringing' AND direction = 'outbound'
-RETURNING tenant_id, id, inbox_id, conversation_id, provider, provider_call_id, direction, status, end_reason, started_by, accepted_by, ringing_at, answered_at, ended_at, duration_seconds, sdp_offer, error_code, created_at, sdp_answer
+RETURNING tenant_id, id, inbox_id, conversation_id, provider, provider_call_id, direction, status, end_reason, started_by, accepted_by, ringing_at, answered_at, ended_at, duration_seconds, sdp_offer, error_code, created_at, sdp_answer, record, recording_state, recording_type, recording_bytes
 `
 
 type AcceptOutboundCallParams struct {
@@ -50,6 +50,10 @@ func (q *Queries) AcceptOutboundCall(ctx context.Context, arg AcceptOutboundCall
 		&i.ErrorCode,
 		&i.CreatedAt,
 		&i.SdpAnswer,
+		&i.Record,
+		&i.RecordingState,
+		&i.RecordingType,
+		&i.RecordingBytes,
 	)
 	return i, err
 }
@@ -85,10 +89,61 @@ func (q *Queries) AcceptingCalls(ctx context.Context, arg AcceptingCallsParams) 
 	return items, nil
 }
 
+const addRecordingPart = `-- name: AddRecordingPart :one
+UPDATE calls SET recording_state = 'recording', recording_type = COALESCE(recording_type, $1),
+    recording_bytes = recording_bytes + $2
+WHERE tenant_id = $3 AND id = $4 AND (recording_state IS NULL OR recording_state = 'recording')
+RETURNING tenant_id, id, inbox_id, conversation_id, provider, provider_call_id, direction, status, end_reason, started_by, accepted_by, ringing_at, answered_at, ended_at, duration_seconds, sdp_offer, error_code, created_at, sdp_answer, record, recording_state, recording_type, recording_bytes
+`
+
+type AddRecordingPartParams struct {
+	RecordingType *string
+	Bytes         int64
+	TenantID      uuid.UUID
+	ID            uuid.UUID
+}
+
+// The recording grows by a part: it is recording, in the format of its first part.
+func (q *Queries) AddRecordingPart(ctx context.Context, arg AddRecordingPartParams) (Call, error) {
+	row := q.db.QueryRow(ctx, addRecordingPart,
+		arg.RecordingType,
+		arg.Bytes,
+		arg.TenantID,
+		arg.ID,
+	)
+	var i Call
+	err := row.Scan(
+		&i.TenantID,
+		&i.ID,
+		&i.InboxID,
+		&i.ConversationID,
+		&i.Provider,
+		&i.ProviderCallID,
+		&i.Direction,
+		&i.Status,
+		&i.EndReason,
+		&i.StartedBy,
+		&i.AcceptedBy,
+		&i.RingingAt,
+		&i.AnsweredAt,
+		&i.EndedAt,
+		&i.DurationSeconds,
+		&i.SdpOffer,
+		&i.ErrorCode,
+		&i.CreatedAt,
+		&i.SdpAnswer,
+		&i.Record,
+		&i.RecordingState,
+		&i.RecordingType,
+		&i.RecordingBytes,
+	)
+	return i, err
+}
+
 const answerCall = `-- name: AnswerCall :one
 UPDATE calls SET status = 'in_progress', accepted_by = $1, answered_at = $2::timestamptz, sdp_offer = NULL
 WHERE tenant_id = $3 AND id = $4 AND status = 'ringing' AND direction = 'inbound'
-RETURNING tenant_id, id, inbox_id, conversation_id, provider, provider_call_id, direction, status, end_reason, started_by, accepted_by, ringing_at, answered_at, ended_at, duration_seconds, sdp_offer, error_code, created_at, sdp_answer
+RETURNING tenant_id, id, inbox_id, conversation_id, provider, provider_call_id, direction, status, end_reason, started_by, accepted_by, ringing_at, answered_at, ended_at, duration_seconds, sdp_offer, error_code, created_at, sdp_answer, record, recording_state, recording_type, recording_bytes
 `
 
 type AnswerCallParams struct {
@@ -128,6 +183,10 @@ func (q *Queries) AnswerCall(ctx context.Context, arg AnswerCallParams) (Call, e
 		&i.ErrorCode,
 		&i.CreatedAt,
 		&i.SdpAnswer,
+		&i.Record,
+		&i.RecordingState,
+		&i.RecordingType,
+		&i.RecordingBytes,
 	)
 	return i, err
 }
@@ -165,11 +224,41 @@ func (q *Queries) BusyAgents(ctx context.Context, arg BusyAgentsParams) ([]uuid.
 	return items, nil
 }
 
+const countRecordingParts = `-- name: CountRecordingParts :one
+SELECT count(*)::int AS parts FROM call_recording_parts WHERE tenant_id = $1 AND call_id = $2
+`
+
+type CountRecordingPartsParams struct {
+	TenantID uuid.UUID
+	CallID   uuid.UUID
+}
+
+func (q *Queries) CountRecordingParts(ctx context.Context, arg CountRecordingPartsParams) (int32, error) {
+	row := q.db.QueryRow(ctx, countRecordingParts, arg.TenantID, arg.CallID)
+	var parts int32
+	err := row.Scan(&parts)
+	return parts, err
+}
+
+const deleteRecordingParts = `-- name: DeleteRecordingParts :exec
+DELETE FROM call_recording_parts WHERE tenant_id = $1 AND call_id = $2
+`
+
+type DeleteRecordingPartsParams struct {
+	TenantID uuid.UUID
+	CallID   uuid.UUID
+}
+
+func (q *Queries) DeleteRecordingParts(ctx context.Context, arg DeleteRecordingPartsParams) error {
+	_, err := q.db.Exec(ctx, deleteRecordingParts, arg.TenantID, arg.CallID)
+	return err
+}
+
 const endCall = `-- name: EndCall :one
 UPDATE calls SET status = $1, end_reason = $2, ended_at = $3::timestamptz,
     duration_seconds = $4, error_code = $5, sdp_offer = NULL, sdp_answer = NULL
 WHERE tenant_id = $6 AND id = $7 AND status IN ('ringing', 'in_progress')
-RETURNING tenant_id, id, inbox_id, conversation_id, provider, provider_call_id, direction, status, end_reason, started_by, accepted_by, ringing_at, answered_at, ended_at, duration_seconds, sdp_offer, error_code, created_at, sdp_answer
+RETURNING tenant_id, id, inbox_id, conversation_id, provider, provider_call_id, direction, status, end_reason, started_by, accepted_by, ringing_at, answered_at, ended_at, duration_seconds, sdp_offer, error_code, created_at, sdp_answer, record, recording_state, recording_type, recording_bytes
 `
 
 type EndCallParams struct {
@@ -214,6 +303,10 @@ func (q *Queries) EndCall(ctx context.Context, arg EndCallParams) (Call, error) 
 		&i.ErrorCode,
 		&i.CreatedAt,
 		&i.SdpAnswer,
+		&i.Record,
+		&i.RecordingState,
+		&i.RecordingType,
+		&i.RecordingBytes,
 	)
 	return i, err
 }
@@ -235,7 +328,7 @@ func (q *Queries) GetAgentCallSetting(ctx context.Context, arg GetAgentCallSetti
 }
 
 const getCall = `-- name: GetCall :one
-SELECT tenant_id, id, inbox_id, conversation_id, provider, provider_call_id, direction, status, end_reason, started_by, accepted_by, ringing_at, answered_at, ended_at, duration_seconds, sdp_offer, error_code, created_at, sdp_answer FROM calls WHERE tenant_id = $1 AND id = $2
+SELECT tenant_id, id, inbox_id, conversation_id, provider, provider_call_id, direction, status, end_reason, started_by, accepted_by, ringing_at, answered_at, ended_at, duration_seconds, sdp_offer, error_code, created_at, sdp_answer, record, recording_state, recording_type, recording_bytes FROM calls WHERE tenant_id = $1 AND id = $2
 `
 
 type GetCallParams struct {
@@ -266,6 +359,10 @@ func (q *Queries) GetCall(ctx context.Context, arg GetCallParams) (Call, error) 
 		&i.ErrorCode,
 		&i.CreatedAt,
 		&i.SdpAnswer,
+		&i.Record,
+		&i.RecordingState,
+		&i.RecordingType,
+		&i.RecordingBytes,
 	)
 	return i, err
 }
@@ -326,7 +423,7 @@ func (q *Queries) GetCallSettings(ctx context.Context, arg GetCallSettingsParams
 }
 
 const inProgressCalls = `-- name: InProgressCalls :many
-SELECT tenant_id, id, inbox_id, conversation_id, provider, provider_call_id, direction, status, end_reason, started_by, accepted_by, ringing_at, answered_at, ended_at, duration_seconds, sdp_offer, error_code, created_at, sdp_answer FROM calls
+SELECT tenant_id, id, inbox_id, conversation_id, provider, provider_call_id, direction, status, end_reason, started_by, accepted_by, ringing_at, answered_at, ended_at, duration_seconds, sdp_offer, error_code, created_at, sdp_answer, record, recording_state, recording_type, recording_bytes FROM calls
 WHERE tenant_id = $1 AND status = 'in_progress'
 ORDER BY ringing_at
 LIMIT $2
@@ -367,6 +464,10 @@ func (q *Queries) InProgressCalls(ctx context.Context, arg InProgressCallsParams
 			&i.ErrorCode,
 			&i.CreatedAt,
 			&i.SdpAnswer,
+			&i.Record,
+			&i.RecordingState,
+			&i.RecordingType,
+			&i.RecordingBytes,
 		); err != nil {
 			return nil, err
 		}
@@ -385,7 +486,7 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9,
     $10, $11::timestamptz, $12::timestamptz, $13,
     $14, $15, $16::timestamptz)
 ON CONFLICT (tenant_id, inbox_id, provider_call_id) DO NOTHING
-RETURNING tenant_id, id, inbox_id, conversation_id, provider, provider_call_id, direction, status, end_reason, started_by, accepted_by, ringing_at, answered_at, ended_at, duration_seconds, sdp_offer, error_code, created_at, sdp_answer
+RETURNING tenant_id, id, inbox_id, conversation_id, provider, provider_call_id, direction, status, end_reason, started_by, accepted_by, ringing_at, answered_at, ended_at, duration_seconds, sdp_offer, error_code, created_at, sdp_answer, record, recording_state, recording_type, recording_bytes
 `
 
 type InsertCallParams struct {
@@ -448,8 +549,38 @@ func (q *Queries) InsertCall(ctx context.Context, arg InsertCallParams) (Call, e
 		&i.ErrorCode,
 		&i.CreatedAt,
 		&i.SdpAnswer,
+		&i.Record,
+		&i.RecordingState,
+		&i.RecordingType,
+		&i.RecordingBytes,
 	)
 	return i, err
+}
+
+const insertRecordingPart = `-- name: InsertRecordingPart :execrows
+INSERT INTO call_recording_parts (tenant_id, call_id, n, data) VALUES ($1, $2, $3, $4)
+ON CONFLICT (tenant_id, call_id, n) DO NOTHING
+`
+
+type InsertRecordingPartParams struct {
+	TenantID uuid.UUID
+	CallID   uuid.UUID
+	N        int32
+	Data     []byte
+}
+
+// A part sent twice is kept once.
+func (q *Queries) InsertRecordingPart(ctx context.Context, arg InsertRecordingPartParams) (int64, error) {
+	result, err := q.db.Exec(ctx, insertRecordingPart,
+		arg.TenantID,
+		arg.CallID,
+		arg.N,
+		arg.Data,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const insertRing = `-- name: InsertRing :exec
@@ -475,7 +606,7 @@ func (q *Queries) InsertRing(ctx context.Context, arg InsertRingParams) error {
 }
 
 const listCalls = `-- name: ListCalls :many
-SELECT tenant_id, id, inbox_id, conversation_id, provider, provider_call_id, direction, status, end_reason, started_by, accepted_by, ringing_at, answered_at, ended_at, duration_seconds, sdp_offer, error_code, created_at, sdp_answer FROM calls
+SELECT tenant_id, id, inbox_id, conversation_id, provider, provider_call_id, direction, status, end_reason, started_by, accepted_by, ringing_at, answered_at, ended_at, duration_seconds, sdp_offer, error_code, created_at, sdp_answer, record, recording_state, recording_type, recording_bytes FROM calls
 WHERE tenant_id = $1
   AND ($2::uuid[] IS NULL OR inbox_id = ANY($2::uuid[]))
   AND ($3::uuid IS NULL OR inbox_id = $3::uuid)
@@ -542,6 +673,10 @@ func (q *Queries) ListCalls(ctx context.Context, arg ListCallsParams) ([]Call, e
 			&i.ErrorCode,
 			&i.CreatedAt,
 			&i.SdpAnswer,
+			&i.Record,
+			&i.RecordingState,
+			&i.RecordingType,
+			&i.RecordingBytes,
 		); err != nil {
 			return nil, err
 		}
@@ -614,7 +749,7 @@ func (q *Queries) ListTenantIDs(ctx context.Context) ([]uuid.UUID, error) {
 }
 
 const liveCalls = `-- name: LiveCalls :many
-SELECT c.tenant_id, c.id, c.inbox_id, c.conversation_id, c.provider, c.provider_call_id, c.direction, c.status, c.end_reason, c.started_by, c.accepted_by, c.ringing_at, c.answered_at, c.ended_at, c.duration_seconds, c.sdp_offer, c.error_code, c.created_at, c.sdp_answer FROM calls c
+SELECT c.tenant_id, c.id, c.inbox_id, c.conversation_id, c.provider, c.provider_call_id, c.direction, c.status, c.end_reason, c.started_by, c.accepted_by, c.ringing_at, c.answered_at, c.ended_at, c.duration_seconds, c.sdp_offer, c.error_code, c.created_at, c.sdp_answer, c.record, c.recording_state, c.recording_type, c.recording_bytes FROM calls c
 WHERE c.tenant_id = $1
   AND ((c.status = 'ringing' AND c.direction = 'inbound'
         AND EXISTS (SELECT 1 FROM call_rings r WHERE r.tenant_id = c.tenant_id AND r.call_id = c.id
@@ -661,6 +796,10 @@ func (q *Queries) LiveCalls(ctx context.Context, arg LiveCallsParams) ([]Call, e
 			&i.ErrorCode,
 			&i.CreatedAt,
 			&i.SdpAnswer,
+			&i.Record,
+			&i.RecordingState,
+			&i.RecordingType,
+			&i.RecordingBytes,
 		); err != nil {
 			return nil, err
 		}
@@ -673,7 +812,7 @@ func (q *Queries) LiveCalls(ctx context.Context, arg LiveCallsParams) ([]Call, e
 }
 
 const lockCall = `-- name: LockCall :one
-SELECT tenant_id, id, inbox_id, conversation_id, provider, provider_call_id, direction, status, end_reason, started_by, accepted_by, ringing_at, answered_at, ended_at, duration_seconds, sdp_offer, error_code, created_at, sdp_answer FROM calls WHERE tenant_id = $1 AND id = $2 FOR UPDATE
+SELECT tenant_id, id, inbox_id, conversation_id, provider, provider_call_id, direction, status, end_reason, started_by, accepted_by, ringing_at, answered_at, ended_at, duration_seconds, sdp_offer, error_code, created_at, sdp_answer, record, recording_state, recording_type, recording_bytes FROM calls WHERE tenant_id = $1 AND id = $2 FOR UPDATE
 `
 
 type LockCallParams struct {
@@ -704,12 +843,16 @@ func (q *Queries) LockCall(ctx context.Context, arg LockCallParams) (Call, error
 		&i.ErrorCode,
 		&i.CreatedAt,
 		&i.SdpAnswer,
+		&i.Record,
+		&i.RecordingState,
+		&i.RecordingType,
+		&i.RecordingBytes,
 	)
 	return i, err
 }
 
 const lockCallByProvider = `-- name: LockCallByProvider :one
-SELECT tenant_id, id, inbox_id, conversation_id, provider, provider_call_id, direction, status, end_reason, started_by, accepted_by, ringing_at, answered_at, ended_at, duration_seconds, sdp_offer, error_code, created_at, sdp_answer FROM calls WHERE tenant_id = $1 AND inbox_id = $2 AND provider_call_id = $3 FOR UPDATE
+SELECT tenant_id, id, inbox_id, conversation_id, provider, provider_call_id, direction, status, end_reason, started_by, accepted_by, ringing_at, answered_at, ended_at, duration_seconds, sdp_offer, error_code, created_at, sdp_answer, record, recording_state, recording_type, recording_bytes FROM calls WHERE tenant_id = $1 AND inbox_id = $2 AND provider_call_id = $3 FOR UPDATE
 `
 
 type LockCallByProviderParams struct {
@@ -741,6 +884,10 @@ func (q *Queries) LockCallByProvider(ctx context.Context, arg LockCallByProvider
 		&i.ErrorCode,
 		&i.CreatedAt,
 		&i.SdpAnswer,
+		&i.Record,
+		&i.RecordingState,
+		&i.RecordingType,
+		&i.RecordingBytes,
 	)
 	return i, err
 }
@@ -770,6 +917,101 @@ func (q *Queries) LockCallPermission(ctx context.Context, arg LockCallPermission
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const openRecordings = `-- name: OpenRecordings :many
+SELECT tenant_id, id, inbox_id, conversation_id, provider, provider_call_id, direction, status, end_reason, started_by, accepted_by, ringing_at, answered_at, ended_at, duration_seconds, sdp_offer, error_code, created_at, sdp_answer, record, recording_state, recording_type, recording_bytes FROM calls
+WHERE tenant_id = $1 AND recording_state = 'recording' AND status <> 'in_progress'
+  AND ended_at < $2::timestamptz
+ORDER BY ended_at
+LIMIT $3
+FOR UPDATE SKIP LOCKED
+`
+
+type OpenRecordingsParams struct {
+	TenantID uuid.UUID
+	Before   time.Time
+	MaxRows  int32
+}
+
+// Recordings of calls that ended while nobody finished them: the tab closed, or the browser
+// never said it was done.
+func (q *Queries) OpenRecordings(ctx context.Context, arg OpenRecordingsParams) ([]Call, error) {
+	rows, err := q.db.Query(ctx, openRecordings, arg.TenantID, arg.Before, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Call
+	for rows.Next() {
+		var i Call
+		if err := rows.Scan(
+			&i.TenantID,
+			&i.ID,
+			&i.InboxID,
+			&i.ConversationID,
+			&i.Provider,
+			&i.ProviderCallID,
+			&i.Direction,
+			&i.Status,
+			&i.EndReason,
+			&i.StartedBy,
+			&i.AcceptedBy,
+			&i.RingingAt,
+			&i.AnsweredAt,
+			&i.EndedAt,
+			&i.DurationSeconds,
+			&i.SdpOffer,
+			&i.ErrorCode,
+			&i.CreatedAt,
+			&i.SdpAnswer,
+			&i.Record,
+			&i.RecordingState,
+			&i.RecordingType,
+			&i.RecordingBytes,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const recordingParts = `-- name: RecordingParts :many
+SELECT n, data FROM call_recording_parts WHERE tenant_id = $1 AND call_id = $2 ORDER BY n
+`
+
+type RecordingPartsParams struct {
+	TenantID uuid.UUID
+	CallID   uuid.UUID
+}
+
+type RecordingPartsRow struct {
+	N    int32
+	Data []byte
+}
+
+func (q *Queries) RecordingParts(ctx context.Context, arg RecordingPartsParams) ([]RecordingPartsRow, error) {
+	rows, err := q.db.Query(ctx, recordingParts, arg.TenantID, arg.CallID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RecordingPartsRow
+	for rows.Next() {
+		var i RecordingPartsRow
+		if err := rows.Scan(&i.N, &i.Data); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const rejectRing = `-- name: RejectRing :execrows
@@ -932,7 +1174,7 @@ func (q *Queries) SaveCallSettings(ctx context.Context, arg SaveCallSettingsPara
 const setCallAnswer = `-- name: SetCallAnswer :one
 UPDATE calls SET sdp_answer = $1
 WHERE tenant_id = $2 AND id = $3 AND status = 'ringing' AND direction = 'outbound'
-RETURNING tenant_id, id, inbox_id, conversation_id, provider, provider_call_id, direction, status, end_reason, started_by, accepted_by, ringing_at, answered_at, ended_at, duration_seconds, sdp_offer, error_code, created_at, sdp_answer
+RETURNING tenant_id, id, inbox_id, conversation_id, provider, provider_call_id, direction, status, end_reason, started_by, accepted_by, ringing_at, answered_at, ended_at, duration_seconds, sdp_offer, error_code, created_at, sdp_answer, record, recording_state, recording_type, recording_bytes
 `
 
 type SetCallAnswerParams struct {
@@ -965,12 +1207,100 @@ func (q *Queries) SetCallAnswer(ctx context.Context, arg SetCallAnswerParams) (C
 		&i.ErrorCode,
 		&i.CreatedAt,
 		&i.SdpAnswer,
+		&i.Record,
+		&i.RecordingState,
+		&i.RecordingType,
+		&i.RecordingBytes,
+	)
+	return i, err
+}
+
+const setCallRecord = `-- name: SetCallRecord :one
+UPDATE calls SET record = true
+WHERE tenant_id = $1 AND id = $2 AND status = 'in_progress'
+RETURNING tenant_id, id, inbox_id, conversation_id, provider, provider_call_id, direction, status, end_reason, started_by, accepted_by, ringing_at, answered_at, ended_at, duration_seconds, sdp_offer, error_code, created_at, sdp_answer, record, recording_state, recording_type, recording_bytes
+`
+
+type SetCallRecordParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+// The inbox records its calls: the call answered now is recorded (spec 0069 part 3).
+func (q *Queries) SetCallRecord(ctx context.Context, arg SetCallRecordParams) (Call, error) {
+	row := q.db.QueryRow(ctx, setCallRecord, arg.TenantID, arg.ID)
+	var i Call
+	err := row.Scan(
+		&i.TenantID,
+		&i.ID,
+		&i.InboxID,
+		&i.ConversationID,
+		&i.Provider,
+		&i.ProviderCallID,
+		&i.Direction,
+		&i.Status,
+		&i.EndReason,
+		&i.StartedBy,
+		&i.AcceptedBy,
+		&i.RingingAt,
+		&i.AnsweredAt,
+		&i.EndedAt,
+		&i.DurationSeconds,
+		&i.SdpOffer,
+		&i.ErrorCode,
+		&i.CreatedAt,
+		&i.SdpAnswer,
+		&i.Record,
+		&i.RecordingState,
+		&i.RecordingType,
+		&i.RecordingBytes,
+	)
+	return i, err
+}
+
+const setRecordingState = `-- name: SetRecordingState :one
+UPDATE calls SET recording_state = $1 WHERE tenant_id = $2 AND id = $3 RETURNING tenant_id, id, inbox_id, conversation_id, provider, provider_call_id, direction, status, end_reason, started_by, accepted_by, ringing_at, answered_at, ended_at, duration_seconds, sdp_offer, error_code, created_at, sdp_answer, record, recording_state, recording_type, recording_bytes
+`
+
+type SetRecordingStateParams struct {
+	RecordingState *string
+	TenantID       uuid.UUID
+	ID             uuid.UUID
+}
+
+func (q *Queries) SetRecordingState(ctx context.Context, arg SetRecordingStateParams) (Call, error) {
+	row := q.db.QueryRow(ctx, setRecordingState, arg.RecordingState, arg.TenantID, arg.ID)
+	var i Call
+	err := row.Scan(
+		&i.TenantID,
+		&i.ID,
+		&i.InboxID,
+		&i.ConversationID,
+		&i.Provider,
+		&i.ProviderCallID,
+		&i.Direction,
+		&i.Status,
+		&i.EndReason,
+		&i.StartedBy,
+		&i.AcceptedBy,
+		&i.RingingAt,
+		&i.AnsweredAt,
+		&i.EndedAt,
+		&i.DurationSeconds,
+		&i.SdpOffer,
+		&i.ErrorCode,
+		&i.CreatedAt,
+		&i.SdpAnswer,
+		&i.Record,
+		&i.RecordingState,
+		&i.RecordingType,
+		&i.RecordingBytes,
 	)
 	return i, err
 }
 
 const staleRinging = `-- name: StaleRinging :many
-SELECT tenant_id, id, inbox_id, conversation_id, provider, provider_call_id, direction, status, end_reason, started_by, accepted_by, ringing_at, answered_at, ended_at, duration_seconds, sdp_offer, error_code, created_at, sdp_answer FROM calls
+SELECT tenant_id, id, inbox_id, conversation_id, provider, provider_call_id, direction, status, end_reason, started_by, accepted_by, ringing_at, answered_at, ended_at, duration_seconds, sdp_offer, error_code, created_at, sdp_answer, record, recording_state, recording_type, recording_bytes FROM calls
 WHERE tenant_id = $1 AND status = 'ringing' AND ringing_at < $2::timestamptz
 ORDER BY ringing_at
 LIMIT $3
@@ -1013,6 +1343,10 @@ func (q *Queries) StaleRinging(ctx context.Context, arg StaleRingingParams) ([]C
 			&i.ErrorCode,
 			&i.CreatedAt,
 			&i.SdpAnswer,
+			&i.Record,
+			&i.RecordingState,
+			&i.RecordingType,
+			&i.RecordingBytes,
 		); err != nil {
 			return nil, err
 		}

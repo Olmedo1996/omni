@@ -88,6 +88,11 @@ export class CallSession {
     this.remote = onRemote;
   }
 
+  /** The agent's microphone, to record their side of the call. */
+  get microphone(): MediaStream | null {
+    return this.mic;
+  }
+
   setMuted(muted: boolean): void {
     for (const track of this.mic?.getAudioTracks() ?? []) track.enabled = !muted;
   }
