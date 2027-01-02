@@ -98,9 +98,7 @@ function WindowPill({ state, window }: { state: ReplyWindow['state']; window: Re
       role="status"
       className={cn(
         'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs',
-        open
-          ? 'text-muted-foreground'
-          : 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100',
+        open ? 'text-muted-foreground' : 'border-warning/40 bg-warning-soft text-warning-soft-foreground',
       )}
     >
       <ClockIcon className="size-3" aria-hidden="true" />
@@ -741,7 +739,7 @@ export function Composer({
                   }}
                 />
                 {optionsAlone ? null : (
-                  <p role="status" className="text-xs text-amber-700 dark:text-amber-300">
+                  <p role="status" className="text-xs text-warning-soft-foreground">
                     {t('options.problems.alone')}
                   </p>
                 )}
@@ -983,15 +981,12 @@ export function Composer({
           </section>
         ) : null}
         {inserted.length > 0 && confirming.length === 0 ? (
-          <p role="status" className="text-xs text-amber-700 dark:text-amber-300">
+          <p role="status" className="text-xs text-warning-soft-foreground">
             {t('replies.missing.inserted', { names: inserted.join(', ') })}
           </p>
         ) : null}
         {confirming.length > 0 ? (
-          <div
-            role="alert"
-            className="flex flex-col gap-2 rounded-md border border-amber-300 p-3 text-sm dark:border-amber-800"
-          >
+          <div role="alert" className="flex flex-col gap-2 rounded-md border border-warning/40 p-3 text-sm">
             <p>{t('replies.missing.confirm', { names: confirming.join(', ') })}</p>
             <div className="flex gap-2">
               <Button type="button" size="sm" onClick={() => void submit(true)}>
@@ -1004,7 +999,7 @@ export function Composer({
           </div>
         ) : null}
         {notice ? (
-          <p role="status" className="text-xs text-amber-700 dark:text-amber-300">
+          <p role="status" className="text-xs text-warning-soft-foreground">
             {notice}
           </p>
         ) : null}

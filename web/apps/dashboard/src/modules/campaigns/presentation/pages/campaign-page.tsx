@@ -337,7 +337,7 @@ function Recipients({ id, fmt }: { id: string; fmt: Intl.DateTimeFormat }) {
       <h3 id="campaign-recipients" className="font-medium">
         {t('campaigns.recipients.title')}
       </h3>
-      <TabList label={t('campaigns.recipients.filter')}>
+      <TabList label={t('campaigns.recipients.filter')} variant="segmented">
         {RECIPIENT_STATES.map((s) => (
           <Tab key={s || 'all'} selected={state === s} onSelect={() => setState(s)}>
             {t(`campaigns.recipients.states.${s || 'all'}`)}

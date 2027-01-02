@@ -11,7 +11,7 @@
     "check:bundle": "vite build && node scripts/check-bundle.mjs"
   },
   "dependencies": {
-    "@fontsource-variable/geist": "5.3.1",
+    "@fontsource-variable/inter": "5.2.8",
     "@hookform/resolvers": "7.0.12",
     "@omni/api-client": "workspace:*",
     "@omni/ui": "workspace:*",

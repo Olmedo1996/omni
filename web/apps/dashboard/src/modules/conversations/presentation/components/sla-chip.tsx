@@ -8,7 +8,7 @@ import { slaDuration } from '../view-models/sla';
 const TONE: Record<SlaUrgency['state'], string> = {
   overdue: 'border-destructive/40 bg-destructive/10 text-destructive',
   missed: 'border-destructive/40 bg-destructive/10 text-destructive',
-  soon: 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400',
+  soon: 'border-warning/40 bg-warning-soft text-warning-soft-foreground',
   running: 'border-border text-muted-foreground',
   paused: 'border-border text-muted-foreground',
 };

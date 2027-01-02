@@ -253,7 +253,7 @@ function Row({
           <span className="tabular-nums">#{c.number}</span>
           {waiting ? (
             <span
-              className={cn('inline-flex items-center gap-0.5', longWait && 'font-medium text-warning')}
+              className={cn('inline-flex items-center gap-0.5', longWait && 'font-medium text-warning-soft-foreground')}
               title={t('conversations.row.awaiting', { age: ageText(waiting, now, i18n.language) })}
             >
               <HourglassIcon className="size-3" aria-hidden="true" />

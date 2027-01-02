@@ -22,7 +22,7 @@ function DialogContent({
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          'fixed top-[15%] left-1/2 z-50 flex max-h-[70vh] w-[calc(100%-2rem)] overflow-y-auto max-w-lg -translate-x-1/2 flex-col gap-3 rounded-xl bg-popover p-4 text-popover-foreground shadow-lg ring-1 ring-foreground/10 outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
+          'fixed top-[15%] left-1/2 z-50 flex max-h-[70vh] w-[calc(100%-2rem)] overflow-y-auto max-w-lg -translate-x-1/2 flex-col gap-3 rounded-xl bg-popover p-4 text-popover-foreground shadow-pop ring-1 ring-foreground/10 outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
           className,
         )}
         {...props}
@@ -42,7 +42,11 @@ function DialogContent({
 
 function DialogTitle({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Title>) {
   return (
-    <DialogPrimitive.Title data-slot="dialog-title" className={cn('text-base font-semibold', className)} {...props} />
+    <DialogPrimitive.Title
+      data-slot="dialog-title"
+      className={cn('text-section font-semibold', className)}
+      {...props}
+    />
   );
 }
 

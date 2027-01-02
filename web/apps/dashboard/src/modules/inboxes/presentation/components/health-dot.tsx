@@ -3,8 +3,8 @@ import { useTranslation } from 'react-i18next';
 import type { HealthState } from '../../domain/health';
 
 const COLOR: Record<HealthState, string> = {
-  ok: 'bg-emerald-500',
-  warning: 'bg-amber-500',
+  ok: 'bg-success',
+  warning: 'bg-warning',
   problem: 'bg-destructive',
   unknown: 'bg-muted-foreground/40',
 };

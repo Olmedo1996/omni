@@ -2,17 +2,21 @@ import { cn } from '@omni/ui/lib/utils';
 import type * as React from 'react';
 
 /**
- * A row of tabs in shadcn's look (spec 0057): a muted pill with the chosen tab raised on it.
+ * A row of tabs. `line` (spec 0086, the default) underlines the chosen tab, for the tabs of a page
+ * or a panel; `segmented` is shadcn's muted pill with the chosen tab raised on it (spec 0057), for
+ * a small switch between views.
  * The keys follow WAI-ARIA: arrows, Home and End move to a tab and choose it, and only the chosen
  * tab is in the tab order. The page keeps which tab is chosen.
  */
 export function TabList({
   label,
+  variant = 'line',
   className,
   children,
 }: {
   /** What the tabs are for, read out by screen readers. */
   label: string;
+  variant?: 'line' | 'segmented';
   className?: string;
   children: React.ReactNode;
 }) {
@@ -41,8 +45,12 @@ export function TabList({
       aria-label={label}
       onKeyDown={move}
       data-slot="tabs-list"
+      data-variant={variant}
       className={cn(
-        'inline-flex h-9 w-fit max-w-full items-center gap-0.5 overflow-x-auto rounded-lg bg-muted p-[3px] text-muted-foreground',
+        'group/tabs max-w-full items-center overflow-x-auto text-muted-foreground [scrollbar-width:none]',
+        variant === 'line'
+          ? 'flex h-9 gap-5 border-b border-border'
+          : 'inline-flex h-9 w-fit gap-0.5 rounded-lg bg-muted p-[3px]',
         className,
       )}
     >
@@ -71,7 +79,9 @@ export function Tab({
       onClick={onSelect}
       data-slot="tabs-trigger"
       className={cn(
-        'inline-flex h-full shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-transparent px-3 text-sm font-medium transition-[color,box-shadow] hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm dark:data-[state=active]:border-input dark:data-[state=active]:bg-input/30',
+        'inline-flex h-full shrink-0 items-center justify-center gap-1.5 whitespace-nowrap border border-transparent text-sm font-medium transition-[color,box-shadow] hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:text-foreground',
+        'group-data-[variant=line]/tabs:-mb-px group-data-[variant=line]/tabs:rounded-none group-data-[variant=line]/tabs:border-x-0 group-data-[variant=line]/tabs:border-t-0 group-data-[variant=line]/tabs:border-b-2 group-data-[variant=line]/tabs:px-0 group-data-[variant=line]/tabs:data-[state=active]:border-b-primary',
+        'group-data-[variant=segmented]/tabs:rounded-md group-data-[variant=segmented]/tabs:px-3 group-data-[variant=segmented]/tabs:data-[state=active]:bg-background group-data-[variant=segmented]/tabs:data-[state=active]:shadow-sm dark:group-data-[variant=segmented]/tabs:data-[state=active]:border-input dark:group-data-[variant=segmented]/tabs:data-[state=active]:bg-input/30',
         className,
       )}
       {...props}
