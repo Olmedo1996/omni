@@ -47,6 +47,10 @@ describe('activityText', () => {
     expect(activityText(t, a({ kind: 'automation_applied', actorType: 'automation', actorLabel: 'VIP' }), names)).toBe(
       'La regla «VIP» actuó en esta conversación',
     );
+    // Spec 0082: the inbox's automatic close is no rule.
+    expect(activityText(t, a({ kind: 'resolved', actorType: 'automation', actorLabel: 'auto_resolve' }), names)).toBe(
+      'El cierre automático resolvió la conversación',
+    );
     expect(activityText(t, a({ kind: 'reopened', actorType: 'contact', actorId: null }), names)).toBe(
       'El contacto reabrió la conversación',
     );

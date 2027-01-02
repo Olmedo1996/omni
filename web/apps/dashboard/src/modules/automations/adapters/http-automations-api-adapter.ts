@@ -306,6 +306,9 @@ function toAutoReplies(res: Res): AutoReplies {
     }),
     greeting: str(a.greeting_message) ? a.greeting_message : '',
     outOfOffice: str(a.out_of_office_message) ? a.out_of_office_message : '',
+    autoResolveHours: num(a.auto_resolve_hours) ? a.auto_resolve_hours : 0,
+    autoResolveMessage: str(a.auto_resolve_message) ? a.auto_resolve_message : '',
+    autoResolveWaiting: a.auto_resolve_waiting === true,
     version: a.version,
   };
 }
@@ -406,6 +409,9 @@ export class HttpAutomationsApiAdapter implements AutomationsApiPort {
       ),
       greeting_message: v.greeting.trim(),
       out_of_office_message: v.outOfOffice.trim(),
+      auto_resolve_hours: v.autoResolveHours,
+      auto_resolve_message: v.autoResolveHours > 0 ? v.autoResolveMessage.trim() : '',
+      auto_resolve_waiting: v.autoResolveHours > 0 && v.autoResolveWaiting,
       version: v.version,
     });
     ensureStatus(res, 200);

@@ -92,18 +92,29 @@ SELECT id FROM tenants ORDER BY id;
 SELECT * FROM inbox_auto_replies WHERE tenant_id = @tenant_id AND inbox_id = @inbox_id;
 
 -- name: InsertAutoReplies :one
-INSERT INTO inbox_auto_replies (tenant_id, inbox_id, time_zone, hours, greeting_message, out_of_office_message, version, updated_by, updated_at)
+INSERT INTO inbox_auto_replies (tenant_id, inbox_id, time_zone, hours, greeting_message, out_of_office_message,
+                                auto_resolve_hours, auto_resolve_message, auto_resolve_waiting, version, updated_by, updated_at)
 VALUES (@tenant_id, @inbox_id, sqlc.narg(time_zone)::text, @hours, sqlc.narg(greeting_message)::text,
-        sqlc.narg(out_of_office_message)::text, 1, @user_id, @now)
+        sqlc.narg(out_of_office_message)::text, sqlc.narg(auto_resolve_hours)::smallint, sqlc.narg(auto_resolve_message)::text,
+        @auto_resolve_waiting, 1, @user_id, @now)
 ON CONFLICT (tenant_id, inbox_id) DO NOTHING
 RETURNING *;
 
 -- name: UpdateAutoReplies :one
 UPDATE inbox_auto_replies
 SET time_zone = sqlc.narg(time_zone)::text, hours = @hours, greeting_message = sqlc.narg(greeting_message)::text,
-    out_of_office_message = sqlc.narg(out_of_office_message)::text, version = version + 1, updated_by = @user_id, updated_at = @now
+    out_of_office_message = sqlc.narg(out_of_office_message)::text,
+    auto_resolve_hours = sqlc.narg(auto_resolve_hours)::smallint, auto_resolve_message = sqlc.narg(auto_resolve_message)::text,
+    auto_resolve_waiting = @auto_resolve_waiting, version = version + 1, updated_by = @user_id, updated_at = @now
 WHERE tenant_id = @tenant_id AND inbox_id = @inbox_id AND version = @version
 RETURNING *;
+
+-- name: AutoResolveInboxes :many
+-- Spec 0082: the inboxes of the company that resolve idle conversations, with their settings.
+SELECT a.inbox_id, a.auto_resolve_hours, a.auto_resolve_message, a.auto_resolve_waiting
+FROM inbox_auto_replies a
+WHERE a.tenant_id = @tenant_id AND a.auto_resolve_hours IS NOT NULL
+ORDER BY a.inbox_id;
 
 -- name: ClaimAutoReply :execrows
 INSERT INTO auto_reply_sends (tenant_id, conversation_id, kind, day)

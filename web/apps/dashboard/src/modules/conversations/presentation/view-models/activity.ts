@@ -80,6 +80,8 @@ function actor(t: TFunction, a: Activity, names: ActivityNames): string {
     case 'system':
       return t('conversations.activity.system');
     case 'automation':
+      // Spec 0082: the inbox's automatic close, no rule.
+      if (a.actorLabel === 'auto_resolve') return t('conversations.activity.autoResolve');
       return a.actorLabel
         ? t('conversations.activity.rule', { name: a.actorLabel })
         : t('conversations.activity.anyRule');
