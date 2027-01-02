@@ -34,6 +34,8 @@ var (
 	ErrAttachmentsDisabled = errors.New("webchat: attachments disabled")
 	// ErrAttachmentNotAvailable: a file of the message is not a ready upload of this visitor.
 	ErrAttachmentNotAvailable = errors.New("webchat: attachment not available")
+	// ErrSurveyClosed: the satisfaction survey no longer takes answers (spec 0079).
+	ErrSurveyClosed = errors.New("webchat: survey closed")
 	// ErrJobTenantMismatch: the company of a job's metadata is not the one of its args.
 	ErrJobTenantMismatch = errors.New("webchat: job tenant does not match its args")
 )

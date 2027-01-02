@@ -95,6 +95,15 @@ Para sitios con usuarios propios: tu servidor firma el id del usuario con el sec
 
 `make prod-local-up` construye las imágenes y sirve el chat web desde su propio host, https://widget.localhost:8443 (acepta el certificado local de Caddy). El código de la pestaña **Instalación** ya usa esa dirección. `bash scripts/prod-local.sh smoke` comprueba que `sdk.js` responde ahí y que ese host no sirve el dashboard.
 
+## Paso 8 · Encuesta de satisfacción dentro del chat (spec 0079)
+
+1. En la bandeja del chat web, **Satisfacción**: enciéndela (la [guía de satisfacción](../csat/README.md), Paso 1).
+2. Escribe desde el sitio de prueba, responde como agente y **Resolver**.
+3. En el widget aparece el texto de la encuesta y debajo cinco caras, sin enlace. **Enviar calificación** está apagado hasta elegir una cara.
+4. Elige 🙂, escribe «Bien» y **Enviar calificación**: «¡Gracias! Puedes cambiarla mientras la encuesta siga abierta.». En el panel, el hilo dice «El cliente calificó 4 de 5».
+5. Elige 😄 y **Cambiar calificación**: el hilo suma «El cliente calificó 5 de 5» y el panel de la conversación muestra 5.
+6. Para ver una cerrada sin esperar la ventana: `psql "$DATABASE_URL" -c "UPDATE csat_surveys SET expires_at = now() - interval '1 minute'"` y recarga el widget: «Gracias por tu calificación. La encuesta ya cerró.» con las caras apagadas.
+
 ## Lo que todavía no hace
 
 - **Adjuntos**: el widget solo envía texto. Van en una spec propia para todos los canales.

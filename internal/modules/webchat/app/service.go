@@ -51,6 +51,8 @@ type Deps struct {
 	// Notices and Mailer, when set, send the email notice of spec 0028 P7.
 	Notices NoticeQueue
 	Mailer  Mailer
+	// Surveys, when set, shows satisfaction surveys as a card in the chat (spec 0079).
+	Surveys Surveys
 	Clock   clock.Clock
 	IDs     IDs
 	Random  io.Reader
@@ -59,6 +61,9 @@ type Deps struct {
 
 // Service runs the use cases of the widget.
 type Service struct{ d Deps }
+
+// UseSurveys connects the satisfaction surveys (spec 0079).
+func (s *Service) UseSurveys(v Surveys) { s.d.Surveys = v }
 
 // NewService builds the service.
 func NewService(d Deps) *Service {

@@ -649,3 +649,76 @@ input[aria-invalid="true"] {
   font-size: 12px;
   opacity: 0.8;
 }
+
+/* The satisfaction survey inside the chat (spec 0079). */
+.survey {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 8px 10px;
+  max-width: 85%;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.survey-faces {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.face {
+  flex: 1;
+  padding: 4px 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.face.chosen {
+  border-color: var(--accent);
+  background: var(--bg);
+}
+
+.survey-faces:disabled .face {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.survey textarea {
+  font: inherit;
+  font-size: 14px;
+  resize: vertical;
+}
+
+.survey-send {
+  align-self: flex-start;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.survey-send:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.survey-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}

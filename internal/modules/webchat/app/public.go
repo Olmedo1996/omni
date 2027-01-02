@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 
 	"github.com/google/uuid"
 
@@ -198,6 +199,9 @@ func (s *Service) GetThread(ctx context.Context, c Caller, before int64) (Thread
 		}
 		names, err := s.senderNames(ctx, msgs)
 		if err != nil {
+			return err
+		}
+		if err := s.withSurveys(ctx, conv.ID, msgs); err != nil {
 			return err
 		}
 		out = Thread{Conversation: &conv, Messages: msgs, More: more, SeenSeq: seen, Agents: names}
@@ -597,4 +601,65 @@ func (s *Service) PurgeStale(ctx context.Context) (int64, error) {
 		}
 	}
 	return total, nil
+}
+
+// withSurveys puts on each message that carries a satisfaction survey its state (spec 0079).
+// Without the surveys module, or for a survey gone, the message stays as it was sent.
+func (s *Service) withSurveys(ctx context.Context, conversation uuid.UUID, msgs []Message) error {
+	if s.d.Surveys == nil {
+		return nil
+	}
+	var ids []uuid.UUID
+	for _, m := range msgs {
+		if m.SurveyID != nil {
+			ids = append(ids, *m.SurveyID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	got, err := s.d.Surveys.Surveys(ctx, conversation, ids)
+	if err != nil {
+		return err
+	}
+	for i := range msgs {
+		if id := msgs[i].SurveyID; id != nil {
+			if sv, ok := got[*id]; ok {
+				msgs[i].Survey = &sv
+				msgs[i].Body = withoutSurveyLink(msgs[i].Body)
+			}
+		}
+	}
+	return nil
+}
+
+// withoutSurveyLink drops the last line of a survey's message when it is the link to its
+// public page: the card in the chat takes its place.
+func withoutSurveyLink(body string) string {
+	i := strings.LastIndex(body, "\n")
+	if i < 0 || !strings.Contains(body[i+1:], "/survey/") {
+		return body
+	}
+	return strings.TrimRight(body[:i], " \n")
+}
+
+// AnswerSurvey stores the visitor's rating and comment of a survey of its conversation, from
+// the card in the chat (spec 0079).
+func (s *Service) AnswerSurvey(ctx context.Context, c Caller, survey uuid.UUID, rating int, comment string) (Survey, error) {
+	if s.d.Surveys == nil {
+		return Survey{}, domain.ErrNotFound
+	}
+	var out Survey
+	err := s.visit(ctx, c, func(ctx context.Context, sc *scope) error {
+		conv, ok, err := s.current(ctx, sc)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return domain.ErrNotFound
+		}
+		out, err = s.d.Surveys.Answer(ctx, conv.ID, survey, rating, comment)
+		return err
+	})
+	return out, err
 }

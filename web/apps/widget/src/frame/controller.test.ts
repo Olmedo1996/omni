@@ -39,6 +39,13 @@ function setup(opts: { visible?: boolean } = {}) {
     seen: vi.fn<Api['seen']>(async () => {}),
     typing: vi.fn<Api['typing']>(async () => {}),
     react: vi.fn<Api['react']>(async () => {}),
+    answerSurvey: vi.fn<Api['answerSurvey']>(async (id, rating, comment) => ({
+      id,
+      open: true,
+      expires_at: '2027-01-09T12:00:00Z',
+      rating,
+      comment,
+    })),
     resolve: vi.fn<Api['resolve']>(async () => {}),
     revoke: vi.fn<Api['revoke']>(async () => {}),
     upload: vi.fn<Api['upload']>(async (f) => ({
@@ -154,6 +161,21 @@ describe('Controller', () => {
     await c.react('id-2', '❤️');
     expect(api.react).toHaveBeenLastCalledWith('id-2', '');
     expect(c.state.messages[1]?.reactions).toEqual([]);
+  });
+
+  it('keeps the survey answer and marks a closed survey closed (spec 0079)', async () => {
+    const { c, api, init } = setup();
+    const survey = { id: 's1', open: true, expires_at: '2027-01-09T12:00:00Z', rating: null, comment: '' };
+    api.thread.mockResolvedValue(thread([{ ...message(1, 'agent'), survey }]));
+    await init({}, { has_conversation: true });
+    await vi.waitFor(() => expect(c.state.messages).toHaveLength(1));
+    expect(await c.answerSurvey('id-1', 3, 'ok')).toBe(true);
+    expect(api.answerSurvey).toHaveBeenLastCalledWith('s1', 3, 'ok');
+    expect(c.state.messages[0]?.survey).toMatchObject({ rating: 3, comment: 'ok', open: true });
+
+    api.answerSurvey.mockRejectedValueOnce(new ApiError(409, 'survey_closed'));
+    expect(await c.answerSurvey('id-1', 5, 'ok')).toBe(false);
+    expect(c.state.messages[0]?.survey).toMatchObject({ rating: 3, open: false });
   });
 
   it('marks a failed message and retries it with the same id', async () => {

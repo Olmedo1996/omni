@@ -161,6 +161,29 @@ type Message struct {
 	// ChosenKey is the one the visitor chose last.
 	Options   []Option
 	ChosenKey *string
+	// Survey is the satisfaction survey the message carries (spec 0079), nil for none;
+	// SurveyID names it before it is read.
+	SurveyID *uuid.UUID
+	Survey   *Survey
+}
+
+// Survey is a satisfaction survey as the visitor answers it inside the chat (spec 0079).
+type Survey struct {
+	ID        uuid.UUID
+	Open      bool
+	ExpiresAt time.Time
+	// Rating is 1 to 5, nil before an answer.
+	Rating  *int
+	Comment string
+}
+
+// Surveys is the satisfaction surveys module (spec 0079), set late with UseSurveys. Both run in
+// the transaction of ctx, for a conversation the widget already checked is its visitor's.
+type Surveys interface {
+	Surveys(ctx context.Context, conversation uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]Survey, error)
+	// Answer returns domain.ErrNotFound for a survey of another conversation, domain.ErrSurveyClosed
+	// once it closed and a *domain.ValidationError for a bad rating or comment.
+	Answer(ctx context.Context, conversation, survey uuid.UUID, rating int, comment string) (Survey, error)
 }
 
 // Option is one choice of a message with options as the visitor sees it.

@@ -66,6 +66,14 @@ const es = {
   'reactions.with': 'Reaccionar con {emoji}',
   'reactions.yours': '{emoji}: tu reacción',
   'reactions.agent': '{emoji}: reacción del equipo',
+  'survey.label': 'Califica la atención',
+  'survey.rate': 'Calificar con {n} de 5',
+  'survey.comment': 'Cuéntanos algo más (opcional)',
+  'survey.send': 'Enviar calificación',
+  'survey.change': 'Cambiar calificación',
+  'survey.thanks': '¡Gracias! Puedes cambiarla mientras la encuesta siga abierta.',
+  'survey.closed': 'Esta encuesta ya cerró.',
+  'survey.closedAnswered': 'Gracias por tu calificación. La encuesta ya cerró.',
 } as const;
 
 export type MessageKey = keyof typeof es;
@@ -136,6 +144,14 @@ const en: Record<MessageKey, string> = {
   'reactions.with': 'React with {emoji}',
   'reactions.yours': '{emoji}: your reaction',
   'reactions.agent': '{emoji}: reaction from the team',
+  'survey.label': 'Rate the service',
+  'survey.rate': 'Rate {n} out of 5',
+  'survey.comment': 'Tell us more (optional)',
+  'survey.send': 'Send rating',
+  'survey.change': 'Change rating',
+  'survey.thanks': 'Thanks! You can change it while the survey is open.',
+  'survey.closed': 'This survey is closed.',
+  'survey.closedAnswered': 'Thanks for your rating. The survey is closed.',
 };
 
 export type Locale = 'es' | 'en';

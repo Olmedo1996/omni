@@ -189,6 +189,10 @@ func toMessage(m conversations.Message) app.Message {
 			out.Reactions = append(out.Reactions, app.Reaction{Emoji: r.Emoji})
 		}
 	}
+	// Spec 0079: the survey's message carries its id in the client id the surveys module gave it.
+	if id := surveyOf(m); id != nil {
+		out.SurveyID = id
+	}
 	if o := m.Options; o != nil {
 		out.ChosenKey = o.ChosenKey
 		for _, it := range o.Items {
@@ -209,6 +213,33 @@ func toMessage(m conversations.Message) app.Message {
 	}
 	return out
 }
+
+// surveyPrefix starts the client id of a satisfaction survey's message (spec 0042).
+const surveyPrefix = "csat:"
+
+func surveyOf(m conversations.Message) *uuid.UUID {
+	if m.Direction == conversations.DirectionIncoming || m.ClientMessageID == nil {
+		return nil
+	}
+	rest, ok := strings.CutPrefix(*m.ClientMessageID, surveyPrefix)
+	if !ok {
+		return nil
+	}
+	id, err := uuid.Parse(rest)
+	if err != nil {
+		return nil
+	}
+	return &id
+}
+
+// UseSurveys connects the satisfaction surveys: a survey shows as a card in the chat (spec 0079).
+func (m *Module) UseSurveys(s Surveys) { m.svc.UseSurveys(s) }
+
+// Surveys is what the widget needs of the satisfaction surveys (spec 0079).
+type Surveys = app.Surveys
+
+// Survey is a satisfaction survey as the visitor answers it in the chat (spec 0079).
+type Survey = app.Survey
 
 func convError(err error) error {
 	if errors.Is(err, conversations.ErrNotFound) {
