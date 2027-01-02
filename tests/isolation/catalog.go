@@ -90,6 +90,10 @@ func catalogModule() Module {
 			}},
 			{ID: "deletePaymentProvider", Class: Tenant, Plain: map[string]string{"provider": "stripe", "version": "1"}},
 		},
+		Jobs: []Job{
+			// Spec 0078, global: it lists the companies, then expires each one's due orders in its company.
+			{Kind: "catalog.expire", Class: SystemJob},
+		},
 	}
 }
 
