@@ -6,6 +6,7 @@ import {
   PrivacyForbiddenError,
   PrivacyInvalidPatternError,
   PrivacyRateLimitedError,
+  PrivacyRetentionInvalidError,
   PrivacyReviewRunningError,
   PrivacyVersionConflictError,
 } from '../domain/errors';
@@ -16,6 +17,8 @@ import {
   type HistoryReview,
   type PrivacySettings,
   REVIEW_STAGES,
+  type Retention,
+  type RetentionInput,
   type ReviewStage,
   type ReviewStatus,
   type TestResult,
@@ -48,6 +51,9 @@ function toError(res: Res): Error {
     return code === 'review_running' ? new PrivacyReviewRunningError() : new PrivacyVersionConflictError();
   }
   if (res.status === 429) return new PrivacyRateLimitedError();
+  if (res.status === 422 && isRec(res.data) && ['out_of_range', 'invalid_tag'].includes(str(res.data.code))) {
+    return new PrivacyRetentionInvalidError();
+  }
   if (res.status === 422 && isRec(res.data) && Array.isArray(res.data.errors)) {
     for (const e of res.data.errors) {
       const m = isRec(e) ? /^custom\.(\d+)\.pattern$/.exec(str(e.field)) : null;
@@ -124,4 +130,46 @@ export class HttpPrivacyApiAdapter implements PrivacyApiPort {
     if (res.status !== 202) throw toError(res);
     return toReview(res.data);
   }
+
+  async retention(): Promise<Retention> {
+    const res = await call('/api/v1/privacy/retention', 'GET');
+    if (res.status !== 200) throw toError(res);
+    return toRetention(res.data);
+  }
+
+  async saveRetention(r: RetentionInput): Promise<Retention> {
+    const res = await call('/api/v1/privacy/retention', 'PUT', retentionBody(r));
+    if (res.status !== 200) throw toError(res);
+    return toRetention(res.data);
+  }
+
+  async previewRetention(r: RetentionInput): Promise<{ conversations: number; files: number }> {
+    const res = await call('/api/v1/privacy/retention/preview', 'POST', retentionBody(r));
+    if (res.status !== 200) throw toError(res);
+    const d = isRec(res.data) ? res.data : {};
+    return { conversations: num(d.conversations), files: num(d.files) };
+  }
 }
+
+const daysOf = (v: unknown): number | null => (typeof v === 'number' && v > 0 ? v : null);
+
+export function toRetention(d: unknown): Retention {
+  const r = isRec(d) ? d : {};
+  const at = str(r.last_run_at);
+  return {
+    conversationDays: daysOf(r.conversations_days),
+    fileDays: daysOf(r.files_days),
+    keepTag: str(r.keep_tag),
+    version: num(r.version),
+    lastRunAt: at ? new Date(at) : null,
+    lastConversations: num(r.last_conversations),
+    lastFiles: num(r.last_files),
+  };
+}
+
+const retentionBody = (r: RetentionInput) => ({
+  conversations_days: r.conversationDays,
+  files_days: r.fileDays,
+  keep_tag: r.keepTag.trim(),
+  version: r.version,
+});

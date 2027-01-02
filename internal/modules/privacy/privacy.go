@@ -10,6 +10,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/riverqueue/river"
 
 	privacyhttp "github.com/Olmedo1996/omni/internal/modules/privacy/adapters/http"
 	privacyjobs "github.com/Olmedo1996/omni/internal/modules/privacy/adapters/jobs"
@@ -29,6 +30,8 @@ import (
 const (
 	KindCard   = domain.KindCard
 	KindManual = domain.KindManual
+	// KindRetention marks a message whose files went with the retention (spec 0085).
+	KindRetention = "retention"
 )
 
 // Deps are what the module needs.
@@ -54,7 +57,7 @@ func New(d Deps) *Module {
 		d.Logger = slog.Default()
 	}
 	return &Module{logger: d.Logger, svc: app.NewService(app.Deps{
-		Auth: authAdapter{}, Tx: tx.NewRunner(d.Pool, d.Logger), Repo: postgres.Repo{}, Reviews: postgres.Repo{},
+		Auth: authAdapter{}, Tx: tx.NewRunner(d.Pool, d.Logger), Repo: postgres.Repo{}, Reviews: postgres.Repo{}, Retention: postgres.Repo{},
 		Limiter: d.Limiter, Clock: d.Clock, IDs: id.Random{}, Logger: d.Logger,
 	})}
 }
@@ -128,6 +131,18 @@ const (
 // UseReview connects the sources the history review reads and the jobs client that runs it.
 func (m *Module) UseReview(src ReviewSource, j Inserter) {
 	m.svc.UseReview(src, privacyjobs.Enqueuer{Jobs: j})
+}
+
+// RetentionTarget deletes what the retention takes (spec 0085): the conversations module,
+// wired in bootstrap.
+type RetentionTarget = app.RetentionTarget
+
+// UseRetention connects the module that deletes what the retention takes.
+func (m *Module) UseRetention(t RetentionTarget) { m.svc.UseRetention(t) }
+
+// PeriodicJobs are the module's scheduled jobs: the daily retention (spec 0085).
+func PeriodicJobs() []*river.PeriodicJob {
+	return []*river.PeriodicJob{privacyjobs.RetentionPeriodicJob()}
 }
 
 // AddWorkers registers the worker of the history review.

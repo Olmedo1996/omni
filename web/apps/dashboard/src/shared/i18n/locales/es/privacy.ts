@@ -50,6 +50,7 @@ export const privacy = {
     ar_bank_account: 'CBU o CVU',
     br_tax_id: 'CPF',
     manual: 'ocultado a mano',
+    retention: 'archivos borrados por la retención',
   },
   messageMark: 'Datos ocultos: {{kinds}}',
   messageMarkHint: 'omni ocultó estos datos antes de guardar el mensaje. El original no se guardó.',
@@ -66,6 +67,32 @@ export const privacy = {
     files: 'Archivos que se borran',
     cancel: 'Cancelar',
     confirm: 'Ocultar',
+  },
+  retention: {
+    title: 'Retención',
+    description:
+      'Cuánto tiempo guarda la empresa las conversaciones resueltas y los archivos. Apagado, omni no borra nada. Encendido, una vez por día borra lo que pasó ese tiempo, para siempre.',
+    conversations: 'Borrar las conversaciones resueltas hace más de',
+    conversationDays: 'Días desde que se resolvió',
+    conversationRange: 'Entre 30 y 3650 días.',
+    files: 'Borrar los archivos de más de',
+    fileDays: 'Días desde que llegó o salió el archivo',
+    fileRange: 'Entre 7 y 3650 días.',
+    keepTag: 'Etiqueta que conserva',
+    keepTagHint:
+      'Las conversaciones con esta etiqueta no se borran ni pierden archivos. Vacío: ninguna se conserva aparte.',
+    lastRun:
+      'La última vez, el {{date}}, se borraron {{conversations}} conversaciones y los archivos de {{files}} mensajes.',
+    count: 'Ver cuánto se borraría',
+    preview: 'Hoy se borrarían {{conversations}} conversaciones y {{files}} archivos.',
+    previewError: 'No se pudo calcular. Prueba de nuevo.',
+    invalid: 'Revisa los días y la etiqueta.',
+    saved: 'Guardado. Se aplica en el próximo pase diario.',
+    confirmTitle: '¿Borrar más de lo que se borraba?',
+    confirm:
+      'Con este cambio omni borra más conversaciones o archivos en el próximo pase diario, y lo borrado no se puede recuperar. Lo que ya se envió al cliente sigue en su teléfono o correo.',
+    confirmButton: 'Guardar y borrar',
+    loadError: 'No se pudo cargar la retención.',
   },
   review: {
     title: 'Revisar el historial',

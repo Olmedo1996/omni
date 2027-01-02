@@ -46,10 +46,10 @@ export function checkCustomRules(rules: CustomRule[]): Record<number, RuleProble
  * The kind a message lists as hidden (spec 0066 §7), split in a built-in rule or the name of a
  * company rule, so the panel can name it.
  */
-export function redactionLabel(kind: string): { builtin: BuiltinRule | 'manual' } | { custom: string } {
+export function redactionLabel(kind: string): { builtin: BuiltinRule | 'manual' | 'retention' } | { custom: string } {
   if (kind.startsWith('custom:')) return { custom: kind.slice('custom:'.length) };
-  if ((BUILTIN_RULES as readonly string[]).includes(kind) || kind === 'manual') {
-    return { builtin: kind as BuiltinRule | 'manual' };
+  if ((BUILTIN_RULES as readonly string[]).includes(kind) || kind === 'manual' || kind === 'retention') {
+    return { builtin: kind as BuiltinRule | 'manual' | 'retention' };
   }
   return { custom: kind };
 }
@@ -75,4 +75,30 @@ export interface HistoryReview {
 /** How far a review went, as the number of stages it finished (0 to 3). */
 export function reviewStep(r: HistoryReview): number {
   return Math.min(REVIEW_STAGES.indexOf(r.stage), REVIEW_STAGES.length - 1);
+}
+
+/** Spec 0085: how long the company keeps resolved conversations and files; null is off. */
+export interface Retention {
+  conversationDays: number | null;
+  fileDays: number | null;
+  keepTag: string;
+  version: number;
+  lastRunAt: Date | null;
+  lastConversations: number;
+  lastFiles: number;
+}
+
+export type RetentionInput = Pick<Retention, 'conversationDays' | 'fileDays' | 'keepTag' | 'version'>;
+
+export const RETENTION_LIMITS = { minConversationDays: 30, minFileDays: 7, maxDays: 3650 } as const;
+
+/** Whether the days fit their kind: off, or within its bounds. */
+export function validDays(days: number | null, min: number): boolean {
+  return days === null || (Number.isInteger(days) && days >= min && days <= RETENTION_LIMITS.maxDays);
+}
+
+/** Whether saving next deletes more than saved did: a kind turned on or a shorter time. */
+export function deletesMore(saved: Retention, next: RetentionInput): boolean {
+  const more = (a: number | null, b: number | null) => b !== null && (a === null || b < a);
+  return more(saved.conversationDays, next.conversationDays) || more(saved.fileDays, next.fileDays);
 }

@@ -29,6 +29,7 @@ import {
 import { usePrivacySettings, useSavePrivacySettings, useTestPrivacyRules } from '../hooks/queries';
 import { FoundKinds } from './found-kinds';
 import { HistoryReviewSection } from './history-review';
+import { RetentionSection } from './retention-section';
 
 loadLazyTexts();
 
@@ -55,6 +56,7 @@ export function SensitiveDataPage() {
         <>
           <RulesForm key={settings.data.version} settings={settings.data} notice={notice} setNotice={setNotice} />
           <HistoryReviewSection />
+          <RetentionSection />
         </>
       )}
     </PageContainer>

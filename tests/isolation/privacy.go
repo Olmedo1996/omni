@@ -39,6 +39,16 @@ func privacyModule() Module {
 			// the session.
 			{ID: "getPrivacyHistoryReview", Class: Tenant},
 			{ID: "startPrivacyHistoryReview", Class: Tenant},
+			// Spec 0085: the retention of the company of the session.
+			{ID: "getRetention", Class: Tenant},
+			{ID: "putRetention", Class: Tenant,
+				Body: func(c Company) map[string]any {
+					return map[string]any{"conversations_days": 365, "files_days": nil, "keep_tag": c.Mark, "version": 1}
+				}},
+			{ID: "previewRetention", Class: Tenant, ReadOnly: "counts what a retention would delete and changes nothing",
+				Body: func(c Company) map[string]any {
+					return map[string]any{"conversations_days": 30, "files_days": 7, "keep_tag": c.Mark, "version": 0}
+				}},
 			{ID: "testPrivacyRules", Class: Tenant, ReadOnly: "tries rules on a text and stores nothing",
 				Body: func(c Company) map[string]any {
 					return map[string]any{"text": c.Mark + " 4509 9535 6623 3704", "rules": []string{"card"}, "custom": []map[string]string{}}
@@ -47,6 +57,9 @@ func privacyModule() Module {
 		Jobs: []Job{
 			// The seeded review is finished, so a run in the right company stops at once and
 			// one that names another company is cancelled.
+			// Spec 0085: global; it lists the companies, then each one deletes what its own
+			// retention takes, in its own transaction.
+			{Kind: "privacy.retention", Class: SystemJob},
 			{Kind: "privacy.history_review", Class: TenantJob, NoEmail: true,
 				Args: func(argsTenant uuid.UUID, object Company) river.JobArgs {
 					return pjobs.ReviewArgs{Tenant: argsTenant, Review: object.PrivacyReviewID}
@@ -58,6 +71,8 @@ func privacyModule() Module {
 func seedPrivacy(e *testkit.Env, c *Company) {
 	e.Exec(`INSERT INTO privacy_settings (tenant_id, rules, custom, updated_by) VALUES ($1, '{card}', $2::jsonb, $3)`,
 		c.ID, fmt.Sprintf(`[{"id":"r1","name":%q,"pattern":"ISO-[0-9]{4}"}]`, c.Mark+" rule"), c.AdminID)
+	// Spec 0085: a retention that deletes nothing yet, so putRetention changes version 1.
+	e.Exec(`INSERT INTO retention_settings (tenant_id, keep_tag, updated_by) VALUES ($1, $2, $3)`, c.ID, c.Mark+"-keep", c.AdminID)
 	c.PrivacyReviewID = id.New()
 	e.Exec(`INSERT INTO privacy_reviews (id, tenant_id, status, stage, scanned, created_at, updated_at, finished_at)
 		VALUES ($1, $2, 'done', 'done', 3, now() - interval '1 day', now() - interval '1 day', now() - interval '1 day')`, c.PrivacyReviewID, c.ID)

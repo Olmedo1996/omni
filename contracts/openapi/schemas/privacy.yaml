@@ -106,3 +106,58 @@ PrivacyHistoryReviewState:
   properties:
     review:
       $ref: '#/PrivacyHistoryReview'
+RetentionInput:
+  type: object
+  description: Spec 0085. null days turns that kind off; keep_tag "" keeps nothing apart.
+  required: [conversations_days, files_days, keep_tag, version]
+  properties:
+    conversations_days:
+      type: integer
+      nullable: true
+      minimum: 30
+      maximum: 3650
+    files_days:
+      type: integer
+      nullable: true
+      minimum: 7
+      maximum: 3650
+    keep_tag:
+      type: string
+      maxLength: 32
+    version:
+      type: integer
+      minimum: 0
+Retention:
+  type: object
+  description: How long the company keeps resolved conversations and files (spec 0085).
+  required: [conversations_days, files_days, keep_tag, version, last_run_at, last_conversations, last_files]
+  properties:
+    conversations_days:
+      type: integer
+      nullable: true
+    files_days:
+      type: integer
+      nullable: true
+    keep_tag:
+      type: string
+    version:
+      type: integer
+      description: 0 until it was saved once.
+    last_run_at:
+      type: string
+      format: date-time
+      nullable: true
+    last_conversations:
+      type: integer
+    last_files:
+      type: integer
+RetentionPreview:
+  type: object
+  required: [conversations, files]
+  properties:
+    conversations:
+      type: integer
+      format: int64
+    files:
+      type: integer
+      format: int64

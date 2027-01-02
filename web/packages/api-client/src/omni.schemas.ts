@@ -4304,6 +4304,50 @@ export interface PrivacyHistoryReviewState {
 }
 
 /**
+ * How long the company keeps resolved conversations and files (spec 0085).
+ */
+export interface Retention {
+  /** @nullable */
+  conversations_days: number | null;
+  /** @nullable */
+  files_days: number | null;
+  keep_tag: string;
+  /** 0 until it was saved once. */
+  version: number;
+  /** @nullable */
+  last_run_at: string | null;
+  last_conversations: number;
+  last_files: number;
+}
+
+/**
+ * Spec 0085. null days turns that kind off; keep_tag "" keeps nothing apart.
+ */
+export interface RetentionInput {
+  /**
+     * @minimum 30
+     * @maximum 3650
+     * @nullable
+     */
+  conversations_days: number | null;
+  /**
+     * @minimum 7
+     * @maximum 3650
+     * @nullable
+     */
+  files_days: number | null;
+  /** @maxLength 32 */
+  keep_tag: string;
+  /** @minimum 0 */
+  version: number;
+}
+
+export interface RetentionPreview {
+  conversations: number;
+  files: number;
+}
+
+/**
  * The list a view filters (spec 0038).
  */
 export type ViewType = typeof ViewType[keyof typeof ViewType];

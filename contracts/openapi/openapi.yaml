@@ -591,6 +591,10 @@ paths:
     $ref: "./paths/privacy.yaml#/test"
   /api/v1/privacy/history-review:
     $ref: "./paths/privacy.yaml#/history-review"
+  /api/v1/privacy/retention:
+    $ref: "./paths/privacy.yaml#/retention"
+  /api/v1/privacy/retention/preview:
+    $ref: "./paths/privacy.yaml#/retention-preview"
   /api/v1/views:
     $ref: "./paths/views.yaml#/views"
   /api/v1/views/{id}:
@@ -1261,6 +1265,12 @@ components:
       $ref: "./schemas/privacy.yaml#/PrivacyHistoryReview"
     PrivacyHistoryReviewState:
       $ref: "./schemas/privacy.yaml#/PrivacyHistoryReviewState"
+    Retention:
+      $ref: "./schemas/privacy.yaml#/Retention"
+    RetentionInput:
+      $ref: "./schemas/privacy.yaml#/RetentionInput"
+    RetentionPreview:
+      $ref: "./schemas/privacy.yaml#/RetentionPreview"
     ViewType:
       $ref: "./schemas/views.yaml#/ViewType"
     FilterCondition:

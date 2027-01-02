@@ -36,3 +36,29 @@ RETURNING *;
 -- A running review whose job gave up: a new one may start.
 UPDATE privacy_reviews SET status = 'failed', finished_at = @now::timestamptz, updated_at = @now::timestamptz
 WHERE tenant_id = @tenant_id AND id = @id AND status = 'running';
+
+-- Spec 0085: retention.
+
+-- name: GetRetention :one
+SELECT * FROM retention_settings WHERE tenant_id = @tenant_id;
+
+-- name: InsertRetention :one
+INSERT INTO retention_settings (tenant_id, conversations_days, files_days, keep_tag, version, updated_by, updated_at)
+VALUES (@tenant_id, sqlc.narg(conversations_days)::smallint, sqlc.narg(files_days)::smallint, sqlc.narg(keep_tag)::text, 1, @user_id, @now)
+ON CONFLICT (tenant_id) DO NOTHING
+RETURNING *;
+
+-- name: UpdateRetention :one
+UPDATE retention_settings
+SET conversations_days = sqlc.narg(conversations_days)::smallint, files_days = sqlc.narg(files_days)::smallint,
+    keep_tag = sqlc.narg(keep_tag)::text, version = version + 1, updated_by = @user_id, updated_at = @now
+WHERE tenant_id = @tenant_id AND version = @version
+RETURNING *;
+
+-- name: RecordRetentionRun :exec
+UPDATE retention_settings SET last_run_at = @now, last_conversations = @conversations, last_files = @files
+WHERE tenant_id = @tenant_id;
+
+-- name: ListTenantIDs :many
+-- Runs without a company: tenants is global, and each company then reads its own retention.
+SELECT id FROM tenants ORDER BY id;

@@ -79,5 +79,45 @@ func (w *reviewWorker) Work(ctx context.Context, job *river.Job[ReviewArgs]) err
 	return nil
 }
 
+// Runner is what the workers need (*app.Service).
+type Runner interface {
+	Reviewer
+	RunRetention(ctx context.Context) error
+}
+
 // AddWorkers registers the workers of the module.
-func AddWorkers(ws *jobs.Workers, r Reviewer) { jobs.AddWorker(ws, &reviewWorker{r: r}) }
+func AddWorkers(ws *jobs.Workers, r Runner) {
+	jobs.AddWorker(ws, &reviewWorker{r: r})
+	jobs.AddWorker(ws, &retentionWorker{r: r})
+}
+
+// RetentionEvery is how often the retention runs (spec 0085).
+const RetentionEvery = 24 * time.Hour
+
+// RetentionArgs deletes what each company's retention takes (global: it visits each company).
+type RetentionArgs struct{}
+
+// Kind is the job kind.
+func (RetentionArgs) Kind() string { return "privacy.retention" }
+
+// InsertOpts says a failed run is not retried: the next one comes tomorrow and goes on.
+func (RetentionArgs) InsertOpts() river.InsertOpts { return river.InsertOpts{MaxAttempts: 1} }
+
+// RetentionPeriodicJob runs every day and once when the leader starts.
+func RetentionPeriodicJob() *river.PeriodicJob {
+	return river.NewPeriodicJob(river.PeriodicInterval(RetentionEvery),
+		func() (river.JobArgs, *river.InsertOpts) { return RetentionArgs{}, nil },
+		&river.PeriodicJobOpts{RunOnStart: true})
+}
+
+type retentionWorker struct {
+	river.WorkerDefaults[RetentionArgs]
+	r Runner
+}
+
+func (w *retentionWorker) Work(ctx context.Context, _ *river.Job[RetentionArgs]) error {
+	return w.r.RunRetention(ctx)
+}
+
+// Timeout leaves room for the batches of every company.
+func (w *retentionWorker) Timeout(*river.Job[RetentionArgs]) time.Duration { return 30 * time.Minute }

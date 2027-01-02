@@ -329,6 +329,9 @@ import type {
   ReportTone,
   ResetPasswordRequest,
   ResolveRequest,
+  Retention,
+  RetentionInput,
+  RetentionPreview,
   SSODiscoverRequest,
   SSORedirect,
   SSOTenantLogin,
@@ -19944,6 +19947,168 @@ export const startPrivacyHistoryReview = async ( options?: Parameters<typeof cus
     method: 'POST'
 
 
+  }
+);}
+
+
+
+export type getRetentionResponse200 = {
+  data: Retention
+  status: 200
+}
+
+export type getRetentionResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getRetentionResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type getRetentionResponseSuccess = (getRetentionResponse200) & {
+  headers: Headers;
+};
+export type getRetentionResponseError = (getRetentionResponse401 | getRetentionResponse403) & {
+  headers: Headers;
+};
+
+export type getRetentionResponse = (getRetentionResponseSuccess | getRetentionResponseError)
+
+export const getGetRetentionUrl = () => {
+
+
+
+
+  return `/api/v1/privacy/retention`
+}
+
+/**
+ * Permission privacy.manage (spec 0085). Off (null days) until it is saved. last_run_at and the counts say what the last daily run deleted.
+ * @summary How long the company keeps conversations and files
+ */
+export const getRetention = async ( options?: Parameters<typeof customFetch>[1]): Promise<getRetentionResponse> => {
+
+  return customFetch<getRetentionResponse>(getGetRetentionUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type putRetentionResponse200 = {
+  data: Retention
+  status: 200
+}
+
+export type putRetentionResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type putRetentionResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type putRetentionResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type putRetentionResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type putRetentionResponseSuccess = (putRetentionResponse200) & {
+  headers: Headers;
+};
+export type putRetentionResponseError = (putRetentionResponse401 | putRetentionResponse403 | putRetentionResponse409 | putRetentionResponse422) & {
+  headers: Headers;
+};
+
+export type putRetentionResponse = (putRetentionResponseSuccess | putRetentionResponseError)
+
+export const getPutRetentionUrl = () => {
+
+
+
+
+  return `/api/v1/privacy/retention`
+}
+
+/**
+ * Permission privacy.manage. Requires X-CSRF-Token (spec 0085). Resolved conversations older than conversations_days (30 to 3650) and files older than files_days (7 to 3650) are deleted once a day, for good, except in conversations with keep_tag. null turns a kind off. Codes: out_of_range and invalid_tag (422), version_conflict (409).
+ * @summary Change how long the company keeps conversations and files
+ */
+export const putRetention = async (retentionInput: RetentionInput, options?: Parameters<typeof customFetch>[1]): Promise<putRetentionResponse> => {
+
+  return customFetch<putRetentionResponse>(getPutRetentionUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(retentionInput)
+  }
+);}
+
+
+
+export type previewRetentionResponse200 = {
+  data: RetentionPreview
+  status: 200
+}
+
+export type previewRetentionResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type previewRetentionResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type previewRetentionResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type previewRetentionResponseSuccess = (previewRetentionResponse200) & {
+  headers: Headers;
+};
+export type previewRetentionResponseError = (previewRetentionResponse401 | previewRetentionResponse403 | previewRetentionResponse422) & {
+  headers: Headers;
+};
+
+export type previewRetentionResponse = (previewRetentionResponseSuccess | previewRetentionResponseError)
+
+export const getPreviewRetentionUrl = () => {
+
+
+
+
+  return `/api/v1/privacy/retention/preview`
+}
+
+/**
+ * Permission privacy.manage (spec 0085). Counts the resolved conversations and the files that the given retention would delete if it ran now. Changes nothing. Requires X-CSRF-Token.
+ * @summary What a retention would delete now
+ */
+export const previewRetention = async (retentionInput: RetentionInput, options?: Parameters<typeof customFetch>[1]): Promise<previewRetentionResponse> => {
+
+  return customFetch<previewRetentionResponse>(getPreviewRetentionUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(retentionInput)
   }
 );}
 

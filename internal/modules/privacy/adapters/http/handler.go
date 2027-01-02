@@ -21,6 +21,10 @@ type UseCases interface {
 	Test(ctx context.Context, text string, builtins []string, custom []domain.CustomRule) (string, []string, error)
 	StartReview(ctx context.Context) (app.Review, error)
 	LatestReview(ctx context.Context) (app.Review, bool, error)
+	// Spec 0085.
+	GetRetention(ctx context.Context) (app.RetentionSettings, error)
+	SaveRetention(ctx context.Context, r domain.Retention, version int) (app.RetentionSettings, error)
+	PreviewRetention(ctx context.Context, r domain.Retention) (int64, int64, error)
 }
 
 // Server implements the generated StrictServerInterface for the privacy tag.
@@ -59,6 +63,8 @@ func ToHTTP(err error) error {
 		{domain.ErrTooManyRules, http.StatusUnprocessableEntity, "too_many_rules", "A company has at most 10 rules of its own."},
 		{domain.ErrInvalidName, http.StatusUnprocessableEntity, "invalid_name", "Every rule needs a name of up to 60 characters."},
 		{domain.ErrUnknownRule, http.StatusUnprocessableEntity, httpx.CodeValidationFailed, "Unknown rule."},
+		{domain.ErrRetentionRange, http.StatusUnprocessableEntity, "out_of_range", "Conversations are kept 30 to 3650 days, files 7 to 3650."},
+		{domain.ErrKeepTag, http.StatusUnprocessableEntity, "invalid_tag", "The tag has up to 32 characters, without control characters."},
 	} {
 		if errors.Is(err, m.err) {
 			return httpx.NewError(m.status, m.code, m.detail)

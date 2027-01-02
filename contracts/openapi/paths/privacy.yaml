@@ -126,3 +126,87 @@ history-review:
           application/problem+json:
             schema:
               $ref: ../schemas/problem.yaml#/Problem
+retention:
+  get:
+    operationId: getRetention
+    summary: How long the company keeps conversations and files
+    description: >-
+      Permission privacy.manage (spec 0085). Off (null days) until it is saved. last_run_at and
+      the counts say what the last daily run deleted.
+    tags:
+    - privacy
+    responses:
+      '200':
+        description: The retention.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/privacy.yaml#/Retention
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+  put:
+    operationId: putRetention
+    summary: Change how long the company keeps conversations and files
+    description: >-
+      Permission privacy.manage. Requires X-CSRF-Token (spec 0085). Resolved conversations older
+      than conversations_days (30 to 3650) and files older than files_days (7 to 3650) are
+      deleted once a day, for good, except in conversations with keep_tag. null turns a kind off.
+      Codes: out_of_range and invalid_tag (422), version_conflict (409).
+    tags:
+    - privacy
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/privacy.yaml#/RetentionInput
+    responses:
+      '200':
+        description: The retention as saved.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/privacy.yaml#/Retention
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '409':
+        description: >-
+          Codes: version_conflict. Also active_tenant_changed when X-Omni-Tenant names another company than the session's active one.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+retention-preview:
+  post:
+    operationId: previewRetention
+    summary: What a retention would delete now
+    description: >-
+      Permission privacy.manage (spec 0085). Counts the resolved conversations and the files that
+      the given retention would delete if it ran now. Changes nothing. Requires X-CSRF-Token.
+    tags:
+    - privacy
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/privacy.yaml#/RetentionInput
+    responses:
+      '200':
+        description: The counts.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/privacy.yaml#/RetentionPreview
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed

@@ -35,3 +35,11 @@ export class PrivacyReviewRunningError extends Error {
     this.name = 'PrivacyReviewRunningError';
   }
 }
+
+/** Spec 0085: days out of bounds or a tag that cannot be one (422 out_of_range, invalid_tag). */
+export class PrivacyRetentionInvalidError extends Error {
+  constructor() {
+    super('retention invalid');
+    this.name = 'PrivacyRetentionInvalidError';
+  }
+}

@@ -337,7 +337,9 @@ type Deps struct {
 	Repo     Repository
 	Messages MessageRepository
 	Bulk     BulkRepository // spec 0026
-	Macros   MacroApplier   // spec 0026; set late with UseMacros, nil until then
+	// Retention reads and deletes what the company's retention takes (spec 0085).
+	Retention RetentionRepository
+	Macros    MacroApplier // spec 0026; set late with UseMacros, nil until then
 	// Attributes checks custom attribute values (spec 0038); set late with UseAttributes.
 	Attributes customattrs.Checker
 	Auto       AutoRepository    // spec 0027
