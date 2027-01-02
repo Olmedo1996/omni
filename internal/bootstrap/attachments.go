@@ -33,7 +33,8 @@ import (
 // buildAttachments creates the attachments module (spec 0029). Without a bucket
 // (S3_BUCKET) it has no store: uploads answer 503 and incoming files end as unavailable.
 func buildAttachments(cfg config.Config, pool *pgxpool.Pool, inserter *jobs.Client, logger *slog.Logger) (*attachments.Module, error) {
-	d := attachments.Deps{Pool: pool, Logger: logger, MaxBytes: cfg.Storage.MaxBytes}
+	d := attachments.Deps{Pool: pool, Logger: logger, MaxBytes: cfg.Storage.MaxBytes,
+		Secret: cfg.Auth.Secret, PublicURL: strings.TrimSuffix(cfg.Auth.PublicOrigin(), "/")}
 	if inserter != nil {
 		d.Jobs = inserter
 	}
@@ -210,6 +211,9 @@ func (f attachmentFetcher) Fetch(ctx context.Context, connection uuid.UUID, ref 
 
 // fileChannel is how one provider sends the files of a message.
 type fileChannel interface {
+	// byLink reports whether the provider downloads the file from a shared link (spec 0074)
+	// instead of receiving it in the request.
+	byLink() bool
 	// takesCaption reports whether a file of this type carries the text with it.
 	takesCaption(contentType string) bool
 	// captionFits reports whether the text fits in a caption.
@@ -273,6 +277,9 @@ func deliverFiles(ctx context.Context, att *attachments.Module, r conversations.
 
 // sendStoredFile reads one file from the bucket, sends it and records its provider id.
 func sendStoredFile(ctx context.Context, att *attachments.Module, tenant uuid.UUID, f conversations.File, caption string, ch fileChannel) (string, error) {
+	if ch.byLink() {
+		return sendSharedFile(ctx, att, tenant, f, caption, ch)
+	}
 	a, obj, err := att.Read(ctx, tenant, f.ID)
 	switch {
 	case errors.Is(err, attachments.ErrNotFound), errors.Is(err, attachments.ErrNotReady):
@@ -291,11 +298,36 @@ func sendStoredFile(ctx context.Context, att *attachments.Module, tenant uuid.UU
 	return id, att.MarkSent(ctx, tenant, f.ID, id)
 }
 
+// sendSharedFile sends one file by a shared link that works a few minutes (spec 0074): the
+// provider downloads it while the request runs, so nothing is read from the bucket here.
+func sendSharedFile(ctx context.Context, att *attachments.Module, tenant uuid.UUID, f conversations.File, caption string, ch fileChannel) (string, error) {
+	a, err := att.Ready(ctx, tenant, f.ID)
+	switch {
+	case errors.Is(err, attachments.ErrNotFound), errors.Is(err, attachments.ErrNotReady):
+		return "", &conversations.PermanentError{Code: "attachment_unavailable"}
+	case err != nil:
+		return "", err
+	}
+	link, err := att.SharedLink(tenant, a.ID)
+	if errors.Is(err, attachments.ErrNoSharing) {
+		return "", &conversations.PermanentError{Code: "files_not_shared"}
+	} else if err != nil {
+		return "", err
+	}
+	id, err := ch.sendFile(ctx, channels.OutboundFile{URL: link, Filename: a.Filename, MimeType: a.ContentType, Size: a.SizeBytes}, caption)
+	if err != nil {
+		return "", err
+	}
+	return id, att.MarkSent(ctx, tenant, f.ID, id)
+}
+
 // whatsappFiles sends files through the Cloud API: upload, then a media message.
 type whatsappFiles struct {
 	sender whatsapp.Sender
 	to     string
 }
+
+func (whatsappFiles) byLink() bool { return false }
 
 func (w whatsappFiles) takesCaption(ct string) bool {
 	return whatsapp.TakesCaption(whatsapp.MediaType(ct))
@@ -324,6 +356,8 @@ type telegramFiles struct {
 	sender telegram.Sender
 	to     string
 }
+
+func (telegramFiles) byLink() bool { return false }
 
 func (telegramFiles) takesCaption(string) bool { return true }
 

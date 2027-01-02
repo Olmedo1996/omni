@@ -54,7 +54,13 @@ La instalación las activa con `MESSENGER_ENABLED=true` e `INSTAGRAM_ENABLED=tru
    ```
 
 7. Repite con **Instagram** (ID de la cuenta, `"channel":"instagram"`, contacto `7200000001`).
-   En Instagram los mensajes tienen hasta 1000 bytes y aún no se envían archivos.
+   En Instagram los mensajes tienen hasta 1000 bytes.
+   **Archivos a Instagram (spec 0074):** adjunta un PDF o una foto JPG o PNG y envía. Omni le da
+   a Instagram un enlace firmado que dura 15 minutos y el Meta falso descarga el archivo desde
+   ese enlace, como hace Meta. `curl localhost:9094/_fake/sent` muestra el envío con su tipo y su
+   tamaño; el texto llega después del archivo. Instagram no toma GIF, WebP ni documentos que
+   no sean PDF: al enviar uno, omni lo dice y no manda nada. Con una app real, omni necesita una dirección
+   pública (`APP_PUBLIC_URL` con HTTPS, o `make tunnel`) para que Meta llegue al enlace.
 8. Agente humano: en **Ajustes → Bandejas → (la bandeja) → General**, marca «Responder hasta 7
    días después del último mensaje (agente humano)». Pasadas 24 horas, el composer dice «Ventana
    de agente humano hasta …» y lo que escribe una persona sale con la etiqueta `HUMAN_AGENT` de
@@ -136,5 +142,4 @@ suscriben de nuevo al reconectarlas.
 
 ## Qué queda para la próxima entrega
 
-- Las lecturas de Messenger (llegan como «leído hasta esta hora») y los archivos salientes en
-  Instagram (Meta los pide por un enlace público).
+- Las lecturas de Messenger (llegan como «leído hasta esta hora»).

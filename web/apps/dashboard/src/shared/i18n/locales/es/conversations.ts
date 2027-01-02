@@ -135,6 +135,8 @@ export const conversations = {
   failure: {
     blocked: 'el cliente bloqueó el bot o borró su cuenta de Telegram',
     chat_not_found: 'Telegram no encuentra este chat',
+    files_not_shared: 'omni no tiene una dirección pública para compartir el archivo con Instagram',
+    '100_2018047': 'Instagram no pudo descargar el archivo; vuelve a enviarlo',
   },
   snooze: {
     menu: 'Posponer',

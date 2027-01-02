@@ -56,7 +56,12 @@ func TestNormalize(t *testing.T) {
 	igp := meta.Provider{Channel: meta.Instagram}
 	assert.Equal(t, "account_id", igp.Fields()[0].Key)
 	assert.Equal(t, meta.MaxInstagramText, igp.Capabilities().MaxTextLength)
-	assert.False(t, igp.Capabilities().FileFits("image/png", 10))
+	fits := igp.Capabilities().FileFits
+	assert.True(t, fits("image/png", 10))
+	assert.True(t, fits("application/pdf", 20<<20))
+	assert.False(t, fits("image/png", 9<<20), "images up to 8 MB")
+	assert.False(t, fits("image/webp", 10), "Instagram takes no webp")
+	assert.False(t, fits("application/zip", 10), "only PDF as a file")
 }
 
 func TestDescribeSubscribes(t *testing.T) {
@@ -113,6 +118,28 @@ func TestSendTextFileAndProfile(t *testing.T) {
 	prof, err = is.Profile(ctx, "555000111")
 	require.NoError(t, err)
 	assert.Equal(t, "anaruiz", prof.Username)
+
+	// Instagram takes a file by link (spec 0074): Meta downloads it while the request runs.
+	file := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/pdf")
+		_, _ = w.Write([]byte("%PDF-1.7 factura"))
+	}))
+	defer file.Close()
+	id3, err := is.SendFile(ctx, "555000111", channels.OutboundFile{URL: file.URL + "/f", Filename: "factura.pdf", MimeType: "application/pdf", Size: 16})
+	require.NoError(t, err)
+	assert.NotEmpty(t, id3)
+	last := fake.Sent()[len(fake.Sent())-1]
+	assert.Equal(t, "file", last.Attachment)
+	assert.Equal(t, 16, last.Size)
+	assert.Equal(t, "application/pdf", last.ContentType)
+	_, err = is.SendFile(ctx, "555000111", channels.OutboundFile{URL: file.URL, Filename: "a.zip", MimeType: "application/zip", Size: 10})
+	assert.ErrorIs(t, err, meta.ErrBadMedia)
+	_, err = is.SendFile(ctx, "555000111", channels.OutboundFile{Filename: "a.png", MimeType: "image/png", Size: 10})
+	assert.ErrorIs(t, err, meta.ErrBadMedia, "no link")
+	_, err = is.SendFile(ctx, "555000111", channels.OutboundFile{URL: "http://127.0.0.1:1/gone", Filename: "a.png", MimeType: "image/png", Size: 10})
+	e0, ok := meta.AsError(err)
+	require.True(t, ok)
+	assert.Equal(t, "100_2018047", e0.CodeString(), "a link Meta cannot download")
 
 	fake.FailNextSend(551)
 	_, err = s.SendText(ctx, "555000111", "hola")

@@ -113,8 +113,8 @@ function EmailOriginalToggle({ m, render }: { m: Message; render?: (m: Message) 
   );
 }
 
-/** Failures with a reason the agent can act on (spec 0021); the rest say only that it failed. */
-const FAILURE_REASONS = ['blocked', 'chat_not_found'] as const;
+/** Failures with a reason the agent can act on (specs 0021 and 0074); the rest say only that it failed. */
+const FAILURE_REASONS = ['blocked', 'chat_not_found', 'files_not_shared', '100_2018047'] as const;
 type FailureReason = (typeof FAILURE_REASONS)[number];
 const isFailureReason = (code: string | null): code is FailureReason => FAILURE_REASONS.some((r) => r === code);
 

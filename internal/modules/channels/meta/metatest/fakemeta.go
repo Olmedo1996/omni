@@ -48,6 +48,9 @@ type Sent struct {
 	Attachment string
 	Filename   string
 	Size       int
+	// URL of a file sent by link (Instagram, spec 0074), and the type the fake downloaded.
+	URL         string
+	ContentType string
 	// MessagingType and Tag as Messenger received them.
 	MessagingType string
 	Tag           string
@@ -83,6 +86,8 @@ type CommentAction struct {
 
 // Meta is the fake. Create it with New and serve it with httptest.NewServer(m).
 type Meta struct {
+	// Fetch downloads a file sent by link; nil is a plain GET. Set it before the first send.
+	Fetch func(ctx context.Context, link string) (size int, contentType string, err error)
 	mu        sync.Mutex
 	accounts  map[string]Account // by id
 	byToken   map[string]string  // token → account id
@@ -172,6 +177,12 @@ func writeError(w http.ResponseWriter, status, code int) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(map[string]any{"error": map[string]any{"code": code, "message": "fake error"}})
+}
+
+func writeErrorSub(w http.ResponseWriter, status, code, subcode int) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(map[string]any{"error": map[string]any{"code": code, "error_subcode": subcode, "message": "fake error"}})
 }
 
 func writeJSON(w http.ResponseWriter, v any) {
@@ -377,6 +388,12 @@ func (m *Meta) send(w http.ResponseWriter, r *http.Request, acc Account) {
 				Text         string       `json:"text"`
 				Metadata     string       `json:"metadata"`
 				QuickReplies []QuickReply `json:"quick_replies"`
+				Attachment   *struct {
+					Type    string `json:"type"`
+					Payload struct {
+						URL string `json:"url"`
+					} `json:"payload"`
+				} `json:"attachment"`
 			} `json:"message"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&in); err != nil || (in.Recipient.ID == "" && in.Recipient.CommentID == "") {
@@ -396,6 +413,20 @@ func (m *Meta) send(w http.ResponseWriter, r *http.Request, acc Account) {
 		}
 		s.To, s.Text, s.MessagingType, s.Tag, s.Metadata = in.Recipient.ID, in.Message.Text, in.MessagingType, in.Tag, in.Message.Metadata
 		s.QuickReplies = in.Message.QuickReplies
+		if a := in.Message.Attachment; a != nil {
+			// Like Meta, download the file while the request runs; a link that does not work is
+			// error 100 with subcode 2018047.
+			get := m.Fetch
+			if get == nil {
+				get = Fetch
+			}
+			size, ct, err := get(r.Context(), a.Payload.URL)
+			if err != nil {
+				writeErrorSub(w, http.StatusBadRequest, 100, 2018047)
+				return
+			}
+			s.Attachment, s.URL, s.Size, s.ContentType = a.Type, a.Payload.URL, size, ct
+		}
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -412,6 +443,26 @@ func (m *Meta) send(w http.ResponseWriter, r *http.Request, acc Account) {
 	s.ID = fmt.Sprintf("m_fake_%d", m.next)
 	m.sent = append(m.sent, s)
 	writeJSON(w, map[string]any{"recipient_id": s.To, "message_id": s.ID})
+}
+
+// Fetch downloads a file sent by link, as Meta does, and returns its size and type.
+func Fetch(ctx context.Context, link string) (int, string, error) {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, link, nil)
+	if err != nil {
+		return 0, "", err
+	}
+	res, err := http.DefaultClient.Do(req) //nolint:gosec // a test fake that fetches what omni gives it
+	if err != nil {
+		return 0, "", err
+	}
+	defer func() { _ = res.Body.Close() }()
+	if res.StatusCode != http.StatusOK {
+		return 0, "", fmt.Errorf("fetch: %d", res.StatusCode)
+	}
+	n, err := io.Copy(io.Discard, io.LimitReader(res.Body, 64<<20))
+	return int(n), res.Header.Get("Content-Type"), err
 }
 
 // Message is what a contact writes, for a webhook body.

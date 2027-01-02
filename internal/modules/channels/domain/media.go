@@ -30,7 +30,11 @@ func (e *MediaTooLargeError) Error() string {
 
 // OutboundFile is a file to send to a customer. Body is read once.
 type OutboundFile struct {
-	Body     io.Reader
+	// Body is the file, or nil when the provider downloads it from URL (spec 0074).
+	Body io.Reader
+	// URL is a shared link to the file that works a few minutes, for a provider that takes
+	// files only by a public address.
+	URL      string
 	Filename string
 	// MimeType is the detected type of the stored file.
 	MimeType string
