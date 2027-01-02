@@ -318,6 +318,11 @@ func (s conversationSink) Accept(ctx context.Context, a channels.Accepted) error
 		}
 		return s.queueProfile(ctx, a)
 	case channels.KindStatus:
+		if a.Event.UpTo {
+			// Everything sent to the contact up to a time (Messenger, spec 0081).
+			_, err := s.conversations.ApplyDeliveryUpTo(ctx, a.ConnectionID, a.ContactID, conversations.Delivery(a.Event.Status), a.Event.OccurredAt)
+			return err
+		}
 		_, err := s.conversations.ApplyDelivery(ctx, a.ConnectionID, a.Event.MessageID, conversations.DeliveryReport{
 			State: conversations.Delivery(a.Event.Status), Code: a.Event.FailureCode,
 			PricingCategory: a.Event.PricingCategory, Billable: a.Event.Billable,

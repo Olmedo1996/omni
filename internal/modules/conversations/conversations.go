@@ -412,6 +412,12 @@ func (m *Module) ApplyDelivery(ctx context.Context, connection uuid.UUID, provid
 	return m.svc.ApplyDelivery(ctx, connection, providerMessageID, r)
 }
 
+// ApplyDeliveryUpTo records that the contact received or read everything sent to them on
+// the connection up to a time (Messenger, spec 0081). It returns how many messages changed.
+func (m *Module) ApplyDeliveryUpTo(ctx context.Context, connection, contact uuid.UUID, state Delivery, upTo time.Time) (int, error) {
+	return m.svc.ApplyDeliveryUpTo(ctx, connection, contact, state, upTo)
+}
+
 // React puts, changes or removes (emoji "") the reaction of the person of ctx to a message
 // (spec 0045) and returns the reactions of the message.
 func (m *Module) React(ctx context.Context, conversation, message uuid.UUID, emoji string) ([]Reaction, error) {

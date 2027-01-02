@@ -76,6 +76,22 @@ WHERE tenant_id = @tenant_id AND connection_id = @connection_id AND provider_mes
   END
 RETURNING *;
 
+-- name: AdvanceDeliveryUpTo :many
+-- Spec 0081: Messenger reports what the contact received or read up to a time, not per
+-- message. Every message omni sent to the contact on the connection between @since and
+-- @up_to moves forward to @status; states never go back, so a late or repeated report
+-- changes nothing.
+UPDATE messages m
+SET delivery_status = @status, updated_at = @now
+FROM conversations c
+WHERE m.tenant_id = @tenant_id AND m.connection_id = @connection_id
+  AND c.tenant_id = m.tenant_id AND c.id = m.conversation_id AND c.contact_id = @contact_id
+  AND m.direction = 'outgoing' AND m.kind = 'message' AND m.provider_message_id IS NOT NULL
+  AND m.created_at >= @since AND m.created_at <= @up_to
+  AND (CASE m.delivery_status WHEN 'sent' THEN 1 WHEN 'delivered' THEN 2 ELSE 9 END)
+      < (CASE @status::text WHEN 'delivered' THEN 2 WHEN 'read' THEN 3 ELSE 0 END)
+RETURNING m.id;
+
 -- name: SetMessagePricing :execrows
 -- What the provider says a sent message costs. The last report wins (spec 0020 §5.4).
 UPDATE messages SET pricing_category = @pricing_category, billable = @billable, updated_at = @now

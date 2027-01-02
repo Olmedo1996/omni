@@ -39,6 +39,9 @@ type MessageRepository interface {
 	MarkFailed(ctx context.Context, id uuid.UUID, code string, now time.Time) error
 	// Advance moves a delivery state forward; false means it was late, repeated or unknown.
 	Advance(ctx context.Context, connection uuid.UUID, providerID string, to domain.Delivery, code string, now time.Time) (bool, error)
+	// AdvanceUpTo moves forward every message sent to the contact on the connection between
+	// since and upTo (spec 0081) and returns the ids of those that changed.
+	AdvanceUpTo(ctx context.Context, connection, contact uuid.UUID, to domain.Delivery, since, upTo, now time.Time) ([]uuid.UUID, error)
 	// SetPricing stores what the provider says a sent message costs (last report wins).
 	SetPricing(ctx context.Context, connection uuid.UUID, providerID, category string, billable *bool, now time.Time) error
 	// MarkUnknown moves a pending message to unknown (the provider may have taken it).
@@ -769,6 +772,38 @@ func (s *Service) ApplyDelivery(ctx context.Context, connection uuid.UUID, provi
 		return false, nil
 	}
 	return true, s.announceMessage(ctx, NoticeMessageUpdated, m)
+}
+
+// UpToLookback bounds how far back a report up to a time reaches (spec 0081 §5): older
+// messages were already reported or will never be.
+const UpToLookback = 30 * 24 * time.Hour
+
+// ApplyDeliveryUpTo records that the contact received or read everything omni sent them on
+// the connection up to upTo (Messenger reports reads that way, spec 0081). Only delivered
+// and read count; states only move forward. It returns how many messages changed.
+func (s *Service) ApplyDeliveryUpTo(ctx context.Context, connection, contact uuid.UUID, state domain.Delivery, upTo time.Time) (int, error) {
+	if state != domain.DeliveryDelivered && state != domain.DeliveryRead {
+		return 0, nil
+	}
+	now := s.d.Clock.Now()
+	if upTo.After(now) {
+		// A clock ahead of ours cannot mark what omni sends after now.
+		upTo = now
+	}
+	ids, err := s.d.Messages.AdvanceUpTo(ctx, connection, contact, state, upTo.Add(-UpToLookback), upTo, now)
+	if err != nil {
+		return 0, err
+	}
+	for _, id := range ids {
+		m, err := s.d.Messages.Get(ctx, id)
+		if err != nil {
+			return 0, err
+		}
+		if err := s.announceMessage(ctx, NoticeMessageUpdated, m); err != nil {
+			return 0, err
+		}
+	}
+	return len(ids), nil
 }
 
 // Deliver sends one queued message to its provider. The network call happens outside any

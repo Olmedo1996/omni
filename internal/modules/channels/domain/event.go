@@ -101,11 +101,14 @@ type InboundEvent struct {
 	// ContactPhone is the contact's phone when the provider gives it (E.164, "+" first). It
 	// is a hint to find a contact created by hand and the phone of a new one, never the
 	// identity: ContactRef is.
-	ContactPhone string    `json:"contact_phone,omitempty"`
-	MessageID    string    `json:"message_id,omitempty"`
-	Text         string    `json:"text,omitempty"`
-	Status       string    `json:"status,omitempty"` // KindStatus only
-	OccurredAt   time.Time `json:"occurred_at"`
+	ContactPhone string `json:"contact_phone,omitempty"`
+	MessageID    string `json:"message_id,omitempty"`
+	Text         string `json:"text,omitempty"`
+	Status       string `json:"status,omitempty"` // KindStatus only
+	// UpTo, with KindStatus and no MessageID, says the contact got or read everything the
+	// account sent them up to OccurredAt (Messenger's watermark, spec 0081).
+	UpTo       bool      `json:"up_to,omitempty"`
+	OccurredAt time.Time `json:"occurred_at"`
 	// AccountRef is the provider account the event was addressed to (a WhatsApp
 	// phone_number_id). When set and different from the connection's external id, the
 	// receiver drops the event: the tenant comes from the URL token, never from the body.
@@ -402,6 +405,12 @@ func (e InboundEvent) Validate() error {
 			return bad("message_id")
 		}
 	case KindStatus:
+		if e.UpTo {
+			if e.MessageID != "" || (e.Status != StatusDelivered && e.Status != StatusRead) {
+				return bad("up_to")
+			}
+			return nil
+		}
 		if e.MessageID == "" {
 			return bad("message_id")
 		}

@@ -174,10 +174,12 @@ type messaging struct {
 		} `json:"reply_to"`
 	} `json:"message"`
 	Delivery *struct {
-		MIDs []string `json:"mids"`
+		MIDs      []string `json:"mids"`
+		Watermark int64    `json:"watermark"`
 	} `json:"delivery"`
 	Read *struct {
-		MID string `json:"mid"`
+		MID       string `json:"mid"`
+		Watermark int64  `json:"watermark"`
 	} `json:"read"`
 	Reaction *struct {
 		MID    string `json:"mid"`
@@ -235,6 +237,10 @@ func parseItem(account string, m messaging) ([]channels.InboundEvent, string) {
 	case m.Message != nil:
 		return message(ev, m)
 	case m.Delivery != nil:
+		if len(m.Delivery.MIDs) == 0 {
+			// Messenger may report deliveries up to a time only (spec 0081).
+			return upTo(ev, channels.StatusDelivered, m.Sender.ID, m.Delivery.Watermark)
+		}
 		var out []channels.InboundEvent
 		for _, mid := range m.Delivery.MIDs {
 			d := ev
@@ -246,8 +252,8 @@ func parseItem(account string, m messaging) ([]channels.InboundEvent, string) {
 		return out, "delivery"
 	case m.Read != nil:
 		if m.Read.MID == "" {
-			// Messenger reports reads up to a time, not per message: not modelled yet.
-			return nil, "ignored"
+			// Messenger reports reads up to a time, not per message (spec 0081).
+			return upTo(ev, channels.StatusRead, m.Sender.ID, m.Read.Watermark)
 		}
 		ev.Kind, ev.Status, ev.EventID, ev.MessageID = channels.KindStatus, channels.StatusRead, m.Read.MID+":read", m.Read.MID
 		return valid(ev, "read")
@@ -444,4 +450,16 @@ func parseComment(channel, account string, entryTime int64, c change) ([]channel
 		return valid(ev, "comment_removed")
 	}
 	return nil, "ignored"
+}
+
+// upTo is a report that the contact got or read everything sent to them up to the
+// watermark, in milliseconds (spec 0081). One without a watermark is dropped.
+func upTo(ev channels.InboundEvent, status, sender string, watermark int64) ([]channels.InboundEvent, string) {
+	if watermark <= 0 {
+		return nil, "dropped"
+	}
+	ev.Kind, ev.Status, ev.UpTo = channels.KindStatus, status, true
+	ev.OccurredAt = time.UnixMilli(watermark).UTC()
+	ev.EventID = clip(sender+":"+status+":"+strconv.FormatInt(watermark, 10), channels.MaxIDLen)
+	return valid(ev, status+"_up_to")
 }

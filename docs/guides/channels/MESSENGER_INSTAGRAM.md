@@ -75,6 +75,15 @@ La instalación las activa con `MESSENGER_ENABLED=true` e `INSTAGRAM_ENABLED=tru
    única reacción que acepta su API). En Messenger las reacciones quedan solo para el equipo.
 10. Ventana de 24 h: pasado un día desde el último mensaje del cliente, el composer avisa que la
    ventana está cerrada y omni no deja enviar texto.
+11. Leído en Messenger (spec 0081): Messenger no dice qué mensaje se leyó sino «leído hasta esta
+   hora». Responde dos veces desde omni y después marca la conversación como leída por el cliente:
+
+   ```
+   curl -X POST localhost:9094/_fake/read -d '{"from":"7100000001"}'
+   ```
+
+   Los dos mensajes pasan a «Leído» a la vez. Un mensaje que envíes después queda «Entregado»
+   hasta la próxima lectura. Los mensajes de otro contacto no cambian.
 
 ## Comentarios de las publicaciones (spec 0061)
 
@@ -139,7 +148,3 @@ suscriben de nuevo al reconectarlas.
 7. Para hablar con personas que no son de prueba, Meta pide la revisión de la app (App Review)
    con los permisos `pages_messaging` (Messenger) e `instagram_business_manage_messages`
    (Instagram). Para la etiqueta de agente humano, pide también el permiso «Human Agent».
-
-## Qué queda para la próxima entrega
-
-- Las lecturas de Messenger (llegan como «leído hasta esta hora»).
