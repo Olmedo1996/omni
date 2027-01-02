@@ -263,3 +263,15 @@ export class OptionsError extends Error {
     this.name = 'OptionsError';
   }
 }
+
+/** Spec 0083: why a message could not be scheduled or changed. */
+export type ScheduleErrorReason = 'invalid_schedule' | 'too_many_scheduled' | 'schedule_done' | 'conversation_resolved';
+
+export class ScheduleError extends Error {
+  readonly reason: ScheduleErrorReason;
+  constructor(reason: ScheduleErrorReason) {
+    super(reason);
+    this.name = 'ScheduleError';
+    this.reason = reason;
+  }
+}

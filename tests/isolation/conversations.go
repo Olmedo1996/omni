@@ -2,6 +2,8 @@ package isolation
 
 import (
 	"net/http"
+	"strconv"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/riverqueue/river"
@@ -50,6 +52,17 @@ func conversationsModule() Module {
 				},
 				BodyIDs: map[string]Ref{"inbox_id": inbox, "contact_id": contact}},
 			{ID: "getConversation", Class: Tenant, PathIDs: map[string]Ref{"id": conv}},
+			// Spec 0083: scheduled messages.
+			{ID: "listScheduledMessages", Class: Tenant, PathIDs: map[string]Ref{"id": conv}},
+			{ID: "scheduleMessage", Class: Tenant, PathIDs: map[string]Ref{"id": conv},
+				Body: func(c Company) map[string]any {
+					return map[string]any{"body": c.Mark + " later", "send_at": time.Now().Add(2 * time.Hour).UTC().Format(time.RFC3339), "client_id": id.New().String()}
+				}},
+			{ID: "updateScheduledMessage", Class: Tenant, PathIDs: map[string]Ref{"id": conv, "scheduled_id": Ref(func(c Company) uuid.UUID { return c.ScheduledID })},
+				Body: func(c Company) map[string]any {
+					return map[string]any{"body": c.Mark + " changed", "send_at": time.Now().Add(3 * time.Hour).UTC().Format(time.RFC3339), "cancel_on_reply": true, "version": 1}
+				}},
+			{ID: "cancelScheduledMessage", Class: Tenant, PathIDs: map[string]Ref{"id": conv, "scheduled_id": Ref(func(c Company) uuid.UUID { return c.CancelScheduledID })}},
 			// Spec 0035: the HTML of a mail of another company is a 404, like a missing one.
 			{ID: "getConversationMessageEmail", Class: Tenant, PathIDs: map[string]Ref{
 				"id": conv, "message_id": Ref(func(c Company) uuid.UUID { return c.MessageID })}},
@@ -137,6 +150,9 @@ func conversationsModule() Module {
 			// Global: it lists the companies with snoozed conversations due, then wakes them
 			// inside each one (spec 0031).
 			{Kind: "conversations.wake_snoozed", Class: SystemJob},
+			// Spec 0083: global; it lists the companies, then sends the due messages of each as
+			// their authors.
+			{Kind: "conversations.send_scheduled", Class: SystemJob},
 		},
 	}
 }
@@ -169,6 +185,12 @@ func seedConversations(e *testkit.Env, c *Company) {
 	// An earlier text of the note (spec 0055): what listConversationMessageVersions returns.
 	e.Exec(`INSERT INTO message_versions (id, tenant_id, message_id, body, format, created_at) VALUES ($1, $2, $3, $4, 'text', now())`,
 		id.New(), c.ID, c.ReactedNoteID, c.Mark+" earlier note")
+	// Spec 0083: two messages the admin scheduled for tomorrow.
+	c.ScheduledID, c.CancelScheduledID = id.New(), id.New()
+	for i, sid := range []uuid.UUID{c.ScheduledID, c.CancelScheduledID} {
+		e.Exec(`INSERT INTO scheduled_messages (tenant_id, id, conversation_id, author_id, body, send_at, client_id)
+			VALUES ($1, $2, $3, $4, $5, now() + interval '1 day', $6)`, c.ID, sid, c.ConversationID, c.AdminID, c.Mark+" scheduled", "iso-sched-"+strconv.Itoa(i))
+	}
 	c.CommentID = id.New()
 	e.Exec(`INSERT INTO messages (id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, connection_id,
 		provider_message_id, delivery_status, content_type)

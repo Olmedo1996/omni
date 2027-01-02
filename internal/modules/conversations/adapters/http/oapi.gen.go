@@ -842,6 +842,69 @@ func (e ReplyWindowState) Valid() bool {
 	}
 }
 
+// Defines values for ScheduleMessageRequestFormat.
+const (
+	ScheduleMessageRequestFormatMarkdown ScheduleMessageRequestFormat = "markdown"
+	ScheduleMessageRequestFormatText     ScheduleMessageRequestFormat = "text"
+)
+
+// Valid indicates whether the value is a known member of the ScheduleMessageRequestFormat enum.
+func (e ScheduleMessageRequestFormat) Valid() bool {
+	switch e {
+	case ScheduleMessageRequestFormatMarkdown:
+		return true
+	case ScheduleMessageRequestFormatText:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ScheduledMessageFormat.
+const (
+	ScheduledMessageFormatMarkdown ScheduledMessageFormat = "markdown"
+	ScheduledMessageFormatText     ScheduledMessageFormat = "text"
+)
+
+// Valid indicates whether the value is a known member of the ScheduledMessageFormat enum.
+func (e ScheduledMessageFormat) Valid() bool {
+	switch e {
+	case ScheduledMessageFormatMarkdown:
+		return true
+	case ScheduledMessageFormatText:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ScheduledMessageStatus.
+const (
+	ScheduledMessageStatusCancelled ScheduledMessageStatus = "cancelled"
+	ScheduledMessageStatusFailed    ScheduledMessageStatus = "failed"
+	ScheduledMessageStatusPending   ScheduledMessageStatus = "pending"
+	ScheduledMessageStatusSent      ScheduledMessageStatus = "sent"
+	ScheduledMessageStatusSkipped   ScheduledMessageStatus = "skipped"
+)
+
+// Valid indicates whether the value is a known member of the ScheduledMessageStatus enum.
+func (e ScheduledMessageStatus) Valid() bool {
+	switch e {
+	case ScheduledMessageStatusCancelled:
+		return true
+	case ScheduledMessageStatusFailed:
+		return true
+	case ScheduledMessageStatusPending:
+		return true
+	case ScheduledMessageStatusSent:
+		return true
+	case ScheduledMessageStatusSkipped:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SendMessageRequestKind.
 const (
 	SendMessageRequestKindMessage  SendMessageRequestKind = "message"
@@ -881,6 +944,24 @@ func (e SlaTargetStatusStatus) Valid() bool {
 	case Paused:
 		return true
 	case Running:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdateScheduledMessageRequestFormat.
+const (
+	UpdateScheduledMessageRequestFormatMarkdown UpdateScheduledMessageRequestFormat = "markdown"
+	UpdateScheduledMessageRequestFormatText     UpdateScheduledMessageRequestFormat = "text"
+)
+
+// Valid indicates whether the value is a known member of the UpdateScheduledMessageRequestFormat enum.
+func (e UpdateScheduledMessageRequestFormat) Valid() bool {
+	switch e {
+	case UpdateScheduledMessageRequestFormatMarkdown:
+		return true
+	case UpdateScheduledMessageRequestFormatText:
 		return true
 	default:
 		return false
@@ -1757,6 +1838,47 @@ type ResolveRequest struct {
 	Attributes *map[string]any `json:"attributes,omitempty"`
 }
 
+// ScheduleMessageRequest defines model for ScheduleMessageRequest.
+type ScheduleMessageRequest struct {
+	Body string `json:"body"`
+
+	// CancelOnReply Defaults to true.
+	CancelOnReply *bool                         `json:"cancel_on_reply,omitempty"`
+	ClientId      string                        `json:"client_id"`
+	Format        *ScheduleMessageRequestFormat `json:"format,omitempty"`
+	SendAt        time.Time                     `json:"send_at"`
+}
+
+// ScheduleMessageRequestFormat defines model for ScheduleMessageRequest.Format.
+type ScheduleMessageRequestFormat string
+
+// ScheduledMessage Spec 0083. A reply omni sends at send_at as author_id. status pending waits; skipped did not go because it was no longer needed (reason contact_replied or conversation_resolved); failed could not go (reason such as reply_window_closed, not_assignee, author_gone or author_no_access). message_id is the message it became.
+type ScheduledMessage struct {
+	AuthorId       openapi_types.UUID     `json:"author_id"`
+	Body           string                 `json:"body"`
+	CancelOnReply  bool                   `json:"cancel_on_reply"`
+	ConversationId openapi_types.UUID     `json:"conversation_id"`
+	CreatedAt      time.Time              `json:"created_at"`
+	Format         ScheduledMessageFormat `json:"format"`
+	Id             openapi_types.UUID     `json:"id"`
+	MessageId      *openapi_types.UUID    `json:"message_id"`
+	Reason         *string                `json:"reason"`
+	SendAt         time.Time              `json:"send_at"`
+	Status         ScheduledMessageStatus `json:"status"`
+	Version        int32                  `json:"version"`
+}
+
+// ScheduledMessageFormat defines model for ScheduledMessage.Format.
+type ScheduledMessageFormat string
+
+// ScheduledMessageStatus defines model for ScheduledMessage.Status.
+type ScheduledMessageStatus string
+
+// ScheduledMessageList defines model for ScheduledMessageList.
+type ScheduledMessageList struct {
+	Items []ScheduledMessage `json:"items"`
+}
+
 // SendMessageRequest defines model for SendMessageRequest.
 type SendMessageRequest struct {
 	// AttachmentIds Uploads of the person in this conversation (POST /conversations/{id}/uploads), in the order to send them. Not with kind template.
@@ -1867,6 +1989,18 @@ type TextRange struct {
 type TypingRequest struct {
 	Typing bool `json:"typing"`
 }
+
+// UpdateScheduledMessageRequest defines model for UpdateScheduledMessageRequest.
+type UpdateScheduledMessageRequest struct {
+	Body          string                               `json:"body"`
+	CancelOnReply bool                                 `json:"cancel_on_reply"`
+	Format        *UpdateScheduledMessageRequestFormat `json:"format,omitempty"`
+	SendAt        time.Time                            `json:"send_at"`
+	Version       int32                                `json:"version"`
+}
+
+// UpdateScheduledMessageRequestFormat defines model for UpdateScheduledMessageRequest.Format.
+type UpdateScheduledMessageRequestFormat string
 
 // WaitingReason Spec 0027. Why automatic assignment has not handed out a waiting conversation: nobody_online, all_at_limit, team_disabled, too_old (no activity in more than 7 days) or only_previous_owner. Absent when unknown.
 type WaitingReason string
@@ -2112,6 +2246,12 @@ type MarkConversationReadJSONRequestBody = MarkReadRequest
 // ResolveConversationJSONRequestBody defines body for ResolveConversation for application/json ContentType.
 type ResolveConversationJSONRequestBody = ResolveRequest
 
+// ScheduleMessageJSONRequestBody defines body for ScheduleMessage for application/json ContentType.
+type ScheduleMessageJSONRequestBody = ScheduleMessageRequest
+
+// UpdateScheduledMessageJSONRequestBody defines body for UpdateScheduledMessage for application/json ContentType.
+type UpdateScheduledMessageJSONRequestBody = UpdateScheduledMessageRequest
+
 // SnoozeConversationJSONRequestBody defines body for SnoozeConversation for application/json ContentType.
 type SnoozeConversationJSONRequestBody = SnoozeRequest
 
@@ -2210,6 +2350,18 @@ type ServerInterface interface {
 	// ResolveConversation Resolve a conversation
 	// (POST /api/v1/conversations/{id}/resolve)
 	ResolveConversation(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ResolveConversationParams)
+	// ListScheduledMessages Scheduled messages of a conversation
+	// (GET /api/v1/conversations/{id}/scheduled-messages)
+	ListScheduledMessages(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// ScheduleMessage Schedule a message
+	// (POST /api/v1/conversations/{id}/scheduled-messages)
+	ScheduleMessage(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// CancelScheduledMessage Cancel a scheduled message
+	// (DELETE /api/v1/conversations/{id}/scheduled-messages/{scheduled_id})
+	CancelScheduledMessage(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, scheduledId openapi_types.UUID)
+	// UpdateScheduledMessage Change a scheduled message
+	// (PATCH /api/v1/conversations/{id}/scheduled-messages/{scheduled_id})
+	UpdateScheduledMessage(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, scheduledId openapi_types.UUID)
 	// SnoozeConversation Snooze a conversation
 	// (POST /api/v1/conversations/{id}/snooze)
 	SnoozeConversation(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -2392,6 +2544,30 @@ func (_ Unimplemented) ReopenConversation(w http.ResponseWriter, r *http.Request
 // ResolveConversation Resolve a conversation
 // (POST /api/v1/conversations/{id}/resolve)
 func (_ Unimplemented) ResolveConversation(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ResolveConversationParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListScheduledMessages Scheduled messages of a conversation
+// (GET /api/v1/conversations/{id}/scheduled-messages)
+func (_ Unimplemented) ListScheduledMessages(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ScheduleMessage Schedule a message
+// (POST /api/v1/conversations/{id}/scheduled-messages)
+func (_ Unimplemented) ScheduleMessage(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CancelScheduledMessage Cancel a scheduled message
+// (DELETE /api/v1/conversations/{id}/scheduled-messages/{scheduled_id})
+func (_ Unimplemented) CancelScheduledMessage(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, scheduledId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateScheduledMessage Change a scheduled message
+// (PATCH /api/v1/conversations/{id}/scheduled-messages/{scheduled_id})
+func (_ Unimplemented) UpdateScheduledMessage(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, scheduledId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -3484,6 +3660,128 @@ func (siw *ServerInterfaceWrapper) ResolveConversation(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// ListScheduledMessages operation middleware
+func (siw *ServerInterfaceWrapper) ListScheduledMessages(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListScheduledMessages(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ScheduleMessage operation middleware
+func (siw *ServerInterfaceWrapper) ScheduleMessage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ScheduleMessage(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CancelScheduledMessage operation middleware
+func (siw *ServerInterfaceWrapper) CancelScheduledMessage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "scheduled_id" -------------
+	var scheduledId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "scheduled_id", chi.URLParam(r, "scheduled_id"), &scheduledId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scheduled_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CancelScheduledMessage(w, r, id, scheduledId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateScheduledMessage operation middleware
+func (siw *ServerInterfaceWrapper) UpdateScheduledMessage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "scheduled_id" -------------
+	var scheduledId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "scheduled_id", chi.URLParam(r, "scheduled_id"), &scheduledId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scheduled_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateScheduledMessage(w, r, id, scheduledId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SnoozeConversation operation middleware
 func (siw *ServerInterfaceWrapper) SnoozeConversation(w http.ResponseWriter, r *http.Request) {
 
@@ -3791,6 +4089,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/conversations/{id}/messages", wrapper.SendConversationMessage)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/conversations/{id}/scheduled-messages", wrapper.ListScheduledMessages)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/conversations/{id}/scheduled-messages", wrapper.ScheduleMessage)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/conversations/{id}/scheduled-messages/{scheduled_id}", wrapper.CancelScheduledMessage)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/conversations/{id}/scheduled-messages/{scheduled_id}", wrapper.UpdateScheduledMessage)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/conversations/{id}/messages/{message_id}/email", wrapper.GetConversationMessageEmail)
@@ -7829,6 +8139,426 @@ func (response ResolveConversation503ApplicationProblemPlusJSONResponse) VisitRe
 	return err
 }
 
+type ListScheduledMessagesRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type ListScheduledMessagesResponseObject interface {
+	VisitListScheduledMessagesResponse(w http.ResponseWriter) error
+}
+
+type ListScheduledMessages200JSONResponse ScheduledMessageList
+
+func (response ListScheduledMessages200JSONResponse) VisitListScheduledMessagesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListScheduledMessages401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListScheduledMessages401ApplicationProblemPlusJSONResponse) VisitListScheduledMessagesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListScheduledMessages403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListScheduledMessages403ApplicationProblemPlusJSONResponse) VisitListScheduledMessagesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListScheduledMessages404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ListScheduledMessages404ApplicationProblemPlusJSONResponse) VisitListScheduledMessagesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListScheduledMessages503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response ListScheduledMessages503ApplicationProblemPlusJSONResponse) VisitListScheduledMessagesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ScheduleMessageRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *ScheduleMessageJSONRequestBody
+}
+
+type ScheduleMessageResponseObject interface {
+	VisitScheduleMessageResponse(w http.ResponseWriter) error
+}
+
+type ScheduleMessage200JSONResponse ScheduledMessage
+
+func (response ScheduleMessage200JSONResponse) VisitScheduleMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ScheduleMessage201JSONResponse ScheduledMessage
+
+func (response ScheduleMessage201JSONResponse) VisitScheduleMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ScheduleMessage401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ScheduleMessage401ApplicationProblemPlusJSONResponse) VisitScheduleMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ScheduleMessage403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ScheduleMessage403ApplicationProblemPlusJSONResponse) VisitScheduleMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ScheduleMessage404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ScheduleMessage404ApplicationProblemPlusJSONResponse) VisitScheduleMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ScheduleMessage409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ScheduleMessage409ApplicationProblemPlusJSONResponse) VisitScheduleMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ScheduleMessage422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ScheduleMessage422ApplicationProblemPlusJSONResponse) VisitScheduleMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ScheduleMessage503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response ScheduleMessage503ApplicationProblemPlusJSONResponse) VisitScheduleMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelScheduledMessageRequestObject struct {
+	Id          openapi_types.UUID `json:"id"`
+	ScheduledId openapi_types.UUID `json:"scheduled_id"`
+}
+
+type CancelScheduledMessageResponseObject interface {
+	VisitCancelScheduledMessageResponse(w http.ResponseWriter) error
+}
+
+type CancelScheduledMessage204Response struct {
+}
+
+func (response CancelScheduledMessage204Response) VisitCancelScheduledMessageResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type CancelScheduledMessage401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CancelScheduledMessage401ApplicationProblemPlusJSONResponse) VisitCancelScheduledMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelScheduledMessage403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CancelScheduledMessage403ApplicationProblemPlusJSONResponse) VisitCancelScheduledMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelScheduledMessage404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CancelScheduledMessage404ApplicationProblemPlusJSONResponse) VisitCancelScheduledMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelScheduledMessage503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response CancelScheduledMessage503ApplicationProblemPlusJSONResponse) VisitCancelScheduledMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateScheduledMessageRequestObject struct {
+	Id          openapi_types.UUID `json:"id"`
+	ScheduledId openapi_types.UUID `json:"scheduled_id"`
+	Body        *UpdateScheduledMessageJSONRequestBody
+}
+
+type UpdateScheduledMessageResponseObject interface {
+	VisitUpdateScheduledMessageResponse(w http.ResponseWriter) error
+}
+
+type UpdateScheduledMessage200JSONResponse ScheduledMessage
+
+func (response UpdateScheduledMessage200JSONResponse) VisitUpdateScheduledMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateScheduledMessage401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateScheduledMessage401ApplicationProblemPlusJSONResponse) VisitUpdateScheduledMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateScheduledMessage403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateScheduledMessage403ApplicationProblemPlusJSONResponse) VisitUpdateScheduledMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateScheduledMessage404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateScheduledMessage404ApplicationProblemPlusJSONResponse) VisitUpdateScheduledMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateScheduledMessage409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateScheduledMessage409ApplicationProblemPlusJSONResponse) VisitUpdateScheduledMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateScheduledMessage422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateScheduledMessage422ApplicationProblemPlusJSONResponse) VisitUpdateScheduledMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateScheduledMessage503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateScheduledMessage503ApplicationProblemPlusJSONResponse) VisitUpdateScheduledMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type SnoozeConversationRequestObject struct {
 	Id   openapi_types.UUID `json:"id"`
 	Body *SnoozeConversationJSONRequestBody
@@ -8526,6 +9256,18 @@ type StrictServerInterface interface {
 	// ResolveConversation Resolve a conversation
 	// (POST /api/v1/conversations/{id}/resolve)
 	ResolveConversation(ctx context.Context, request ResolveConversationRequestObject) (ResolveConversationResponseObject, error)
+	// ListScheduledMessages Scheduled messages of a conversation
+	// (GET /api/v1/conversations/{id}/scheduled-messages)
+	ListScheduledMessages(ctx context.Context, request ListScheduledMessagesRequestObject) (ListScheduledMessagesResponseObject, error)
+	// ScheduleMessage Schedule a message
+	// (POST /api/v1/conversations/{id}/scheduled-messages)
+	ScheduleMessage(ctx context.Context, request ScheduleMessageRequestObject) (ScheduleMessageResponseObject, error)
+	// CancelScheduledMessage Cancel a scheduled message
+	// (DELETE /api/v1/conversations/{id}/scheduled-messages/{scheduled_id})
+	CancelScheduledMessage(ctx context.Context, request CancelScheduledMessageRequestObject) (CancelScheduledMessageResponseObject, error)
+	// UpdateScheduledMessage Change a scheduled message
+	// (PATCH /api/v1/conversations/{id}/scheduled-messages/{scheduled_id})
+	UpdateScheduledMessage(ctx context.Context, request UpdateScheduledMessageRequestObject) (UpdateScheduledMessageResponseObject, error)
 	// SnoozeConversation Snooze a conversation
 	// (POST /api/v1/conversations/{id}/snooze)
 	SnoozeConversation(ctx context.Context, request SnoozeConversationRequestObject) (SnoozeConversationResponseObject, error)
@@ -9410,6 +10152,126 @@ func (sh *strictHandler) ResolveConversation(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ResolveConversationResponseObject); ok {
 		if err := validResponse.VisitResolveConversationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListScheduledMessages operation middleware
+func (sh *strictHandler) ListScheduledMessages(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request ListScheduledMessagesRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListScheduledMessages(ctx, request.(ListScheduledMessagesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListScheduledMessages")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListScheduledMessagesResponseObject); ok {
+		if err := validResponse.VisitListScheduledMessagesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ScheduleMessage operation middleware
+func (sh *strictHandler) ScheduleMessage(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request ScheduleMessageRequestObject
+
+	request.Id = id
+
+	var body ScheduleMessageJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ScheduleMessage(ctx, request.(ScheduleMessageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ScheduleMessage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ScheduleMessageResponseObject); ok {
+		if err := validResponse.VisitScheduleMessageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CancelScheduledMessage operation middleware
+func (sh *strictHandler) CancelScheduledMessage(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, scheduledId openapi_types.UUID) {
+	var request CancelScheduledMessageRequestObject
+
+	request.Id = id
+	request.ScheduledId = scheduledId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CancelScheduledMessage(ctx, request.(CancelScheduledMessageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CancelScheduledMessage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CancelScheduledMessageResponseObject); ok {
+		if err := validResponse.VisitCancelScheduledMessageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateScheduledMessage operation middleware
+func (sh *strictHandler) UpdateScheduledMessage(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, scheduledId openapi_types.UUID) {
+	var request UpdateScheduledMessageRequestObject
+
+	request.Id = id
+	request.ScheduledId = scheduledId
+
+	var body UpdateScheduledMessageJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateScheduledMessage(ctx, request.(UpdateScheduledMessageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateScheduledMessage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateScheduledMessageResponseObject); ok {
+		if err := validResponse.VisitUpdateScheduledMessageResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
