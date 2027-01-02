@@ -30,6 +30,13 @@ function mount(over: Partial<Api> = {}, cfg: Partial<typeof config> = {}, who: t
     seen: vi.fn(async () => {}),
     typing: vi.fn(async () => {}),
     react: vi.fn(async () => {}),
+    answerSurvey: vi.fn(async (id: string, rating: number, comment: string) => ({
+      id,
+      open: true,
+      expires_at: '2027-01-09T12:00:00Z',
+      rating,
+      comment,
+    })),
     resolve: vi.fn(async () => {}),
     revoke: vi.fn(async () => {}),
     upload: vi.fn(async (f: File) => ({
@@ -117,6 +124,68 @@ describe('widget app', () => {
     await user.click(screen.getByRole('button', { name: 'Reaccionar con ❤️' }));
     expect(react).toHaveBeenCalledWith('a1', '❤️');
     expect(await screen.findByRole('button', { name: '❤️: tu reacción' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('rates the satisfaction survey in the chat and changes the rating (spec 0079)', async () => {
+    const user = userEvent.setup();
+    const answerSurvey = vi.fn<Api['answerSurvey']>(async (id, rating, comment) => ({
+      id,
+      open: true,
+      expires_at: '2027-01-09T12:00:00Z',
+      rating,
+      comment,
+    }));
+    const survey = {
+      id: 'a9',
+      seq: 2,
+      from: 'agent' as const,
+      body: '¿Cómo te atendimos?',
+      sender_name: null,
+      status: 'sent',
+      created_at: '2027-01-02T12:00:00Z',
+      survey: { id: 's1', open: true, expires_at: '2027-01-09T12:00:00Z', rating: null, comment: '' },
+    };
+    mount(
+      {
+        answerSurvey,
+        thread: vi.fn(async () => ({ conversation: null, messages: [survey], more: false, seen_seq: 0 })),
+      },
+      {},
+      { ...visitor, has_conversation: true },
+    );
+    const send = await screen.findByRole('button', { name: 'Enviar calificación' });
+    expect(send).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Calificar con 4 de 5' }));
+    await user.type(screen.getByRole('textbox', { name: 'Cuéntanos algo más (opcional)' }), 'Bien');
+    await user.click(send);
+    expect(answerSurvey).toHaveBeenCalledWith('s1', 4, 'Bien');
+    expect(
+      await screen.findByText('¡Gracias! Puedes cambiarla mientras la encuesta siga abierta.'),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Calificar con 5 de 5' }));
+    await user.click(screen.getByRole('button', { name: 'Cambiar calificación' }));
+    expect(answerSurvey).toHaveBeenLastCalledWith('s1', 5, 'Bien');
+  });
+
+  it('shows a closed survey without a way to answer (spec 0079)', async () => {
+    const survey = {
+      id: 'a9',
+      seq: 2,
+      from: 'agent' as const,
+      body: '¿Cómo te atendimos?',
+      sender_name: null,
+      status: 'sent',
+      created_at: '2027-01-02T12:00:00Z',
+      survey: { id: 's1', open: false, expires_at: '2027-01-01T12:00:00Z', rating: null, comment: '' },
+    };
+    mount(
+      { thread: vi.fn(async () => ({ conversation: null, messages: [survey], more: false, seen_seq: 0 })) },
+      {},
+      { ...visitor, has_conversation: true },
+    );
+    expect(await screen.findByText('Esta encuesta ya cerró.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Calificar con 3 de 5' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Enviar calificación' })).not.toBeInTheDocument();
   });
 
   it('closes on Escape', async () => {

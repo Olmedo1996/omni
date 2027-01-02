@@ -38,7 +38,8 @@ func TestServedRoutesAreTheContract(t *testing.T) {
 	contract = append(contract, "OPTIONS /widget/v1/session", "POST /widget/v1/session", "GET /widget/v1/conversation",
 		"POST /widget/v1/messages", "PATCH /widget/v1/contact", "POST /widget/v1/identify", "POST /widget/v1/seen",
 		"POST /widget/v1/typing", "POST /widget/v1/conversation/resolve", "POST /widget/v1/session/revoke", "GET /widget/v1/ws",
-		"POST /widget/v1/uploads", "GET /widget/v1/attachments/{id}/content", "PUT /widget/v1/messages/{id}/reaction")
+		"POST /widget/v1/uploads", "GET /widget/v1/attachments/{id}/content", "PUT /widget/v1/messages/{id}/reaction",
+		"PUT /widget/v1/surveys/{id}")
 	// The survey page (spec 0042 §7) has no session: the link's token carries the company and
 	// is looked up by its hash inside it; its attacks are in internal/bootstrap.
 	contract = append(contract, "GET /api/public/v1/surveys/{token}", "PUT /api/public/v1/surveys/{token}",

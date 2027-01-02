@@ -86,6 +86,20 @@ type messageJSON struct {
 	// one the visitor chose last.
 	Options   []optionJSON `json:"options,omitempty"`
 	ChosenKey *string      `json:"chosen_key,omitempty"`
+	// Survey is the satisfaction survey the message carries (spec 0079).
+	Survey *surveyJSON `json:"survey,omitempty"`
+}
+
+type surveyJSON struct {
+	ID        uuid.UUID `json:"id"`
+	Open      bool      `json:"open"`
+	ExpiresAt time.Time `json:"expires_at"`
+	Rating    *int      `json:"rating"`
+	Comment   string    `json:"comment"`
+}
+
+func toSurvey(s app.Survey) surveyJSON {
+	return surveyJSON{ID: s.ID, Open: s.Open, ExpiresAt: s.ExpiresAt.UTC(), Rating: s.Rating, Comment: s.Comment}
 }
 
 type optionJSON struct {
@@ -180,6 +194,10 @@ func toMessage(m app.Message, names map[uuid.UUID]string) messageJSON {
 	}
 	for _, o := range m.Options {
 		out.Options = append(out.Options, optionJSON{Key: o.Key, Title: o.Title, Description: o.Description})
+	}
+	if m.Survey != nil {
+		sv := toSurvey(*m.Survey)
+		out.Survey = &sv
 	}
 	for _, r := range m.Reactions {
 		from := "agent"

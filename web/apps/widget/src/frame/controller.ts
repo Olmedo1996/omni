@@ -10,6 +10,7 @@ import {
   type ApiOption,
   type ApiQuote,
   type ApiReaction,
+  type ApiSurvey,
   type ApiThread,
   type ContactFields,
 } from './api';
@@ -38,6 +39,8 @@ export interface Message {
   chosenKey?: string | null;
   /** On the visitor's own message that answered options: what it chose. */
   option?: { message_id: string; key: string };
+  /** The satisfaction survey the message carries (spec 0079). */
+  survey?: ApiSurvey;
   /** Only on the visitor's messages not yet stored. */
   local?: 'sending' | 'failed';
 }
@@ -112,6 +115,7 @@ function fromApi(m: ApiMessage): Message {
     ...(Array.isArray(m.options) && m.options.length > 0
       ? { options: m.options, chosenKey: typeof m.chosen_key === 'string' ? m.chosen_key : null }
       : {}),
+    ...(m.survey && typeof m.survey.id === 'string' ? { survey: m.survey } : {}),
   };
 }
 
@@ -516,6 +520,28 @@ export class Controller {
     } catch (e) {
       this.fail(e);
       void this.refresh();
+    }
+  }
+
+  /**
+   * Rates the survey of a message (spec 0079); the answer can change while the survey is open.
+   * A closed survey shows as closed; any other failure keeps what the visitor had.
+   */
+  async answerSurvey(messageId: string, rating: number, comment: string): Promise<boolean> {
+    const m = this.state.messages.find((x) => x.id === messageId);
+    if (!m?.survey) return false;
+    try {
+      const survey = await this.api.answerSurvey(m.survey.id, rating, comment);
+      this.set({ messages: this.state.messages.map((x) => (x.id === messageId ? { ...x, survey } : x)) });
+      return true;
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'survey_closed') {
+        const survey = { ...m.survey, open: false };
+        this.set({ messages: this.state.messages.map((x) => (x.id === messageId ? { ...x, survey } : x)) });
+        return false;
+      }
+      this.fail(e);
+      return false;
     }
   }
 

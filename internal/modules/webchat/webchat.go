@@ -42,7 +42,14 @@ var (
 	ErrNotFound        = domain.ErrNotFound
 	ErrBadKey          = domain.ErrBadKey
 	ErrVersionConflict = domain.ErrVersionConflict
+	// ErrSurveyClosed: the satisfaction survey no longer takes answers (spec 0079).
+	ErrSurveyClosed = domain.ErrSurveyClosed
 )
+
+// Invalid is a validation error of one field, for the modules the widget calls (spec 0079).
+func Invalid(field, code string) error {
+	return &domain.ValidationError{Fields: []domain.FieldError{{Field: field, Code: code}}}
+}
 
 // Settings are the settings of a widget.
 type Settings = domain.Settings

@@ -22,3 +22,22 @@ Comportamiento observado en el código abierto (sin `enterprise/`). Solo comport
 ## Qué tomamos
 
 Encuesta por bandeja al resolver, reglas por etiquetas, ventana para responder y cambiar la respuesta, calificación en el widget y enlace en los demás canales, reporte con puntaje, tasa, distribución, filtros y CSV.
+
+## Tarjeta en el widget (spec 0079)
+
+Fuente: `app/javascript/shared/components/CustomerSatisfaction.vue` y
+`app/controllers/api/v1/widget/messages_controller.rb @v4.21.0` (solo comportamiento).
+
+- El mensaje `input_csat` se dibuja como una tarjeta con caras (o estrellas, según la bandeja) y un campo de
+  comentario.
+- Tocar una cara **envía la calificación en el acto**; el comentario se manda aparte con su botón.
+- Una vez que hay comentario, la tarjeta queda bloqueada. La ventana vencida responde 422
+  `csat_survey_expired` y la tarjeta dice que expiró.
+
+Problemas que vemos:
+1. Un toque sin querer queda como calificación, y la tarjeta se bloquea aunque la página pública deja
+   cambiar la respuesta hasta que vence: dos reglas distintas para la misma encuesta.
+2. El vencimiento responde 422, como un dato inválido, y no un conflicto.
+
+Qué tomamos: la tarjeta dentro del chat con caras y comentario. Mejoramos: se envía con un botón, se puede
+cambiar hasta que la encuesta cierra (igual que la página pública) y el cierre responde 409 `survey_closed`.

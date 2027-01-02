@@ -92,6 +92,7 @@ func (s *Server) Mount(r chi.Router, ws http.Handler) {
 			r.Post("/seen", s.seen)
 			r.Post("/typing", s.typing)
 			r.Put("/messages/{id}/reaction", s.react)
+			r.Put("/surveys/{id}", s.answerSurvey)
 			r.Post("/conversation/resolve", s.resolve)
 			r.Post("/session/revoke", s.revoke)
 			if s.Files != nil {
@@ -413,6 +414,35 @@ func (s *Server) react(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+type surveyRequest struct {
+	Rating  int    `json:"rating"`
+	Comment string `json:"comment"`
+}
+
+// answerSurvey stores the visitor's answer to a satisfaction survey from the card in the chat
+// (spec 0079).
+func (s *Server) answerSurvey(w http.ResponseWriter, r *http.Request) {
+	c := s.caller(r)
+	if !s.allow(w, r, PolicyCall, c.Token) {
+		return
+	}
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		s.fail(w, r, domain.ErrNotFound)
+		return
+	}
+	var in surveyRequest
+	if !s.decode(w, r, &in) {
+		return
+	}
+	sv, err := s.Svc.AnswerSurvey(r.Context(), c, id, in.Rating, in.Comment)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	s.json(w, http.StatusOK, toSurvey(sv))
+}
+
 type typingRequest struct {
 	Typing bool `json:"typing"`
 }
@@ -507,6 +537,7 @@ const (
 	CodeVersionConflict  = "version_conflict"
 	CodeAttachmentsOff   = "attachments_disabled"
 	CodeNotAvailable     = "attachment_not_available"
+	CodeSurveyClosed     = "survey_closed"
 	detailSessionInvalid = "The widget key or the visitor session is not valid. Open a new session."
 )
 
@@ -541,6 +572,8 @@ func ToHTTP(err error) error {
 		return httpx.NewError(http.StatusForbidden, CodeAttachmentsOff, "This widget does not take files.")
 	case errors.Is(err, domain.ErrAttachmentNotAvailable):
 		return httpx.NewError(http.StatusConflict, CodeNotAvailable, "A file of the message is not an upload of yours ready to send.")
+	case errors.Is(err, domain.ErrSurveyClosed):
+		return httpx.NewError(http.StatusConflict, CodeSurveyClosed, "The survey no longer takes answers.")
 	case errors.Is(err, domain.ErrVersionConflict):
 		return httpx.NewError(http.StatusConflict, CodeVersionConflict, "The settings changed since you read them.")
 	}

@@ -101,6 +101,83 @@ function Options({ m }: { m: Message }) {
   );
 }
 
+const FACES = ['😞', '😕', '😐', '🙂', '😄'];
+
+/**
+ * The satisfaction survey inside the chat (spec 0079): five faces and a comment. The visitor
+ * can change the answer while the survey is open; once it closes, the card says so.
+ */
+function Survey({ m }: { m: Message }) {
+  const [c] = useController();
+  const t = useT();
+  const sv = m.survey;
+  const [rating, setRating] = useState<number | null>(sv?.rating ?? null);
+  const [comment, setComment] = useState(sv?.comment ?? '');
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
+  if (!sv) return null;
+  const locked = !sv.open || busy;
+  const changed = rating !== sv.rating || comment.trim() !== sv.comment;
+  return (
+    <form
+      class="survey"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (rating === null || !changed) return;
+        setBusy(true);
+        void c.answerSurvey(m.id, rating, comment.trim()).then((ok) => {
+          setBusy(false);
+          setSaved(ok);
+        });
+      }}
+    >
+      <fieldset class="survey-faces" disabled={locked}>
+        <legend class="sr-only">{t('survey.label')}</legend>
+        {FACES.map((face, i) => (
+          <button
+            key={face}
+            type="button"
+            class={rating === i + 1 ? 'face chosen' : 'face'}
+            aria-pressed={rating === i + 1}
+            aria-label={t('survey.rate', { n: String(i + 1) })}
+            onClick={() => {
+              setRating(i + 1);
+              setSaved(false);
+            }}
+          >
+            {face}
+          </button>
+        ))}
+      </fieldset>
+      {sv.open ? (
+        <>
+          <label class="sr-only" for={`survey-${sv.id}`}>
+            {t('survey.comment')}
+          </label>
+          <textarea
+            id={`survey-${sv.id}`}
+            rows={2}
+            maxLength={1000}
+            placeholder={t('survey.comment')}
+            value={comment}
+            disabled={locked}
+            onInput={(e) => {
+              setComment((e.target as HTMLTextAreaElement).value);
+              setSaved(false);
+            }}
+          />
+          <button type="submit" class="survey-send" disabled={locked || rating === null || !changed}>
+            {sv.rating === null ? t('survey.send') : t('survey.change')}
+          </button>
+          {saved && <p class="survey-note">{t('survey.thanks')}</p>}
+        </>
+      ) : (
+        <p class="survey-note">{sv.rating === null ? t('survey.closed') : t('survey.closedAnswered')}</p>
+      )}
+    </form>
+  );
+}
+
 function Bubble({ m }: { m: Message }) {
   const [c, s] = useController();
   const t = useT();
@@ -136,6 +213,7 @@ function Bubble({ m }: { m: Message }) {
             </div>
           )}
           {m.options && <Options m={m} />}
+          {m.survey && <Survey key={m.survey.id} m={m} />}
           <Reactions m={m} />
         </>
       )}

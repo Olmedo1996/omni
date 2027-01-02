@@ -22,6 +22,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/csat/app"
 	"github.com/Olmedo1996/omni/internal/modules/csat/domain"
 	"github.com/Olmedo1996/omni/internal/modules/tenancy"
+	"github.com/Olmedo1996/omni/internal/modules/webchat"
 	"github.com/Olmedo1996/omni/internal/platform/clock"
 	"github.com/Olmedo1996/omni/internal/platform/httpx"
 	"github.com/Olmedo1996/omni/internal/platform/id"
@@ -103,6 +104,49 @@ type Webhooks = app.Webhooks
 
 // UseWebhooks connects the outgoing webhooks module; call it before serving.
 func (m *Module) UseWebhooks(w Webhooks) { m.svc.UseWebhooks(w) }
+
+// Widget is what the web widget needs to show a survey as a card in the chat and take its
+// answer there (spec 0079).
+func (m *Module) Widget() webchat.Surveys { return widgetAdapter{m.svc} }
+
+type widgetAdapter struct{ svc *app.Service }
+
+var _ webchat.Surveys = widgetAdapter{}
+
+func toWidgetSurvey(s app.WidgetSurvey) webchat.Survey {
+	out := webchat.Survey{ID: s.ID, Open: s.Open, ExpiresAt: s.ExpiresAt}
+	if r := s.Response; r != nil {
+		rating := r.Rating
+		out.Rating, out.Comment = &rating, r.Comment
+	}
+	return out
+}
+
+func (a widgetAdapter) Surveys(ctx context.Context, conversation uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]webchat.Survey, error) {
+	got, err := a.svc.WidgetSurveys(ctx, conversation, ids)
+	out := make(map[uuid.UUID]webchat.Survey, len(got))
+	for id, s := range got {
+		out[id] = toWidgetSurvey(s)
+	}
+	return out, err
+}
+
+func (a widgetAdapter) Answer(ctx context.Context, conversation, survey uuid.UUID, rating int, comment string) (webchat.Survey, error) {
+	s, err := a.svc.AnswerInWidget(ctx, conversation, survey, domain.Answer{Rating: rating, Comment: comment})
+	switch {
+	case errors.Is(err, domain.ErrNotFound):
+		return webchat.Survey{}, webchat.ErrNotFound
+	case errors.Is(err, domain.ErrClosed):
+		return webchat.Survey{}, webchat.ErrSurveyClosed
+	case err != nil:
+		var ve *domain.ValidationError
+		if errors.As(err, &ve) && len(ve.Fields) > 0 {
+			return webchat.Survey{}, webchat.Invalid(ve.Fields[0].Field, ve.Fields[0].Code)
+		}
+		return webchat.Survey{}, err
+	}
+	return toWidgetSurvey(s), nil
+}
 
 // Send decides and sends the survey of a resolution now (tests; the job does it otherwise).
 func (m *Module) Send(ctx context.Context, tenant, conversation, event uuid.UUID) error {

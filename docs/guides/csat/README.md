@@ -51,7 +51,8 @@ Qué trae:
 2. Filtra por **Calificación** y descarga el **CSV**: fecha, conversación, contacto, agente, calificación y comentario.
 3. **Mis métricas** muestra «Mi satisfacción» con lo que te calificaron a ti.
 
+En el chat web el cliente califica dentro del chat, con una tarjeta (spec 0079): mira el Paso 8 de la [guía del chat web](../webchat/README.md).
+
 ## Qué no trae todavía
 
-- La tarjeta para calificar dentro del propio chat web (hoy el chat web recibe el enlace, como los demás canales).
 - Plantilla de WhatsApp para encuestar con la ventana de 24 h cerrada.

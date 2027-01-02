@@ -222,6 +222,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		Identity: ident, Assignments: asg, Files: att,
 	})
 	dl[webchat.Key] = wc.Deliverer()
+	wc.UseSurveys(csm.Widget()) // spec 0079: the survey as a card in the chat
 	kb.UseWidgets(helpWidgets{webchat: wc})
 	conv.UseVisitors(wc.Visitors())
 	// Spec 0064 §4.3: the assistant's external actions, with the customer's identity on the

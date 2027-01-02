@@ -33,6 +33,17 @@ export interface ApiMessage {
   /** The choices of a message with options (spec 0062) and the one the visitor chose last. */
   options?: ApiOption[];
   chosen_key?: string | null;
+  /** The satisfaction survey the message carries (spec 0079), answered in the chat. */
+  survey?: ApiSurvey;
+}
+
+/** A satisfaction survey as the chat shows it (spec 0079): rating 1 to 5, null before an answer. */
+export interface ApiSurvey {
+  id: string;
+  open: boolean;
+  expires_at: string;
+  rating: number | null;
+  comment: string;
 }
 
 /** One choice of a message with options (spec 0062): its key is its position, "1" to "10". */
@@ -107,6 +118,8 @@ export interface Api {
   typing(on: boolean): Promise<void>;
   /** Puts the visitor's reaction on an agent's message; '' takes it off (spec 0045). */
   react(messageId: string, emoji: string): Promise<void>;
+  /** Rates a satisfaction survey of the conversation, with an optional comment (spec 0079). */
+  answerSurvey(id: string, rating: number, comment: string): Promise<ApiSurvey>;
   resolve(): Promise<void>;
   revoke(): Promise<void>;
 }
@@ -165,6 +178,7 @@ export function createApi(base: string, credentials: () => { key: string; token:
     seen: (seq) => call('POST', '/seen', { seq }),
     typing: (on) => call('POST', '/typing', { typing: on }),
     react: (id, emoji) => call('PUT', `/messages/${encodeURIComponent(id)}/reaction`, { emoji }),
+    answerSurvey: (id, rating, comment) => call('PUT', `/surveys/${encodeURIComponent(id)}`, { rating, comment }),
     resolve: () => call('POST', '/conversation/resolve'),
     revoke: () => call('POST', '/session/revoke'),
   };
