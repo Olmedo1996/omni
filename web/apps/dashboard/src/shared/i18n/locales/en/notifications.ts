@@ -36,6 +36,7 @@ export const notifications = {
     mentionSomeone: 'You were mentioned in a note',
     slaMissed: 'A target of the SLA was missed',
     reminder: 'You have a reminder',
+    orderPaid: 'An order was paid',
   },
   settings: {
     title: 'Notifications',
@@ -55,6 +56,7 @@ export const notifications = {
       mention: 'I am mentioned in a note',
       sla_missed: 'An SLA target is missed in my conversations',
       reminder: 'One of my reminders is due',
+      order_paid: 'An order of my conversations is paid',
     },
     save: 'Save',
     saving: 'Saving…',

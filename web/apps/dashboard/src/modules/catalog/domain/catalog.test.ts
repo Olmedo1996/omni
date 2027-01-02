@@ -11,6 +11,7 @@ import {
   providerCharges,
   sortOrders,
   validLink,
+  validLinkHours,
 } from './catalog';
 
 describe('parseMoney', () => {
@@ -60,6 +61,7 @@ const order = (o: Partial<Order>): Order => ({
   payment: { method: 'link', url: 'https://pago.example.com/l/abc' },
   messageId: null,
   sentAt: null,
+  expiresAt: null,
   paidAt: null,
   paidNote: null,
   createdBy: null,
@@ -141,5 +143,16 @@ describe('providers of spec 0068', () => {
     expect(hasTestMode('pagopar')).toBe(false);
     expect(isProviderMethod('dlocalgo')).toBe(true);
     expect(isProviderMethod('link')).toBe(false);
+  });
+});
+
+describe('validLinkHours (spec 0078)', () => {
+  it('takes whole hours from 1 to 720', () => {
+    expect(validLinkHours(72)).toBe(true);
+    expect(validLinkHours(1)).toBe(true);
+    expect(validLinkHours(720)).toBe(true);
+    expect(validLinkHours(0)).toBe(false);
+    expect(validLinkHours(721)).toBe(false);
+    expect(validLinkHours(1.5)).toBe(false);
   });
 });

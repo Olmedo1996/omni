@@ -116,6 +116,7 @@ const (
 	MessageDeleted            WebhookEvent = "message.deleted"
 	MessageUpdated            WebhookEvent = "message.updated"
 	OrderCancelled            WebhookEvent = "order.cancelled"
+	OrderExpired              WebhookEvent = "order.expired"
 	OrderPaid                 WebhookEvent = "order.paid"
 	OrderSent                 WebhookEvent = "order.sent"
 )
@@ -156,6 +157,8 @@ func (e WebhookEvent) Valid() bool {
 	case MessageUpdated:
 		return true
 	case OrderCancelled:
+		return true
+	case OrderExpired:
 		return true
 	case OrderPaid:
 		return true

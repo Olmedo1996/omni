@@ -9,6 +9,14 @@ export const catalog = {
     saveCurrency: 'Save currency',
     currencyError: "We couldn't save the currency. Try again.",
     currencySaved: 'Currency saved.',
+    linkHours: 'Payment link expiry',
+    linkHoursHint:
+      'How many hours a link made with a payment provider takes payments. After that the order expires and can be sent again.',
+    linkHoursLabel: 'Hours',
+    saveLinkHours: 'Save hours',
+    linkHoursInvalid: 'Choose between {{min}} and {{max}} hours.',
+    linkHoursError: "We couldn't save the hours. Try again.",
+    linkHoursSaved: 'Hours saved. They apply to the orders you send from now on.',
     loadError: "We couldn't load the catalog.",
     search: 'Search products',
     searchPlaceholder: 'Search by name or code',
@@ -120,6 +128,8 @@ export const catalog = {
     paidOn: 'Paid on {{date}}',
     paidNote: 'Note: {{note}}',
     sentOn: 'Sent on {{date}}',
+    expiresOn: 'The payment link expires on {{date}}',
+    expiredOn: 'The payment link expired on {{date}}. You can send it again with a new link.',
     closed: 'This order is closed.',
     errors: {
       empty_order: 'Add at least one line.',
@@ -246,5 +256,6 @@ export const catalog = {
     order_paid_system: 'The payment for order #{{number}} arrived',
     order_cancelled: '{{actor}} cancelled order #{{number}}',
     order_cancelled_you: 'You cancelled order #{{number}}',
+    order_expired: 'The payment link of order #{{number}} expired',
   },
 };

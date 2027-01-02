@@ -318,6 +318,16 @@ func (f *Fake) pay(w http.ResponseWriter, r *http.Request) {
 	f.page(w, r)
 }
 
+// Unexpire makes an expired link payable again, as a provider that does not close links
+// (Bancard, Pagopar, dLocal Go) would still charge it.
+func (f *Fake) Unexpire(id string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if l, ok := f.links[id]; ok {
+		l.Expired = false
+	}
+}
+
 // Pay pays a link as the customer would and sends the provider's signed notice; the error
 // says when the link cannot be paid or the notice was not accepted.
 func (f *Fake) Pay(id string) (Link, error) {

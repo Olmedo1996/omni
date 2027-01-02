@@ -13,7 +13,8 @@ import type {
 /** The catalog and the orders of conversations (spec 0067). */
 export interface CatalogApiPort {
   settings(): Promise<CatalogSettings>;
-  saveSettings(currency: string, version: number): Promise<CatalogSettings>;
+  /** linkHours left out keeps its value (spec 0078). */
+  saveSettings(currency: string, version: number, linkHours?: number): Promise<CatalogSettings>;
   /** Mercado Pago and Stripe, connected or not (catalog.manage). */
   paymentProviders(): Promise<ProviderSettings[]>;
   /** Version 0 connects the provider; empty keys keep the saved ones. */

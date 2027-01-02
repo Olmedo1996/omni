@@ -23,6 +23,17 @@ export function useSaveCurrency() {
   });
 }
 
+/** Saves how many hours a provider's link takes payments (spec 0078). */
+export function useSaveLinkHours() {
+  const c = useContainer();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ currency, version, hours }: { currency: string; version: number; hours: number }) =>
+      c.catalog.saveSettings(currency, version, hours),
+    onSuccess: (s) => qc.setQueryData([...CATALOG_KEY, 'settings'], s),
+  });
+}
+
 /** Mercado Pago and Stripe as the settings show them (catalog.manage). */
 export function usePaymentProviders(enabled: boolean) {
   const c = useContainer();

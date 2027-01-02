@@ -15077,6 +15077,7 @@ components:
         - mention
         - sla_missed
         - reminder
+        - order_paid
       description: Why the person has the notice (spec 0030 §5.1; reminder, spec 0052).
     Notification:
       type: object
@@ -15135,6 +15136,7 @@ components:
             - mention
             - sla_missed
             - reminder
+            - order_paid
           additionalProperties: false
           properties:
             assigned:
@@ -15149,6 +15151,9 @@ components:
               $ref: '#/components/schemas/NotificationMedia'
             reminder:
               $ref: '#/components/schemas/NotificationMedia'
+            order_paid:
+              $ref: '#/components/schemas/NotificationMedia'
+              description: An order of a conversation assigned to the person was paid (spec 0078).
         sound:
           type: object
           required:
@@ -17453,6 +17458,7 @@ components:
             - order_sent
             - order_paid
             - order_cancelled
+            - order_expired
             - call_started
             - call_ended
             - call_permission
@@ -17517,7 +17523,7 @@ components:
         fields:
           type: array
           x-omitempty: true
-          description: Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values). Spec 0058. For tone_priority_raised, the priority before and after. Spec 0063. For flow_started, the name of the flow. Spec 0067. For order_sent, order_paid and order_cancelled, the order's number (target_id is the order). Spec 0069. For call_started, the direction (inbound or outbound); for call_ended, the state, the reason (empty when none), the seconds talked (empty when unanswered), who answered (empty when nobody) and the direction; target_id is the call. For call_permission, what happened (requested, accepted or rejected), until when it lasts (empty when permanent or rejected) and permanent when the customer allowed it for good.
+          description: Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values). Spec 0058. For tone_priority_raised, the priority before and after. Spec 0063. For flow_started, the name of the flow. Spec 0067. For order_sent, order_paid, order_cancelled and order_expired (spec 0078), the order's number (target_id is the order). Spec 0069. For call_started, the direction (inbound or outbound); for call_ended, the state, the reason (empty when none), the seconds talked (empty when unanswered), who answered (empty when nobody) and the direction; target_id is the call. For call_permission, what happened (requested, accepted or rejected), until when it lasts (empty when permanent or rejected) and permanent when the customer allowed it for good.
           items:
             type: string
         active_count:
@@ -20058,6 +20064,11 @@ components:
         version:
           type: integer
           description: 0 until saved once.
+        link_hours:
+          type: integer
+          minimum: 1
+          maximum: 720
+          description: Spec 0078. How many hours a payment link made by a provider takes payments; after that the sent order expires. 72 until saved; left out on input, it keeps its value.
         payment_providers:
           type: array
           readOnly: true
@@ -20337,6 +20348,11 @@ components:
           type: string
           format: date-time
           nullable: true
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Spec 0078. When a sent order paid through a provider expires unpaid; null for the other methods and before sending.
         created_by:
           type: string
           format: uuid
@@ -25020,6 +25036,7 @@ components:
         - deal.lost
         - deal.reopened
         - deal.deleted
+        - order.expired
     WebhookDelivery:
       type: object
       description: One event sent to the webhook. A redelivery keeps its id and body.

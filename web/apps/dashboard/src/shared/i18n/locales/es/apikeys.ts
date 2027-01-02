@@ -77,6 +77,7 @@ export const apikeys = {
       'order.sent': 'Pedido enviado',
       'order.paid': 'Pedido pagado',
       'order.cancelled': 'Pedido cancelado',
+      'order.expired': 'Pedido vencido (el link de pago venció sin pago)',
       'deal.created': 'Oportunidad nueva',
       'deal.updated': 'Oportunidad editada',
       'deal.stage_changed': 'Oportunidad movida de etapa',

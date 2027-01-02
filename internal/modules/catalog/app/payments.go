@@ -147,6 +147,8 @@ var (
 	meter          = otel.Meter("github.com/Olmedo1996/omni/internal/modules/catalog")
 	noticeCount, _ = meter.Int64Counter("omni.catalog.payment_notices",
 		metric.WithDescription("Payment notices received, by provider and outcome"))
+	ordersExpired, _ = meter.Int64Counter("omni.catalog.orders_expired",
+		metric.WithDescription("Sent orders whose payment link expired unpaid (spec 0078)"))
 )
 
 func countNotice(ctx context.Context, p domain.Provider, outcome string) {
@@ -453,18 +455,15 @@ func (s *Service) notifyURL(ctx context.Context, tenant uuid.UUID, p domain.Prov
 }
 
 // checkout is what omni asks the provider for an order sent at its current version.
-func (s *Service) checkout(o domain.Order) domain.Checkout {
+func (s *Service) checkout(o domain.Order, hours int) domain.Checkout {
 	base := strings.TrimRight(s.d.PublicBaseURL, "/")
 	ref := domain.PaymentRef(o.ID, o.Version)
 	c := domain.Checkout{OrderID: o.ID, Number: o.Number, Title: "Pedido #" + strconv.FormatInt(o.Number, 10),
 		Currency: o.Currency, TotalMinor: o.TotalMinor, ReturnURL: base + ReturnPath, IdempotencyKey: ref,
-		PayBy: s.d.Clock.Now().Add(linkValidity)}
+		PayBy: s.d.Clock.Now().Add(time.Duration(hours) * time.Hour)}
 	c.Lines = checkoutLines(o, c.Title)
 	return c
 }
-
-// linkValidity is how long a link takes payments, where the provider asks (Pagopar).
-const linkValidity = 7 * 24 * time.Hour
 
 // checkoutLines lists the products and the shipping; with a discount, one line with the
 // total, so that the lines add up to what the customer pays.
