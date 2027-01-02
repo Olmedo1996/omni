@@ -1,4 +1,3 @@
-import { useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -24,7 +23,6 @@ export function UserMenuSlot({ extra }: { extra?: ReactNode } = {}) {
   const [theme, setTheme] = useTheme();
   const [nextOnResolve, setNextOnResolve] = useNextOnResolve();
   const logout = useLogout();
-  const navigate = useNavigate();
   const availability = useAvailabilityChoice();
   if (!user.data) return null;
   return (
@@ -72,7 +70,7 @@ export function UserMenuSlot({ extra }: { extra?: ReactNode } = {}) {
       profileLabel={t('common.shell.profile')}
       logoutLabel={t('common.logout')}
       logoutPending={logout.isPending}
-      onLogout={() => logout.mutate(undefined, { onSuccess: () => void navigate({ to: '/login' }) })}
+      onLogout={() => logout.mutate()}
       error={
         logout.error
           ? translate(formErrorMessage(logout.error))

@@ -56,9 +56,13 @@ test('a company connects its provider and a new person signs in with it', async 
     await page.getByLabel('Dominio', { exact: true }).fill(DOMAIN);
     await page.getByRole('button', { name: 'Añadir dominio' }).click();
   }
+  // The new item shows once the list reloads: isVisible does not wait, so before it the button
+  // read as missing and the domain was never verified.
   const verify = domainItem.getByRole('button', { name: 'Verificar' });
+  const verified = domainItem.getByText('Verificado');
+  await expect(verify.or(verified)).toBeVisible();
   if (await verify.isVisible()) await verify.click();
-  await expect(domainItem.getByText('Verificado')).toBeVisible();
+  await expect(verified).toBeVisible();
 
   // Accounts are created on the first sign-in.
   const provision = page.getByRole('checkbox', {

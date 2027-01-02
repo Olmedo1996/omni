@@ -2,7 +2,7 @@ import { createServer, type Server } from 'node:http';
 
 import { expect, type Frame, type Page, test } from '@playwright/test';
 
-import { login, turnOffAutoAssign, uniqueEmail, useDemoCompany } from './helpers';
+import { signInToOwnCompany, turnOffAutoAssign, uniqueEmail } from './helpers';
 
 // Journey of specs 0040 and 0041 (copilot) against the real backend and the fake AI provider of cmd/fakeai
 // (make ai-fake), which answers like OpenAI. The backend runs with AI_ALLOW_PRIVATE_NETWORK=true.
@@ -49,9 +49,8 @@ test('an admin connects an AI provider, and an agent rewrites a draft, summarize
   const inbox = `Chat IA ${stamp}`;
   const visitor = `Marta ${stamp}`;
 
-  await login(page);
-  await expect(page.getByRole('heading', { name: 'Bandeja' })).toBeVisible();
-  await useDemoCompany(page);
+  // Its own company: the assistant journey changes the AI settings of a company too.
+  const admin = await signInToOwnCompany(page, `Iris ${stamp}`, 'e2e-password-ai');
 
   // Settings → IA: a provider whose key is never shown again, tested against the fake.
   await page.goto('/settings/ai');
@@ -95,7 +94,7 @@ test('an admin connects an AI provider, and an agent rewrites a draft, summarize
   await page.getByRole('button', { name: 'Siguiente' }).click();
   await page.getByLabel('Nombre', { exact: true }).fill(inbox);
   await page.getByRole('button', { name: 'Siguiente' }).click();
-  await page.getByRole('checkbox', { name: /dev@omni\.local/ }).check();
+  await page.getByRole('checkbox', { name: new RegExp(admin.replaceAll('.', '\\.')) }).check();
   await page.getByRole('button', { name: 'Crear bandeja' }).click();
   await expect(page.getByRole('heading', { name: inbox })).toBeVisible();
   await turnOffAutoAssign(page);
