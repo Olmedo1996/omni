@@ -48,7 +48,7 @@ import {
   ValidationError,
   VersionConflictError,
 } from '../domain/errors';
-import type { AutomationsApiPort } from '../ports/automations-api-port';
+import type { AutomationsApiPort, StageChoice } from '../ports/automations-api-port';
 
 /** What customFetch resolves with (see packages/api-client/custom-fetch.ts). */
 interface Res {
@@ -377,6 +377,19 @@ export class HttpAutomationsApiAdapter implements AutomationsApiPort {
       items: (res.data.items as unknown[]).map((r) => toRun(res, r)),
       next: str(res.data.next_cursor) ? res.data.next_cursor : null,
     };
+  }
+
+  async stageChoices(): Promise<StageChoice[]> {
+    const res = await call('/api/v1/pipelines');
+    ensureStatus(res, 200);
+    const pipelines = isRec(res.data) && Array.isArray(res.data.items) ? res.data.items.filter(isRec) : [];
+    return pipelines.flatMap((p) =>
+      (Array.isArray(p.stages) ? p.stages.filter(isRec) : []).map((s) => ({
+        id: str(s.id) ? s.id : '',
+        pipeline: str(p.name) ? p.name : '',
+        stage: str(s.name) ? s.name : '',
+      })),
+    );
   }
 
   async getAutoReplies(inboxId: string): Promise<AutoReplies> {

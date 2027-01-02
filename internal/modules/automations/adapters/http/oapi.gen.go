@@ -232,6 +232,7 @@ const (
 	ContactName         AutomationConditionField = "contact.name"
 	ContactPhone        AutomationConditionField = "contact.phone"
 	CsatRating          AutomationConditionField = "csat_rating"
+	DealStage           AutomationConditionField = "deal_stage"
 	FirstConversation   AutomationConditionField = "first_conversation"
 	Inbox               AutomationConditionField = "inbox"
 	MessageChosenOption AutomationConditionField = "message.chosen_option"
@@ -261,6 +262,8 @@ func (e AutomationConditionField) Valid() bool {
 	case ContactPhone:
 		return true
 	case CsatRating:
+		return true
+	case DealStage:
 		return true
 	case FirstConversation:
 		return true
@@ -344,6 +347,7 @@ const (
 	AutomationEventConversationReopened AutomationEvent = "conversation_reopened"
 	AutomationEventConversationResolved AutomationEvent = "conversation_resolved"
 	AutomationEventCsatReceived         AutomationEvent = "csat_received"
+	AutomationEventDealStageChanged     AutomationEvent = "deal_stage_changed"
 	AutomationEventMessageReceived      AutomationEvent = "message_received"
 	AutomationEventNoCustomerReply      AutomationEvent = "no_customer_reply"
 	AutomationEventNoTeamReply          AutomationEvent = "no_team_reply"
@@ -363,6 +367,8 @@ func (e AutomationEvent) Valid() bool {
 	case AutomationEventConversationResolved:
 		return true
 	case AutomationEventCsatReceived:
+		return true
+	case AutomationEventDealStageChanged:
 		return true
 	case AutomationEventMessageReceived:
 		return true
@@ -492,7 +498,7 @@ type AutomationActionResultResult string
 // AutomationActionType defines model for AutomationActionType.
 type AutomationActionType string
 
-// AutomationCondition One typed test (spec 0031 §5.2). field and op come from a closed list; values are the texts, ids or choices the operator needs (none for none, present and absent). message.text and message.has_files only exist for message_received. Text is compared ignoring case and accents. message.chosen_option (spec 0062, message_received only) is the title of the option the message chose: in one of the values, present or absent. tone (spec 0075) is the customer's tone as the AI last read it: in or not_in positive, neutral, negative or urgent (a reading with urgency), or absent before any reading.
+// AutomationCondition One typed test (spec 0031 §5.2). field and op come from a closed list; values are the texts, ids or choices the operator needs (none for none, present and absent). message.text and message.has_files only exist for message_received. Text is compared ignoring case and accents. message.chosen_option (spec 0062, message_received only) is the title of the option the message chose: in one of the values, present or absent. tone (spec 0075) is the customer's tone as the AI last read it: in or not_in positive, neutral, negative or urgent (a reading with urgency), or absent before any reading. deal_stage (spec 0077, deal_stage_changed only) is the stage the deal moved to: in or not_in stage ids.
 type AutomationCondition struct {
 	Field  AutomationConditionField `json:"field"`
 	Op     AutomationConditionOp    `json:"op"`
@@ -514,7 +520,7 @@ type AutomationConditions struct {
 	Match AutomationMatch `json:"match"`
 }
 
-// AutomationEvent What a rule reacts to (spec 0031 §5.1). no_team_reply and no_customer_reply wait (spec 0052): nobody of the team answered the contact, or the contact did not answer a person of the team, for wait_minutes. tone_changed (spec 0075): the AI read the customer's tone again and the tone or its urgency changed, in an open conversation.
+// AutomationEvent What a rule reacts to (spec 0031 §5.1). no_team_reply and no_customer_reply wait (spec 0052): nobody of the team answered the contact, or the contact did not answer a person of the team, for wait_minutes. tone_changed (spec 0075): the AI read the customer's tone again and the tone or its urgency changed, in an open conversation. deal_stage_changed (spec 0077): a person moved a deal of the conversation to another stage (won, lost and reopened included); deals without a conversation run no rule.
 type AutomationEvent string
 
 // AutomationMatch all = every part must hold; any = one is enough.
@@ -532,7 +538,7 @@ type AutomationRule struct {
 	Conditions  AutomationConditions `json:"conditions"`
 	Description string               `json:"description"`
 
-	// Event What a rule reacts to (spec 0031 §5.1). no_team_reply and no_customer_reply wait (spec 0052): nobody of the team answered the contact, or the contact did not answer a person of the team, for wait_minutes. tone_changed (spec 0075): the AI read the customer's tone again and the tone or its urgency changed, in an open conversation.
+	// Event What a rule reacts to (spec 0031 §5.1). no_team_reply and no_customer_reply wait (spec 0052): nobody of the team answered the contact, or the contact did not answer a person of the team, for wait_minutes. tone_changed (spec 0075): the AI read the customer's tone again and the tone or its urgency changed, in an open conversation. deal_stage_changed (spec 0077): a person moved a deal of the conversation to another stage (won, lost and reopened included); deals without a conversation run no rule.
 	Event       AutomationEvent    `json:"event"`
 	Id          openapi_types.UUID `json:"id"`
 	LastActedAt *time.Time         `json:"last_acted_at"`
@@ -558,7 +564,7 @@ type AutomationRuleFields struct {
 	Conditions  AutomationConditions `json:"conditions"`
 	Description *string              `json:"description,omitempty"`
 
-	// Event What a rule reacts to (spec 0031 §5.1). no_team_reply and no_customer_reply wait (spec 0052): nobody of the team answered the contact, or the contact did not answer a person of the team, for wait_minutes. tone_changed (spec 0075): the AI read the customer's tone again and the tone or its urgency changed, in an open conversation.
+	// Event What a rule reacts to (spec 0031 §5.1). no_team_reply and no_customer_reply wait (spec 0052): nobody of the team answered the contact, or the contact did not answer a person of the team, for wait_minutes. tone_changed (spec 0075): the AI read the customer's tone again and the tone or its urgency changed, in an open conversation. deal_stage_changed (spec 0077): a person moved a deal of the conversation to another stage (won, lost and reopened included); deals without a conversation run no rule.
 	Event          AutomationEvent `json:"event"`
 	Name           string          `json:"name"`
 	StopAfterMatch *bool           `json:"stop_after_match,omitempty"`
@@ -580,7 +586,7 @@ type AutomationRun struct {
 	CreatedAt          time.Time                `json:"created_at"`
 	Depth              int                      `json:"depth"`
 
-	// Event What a rule reacts to (spec 0031 §5.1). no_team_reply and no_customer_reply wait (spec 0052): nobody of the team answered the contact, or the contact did not answer a person of the team, for wait_minutes. tone_changed (spec 0075): the AI read the customer's tone again and the tone or its urgency changed, in an open conversation.
+	// Event What a rule reacts to (spec 0031 §5.1). no_team_reply and no_customer_reply wait (spec 0052): nobody of the team answered the contact, or the contact did not answer a person of the team, for wait_minutes. tone_changed (spec 0075): the AI read the customer's tone again and the tone or its urgency changed, in an open conversation. deal_stage_changed (spec 0077): a person moved a deal of the conversation to another stage (won, lost and reopened included); deals without a conversation run no rule.
 	Event       AutomationEvent      `json:"event"`
 	Id          openapi_types.UUID   `json:"id"`
 	Outcome     AutomationRunOutcome `json:"outcome"`
@@ -747,7 +753,7 @@ type UpdateAutomationRuleRequest struct {
 	Conditions  AutomationConditions `json:"conditions"`
 	Description *string              `json:"description,omitempty"`
 
-	// Event What a rule reacts to (spec 0031 §5.1). no_team_reply and no_customer_reply wait (spec 0052): nobody of the team answered the contact, or the contact did not answer a person of the team, for wait_minutes. tone_changed (spec 0075): the AI read the customer's tone again and the tone or its urgency changed, in an open conversation.
+	// Event What a rule reacts to (spec 0031 §5.1). no_team_reply and no_customer_reply wait (spec 0052): nobody of the team answered the contact, or the contact did not answer a person of the team, for wait_minutes. tone_changed (spec 0075): the AI read the customer's tone again and the tone or its urgency changed, in an open conversation. deal_stage_changed (spec 0077): a person moved a deal of the conversation to another stage (won, lost and reopened included); deals without a conversation run no rule.
 	Event          AutomationEvent `json:"event"`
 	Name           string          `json:"name"`
 	StopAfterMatch *bool           `json:"stop_after_match,omitempty"`

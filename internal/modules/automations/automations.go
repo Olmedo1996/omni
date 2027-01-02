@@ -23,6 +23,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/automations/domain"
 	"github.com/Olmedo1996/omni/internal/modules/contacts"
 	"github.com/Olmedo1996/omni/internal/modules/conversations"
+	"github.com/Olmedo1996/omni/internal/modules/deals"
 	"github.com/Olmedo1996/omni/internal/modules/identity"
 	"github.com/Olmedo1996/omni/internal/modules/inboxes"
 	"github.com/Olmedo1996/omni/internal/modules/integrations"
@@ -132,6 +133,9 @@ func (m *Module) Mount(r chi.Router) {
 // Automator is what the conversations module tells about the changes rules react to
 // (conversations.UseAutomator).
 func (m *Module) Automator() conversations.Automator { return automator{m.svc} }
+
+// Deals is what the sales pipeline tells about its deals (deals.UseAutomator, spec 0077).
+func (m *Module) Deals() deals.Automator { return dealAutomator{m.svc} }
 
 // UseSLA connects the SLA module (spec 0034): the apply_sla action and its policy checks.
 func (m *Module) UseSLA(s SLA) {

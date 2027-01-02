@@ -34,6 +34,15 @@ const (
 	EventOrderSent      = "order.sent"
 	EventOrderPaid      = "order.paid"
 	EventOrderCancelled = "order.cancelled"
+	// Spec 0077: a deal of the sales pipeline was created, changed, moved, closed, reopened or
+	// deleted. Deals are of no inbox.
+	EventDealCreated      = "deal.created"
+	EventDealUpdated      = "deal.updated"
+	EventDealStageChanged = "deal.stage_changed"
+	EventDealWon          = "deal.won"
+	EventDealLost         = "deal.lost"
+	EventDealReopened     = "deal.reopened"
+	EventDealDeleted      = "deal.deleted"
 	// EventTest is the event of the Probar button; no webhook subscribes to it.
 	EventTest = "webhook.test"
 )
@@ -43,6 +52,7 @@ var Events = []string{
 	EventConversationCreated, EventConversationStatusChanged, EventConversationAssigned, EventMessageCreated,
 	EventMessageUpdated, EventMessageDeleted, EventContactCreated, EventContactUpdated, EventCSATReceived,
 	EventOrderSent, EventOrderPaid, EventOrderCancelled,
+	EventDealCreated, EventDealUpdated, EventDealStageChanged, EventDealWon, EventDealLost, EventDealReopened, EventDealDeleted,
 }
 
 // Version is the version of the body (spec 0043 §5.7).

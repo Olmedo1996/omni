@@ -4637,7 +4637,7 @@ export interface ReportTable {
 }
 
 /**
- * What a rule reacts to (spec 0031 §5.1). no_team_reply and no_customer_reply wait (spec 0052): nobody of the team answered the contact, or the contact did not answer a person of the team, for wait_minutes. tone_changed (spec 0075): the AI read the customer's tone again and the tone or its urgency changed, in an open conversation.
+ * What a rule reacts to (spec 0031 §5.1). no_team_reply and no_customer_reply wait (spec 0052): nobody of the team answered the contact, or the contact did not answer a person of the team, for wait_minutes. tone_changed (spec 0075): the AI read the customer's tone again and the tone or its urgency changed, in an open conversation. deal_stage_changed (spec 0077): a person moved a deal of the conversation to another stage (won, lost and reopened included); deals without a conversation run no rule.
  */
 export type AutomationEvent = typeof AutomationEvent[keyof typeof AutomationEvent];
 
@@ -4651,6 +4651,7 @@ export const AutomationEvent = {
   sla_missed: 'sla_missed',
   csat_received: 'csat_received',
   tone_changed: 'tone_changed',
+  deal_stage_changed: 'deal_stage_changed',
   no_team_reply: 'no_team_reply',
   no_customer_reply: 'no_customer_reply',
 } as const;
@@ -4688,6 +4689,7 @@ export const AutomationConditionField = {
   sla_target: 'sla_target',
   csat_rating: 'csat_rating',
   tone: 'tone',
+  deal_stage: 'deal_stage',
 } as const;
 
 export type AutomationConditionOp = typeof AutomationConditionOp[keyof typeof AutomationConditionOp];
@@ -4709,7 +4711,7 @@ export const AutomationConditionOp = {
 } as const;
 
 /**
- * One typed test (spec 0031 §5.2). field and op come from a closed list; values are the texts, ids or choices the operator needs (none for none, present and absent). message.text and message.has_files only exist for message_received. Text is compared ignoring case and accents. message.chosen_option (spec 0062, message_received only) is the title of the option the message chose: in one of the values, present or absent. tone (spec 0075) is the customer's tone as the AI last read it: in or not_in positive, neutral, negative or urgent (a reading with urgency), or absent before any reading.
+ * One typed test (spec 0031 §5.2). field and op come from a closed list; values are the texts, ids or choices the operator needs (none for none, present and absent). message.text and message.has_files only exist for message_received. Text is compared ignoring case and accents. message.chosen_option (spec 0062, message_received only) is the title of the option the message chose: in one of the values, present or absent. tone (spec 0075) is the customer's tone as the AI last read it: in or not_in positive, neutral, negative or urgent (a reading with urgency), or absent before any reading. deal_stage (spec 0077, deal_stage_changed only) is the stage the deal moved to: in or not_in stage ids.
  */
 export interface AutomationCondition {
   field: AutomationConditionField;
@@ -7054,6 +7056,13 @@ export const WebhookEvent = {
   ordersent: 'order.sent',
   orderpaid: 'order.paid',
   ordercancelled: 'order.cancelled',
+  dealcreated: 'deal.created',
+  dealupdated: 'deal.updated',
+  dealstage_changed: 'deal.stage_changed',
+  dealwon: 'deal.won',
+  deallost: 'deal.lost',
+  dealreopened: 'deal.reopened',
+  dealdeleted: 'deal.deleted',
 } as const;
 
 export type WebhookDeliveryStatus = typeof WebhookDeliveryStatus[keyof typeof WebhookDeliveryStatus];

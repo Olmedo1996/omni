@@ -209,6 +209,9 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		BancardBaseURL: cfg.Payments.BancardBaseURL, PagoparBaseURL: cfg.Payments.PagoparBaseURL,
 		DlocalGoBaseURL: cfg.Payments.DlocalGoBaseURL})
 	wireWebhooks(whk, conv, con, csm)
+	// Spec 0077: deals publish their webhooks and tell the rules of their stage changes.
+	dls.UseWebhooks(whk.Publisher())
+	dls.UseAutomator(aut.Deals())
 	aut.UseClassifier(aim) // spec 0040: the ai_classify action
 	slas := wireSLA(pool, logger, aut, conv)
 	wireAttachments(att, conv, integ, cfg)

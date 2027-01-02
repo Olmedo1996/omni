@@ -21,3 +21,13 @@ describe('customer tone in rules (spec 0075)', () => {
     expect(valueKind('tone', 'absent')).toBe('none');
   });
 });
+
+describe('deal stage in rules (spec 0077)', () => {
+  it('lets only deal_stage_changed test the stage, in or not in some stages', () => {
+    expect(fieldsFor('deal_stage_changed')).toContain('deal_stage');
+    expect(fieldsFor('conversation_created')).not.toContain('deal_stage');
+    expect(fieldsFor('deal_stage_changed')).not.toContain('message.text');
+    expect(opsOf('deal_stage')).toEqual(['in', 'not_in']);
+    expect(valueKind('deal_stage', 'in')).toBe('stages');
+  });
+});

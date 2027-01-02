@@ -146,4 +146,7 @@ type Deps struct {
 	Locale func(ctx context.Context) string
 	// Currency is the company's currency for the first pipeline; "" is USD.
 	Currency func(ctx context.Context) string
+	// Webhooks and Automator are set late (spec 0077); nil tells nobody.
+	Webhooks  Webhooks
+	Automator Automator
 }

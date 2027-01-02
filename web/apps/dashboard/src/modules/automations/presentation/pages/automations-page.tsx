@@ -35,6 +35,7 @@ import {
   useRuns,
   useSaveRule,
   useSetActive,
+  useStageChoices,
   useTestRule,
 } from '../hooks/queries';
 import { useDateText } from '../view-models/dates';
@@ -48,7 +49,8 @@ function useChoices(): Choices {
   const teams = (useTeams().data ?? []).map((x) => ({ value: x.id, label: x.name }));
   const policies = (useSlaPolicies().data ?? []).map((p) => ({ value: p.id, label: p.name }));
   const flows = (usePublishedFlows().data ?? []).map((f) => ({ value: f.id, label: f.name }));
-  return { inboxes, people, teams, policies, flows };
+  const stages = useStageChoices().data ?? [];
+  return { inboxes, people, teams, policies, flows, stages };
 }
 
 function History({ rule, onClose }: { rule: Rule; onClose: () => void }) {

@@ -101,6 +101,7 @@ export const automations = {
     sla_missed: 'An SLA target is missed',
     csat_received: 'A customer answers the satisfaction survey',
     tone_changed: 'The AI reads a new customer tone',
+    deal_stage_changed: 'A deal changes stage',
     no_team_reply: 'No answer from the team for…',
     no_customer_reply: 'The customer does not answer for…',
   },
@@ -123,6 +124,7 @@ export const automations = {
     sla_target: 'Missed SLA target',
     csat_rating: 'Survey rating',
     tone: 'Customer tone',
+    deal_stage: 'Deal stage',
   },
   ops: {
     contains_any: 'contains any of',

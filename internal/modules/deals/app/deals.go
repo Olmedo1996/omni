@@ -215,6 +215,9 @@ func (s *Service) CreateDeal(ctx context.Context, in DealInput) (domain.Deal, er
 		if err := audit.Record(ctx, audit.Event{Action: "deal.created", TargetType: audit.TargetDeal, TargetID: out.ID, TargetLabel: out.Title}); err != nil {
 			return err
 		}
+		if err := s.publish(ctx, WebhookDealCreated, out, nil); err != nil {
+			return err
+		}
 		return s.changed(ctx)
 	})
 	if err == nil {
@@ -334,6 +337,9 @@ func (s *Service) UpdateDeal(ctx context.Context, id uuid.UUID, f domain.DealFie
 		if out, err = s.d.Repo.Deal(ctx, id); err != nil {
 			return err
 		}
+		if err := s.publish(ctx, WebhookDealUpdated, out, nil); err != nil {
+			return err
+		}
 		return s.changed(ctx)
 	})
 	return out, err
@@ -401,14 +407,24 @@ func (s *Service) MoveDeal(ctx context.Context, id uuid.UUID, in MoveInput) (dom
 			return domain.ErrVersionConflict
 		}
 		kind = domain.EventKind(from.Kind, to.Kind, from.ID == to.ID)
+		event := s.d.IDs.New()
 		if kind != "" {
 			fs, ts := from.ID, to.ID
-			if err := s.d.Repo.InsertEvent(ctx, NewEvent{ID: s.d.IDs.New(), DealID: id, Kind: kind, FromStage: &fs, ToStage: &ts, ActorID: &a.UserID, At: now}); err != nil {
+			if err := s.d.Repo.InsertEvent(ctx, NewEvent{ID: event, DealID: id, Kind: kind, FromStage: &fs, ToStage: &ts, ActorID: &a.UserID, At: now}); err != nil {
 				return err
 			}
 		}
 		if out, err = s.d.Repo.Deal(ctx, id); err != nil {
 			return err
+		}
+		if kind != "" {
+			fs := from.ID
+			if err := s.publish(ctx, webhookOf(kind), out, &fs); err != nil {
+				return err
+			}
+			if err := s.automate(ctx, event, out, from.ID); err != nil {
+				return err
+			}
 		}
 		if kind == "won" || kind == "lost" {
 			if err := audit.Record(ctx, audit.Event{Action: "deal." + kind, TargetType: audit.TargetDeal, TargetID: id, TargetLabel: out.Title}); err != nil {
@@ -508,6 +524,9 @@ func (s *Service) DeleteDeal(ctx context.Context, id uuid.UUID, version int) err
 			return domain.ErrVersionConflict
 		}
 		if err := audit.Record(ctx, audit.Event{Action: "deal.deleted", TargetType: audit.TargetDeal, TargetID: id, TargetLabel: cur.Title}); err != nil {
+			return err
+		}
+		if err := s.publish(ctx, WebhookDealDeleted, cur, nil); err != nil {
 			return err
 		}
 		return s.changed(ctx)
