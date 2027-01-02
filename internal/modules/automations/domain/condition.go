@@ -56,6 +56,9 @@ const (
 	FieldCSATRating = "csat_rating"
 	// FieldChosenOption is the title of the option the message chose (spec 0062).
 	FieldChosenOption = "message.chosen_option"
+	// FieldTone is the customer's tone as the AI last read it (spec 0075): positive, neutral,
+	// negative, or urgent for a reading with urgency.
+	FieldTone = "tone"
 )
 
 // The operators.
@@ -105,6 +108,7 @@ var (
 	priorities = []string{"none", "low", "medium", "high", "urgent"}
 	slaTargets = []string{"first_response", "next_response", "resolution"}
 	ratings    = []string{"1", "2", "3", "4", "5"}
+	tones      = []string{"positive", "neutral", "negative", "urgent"}
 	contactOps = map[string]opSpec{OpContains: {values: kindOne}, OpStartsWith: {values: kindOne}, OpPresent: {}, OpAbsent: {}}
 )
 
@@ -128,6 +132,7 @@ var fields = map[string]fieldSpec{
 	FieldFirstForContact: {ops: map[string]opSpec{OpIs: {values: kindBool}}},
 	FieldSLATarget:       {only: EventSLAMissed, ops: map[string]opSpec{OpIn: {values: kindEnum, enum: slaTargets}}},
 	FieldCSATRating:      {only: EventCSATReceived, ops: map[string]opSpec{OpIn: {values: kindEnum, enum: ratings}}},
+	FieldTone:            {ops: map[string]opSpec{OpIn: {values: kindEnum, enum: tones}, OpNotIn: {values: kindEnum, enum: tones}, OpAbsent: {}}},
 }
 
 // normalize validates the group at depth (0 = the root), counting conditions in total.
@@ -333,6 +338,10 @@ type Facts struct {
 	SLATarget string
 	// CSATRating is the rating of a csat_received event ("1" to "5"), "" otherwise.
 	CSATRating string
+	// Tone is the customer's tone as last read (positive, neutral, negative), "" before any
+	// reading; ToneUrgent says the reading found urgency.
+	Tone       string
+	ToneUrgent bool
 	// Missing holds the references that no longer exist in the company: a condition that
 	// names one never matches (§5.2).
 	Missing map[uuid.UUID]bool
@@ -401,6 +410,15 @@ func (c Condition) Matches(f Facts) bool {
 		return slices.Contains(c.Values, f.Status)
 	case FieldPriority:
 		return slices.Contains(c.Values, f.Priority)
+	case FieldTone:
+		if c.Op == OpAbsent {
+			return f.Tone == ""
+		}
+		if f.Tone == "" {
+			return false
+		}
+		has := slices.Contains(c.Values, f.Tone) || (f.ToneUrgent && slices.Contains(c.Values, "urgent"))
+		return has == (c.Op == OpIn)
 	case FieldTags:
 		has := slices.ContainsFunc(c.Values, func(t string) bool { return slices.Contains(f.Tags, t) })
 		return has == (c.Op == OpHasAny)

@@ -172,6 +172,7 @@ func (s *Service) facts(ctx context.Context, cf ConversationFacts, r domain.Rule
 		TeamID: cf.TeamID, HasMessage: cf.HasMessage, MessageText: cf.MessageText, MessageHasFiles: cf.MessageHasFiles,
 		ChosenOption:    cf.ChosenOption,
 		FirstForContact: cf.FirstForContact,
+		Tone:            cf.Tone, ToneUrgent: cf.ToneUrgent,
 	}
 	var err error
 	if f.Channel, err = s.d.Directory.InboxChannel(ctx, cf.InboxID); err != nil {

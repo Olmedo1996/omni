@@ -20,6 +20,7 @@ import {
   parseList,
   SLA_TARGETS,
   STATUSES,
+  TONES,
   type ValueKind,
   valueKind,
 } from '../../domain/automation';
@@ -70,6 +71,8 @@ function useOptions(kind: ValueKind, choices: Choices): readonly Option[] | null
       return SLA_TARGETS.map((k) => ({ value: k, label: t(`automations.slaTargets.${k}`) }));
     case 'ratings':
       return CSAT_RATINGS.map((r) => ({ value: r, label: t(`automations.ratings.r${r}`) }));
+    case 'tones':
+      return TONES.map((v) => ({ value: v, label: t(`automations.tones.${v}`) }));
     default:
       return null;
   }

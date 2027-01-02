@@ -207,8 +207,15 @@ describe('/settings/profile', () => {
     const { router } = renderApp('/settings/profile');
     const list = await screen.findByRole('list', { name: 'Sesiones activas' });
     await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(3));
-    // After the session is closed, /me answers 401.
-    server.use(http.get('*/api/v1/me', () => problem(401, 'unauthorized')));
+    // /me answers 401 only once the session is closed, as the server does. Switched before the
+    // click, a read of the user the page makes meanwhile already saw no session and left the page.
+    server.use(
+      http.delete('*/api/v1/me/sessions/:id', ({ params }) => {
+        revoked.push(String(params.id));
+        server.use(http.get('*/api/v1/me', () => problem(401, 'unauthorized')));
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
     const user = userEvent.setup();
     // Looked up right before the click, so a re-render of the list cannot leave a stale node.
     await user.click(screen.getByRole('button', { name: 'Cerrar esta sesión' }));

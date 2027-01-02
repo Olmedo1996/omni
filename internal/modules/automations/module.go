@@ -203,7 +203,16 @@ func (a conversationsAdapter) Facts(ctx context.Context, id uuid.UUID, message *
 		HasMessage: f.MessageBody != "" || f.MessageHasFiles, MessageText: f.MessageBody, MessageHasFiles: f.MessageHasFiles,
 		ChosenOption:    f.ChosenOption,
 		FirstForContact: f.FirstForContact, LastTeamMessageAt: f.LastTeamMessageAt,
+		Tone: toneFact(c.Tone), ToneUrgent: c.ToneUrgent,
 	}, nil
+}
+
+// toneFact is the tone a condition tests: "" before any reading (stored as "none").
+func toneFact(tone string) string {
+	if tone == "none" {
+		return ""
+	}
+	return tone
 }
 
 func (a conversationsAdapter) Episodes(ctx context.Context, id uuid.UUID) (domain.Episodes, error) {
