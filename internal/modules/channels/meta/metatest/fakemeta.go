@@ -542,6 +542,16 @@ func Deleted(acc Account, from, mid string) []byte {
 	return b
 }
 
+// ReadUpTo returns the webhook body of Messenger's read report: everything sent to the
+// contact up to the watermark was read (spec 0081).
+func ReadUpTo(page Account, from string, watermark time.Time) []byte {
+	b, _ := json.Marshal(map[string]any{"object": "page", "entry": []map[string]any{{"id": page.ID, "messaging": []map[string]any{{
+		"sender": map[string]any{"id": from}, "recipient": map[string]any{"id": page.ID}, "timestamp": time.Now().UnixMilli(),
+		"read": map[string]any{"watermark": watermark.UnixMilli()},
+	}}}}})
+	return b
+}
+
 // Delivered returns the webhook body of Messenger's delivery report for the mids.
 func Delivered(acc Account, to string, mids ...string) []byte {
 	b, _ := json.Marshal(map[string]any{"object": "page", "entry": []map[string]any{{"id": acc.ID, "messaging": []map[string]any{{

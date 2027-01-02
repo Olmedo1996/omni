@@ -94,6 +94,61 @@ func (q *Queries) AdvanceDelivery(ctx context.Context, arg AdvanceDeliveryParams
 	return i, err
 }
 
+const advanceDeliveryUpTo = `-- name: AdvanceDeliveryUpTo :many
+UPDATE messages m
+SET delivery_status = $1, updated_at = $2
+FROM conversations c
+WHERE m.tenant_id = $3 AND m.connection_id = $4
+  AND c.tenant_id = m.tenant_id AND c.id = m.conversation_id AND c.contact_id = $5
+  AND m.direction = 'outgoing' AND m.kind = 'message' AND m.provider_message_id IS NOT NULL
+  AND m.created_at >= $6 AND m.created_at <= $7
+  AND (CASE m.delivery_status WHEN 'sent' THEN 1 WHEN 'delivered' THEN 2 ELSE 9 END)
+      < (CASE $1::text WHEN 'delivered' THEN 2 WHEN 'read' THEN 3 ELSE 0 END)
+RETURNING m.id
+`
+
+type AdvanceDeliveryUpToParams struct {
+	Status       string
+	Now          time.Time
+	TenantID     uuid.UUID
+	ConnectionID *uuid.UUID
+	ContactID    uuid.UUID
+	Since        time.Time
+	UpTo         time.Time
+}
+
+// Spec 0081: Messenger reports what the contact received or read up to a time, not per
+// message. Every message omni sent to the contact on the connection between @since and
+// @up_to moves forward to @status; states never go back, so a late or repeated report
+// changes nothing.
+func (q *Queries) AdvanceDeliveryUpTo(ctx context.Context, arg AdvanceDeliveryUpToParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, advanceDeliveryUpTo,
+		arg.Status,
+		arg.Now,
+		arg.TenantID,
+		arg.ConnectionID,
+		arg.ContactID,
+		arg.Since,
+		arg.UpTo,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const allocateSeq = `-- name: AllocateSeq :one
 
 UPDATE conversations

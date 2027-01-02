@@ -222,20 +222,25 @@ func TestParse(t *testing.T) {
 		kinds = append(kinds, string(e.Kind)+":"+e.EventID)
 	}
 	assert.Equal(t, []string{
-		"echo:m_echo:echo", "status:m_a:delivered", "status:m_b:delivered",
+		"echo:m_echo:echo", "status:m_a:delivered", "status:m_b:delivered", "status:555000111:read:1766700000000",
 		"reaction:m_a:reaction:1766700000003", "reaction:m_a:reaction:1766700000004",
 		"message:m_pb", "message:m_del:deleted", "message:m_sh", "message:m_un:unsupported", "message:m_rs",
 	}, kinds)
 	assert.Equal(t, "555000111", evs[0].ContactRef) // the echo's contact is the recipient
+	// Messenger's read up to a time (spec 0081): no message id, the watermark as the time.
+	assert.True(t, evs[3].UpTo)
+	assert.Equal(t, channels.StatusRead, evs[3].Status)
+	assert.Empty(t, evs[3].MessageID)
+	assert.Equal(t, time.UnixMilli(1766700000000).UTC(), evs[3].OccurredAt)
 	assert.Equal(t, "desde el celular", evs[0].Text)
 	assert.Equal(t, "omni:0190a1b2-0000-7000-8000-000000000001", evs[0].EchoOf)
-	assert.Equal(t, "", evs[4].Text) // unreact removes it
-	assert.Equal(t, channels.ContentDeleted, evs[6].ContentType)
-	assert.Equal(t, "m_del", evs[6].MessageID)
-	assert.Equal(t, "https://www.facebook.com/p/1", evs[7].Text)
-	assert.Equal(t, channels.ContentShare, evs[7].ContentType)
-	assert.Equal(t, channels.ContentStoryReply, evs[9].ContentType)
-	assert.Equal(t, "me encanta", evs[9].Text)
+	assert.Equal(t, "", evs[5].Text) // unreact removes it
+	assert.Equal(t, channels.ContentDeleted, evs[7].ContentType)
+	assert.Equal(t, "m_del", evs[7].MessageID)
+	assert.Equal(t, "https://www.facebook.com/p/1", evs[8].Text)
+	assert.Equal(t, channels.ContentShare, evs[8].ContentType)
+	assert.Equal(t, channels.ContentStoryReply, evs[10].ContentType)
+	assert.Equal(t, "me encanta", evs[10].Text)
 
 	igRead := `{"object":"instagram","entry":[{"id":"178414000000","messaging":[
 	 {"sender":{"id":"555000111"},"recipient":{"id":"178414000000"},"timestamp":1766700000000,"read":{"mid":"m_x"}},

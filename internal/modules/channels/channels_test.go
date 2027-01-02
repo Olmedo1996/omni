@@ -76,6 +76,12 @@ func TestInboundEventValidate(t *testing.T) {
 			}
 		},
 		"bad location": func(e *channels.InboundEvent) { e.Location = &channels.InboundLocation{Latitude: 91} },
+		"up to with id": func(e *channels.InboundEvent) {
+			e.Kind, e.Status, e.UpTo = channels.KindStatus, channels.StatusRead, true
+		},
+		"up to failed": func(e *channels.InboundEvent) {
+			e.Kind, e.Status, e.UpTo, e.MessageID = channels.KindStatus, channels.StatusFailed, true, ""
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			e := ok
@@ -83,6 +89,14 @@ func TestInboundEventValidate(t *testing.T) {
 			require.Error(t, e.Validate())
 		})
 	}
+}
+
+// Spec 0081: a report up to a time has no message id and only delivered or read.
+func TestInboundEventUpTo(t *testing.T) {
+	e := channels.InboundEvent{EventID: "c1:read:1", Kind: channels.KindStatus, ContactRef: "c1", Status: channels.StatusRead, UpTo: true, OccurredAt: now}
+	require.NoError(t, e.Validate())
+	e.Status = channels.StatusDelivered
+	require.NoError(t, e.Validate())
 }
 
 func TestNewLocation(t *testing.T) {

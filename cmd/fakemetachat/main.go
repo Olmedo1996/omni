@@ -11,6 +11,7 @@
 //	curl -X POST localhost:9094/_fake/inbound -d '{"channel":"instagram","from":"7200000001","file":"image"}'
 //	curl -X POST localhost:9094/_fake/echo -d '{"channel":"messenger","to":"7100000001","text":"Desde el celular"}'
 //	curl -X POST localhost:9094/_fake/delete -d '{"channel":"messenger","from":"7100000001","mid":"<mid>"}'
+//	curl -X POST localhost:9094/_fake/read -d '{"from":"7100000001"}'
 //	curl -X POST localhost:9094/_fake/comment -d '{"channel":"messenger","from":"7100000001","text":"¿Precio?"}'
 //	curl localhost:9094/_fake/sent
 //	curl localhost:9094/_fake/comments
@@ -62,6 +63,7 @@ func main() {
 	mux.HandleFunc("POST /_fake/inbound", f.inbound)
 	mux.HandleFunc("POST /_fake/echo", f.echo)
 	mux.HandleFunc("POST /_fake/delete", f.remove)
+	mux.HandleFunc("POST /_fake/read", f.read)
 	mux.HandleFunc("GET /_fake/sent", f.sent)
 	mux.HandleFunc("POST /_fake/comment", f.comment)
 	mux.HandleFunc("GET /_fake/comments", f.commentActions)
@@ -205,6 +207,23 @@ func (f *fake) remove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	code, err := f.post(r.Context(), b.Channel, metatest.Deleted(f.accounts[b.Channel], b.From, b.MID))
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+	writeJSON(w, map[string]any{"omni_status": code})
+}
+
+// read posts Messenger's read webhook: the contact read everything up to now (spec 0081).
+func (f *fake) read(w http.ResponseWriter, r *http.Request) {
+	var b struct {
+		From string `json:"from"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&b); err != nil || b.From == "" {
+		http.Error(w, `send {"from": "7100000001"}`, http.StatusBadRequest)
+		return
+	}
+	code, err := f.post(r.Context(), "messenger", metatest.ReadUpTo(f.accounts["messenger"], b.From, time.Now()))
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadGateway)
 		return

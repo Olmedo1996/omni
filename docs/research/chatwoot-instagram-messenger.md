@@ -65,3 +65,19 @@ No se copia código.
   dependen de Meta: un canal nuevo solo aporta el adaptador.
 - Los duplicados de Chatwoot no aplican: los recibos y la identidad son idempotentes en
   PostgreSQL, sin locks externos.
+
+## Lecturas por marca de tiempo (spec 0081)
+
+Fuente: `lib/integrations/facebook/delivery_status.rb` y `lib/integrations/facebook/message_parser.rb @v4.21.0`
+(solo comportamiento).
+
+- Chatwoot lee `read.watermark` y `delivery.watermark` y encola un trabajo que marca leídos o entregados los mensajes
+  de la conversación hasta esa hora.
+- Para encontrar la conversación busca el contacto por el remitente y toma `Conversation.find_by(contact_id:)`: la
+  primera conversación del contacto, sin mirar la bandeja ni si está abierta.
+
+Problema que vemos: con más de una conversación, o un contacto que escribe a otra bandeja, la lectura puede ir a la
+conversación equivocada y las demás nunca se marcan.
+
+Qué hacemos: marcar por contacto **y conexión** todos los mensajes salientes hasta la marca, en cualquier conversación
+de esa página, con estados que solo avanzan y un tope de 30 días hacia atrás.

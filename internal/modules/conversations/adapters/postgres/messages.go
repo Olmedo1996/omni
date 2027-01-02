@@ -218,6 +218,22 @@ func (Messages) Advance(ctx context.Context, connection uuid.UUID, providerID st
 	return true, nil
 }
 
+// AdvanceUpTo moves forward the messages sent to the contact up to a time (spec 0081).
+func (Messages) AdvanceUpTo(ctx context.Context, connection, contact uuid.UUID, to domain.Delivery, since, upTo, now time.Time) ([]uuid.UUID, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer cancel()
+	ids, err := q.AdvanceDeliveryUpTo(ctx, sqlcgen.AdvanceDeliveryUpToParams{
+		Status: string(to), Now: now, TenantID: tenant, ConnectionID: &connection, ContactID: contact, Since: since, UpTo: upTo,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("conversations: advance delivery up to: %w", err)
+	}
+	return ids, nil
+}
+
 // SetPricing implements app.MessageRepository.
 func (Messages) SetPricing(ctx context.Context, connection uuid.UUID, providerID, category string, billable *bool, now time.Time) error {
 	q, tenant, ctx, cancel, err := querier(ctx)
