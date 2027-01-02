@@ -133,7 +133,9 @@ func (w *autoResolveWorker) Work(ctx context.Context, _ *river.Job[AutoResolveAr
 }
 
 // Timeout leaves room for a batch of closes per inbox and company.
-func (w *autoResolveWorker) Timeout(*river.Job[AutoResolveArgs]) time.Duration { return 10 * time.Minute }
+func (w *autoResolveWorker) Timeout(*river.Job[AutoResolveArgs]) time.Duration {
+	return 10 * time.Minute
+}
 
 // WaitsArgs fires the due waits of rules (global: it visits each company with one due).
 type WaitsArgs struct{}
