@@ -14,9 +14,11 @@ import {
   ListIcon,
   ListOrderedIcon,
   MessageSquareTextIcon,
+  MicIcon,
   PaperclipIcon,
   ReplyIcon,
   SignatureIcon,
+  SmileIcon,
   StrikethroughIcon,
   TypeIcon,
   XIcon,
@@ -50,11 +52,14 @@ import { readDraft, writeDraft } from '../view-models/draft-store';
 import { addDrafts, canSend, type DraftFile, draftIds, markUnsupported, settleDraft } from '../view-models/drafts';
 import { useBytesText } from '../view-models/files';
 import { errorMessage } from '../view-models/messages';
+import { canRecordVoice, useVoiceRecorder } from '../view-models/voice';
 import { ComposerFiles } from './composer-files';
 import { MentionMenu } from './mention-menu';
 import { OptionsEditor } from './options-editor';
+import { VoiceBar } from './voice-bar';
 
 // CC, BCC and subject load only in an email inbox (spec 0035).
+const EmojiPicker = lazy(() => import('./emoji-picker').then((m) => ({ default: m.EmojiPicker })));
 const ScheduleDialog = lazy(() => import('./schedule-dialog').then((m) => ({ default: m.ScheduleDialog })));
 const EmailReplyFields = lazy(() => import('./email-reply-fields').then((m) => ({ default: m.EmailReplyFields })));
 
@@ -283,6 +288,8 @@ export function Composer({
   const [picker, setPicker] = useState(false);
   const draftId = useRef(crypto.randomUUID());
   const templateDraftId = useRef(crypto.randomUUID());
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  const voice = useVoiceRecorder();
   const scheduleId = useRef(crypto.randomUUID());
   const [scheduling, setScheduling] = useState<{ body: string; sendAt: Date; cancelOnReply: boolean } | null>(null);
   const [scheduleError, setScheduleError] = useState<string | undefined>();
@@ -371,6 +378,8 @@ export function Composer({
   const optionsAllowed = kind === 'message' && !mailing && !closed;
   const withOptions = opts !== null && optionsAllowed;
   const optionsAlone = !withOptions || (files.length === 0 && !replyTo);
+  // A voice note goes as one more file (spec 0084): where files go and the browser records.
+  const canVoice = filesSlot !== undefined && !withOptions && canRecordVoice();
   const ready = (text: string) =>
     withOptions ? optionsAlone && optionsReady(text, opts, listButton) : canSend(text, files);
   // A scheduled reply is text alone (spec 0083 §2): no files, options, quote or mail fields.
@@ -706,6 +715,15 @@ export function Composer({
               </div>
             ) : null}
             <ComposerFiles files={files} onRemove={removeFile} />
+            <VoiceBar
+              state={voice.state}
+              onStop={voice.stop}
+              onCancel={voice.cancel}
+              onAttach={(file) => {
+                addFiles([file]);
+                voice.reset();
+              }}
+            />
             {withOptions ? (
               <>
                 <OptionsEditor
@@ -991,33 +1009,70 @@ export function Composer({
           </p>
         ) : null}
         {error ? <FormError message={errorMessage(t, error)} /> : null}
+        {emojiOpen ? (
+          <Suspense fallback={null}>
+            <EmojiPicker
+              onPick={(emoji) => {
+                const { start, end } = selection();
+                edit({ start, end, text: emoji, selStart: start + emoji.length, selEnd: start + emoji.length });
+              }}
+              onClose={() => {
+                setEmojiOpen(false);
+                area.current?.focus();
+              }}
+            />
+          </Suspense>
+        ) : null}
         {closed ? null : (
           <div className="flex flex-wrap items-center justify-end gap-2">
-            {filesSlot ? (
-              <>
-                <input
-                  ref={filePicker}
-                  type="file"
-                  multiple
-                  hidden
-                  tabIndex={-1}
-                  onChange={(e) => {
-                    addFiles([...(e.target.files ?? [])]);
-                    e.target.value = '';
-                  }}
-                />
+            <div className="mr-auto flex items-center gap-1">
+              {filesSlot ? (
+                <>
+                  <input
+                    ref={filePicker}
+                    type="file"
+                    multiple
+                    hidden
+                    tabIndex={-1}
+                    onChange={(e) => {
+                      addFiles([...(e.target.files ?? [])]);
+                      e.target.value = '';
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    aria-label={t('conversations.composer.attach')}
+                    title={t('conversations.composer.attach')}
+                    onClick={() => filePicker.current?.click()}
+                  >
+                    <PaperclipIcon aria-hidden="true" />
+                  </Button>
+                </>
+              ) : null}
+              {canVoice ? (
                 <Button
                   type="button"
                   variant="ghost"
-                  className="mr-auto"
-                  aria-label={t('conversations.composer.attach')}
-                  title={t('conversations.composer.attach')}
-                  onClick={() => filePicker.current?.click()}
+                  aria-label={t('conversations.voice.record')}
+                  title={t('conversations.voice.record')}
+                  disabled={voice.state.step === 'recording' || voice.state.step === 'recorded'}
+                  onClick={() => void voice.start()}
                 >
-                  <PaperclipIcon aria-hidden="true" />
+                  <MicIcon aria-hidden="true" />
                 </Button>
-              </>
-            ) : null}
+              ) : null}
+              <Button
+                type="button"
+                variant={emojiOpen ? 'secondary' : 'ghost'}
+                aria-pressed={emojiOpen}
+                aria-label={t('conversations.emoji.open')}
+                title={t('conversations.emoji.open')}
+                onClick={() => setEmojiOpen((on) => !on)}
+              >
+                <SmileIcon aria-hidden="true" />
+              </Button>
+            </div>
             {rich ? (
               <Button
                 type="button"
@@ -1025,7 +1080,6 @@ export function Composer({
                 aria-pressed={toolbar}
                 aria-label={t('conversations.composer.formatting')}
                 title={t('conversations.composer.formatting')}
-                className={filesSlot ? undefined : 'mr-auto'}
                 onClick={() => setToolbar((on) => !on)}
               >
                 <TypeIcon aria-hidden="true" />
@@ -1038,7 +1092,6 @@ export function Composer({
                 aria-pressed={signed}
                 aria-label={t('replies.signature.toggle')}
                 title={signed ? t('replies.signature.toggleOn') : t('replies.signature.toggle')}
-                className={filesSlot || rich ? undefined : 'mr-auto'}
                 onClick={() => setSignChoice(!signed)}
               >
                 <SignatureIcon aria-hidden="true" />
