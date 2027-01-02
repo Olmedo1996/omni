@@ -47,7 +47,9 @@ func (w *scheduledWorker) Work(ctx context.Context, _ *river.Job[SendScheduledAr
 }
 
 // Timeout leaves room for a batch per company.
-func (w *scheduledWorker) Timeout(*river.Job[SendScheduledArgs]) time.Duration { return 5 * time.Minute }
+func (w *scheduledWorker) Timeout(*river.Job[SendScheduledArgs]) time.Duration {
+	return 5 * time.Minute
+}
 
 // AddScheduledWorker registers the worker.
 func AddScheduledWorker(ws *jobs.Workers, s ScheduledSender, logger *slog.Logger) {

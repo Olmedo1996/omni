@@ -42,11 +42,11 @@ const (
 )
 
 var (
-	// ErrInvalidSchedule: the time is too soon, too far or the text is not valid.
+	// ErrInvalidSchedule says the time is too soon, too far or the text is not valid.
 	ErrInvalidSchedule = errors.New("conversations: invalid scheduled message")
-	// ErrTooManyScheduled: the conversation already has MaxPendingScheduled waiting.
+	// ErrTooManyScheduled says the conversation already has MaxPendingScheduled waiting.
 	ErrTooManyScheduled = errors.New("conversations: too many scheduled messages")
-	// ErrScheduleDone: the scheduled message already went, was skipped or cancelled.
+	// ErrScheduleDone says the scheduled message already went, was skipped or cancelled.
 	ErrScheduleDone = errors.New("conversations: the scheduled message is no longer pending")
 )
 
