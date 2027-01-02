@@ -167,7 +167,18 @@ func (s *Service) Send(ctx context.Context, tenant, campaign, recipient uuid.UUI
 		skip bool
 	)
 	err := s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
+		// The campaign first, then the recipient, as the advance does: a recipient that
+		// finishes sees the others that finished before it, so the last one completes the
+		// campaign (two finishing at once each saw the other still sending and left it).
 		var err error
+		c, err = s.d.Repo.Lock(ctx, campaign)
+		if errors.Is(err, domain.ErrNotFound) {
+			skip = true
+			return nil
+		}
+		if err != nil {
+			return err
+		}
 		r, err = s.d.Repo.LockRecipient(ctx, recipient)
 		if errors.Is(err, domain.ErrNotFound) {
 			skip = true
@@ -179,9 +190,6 @@ func (s *Service) Send(ctx context.Context, tenant, campaign, recipient uuid.UUI
 		if r.Status != domain.RecipientSending || r.CampaignID != campaign {
 			skip = true
 			return nil
-		}
-		if c, err = s.d.Repo.Get(ctx, campaign); err != nil {
-			return err
 		}
 		switch c.Status {
 		case domain.StatusRunning:
@@ -241,6 +249,12 @@ func (s *Service) Send(ctx context.Context, tenant, campaign, recipient uuid.UUI
 	}
 	done := s.now()
 	return s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
+		if _, err := s.d.Repo.Lock(ctx, campaign); err != nil {
+			if errors.Is(err, domain.ErrNotFound) {
+				return nil
+			}
+			return err
+		}
 		r, err := s.d.Repo.LockRecipient(ctx, recipient)
 		if err != nil {
 			return err

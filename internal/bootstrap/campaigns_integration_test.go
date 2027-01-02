@@ -191,3 +191,21 @@ func TestCampaigns_SendConsentAndReport(t *testing.T) {
 	// Nothing more went: each contact got the campaign once.
 	assert.Equal(t, 1, w.templatesTo("5491100000001"))
 }
+
+// The last recipients of a campaign finish at the same time: one of them completes it at
+// once, instead of each seeing the other still sending and leaving it to the next batch.
+func TestCampaigns_LastSendsCompleteTogether(t *testing.T) {
+	w := newWhatsApp(t)
+	for i := range 30 {
+		c := w.contact(fmt.Sprintf("Cliente %d", i), fmt.Sprintf("+54911000010%02d", i))
+		w.consent(c, "granted")
+	}
+	draft := fmt.Sprintf(`{"name":"Todos juntos","inbox_id":%q,"template_name":"order_ready","template_language":"es",
+		"variables":{"1":{"field":"first_name"},"2":{"text":"A-1"}},"consent_mode":"granted","rate_per_minute":60}`, w.inbox.ID)
+	c := testkit.Decode[campaignOut](t, w.admin.Do(http.MethodPost, "/api/v1/campaigns", draft), http.StatusCreated)
+	c = testkit.Decode[campaignOut](t, w.admin.Do(http.MethodPost, "/api/v1/campaigns/"+c.ID+"/status",
+		fmt.Sprintf(`{"action":"schedule","version":%d}`, c.Version)), http.StatusOK)
+	waitFor(t, "campaign completed", func() bool { return w.report(c.ID).Campaign.Status == "completed" })
+	rep := w.report(c.ID)
+	assert.Equal(t, 30, rep.Sent)
+}
