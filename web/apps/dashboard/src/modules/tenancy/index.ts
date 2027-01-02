@@ -8,6 +8,7 @@ export { applyStoredAppearance, CompanyLogoSlot, CompanyThemeSlot } from './pres
 export {
   useActiveTenant,
   useCan,
+  useInvitations as useCompanyInvitations,
   useMembers as useCompanyMembers,
   useTenantSettings as useCompanySettings,
 } from './presentation/hooks/queries';
