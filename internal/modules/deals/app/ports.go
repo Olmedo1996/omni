@@ -114,6 +114,8 @@ type Repository interface {
 	Previous(ctx context.Context, stage uuid.UUID, p float64, moving uuid.UUID) (*float64, error)
 	Renumber(ctx context.Context, stage uuid.UUID) error
 	Totals(ctx context.Context, pipeline uuid.UUID, f Filter) ([]StageTotal, error)
+	// Report reads the report of a pipeline since a time (spec 0073).
+	Report(ctx context.Context, pipeline uuid.UUID, since time.Time) (ReportData, error)
 	StageDeals(ctx context.Context, stage uuid.UUID, f Filter, after Cursor, limit int) ([]domain.Deal, error)
 	ContactDeals(ctx context.Context, contact uuid.UUID) ([]domain.Deal, error)
 	ConversationDeals(ctx context.Context, conversation uuid.UUID) ([]domain.Deal, error)

@@ -7572,6 +7572,52 @@ export interface Board {
   columns: BoardColumn[];
 }
 
+export interface ReportStage {
+  stage_id: string;
+  name: string;
+  /** Of the deals created in the period, how many reached this stage or a later one, or were won. */
+  reached: number;
+  open_count: number;
+  open_amount_cents: number;
+}
+
+export interface ReportLostReason {
+  /** Empty for deals lost without a reason. */
+  reason: string;
+  count: number;
+}
+
+export interface ReportOwner {
+  /** @nullable */
+  owner_id: string | null;
+  won: number;
+  won_amount_cents: number;
+  open: number;
+  open_amount_cents: number;
+}
+
+export interface PipelineReport {
+  pipeline_id: string;
+  currency: string;
+  days: number;
+  /** Deals created in the period. */
+  created: number;
+  won: number;
+  won_amount_cents: number;
+  lost: number;
+  lost_amount_cents: number;
+  /** The average days from created to won, of the deals won in the period. */
+  won_days: number;
+  /**
+     * Of the deals closed in the period, the percent won; null with none closed.
+     * @nullable
+     */
+  win_rate: number | null;
+  stages: ReportStage[];
+  lost_reasons: ReportLostReason[];
+  owners: ReportOwner[];
+}
+
 export interface DealPage {
   items: Deal[];
   /** @nullable */
@@ -8581,6 +8627,21 @@ export type GetPipelineBoardParams = {
    */
   q?: string;
 };
+
+export type GetPipelineReportParams = {
+  /** The period, ending now. */
+  days?: GetPipelineReportDays;
+};
+
+export type GetPipelineReportDays = typeof GetPipelineReportDays[keyof typeof GetPipelineReportDays];
+
+
+export const GetPipelineReportDays = {
+  NUMBER_7: 7,
+  NUMBER_30: 30,
+  NUMBER_90: 90,
+  NUMBER_365: 365,
+} as const;
 
 export type ListStageDealsParams = {
   /** Only the deals the asker owns. */

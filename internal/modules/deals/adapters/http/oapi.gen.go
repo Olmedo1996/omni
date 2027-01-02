@@ -85,6 +85,30 @@ func (e StageKind) Valid() bool {
 	}
 }
 
+// Defines values for GetPipelineReportParamsDays.
+const (
+	N30  GetPipelineReportParamsDays = 30
+	N365 GetPipelineReportParamsDays = 365
+	N7   GetPipelineReportParamsDays = 7
+	N90  GetPipelineReportParamsDays = 90
+)
+
+// Valid indicates whether the value is a known member of the GetPipelineReportParamsDays enum.
+func (e GetPipelineReportParamsDays) Valid() bool {
+	switch e {
+	case N30:
+		return true
+	case N365:
+		return true
+	case N7:
+		return true
+	case N90:
+		return true
+	default:
+		return false
+	}
+}
+
 // AppearanceImageKind defines model for AppearanceImageKind.
 type AppearanceImageKind string
 
@@ -250,6 +274,28 @@ type PipelineList struct {
 	Items []Pipeline `json:"items"`
 }
 
+// PipelineReport defines model for PipelineReport.
+type PipelineReport struct {
+	// Created Deals created in the period.
+	Created         int64              `json:"created"`
+	Currency        string             `json:"currency"`
+	Days            int                `json:"days"`
+	Lost            int64              `json:"lost"`
+	LostAmountCents int64              `json:"lost_amount_cents"`
+	LostReasons     []ReportLostReason `json:"lost_reasons"`
+	Owners          []ReportOwner      `json:"owners"`
+	PipelineId      openapi_types.UUID `json:"pipeline_id"`
+	Stages          []ReportStage      `json:"stages"`
+
+	// WinRate Of the deals closed in the period, the percent won; null with none closed.
+	WinRate        *int  `json:"win_rate"`
+	Won            int64 `json:"won"`
+	WonAmountCents int64 `json:"won_amount_cents"`
+
+	// WonDays The average days from created to won, of the deals won in the period.
+	WonDays float32 `json:"won_days"`
+}
+
 // PipelineUpdate defines model for PipelineUpdate.
 type PipelineUpdate struct {
 	Archived bool   `json:"archived"`
@@ -308,6 +354,34 @@ type Problem struct {
 	//
 	// Example: about:blank
 	Type string `json:"type"`
+}
+
+// ReportLostReason defines model for ReportLostReason.
+type ReportLostReason struct {
+	Count int64 `json:"count"`
+
+	// Reason Empty for deals lost without a reason.
+	Reason string `json:"reason"`
+}
+
+// ReportOwner defines model for ReportOwner.
+type ReportOwner struct {
+	Open            int64               `json:"open"`
+	OpenAmountCents int64               `json:"open_amount_cents"`
+	OwnerId         *openapi_types.UUID `json:"owner_id"`
+	Won             int64               `json:"won"`
+	WonAmountCents  int64               `json:"won_amount_cents"`
+}
+
+// ReportStage defines model for ReportStage.
+type ReportStage struct {
+	Name            string `json:"name"`
+	OpenAmountCents int64  `json:"open_amount_cents"`
+	OpenCount       int64  `json:"open_count"`
+
+	// Reached Of the deals created in the period, how many reached this stage or a later one, or were won.
+	Reached int64              `json:"reached"`
+	StageId openapi_types.UUID `json:"stage_id"`
 }
 
 // Stage defines model for Stage.
@@ -431,6 +505,15 @@ type GetPipelineBoardParams struct {
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 }
 
+// GetPipelineReportParams defines parameters for GetPipelineReport.
+type GetPipelineReportParams struct {
+	// Days The period, ending now.
+	Days *GetPipelineReportParamsDays `form:"days,omitempty" json:"days,omitempty"`
+}
+
+// GetPipelineReportParamsDays defines parameters for GetPipelineReport.
+type GetPipelineReportParamsDays int
+
 // ListStageDealsParams defines parameters for ListStageDeals.
 type ListStageDealsParams struct {
 	// Mine Only the deals the asker owns.
@@ -501,6 +584,9 @@ type ServerInterface interface {
 	// GetPipelineBoard The Kanban board
 	// (GET /api/v1/pipelines/{id}/board)
 	GetPipelineBoard(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params GetPipelineBoardParams)
+	// GetPipelineReport The report of a pipeline
+	// (GET /api/v1/pipelines/{id}/report)
+	GetPipelineReport(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params GetPipelineReportParams)
 	// SetPipelineStages Replace the stages
 	// (PUT /api/v1/pipelines/{id}/stages)
 	SetPipelineStages(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -587,6 +673,12 @@ func (_ Unimplemented) UpdatePipeline(w http.ResponseWriter, r *http.Request, id
 // GetPipelineBoard The Kanban board
 // (GET /api/v1/pipelines/{id}/board)
 func (_ Unimplemented) GetPipelineBoard(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params GetPipelineBoardParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetPipelineReport The report of a pipeline
+// (GET /api/v1/pipelines/{id}/report)
+func (_ Unimplemented) GetPipelineReport(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params GetPipelineReportParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -977,6 +1069,48 @@ func (siw *ServerInterfaceWrapper) GetPipelineBoard(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// GetPipelineReport operation middleware
+func (siw *ServerInterfaceWrapper) GetPipelineReport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetPipelineReportParams
+
+	// ------------- Optional query parameter "days" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "days", r.URL.Query(), &params.Days, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "days"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "days", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPipelineReport(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SetPipelineStages operation middleware
 func (siw *ServerInterfaceWrapper) SetPipelineStages(w http.ResponseWriter, r *http.Request) {
 
@@ -1215,6 +1349,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/pipelines/{id}/board", wrapper.GetPipelineBoard)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/pipelines/{id}/report", wrapper.GetPipelineReport)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/stages/{stage}/deals", wrapper.ListStageDeals)
@@ -2918,6 +3055,150 @@ func (response GetPipelineBoard503ApplicationProblemPlusJSONResponse) VisitGetPi
 	return err
 }
 
+type GetPipelineReportRequestObject struct {
+	Id     openapi_types.UUID `json:"id"`
+	Params GetPipelineReportParams
+}
+
+type GetPipelineReportResponseObject interface {
+	VisitGetPipelineReportResponse(w http.ResponseWriter) error
+}
+
+type GetPipelineReport200JSONResponse PipelineReport
+
+func (response GetPipelineReport200JSONResponse) VisitGetPipelineReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPipelineReport401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetPipelineReport401ApplicationProblemPlusJSONResponse) VisitGetPipelineReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPipelineReport403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetPipelineReport403ApplicationProblemPlusJSONResponse) VisitGetPipelineReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPipelineReport404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetPipelineReport404ApplicationProblemPlusJSONResponse) VisitGetPipelineReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPipelineReport409ApplicationProblemPlusJSONResponse struct {
+	ActiveTenantChangedApplicationProblemPlusJSONResponse
+}
+
+func (response GetPipelineReport409ApplicationProblemPlusJSONResponse) VisitGetPipelineReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ActiveTenantChangedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPipelineReport422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response GetPipelineReport422ApplicationProblemPlusJSONResponse) VisitGetPipelineReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPipelineReport429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetPipelineReport429ApplicationProblemPlusJSONResponse) VisitGetPipelineReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPipelineReport503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response GetPipelineReport503ApplicationProblemPlusJSONResponse) VisitGetPipelineReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type SetPipelineStagesRequestObject struct {
 	Id   openapi_types.UUID `json:"id"`
 	Body *SetPipelineStagesJSONRequestBody
@@ -3247,6 +3528,9 @@ type StrictServerInterface interface {
 	// GetPipelineBoard The Kanban board
 	// (GET /api/v1/pipelines/{id}/board)
 	GetPipelineBoard(ctx context.Context, request GetPipelineBoardRequestObject) (GetPipelineBoardResponseObject, error)
+	// GetPipelineReport The report of a pipeline
+	// (GET /api/v1/pipelines/{id}/report)
+	GetPipelineReport(ctx context.Context, request GetPipelineReportRequestObject) (GetPipelineReportResponseObject, error)
 	// SetPipelineStages Replace the stages
 	// (PUT /api/v1/pipelines/{id}/stages)
 	SetPipelineStages(ctx context.Context, request SetPipelineStagesRequestObject) (SetPipelineStagesResponseObject, error)
@@ -3661,6 +3945,33 @@ func (sh *strictHandler) GetPipelineBoard(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetPipelineBoardResponseObject); ok {
 		if err := validResponse.VisitGetPipelineBoardResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPipelineReport operation middleware
+func (sh *strictHandler) GetPipelineReport(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params GetPipelineReportParams) {
+	var request GetPipelineReportRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPipelineReport(ctx, request.(GetPipelineReportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPipelineReport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPipelineReportResponseObject); ok {
+		if err := validResponse.VisitGetPipelineReportResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

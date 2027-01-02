@@ -324,3 +324,80 @@ describe('Pipeline (spec 0060 §9)', () => {
     expect(screen.getByRole('button', { name: 'Nueva oportunidad' })).toBeInTheDocument();
   });
 });
+
+describe('Pipeline report (spec 0073 §9)', () => {
+  const report = (days: number) => ({
+    pipeline_id: PIPELINE,
+    currency: 'USD',
+    days,
+    created: 4,
+    won: 2,
+    won_amount_cents: 17_000,
+    lost: 1,
+    lost_amount_cents: 30_000,
+    won_days: 6.4,
+    win_rate: 67,
+    stages: [
+      { stage_id: NUEVO, name: 'Nuevo', reached: 4, open_count: 2, open_amount_cents: 25_000 },
+      { stage_id: PROPUESTA, name: 'Propuesta', reached: 2, open_count: 0, open_amount_cents: 0 },
+    ],
+    lost_reasons: [
+      { reason: 'Precio', count: 1 },
+      { reason: '', count: 1 },
+    ],
+    owners: [
+      { owner_id: ME.id, won: 2, won_amount_cents: 17_000, open: 2, open_amount_cents: 25_000 },
+      { owner_id: null, won: 0, won_amount_cents: 0, open: 1, open_amount_cents: 100 },
+    ],
+  });
+
+  it('opens from the board and shows the funnel, the totals, the reasons and the owners', async () => {
+    const asked: string[] = [];
+    server.use(
+      ...base(),
+      http.get(`*/api/v1/pipelines/${PIPELINE}/report`, ({ request }) => {
+        const days = new URL(request.url).searchParams.get('days') ?? '';
+        asked.push(days);
+        return HttpResponse.json(report(Number(days)));
+      }),
+    );
+    renderApp('/pipeline');
+    await userEvent.click(await screen.findByRole('link', { name: 'Informe' }));
+    expect(await screen.findByRole('heading', { name: 'Informe del embudo' })).toBeInTheDocument();
+    const summary = await screen.findByRole('region', { name: 'Resumen del período' });
+    expect(summary).toHaveTextContent('Creadas4');
+    expect(summary).toHaveTextContent(/Ganadas2.*170/);
+    expect(summary).toHaveTextContent('67 %');
+    expect(summary).toHaveTextContent('Se ganan en 6 días en promedio');
+    expect(screen.getByText('2 llegaron (50 %)')).toBeInTheDocument();
+    expect(screen.getByText(/2 abiertas hoy, .*250/)).toBeInTheDocument();
+    expect(screen.getByText('Precio')).toBeInTheDocument();
+    expect(screen.getByText('Sin motivo')).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: ME.display_name })).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: 'Sin responsable' })).toBeInTheDocument();
+    expect(asked).toEqual(['30']);
+  });
+
+  it('says so when the period has nothing', async () => {
+    server.use(
+      ...base(),
+      http.get(`*/api/v1/pipelines/${PIPELINE}/report`, () =>
+        HttpResponse.json({
+          ...report(7),
+          created: 0,
+          won: 0,
+          lost: 0,
+          won_amount_cents: 0,
+          lost_amount_cents: 0,
+          win_rate: null,
+          stages: [],
+          lost_reasons: [],
+          owners: [],
+        }),
+      ),
+    );
+    renderApp(`/pipeline/${PIPELINE}/report`);
+    expect(await screen.findByText('Nada en este período')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Resumen del período' })).toHaveTextContent('Sin datos');
+  });
+});

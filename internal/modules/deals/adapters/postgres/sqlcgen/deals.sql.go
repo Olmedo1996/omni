@@ -677,6 +677,196 @@ func (q *Queries) RenumberStage(ctx context.Context, arg RenumberStageParams) er
 	return err
 }
 
+const reportLostReasons = `-- name: ReportLostReasons :many
+SELECT coalesce(d.lost_reason, '')::text AS reason, count(*)::bigint AS n
+FROM deals d
+WHERE d.tenant_id = $1 AND d.pipeline_id = $2 AND d.status = 'lost' AND d.closed_at >= $3
+GROUP BY 1 ORDER BY n DESC, reason LIMIT 5
+`
+
+type ReportLostReasonsParams struct {
+	TenantID   uuid.UUID
+	PipelineID uuid.UUID
+	Since      *time.Time
+}
+
+type ReportLostReasonsRow struct {
+	Reason string
+	N      int64
+}
+
+// Why deals were lost since @since, the most common first.
+func (q *Queries) ReportLostReasons(ctx context.Context, arg ReportLostReasonsParams) ([]ReportLostReasonsRow, error) {
+	rows, err := q.db.Query(ctx, reportLostReasons, arg.TenantID, arg.PipelineID, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ReportLostReasonsRow
+	for rows.Next() {
+		var i ReportLostReasonsRow
+		if err := rows.Scan(&i.Reason, &i.N); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const reportOutcomes = `-- name: ReportOutcomes :one
+SELECT
+  count(*) FILTER (WHERE d.created_at >= $1)::bigint AS created,
+  count(*) FILTER (WHERE d.status = 'won' AND d.closed_at >= $1)::bigint AS won,
+  coalesce(sum(d.amount_cents) FILTER (WHERE d.status = 'won' AND d.closed_at >= $1), 0)::bigint AS won_amount,
+  coalesce(avg(extract(epoch FROM d.closed_at - d.created_at) / 86400) FILTER (WHERE d.status = 'won' AND d.closed_at >= $1), 0)::float8 AS won_days,
+  count(*) FILTER (WHERE d.status = 'lost' AND d.closed_at >= $1)::bigint AS lost,
+  coalesce(sum(d.amount_cents) FILTER (WHERE d.status = 'lost' AND d.closed_at >= $1), 0)::bigint AS lost_amount
+FROM deals d
+WHERE d.tenant_id = $2 AND d.pipeline_id = $3 AND (d.created_at >= $1 OR d.closed_at >= $1)
+`
+
+type ReportOutcomesParams struct {
+	Since      time.Time
+	TenantID   uuid.UUID
+	PipelineID uuid.UUID
+}
+
+type ReportOutcomesRow struct {
+	Created    int64
+	Won        int64
+	WonAmount  int64
+	WonDays    float64
+	Lost       int64
+	LostAmount int64
+}
+
+// What was created, won and lost in a pipeline since @since, with the days a won deal took.
+func (q *Queries) ReportOutcomes(ctx context.Context, arg ReportOutcomesParams) (ReportOutcomesRow, error) {
+	row := q.db.QueryRow(ctx, reportOutcomes, arg.Since, arg.TenantID, arg.PipelineID)
+	var i ReportOutcomesRow
+	err := row.Scan(
+		&i.Created,
+		&i.Won,
+		&i.WonAmount,
+		&i.WonDays,
+		&i.Lost,
+		&i.LostAmount,
+	)
+	return i, err
+}
+
+const reportOwners = `-- name: ReportOwners :many
+SELECT d.owner_id,
+  count(*) FILTER (WHERE d.status = 'won' AND d.closed_at >= $1)::bigint AS won,
+  coalesce(sum(d.amount_cents) FILTER (WHERE d.status = 'won' AND d.closed_at >= $1), 0)::bigint AS won_amount,
+  count(*) FILTER (WHERE d.status = 'open')::bigint AS open,
+  coalesce(sum(d.amount_cents) FILTER (WHERE d.status = 'open'), 0)::bigint AS open_amount
+FROM deals d
+WHERE d.tenant_id = $2 AND d.pipeline_id = $3 AND (d.status = 'open' OR d.closed_at >= $1)
+GROUP BY d.owner_id
+ORDER BY won_amount DESC, open_amount DESC
+LIMIT 50
+`
+
+type ReportOwnersParams struct {
+	Since      *time.Time
+	TenantID   uuid.UUID
+	PipelineID uuid.UUID
+}
+
+type ReportOwnersRow struct {
+	OwnerID    *uuid.UUID
+	Won        int64
+	WonAmount  int64
+	Open       int64
+	OpenAmount int64
+}
+
+// Per owner: what they won since @since and what they have open now.
+func (q *Queries) ReportOwners(ctx context.Context, arg ReportOwnersParams) ([]ReportOwnersRow, error) {
+	rows, err := q.db.Query(ctx, reportOwners, arg.Since, arg.TenantID, arg.PipelineID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ReportOwnersRow
+	for rows.Next() {
+		var i ReportOwnersRow
+		if err := rows.Scan(
+			&i.OwnerID,
+			&i.Won,
+			&i.WonAmount,
+			&i.Open,
+			&i.OpenAmount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const reportReached = `-- name: ReportReached :many
+WITH created AS (
+  SELECT d.id, d.stage_id, d.status FROM deals d
+  WHERE d.tenant_id = $1 AND d.pipeline_id = $2 AND d.created_at >= $3
+), visited AS (
+  SELECT c.id, c.status, c.stage_id AS stage FROM created c
+  UNION ALL
+  SELECT c.id, c.status, e.to_stage AS stage FROM created c
+  JOIN deal_events e ON e.tenant_id = $1 AND e.deal_id = c.id AND e.to_stage IS NOT NULL
+), furthest AS (
+  SELECT v.id, v.status, max(s.position) AS pos
+  FROM visited v
+  LEFT JOIN pipeline_stages s ON s.tenant_id = $1 AND s.id = v.stage AND s.kind = 'open'
+  GROUP BY v.id, v.status
+)
+SELECT st.id AS stage_id,
+  (SELECT count(*) FROM furthest f WHERE f.status = 'won' OR f.pos >= st.position)::bigint AS reached
+FROM pipeline_stages st
+WHERE st.tenant_id = $1 AND st.pipeline_id = $2 AND st.kind = 'open' AND st.archived_at IS NULL
+`
+
+type ReportReachedParams struct {
+	TenantID   uuid.UUID
+	PipelineID uuid.UUID
+	Since      time.Time
+}
+
+type ReportReachedRow struct {
+	StageID uuid.UUID
+	Reached int64
+}
+
+// The funnel of a pipeline (spec 0073): of the deals created since @since, how many reached each
+// open stage, by the furthest open stage each one was in (its own or one it moved to). A won deal
+// reached them all.
+func (q *Queries) ReportReached(ctx context.Context, arg ReportReachedParams) ([]ReportReachedRow, error) {
+	rows, err := q.db.Query(ctx, reportReached, arg.TenantID, arg.PipelineID, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ReportReachedRow
+	for rows.Next() {
+		var i ReportReachedRow
+		if err := rows.Scan(&i.StageID, &i.Reached); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const stageDeals = `-- name: StageDeals :many
 SELECT d.id, d.tenant_id, d.pipeline_id, d.stage_id, d.title, d.contact_id, d.conversation_id, d.owner_id, d.amount_cents, d.expected_close_on, d.notes, d.status, d.lost_reason, d.position, d.closed_at, d.version, d.created_by, d.created_at, d.updated_at, coalesce(c.name, '')::text AS contact_name, coalesce(u.display_name, '')::text AS owner_name
 FROM deals d

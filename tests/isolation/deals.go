@@ -46,6 +46,7 @@ func dealsModule() Module {
 					}}
 				}},
 			{ID: "getPipelineBoard", Class: Tenant, PathIDs: map[string]Ref{"id": pipeline}, Plain: board},
+			{ID: "getPipelineReport", Class: Tenant, PathIDs: map[string]Ref{"id": pipeline}, Plain: map[string]string{"days": "30"}},
 			{ID: "listStageDeals", Class: Tenant, PathIDs: map[string]Ref{"stage": stage},
 				Plain: map[string]string{"mine": "false", "q": "", "cursor": "", "limit": "10"}},
 			{ID: "createDeal", Class: Tenant, Body: func(c Company) map[string]any {

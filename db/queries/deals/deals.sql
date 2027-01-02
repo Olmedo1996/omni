@@ -125,3 +125,58 @@ SELECT contact_id FROM conversations WHERE tenant_id = @tenant_id AND id = @id;
 
 -- name: IsMember :one
 SELECT EXISTS (SELECT 1 FROM memberships WHERE tenant_id = @tenant_id AND user_id = @user_id)::bool;
+
+-- name: ReportReached :many
+-- The funnel of a pipeline (spec 0073): of the deals created since @since, how many reached each
+-- open stage, by the furthest open stage each one was in (its own or one it moved to). A won deal
+-- reached them all.
+WITH created AS (
+  SELECT d.id, d.stage_id, d.status FROM deals d
+  WHERE d.tenant_id = @tenant_id AND d.pipeline_id = @pipeline_id AND d.created_at >= @since
+), visited AS (
+  SELECT c.id, c.status, c.stage_id AS stage FROM created c
+  UNION ALL
+  SELECT c.id, c.status, e.to_stage AS stage FROM created c
+  JOIN deal_events e ON e.tenant_id = @tenant_id AND e.deal_id = c.id AND e.to_stage IS NOT NULL
+), furthest AS (
+  SELECT v.id, v.status, max(s.position) AS pos
+  FROM visited v
+  LEFT JOIN pipeline_stages s ON s.tenant_id = @tenant_id AND s.id = v.stage AND s.kind = 'open'
+  GROUP BY v.id, v.status
+)
+SELECT st.id AS stage_id,
+  (SELECT count(*) FROM furthest f WHERE f.status = 'won' OR f.pos >= st.position)::bigint AS reached
+FROM pipeline_stages st
+WHERE st.tenant_id = @tenant_id AND st.pipeline_id = @pipeline_id AND st.kind = 'open' AND st.archived_at IS NULL;
+
+-- name: ReportOutcomes :one
+-- What was created, won and lost in a pipeline since @since, with the days a won deal took.
+SELECT
+  count(*) FILTER (WHERE d.created_at >= @since)::bigint AS created,
+  count(*) FILTER (WHERE d.status = 'won' AND d.closed_at >= @since)::bigint AS won,
+  coalesce(sum(d.amount_cents) FILTER (WHERE d.status = 'won' AND d.closed_at >= @since), 0)::bigint AS won_amount,
+  coalesce(avg(extract(epoch FROM d.closed_at - d.created_at) / 86400) FILTER (WHERE d.status = 'won' AND d.closed_at >= @since), 0)::float8 AS won_days,
+  count(*) FILTER (WHERE d.status = 'lost' AND d.closed_at >= @since)::bigint AS lost,
+  coalesce(sum(d.amount_cents) FILTER (WHERE d.status = 'lost' AND d.closed_at >= @since), 0)::bigint AS lost_amount
+FROM deals d
+WHERE d.tenant_id = @tenant_id AND d.pipeline_id = @pipeline_id AND (d.created_at >= @since OR d.closed_at >= @since);
+
+-- name: ReportLostReasons :many
+-- Why deals were lost since @since, the most common first.
+SELECT coalesce(d.lost_reason, '')::text AS reason, count(*)::bigint AS n
+FROM deals d
+WHERE d.tenant_id = @tenant_id AND d.pipeline_id = @pipeline_id AND d.status = 'lost' AND d.closed_at >= @since
+GROUP BY 1 ORDER BY n DESC, reason LIMIT 5;
+
+-- name: ReportOwners :many
+-- Per owner: what they won since @since and what they have open now.
+SELECT d.owner_id,
+  count(*) FILTER (WHERE d.status = 'won' AND d.closed_at >= @since)::bigint AS won,
+  coalesce(sum(d.amount_cents) FILTER (WHERE d.status = 'won' AND d.closed_at >= @since), 0)::bigint AS won_amount,
+  count(*) FILTER (WHERE d.status = 'open')::bigint AS open,
+  coalesce(sum(d.amount_cents) FILTER (WHERE d.status = 'open'), 0)::bigint AS open_amount
+FROM deals d
+WHERE d.tenant_id = @tenant_id AND d.pipeline_id = @pipeline_id AND (d.status = 'open' OR d.closed_at >= @since)
+GROUP BY d.owner_id
+ORDER BY won_amount DESC, open_amount DESC
+LIMIT 50;

@@ -3,8 +3,8 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@omni/ui/compo
 import { FormError } from '@omni/ui/components/form-alert';
 import { SelectField } from '@omni/ui/components/select-field';
 import { Skeleton } from '@omni/ui/components/skeleton';
-import { useNavigate, useParams } from '@tanstack/react-router';
-import { PlusIcon, SearchIcon } from 'lucide-react';
+import { Link, useNavigate, useParams } from '@tanstack/react-router';
+import { ChartColumnIcon, PlusIcon, SearchIcon } from 'lucide-react';
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -148,6 +148,15 @@ export function PipelinePage() {
       </label>
       <Button type="button" variant={mine ? 'secondary' : 'outline'} aria-pressed={mine} onClick={() => setMine(!mine)}>
         {t('deals.mine')}
+      </Button>
+      <Button variant="outline" asChild>
+        <Link
+          to={pipeline ? '/pipeline/$pipelineId/report' : '/pipeline/report'}
+          params={pipeline ? { pipelineId: pipeline.id } : {}}
+        >
+          <ChartColumnIcon aria-hidden="true" />
+          {t('deals.report.open')}
+        </Link>
       </Button>
       {canWrite ? (
         <Button type="button" onClick={() => setCreating(true)} aria-keyshortcuts="N" disabled={!pipeline}>

@@ -278,3 +278,51 @@ export function applyMove(board: Board, dealId: string, stageId: string, index: 
     }),
   };
 }
+
+/** The periods of the report of a pipeline, in days (spec 0073). */
+export const REPORT_DAYS = [7, 30, 90, 365] as const;
+export type ReportDays = (typeof REPORT_DAYS)[number];
+
+/** An open stage of the report: how many deals of the period reached it, and what it holds now. */
+export interface ReportStage {
+  stageId: string;
+  name: string;
+  reached: number;
+  openCount: number;
+  openAmount: number;
+}
+
+/** What one owner won in the period and has open now; ownerId null is no owner. */
+export interface ReportOwner {
+  ownerId: string | null;
+  won: number;
+  wonAmount: number;
+  open: number;
+  openAmount: number;
+}
+
+/** The report of a pipeline for the last days (spec 0073). */
+export interface PipelineReport {
+  pipelineId: string;
+  currency: string;
+  days: number;
+  created: number;
+  won: number;
+  wonAmount: number;
+  lost: number;
+  lostAmount: number;
+  wonDays: number;
+  winRate: number | null;
+  stages: ReportStage[];
+  lostReasons: { reason: string; count: number }[];
+  owners: ReportOwner[];
+}
+
+/**
+ * The share of the deals created in the period that reached a stage, 0 to 100, rounded; 0 with
+ * none created. The funnel bars use it for their width.
+ */
+export function reachedShare(reached: number, created: number): number {
+  if (created <= 0) return 0;
+  return Math.min(100, Math.round((reached * 100) / created));
+}
