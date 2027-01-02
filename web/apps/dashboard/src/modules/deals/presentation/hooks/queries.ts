@@ -9,7 +9,7 @@ import {
 
 import { useContainer } from '@/shared/di/container-context';
 
-import type { Board, Deal, DealChanges, DealDraft, DealMove, StageDraft } from '../../domain/deal';
+import type { Board, Deal, DealChanges, DealDraft, DealMove, ReportDays, StageDraft } from '../../domain/deal';
 import { applyMove } from '../../domain/deal';
 
 /** Every query of the pipeline hangs from here: the deals.changed event makes it stale. */
@@ -34,6 +34,18 @@ export function useBoard(pipelineId: string, mine: boolean, q: string) {
     queryFn: () => c.deals.board(pipelineId, mine, q),
     enabled: pipelineId !== '',
     placeholderData: keepPreviousData,
+  });
+}
+
+/** The report of a pipeline for the last days (spec 0073). */
+export function usePipelineReport(pipelineId: string, days: ReportDays) {
+  const c = useContainer();
+  return useQuery({
+    queryKey: [...DEALS_KEY, 'report', pipelineId, days],
+    queryFn: () => c.deals.report(pipelineId, days),
+    enabled: pipelineId !== '',
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
   });
 }
 

@@ -44,9 +44,10 @@ Mover a **Perdida**, con el teclado o arrastrando, abre la pregunta del motivo.
 7. Abre una conversación de Ana: en el panel derecho, **Oportunidades** lista las suyas; **Nueva oportunidad** crea una ligada a esa conversación, que muestra **Ver la conversación** en su panel.
 8. **Ajustes → Ventas → Embudos**: baja «Nuevo» un lugar, pon 40 % a «Propuesta», guarda, y vuelve al tablero para ver el nuevo orden y el ponderado.
 9. Prueba el conflicto: abre el tablero en dos pestañas, mueve la misma tarjeta en las dos; la segunda dice «Otra persona cambió esta oportunidad».
+10. **Informe** (spec 0073): en el tablero toca **Informe**. Con lo hecho arriba ves 3 creadas, 0 ganadas y 1 perdida, la tasa de cierre en 0 %, y «El precio» en **Por qué se pierden**. En **Embudo**, «Plan anual» cuenta en Nuevo y en Propuesta aunque la muevas de vuelta a Nuevo. Gana una oportunidad desde su panel, vuelve al informe y mira cómo suben **Ganadas** y la tasa. Cambia el período a **Último año** con el selector.
 
 ## Qué queda para más adelante
 
-- Informe del embudo en Informes: conversión por etapa y tiempo en cada una (el historial ya guarda los datos).
+- En el informe: tiempo promedio en cada etapa, comparación con el período anterior, rango a medida y CSV.
 - Reglas que se disparan al mover una tarjeta y webhooks de oportunidades.
 - Productos o líneas de una oportunidad, y varias monedas en un embudo.

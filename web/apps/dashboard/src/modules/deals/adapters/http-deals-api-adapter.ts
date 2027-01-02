@@ -13,6 +13,8 @@ import type {
   DealMove,
   DealPage,
   Pipeline,
+  PipelineReport,
+  ReportDays,
   Stage,
   StageDraft,
   StageKind,
@@ -184,6 +186,39 @@ export class HttpDealsApiAdapter implements DealsApiPort {
     const d = (await ok(call(`/api/v1/pipelines/${pipelineId}/board${p ? `?${p}` : ''}`, 'GET'))).data;
     const r = isRec(d) ? d : {};
     return { pipeline: toPipeline(r.pipeline), columns: Array.isArray(r.columns) ? r.columns.map(toColumn) : [] };
+  }
+
+  async report(pipelineId: string, days: ReportDays): Promise<PipelineReport> {
+    const d = (await ok(call(`/api/v1/pipelines/${pipelineId}/report?days=${days}`, 'GET'))).data;
+    const r = isRec(d) ? d : {};
+    const list = (v: unknown): Rec[] => (Array.isArray(v) ? v.filter(isRec) : []);
+    return {
+      pipelineId: str(r.pipeline_id),
+      currency: str(r.currency),
+      days: num(r.days),
+      created: num(r.created),
+      won: num(r.won),
+      wonAmount: num(r.won_amount_cents),
+      lost: num(r.lost),
+      lostAmount: num(r.lost_amount_cents),
+      wonDays: num(r.won_days),
+      winRate: typeof r.win_rate === 'number' ? r.win_rate : null,
+      stages: list(r.stages).map((s) => ({
+        stageId: str(s.stage_id),
+        name: str(s.name),
+        reached: num(s.reached),
+        openCount: num(s.open_count),
+        openAmount: num(s.open_amount_cents),
+      })),
+      lostReasons: list(r.lost_reasons).map((l) => ({ reason: str(l.reason), count: num(l.count) })),
+      owners: list(r.owners).map((o) => ({
+        ownerId: strOrNull(o.owner_id),
+        won: num(o.won),
+        wonAmount: num(o.won_amount_cents),
+        open: num(o.open),
+        openAmount: num(o.open_amount_cents),
+      })),
+    };
   }
 
   async stageDeals(stageId: string, mine: boolean, q: string, cursor: string): Promise<DealPage> {
