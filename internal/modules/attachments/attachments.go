@@ -278,6 +278,9 @@ type Limiter = ahttp.Limiter
 // PolicyUpload is the rate limit policy of uploads, per person.
 const PolicyUpload = ahttp.PolicyUpload
 
+// PolicyShared is the rate limit policy of the shared links, per client IP (spec 0074).
+const PolicyShared = ahttp.PolicyShared
+
 // RateLimits are the rate limit policies of the module.
 func RateLimits() map[string]ratelimit.Limit {
 	return map[string]ratelimit.Limit{

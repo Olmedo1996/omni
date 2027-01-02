@@ -43,6 +43,9 @@ func TestServedRoutesAreTheContract(t *testing.T) {
 	// is looked up by its hash inside it; its attacks are in internal/bootstrap.
 	contract = append(contract, "GET /api/public/v1/surveys/{token}", "PUT /api/public/v1/surveys/{token}",
 		"GET /api/public/v1/unsubscribe/{token}", "POST /api/public/v1/unsubscribe/{token}")
+	// A shared link (spec 0074) has no session: its signed token carries the company and the
+	// file, and only that file is served; its attacks (an altered token) are in internal/bootstrap.
+	contract = append(contract, "GET /api/public/v1/files/{token}")
 	// The help center (spec 0049) is HTML for anyone, not JSON for the dashboard. It has no
 	// session: the address carries the company and every read runs inside it; its attacks (an
 	// article of B under A's address) are in internal/bootstrap.
