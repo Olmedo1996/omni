@@ -34,6 +34,7 @@ export type ActivityKind =
   | 'order_sent'
   | 'order_paid'
   | 'order_cancelled'
+  | 'order_expired'
   | 'call_started'
   | 'call_ended'
   | 'call_permission';
@@ -66,6 +67,7 @@ export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   'order_sent',
   'order_paid',
   'order_cancelled',
+  'order_expired',
   'call_started',
   'call_ended',
   'call_permission',

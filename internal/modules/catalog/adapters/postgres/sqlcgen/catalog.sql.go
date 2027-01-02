@@ -13,8 +13,33 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const catalogTenantIDs = `-- name: CatalogTenantIDs :many
+SELECT id FROM tenants ORDER BY id
+`
+
+// Every company (global transaction, for the sweep; tenants has no row level security).
+func (q *Queries) CatalogTenantIDs(ctx context.Context) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, catalogTenantIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const contactOrders = `-- name: ContactOrders :many
-SELECT id, tenant_id, conversation_id, contact_id, number, status, currency, total_minor, payment_method, payment_url, message_id, sent_at, paid_at, paid_by, paid_note, cancelled_at, created_by, version, created_at, updated_at, payment_ref, payment_link_id FROM orders WHERE tenant_id = $1 AND contact_id = $2 ORDER BY created_at DESC, id DESC LIMIT 100
+SELECT id, tenant_id, conversation_id, contact_id, number, status, currency, total_minor, payment_method, payment_url, message_id, sent_at, paid_at, paid_by, paid_note, cancelled_at, created_by, version, created_at, updated_at, payment_ref, payment_link_id, expires_at FROM orders WHERE tenant_id = $1 AND contact_id = $2 ORDER BY created_at DESC, id DESC LIMIT 100
 `
 
 type ContactOrdersParams struct {
@@ -54,6 +79,7 @@ func (q *Queries) ContactOrders(ctx context.Context, arg ContactOrdersParams) ([
 			&i.UpdatedAt,
 			&i.PaymentRef,
 			&i.PaymentLinkID,
+			&i.ExpiresAt,
 		); err != nil {
 			return nil, err
 		}
@@ -82,7 +108,7 @@ func (q *Queries) ConversationContact(ctx context.Context, arg ConversationConta
 }
 
 const conversationOrders = `-- name: ConversationOrders :many
-SELECT id, tenant_id, conversation_id, contact_id, number, status, currency, total_minor, payment_method, payment_url, message_id, sent_at, paid_at, paid_by, paid_note, cancelled_at, created_by, version, created_at, updated_at, payment_ref, payment_link_id FROM orders WHERE tenant_id = $1 AND conversation_id = $2 ORDER BY created_at DESC, id DESC LIMIT 100
+SELECT id, tenant_id, conversation_id, contact_id, number, status, currency, total_minor, payment_method, payment_url, message_id, sent_at, paid_at, paid_by, paid_note, cancelled_at, created_by, version, created_at, updated_at, payment_ref, payment_link_id, expires_at FROM orders WHERE tenant_id = $1 AND conversation_id = $2 ORDER BY created_at DESC, id DESC LIMIT 100
 `
 
 type ConversationOrdersParams struct {
@@ -122,6 +148,7 @@ func (q *Queries) ConversationOrders(ctx context.Context, arg ConversationOrders
 			&i.UpdatedAt,
 			&i.PaymentRef,
 			&i.PaymentLinkID,
+			&i.ExpiresAt,
 		); err != nil {
 			return nil, err
 		}
@@ -193,8 +220,68 @@ func (q *Queries) DeleteProduct(ctx context.Context, arg DeleteProductParams) (i
 	return result.RowsAffected(), nil
 }
 
+const dueOrders = `-- name: DueOrders :many
+SELECT id, tenant_id, conversation_id, contact_id, number, status, currency, total_minor, payment_method, payment_url, message_id, sent_at, paid_at, paid_by, paid_note, cancelled_at, created_by, version, created_at, updated_at, payment_ref, payment_link_id, expires_at FROM orders
+WHERE tenant_id = $1 AND status = 'sent' AND expires_at IS NOT NULL AND expires_at <= $2::timestamptz
+ORDER BY expires_at
+LIMIT $3
+FOR UPDATE SKIP LOCKED
+`
+
+type DueOrdersParams struct {
+	TenantID uuid.UUID
+	Now      time.Time
+	MaxRows  int32
+}
+
+// Spec 0078: the sent orders whose link's time is over, oldest first; one sweep at a time
+// takes each.
+func (q *Queries) DueOrders(ctx context.Context, arg DueOrdersParams) ([]Order, error) {
+	rows, err := q.db.Query(ctx, dueOrders, arg.TenantID, arg.Now, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Order
+	for rows.Next() {
+		var i Order
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.ConversationID,
+			&i.ContactID,
+			&i.Number,
+			&i.Status,
+			&i.Currency,
+			&i.TotalMinor,
+			&i.PaymentMethod,
+			&i.PaymentUrl,
+			&i.MessageID,
+			&i.SentAt,
+			&i.PaidAt,
+			&i.PaidBy,
+			&i.PaidNote,
+			&i.CancelledAt,
+			&i.CreatedBy,
+			&i.Version,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.PaymentRef,
+			&i.PaymentLinkID,
+			&i.ExpiresAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getCatalogSettings = `-- name: GetCatalogSettings :one
-SELECT tenant_id, currency, next_number, version, updated_by, updated_at FROM catalog_settings WHERE tenant_id = $1
+SELECT tenant_id, currency, next_number, version, updated_by, updated_at, link_hours FROM catalog_settings WHERE tenant_id = $1
 `
 
 func (q *Queries) GetCatalogSettings(ctx context.Context, tenantID uuid.UUID) (CatalogSetting, error) {
@@ -207,12 +294,13 @@ func (q *Queries) GetCatalogSettings(ctx context.Context, tenantID uuid.UUID) (C
 		&i.Version,
 		&i.UpdatedBy,
 		&i.UpdatedAt,
+		&i.LinkHours,
 	)
 	return i, err
 }
 
 const getOrder = `-- name: GetOrder :one
-SELECT id, tenant_id, conversation_id, contact_id, number, status, currency, total_minor, payment_method, payment_url, message_id, sent_at, paid_at, paid_by, paid_note, cancelled_at, created_by, version, created_at, updated_at, payment_ref, payment_link_id FROM orders WHERE tenant_id = $1 AND id = $2
+SELECT id, tenant_id, conversation_id, contact_id, number, status, currency, total_minor, payment_method, payment_url, message_id, sent_at, paid_at, paid_by, paid_note, cancelled_at, created_by, version, created_at, updated_at, payment_ref, payment_link_id, expires_at FROM orders WHERE tenant_id = $1 AND id = $2
 `
 
 type GetOrderParams struct {
@@ -246,6 +334,7 @@ func (q *Queries) GetOrder(ctx context.Context, arg GetOrderParams) (Order, erro
 		&i.UpdatedAt,
 		&i.PaymentRef,
 		&i.PaymentLinkID,
+		&i.ExpiresAt,
 	)
 	return i, err
 }
@@ -334,7 +423,7 @@ INSERT INTO orders (id, tenant_id, conversation_id, contact_id, number, currency
     created_by, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
     $9, $10, $11, $11)
-RETURNING id, tenant_id, conversation_id, contact_id, number, status, currency, total_minor, payment_method, payment_url, message_id, sent_at, paid_at, paid_by, paid_note, cancelled_at, created_by, version, created_at, updated_at, payment_ref, payment_link_id
+RETURNING id, tenant_id, conversation_id, contact_id, number, status, currency, total_minor, payment_method, payment_url, message_id, sent_at, paid_at, paid_by, paid_note, cancelled_at, created_by, version, created_at, updated_at, payment_ref, payment_link_id, expires_at
 `
 
 type InsertOrderParams struct {
@@ -389,6 +478,7 @@ func (q *Queries) InsertOrder(ctx context.Context, arg InsertOrderParams) (Order
 		&i.UpdatedAt,
 		&i.PaymentRef,
 		&i.PaymentLinkID,
+		&i.ExpiresAt,
 	)
 	return i, err
 }
@@ -649,7 +739,7 @@ func (q *Queries) ListProducts(ctx context.Context, arg ListProductsParams) ([]P
 }
 
 const lockOrder = `-- name: LockOrder :one
-SELECT id, tenant_id, conversation_id, contact_id, number, status, currency, total_minor, payment_method, payment_url, message_id, sent_at, paid_at, paid_by, paid_note, cancelled_at, created_by, version, created_at, updated_at, payment_ref, payment_link_id FROM orders WHERE tenant_id = $1 AND id = $2 FOR UPDATE
+SELECT id, tenant_id, conversation_id, contact_id, number, status, currency, total_minor, payment_method, payment_url, message_id, sent_at, paid_at, paid_by, paid_note, cancelled_at, created_by, version, created_at, updated_at, payment_ref, payment_link_id, expires_at FROM orders WHERE tenant_id = $1 AND id = $2 FOR UPDATE
 `
 
 type LockOrderParams struct {
@@ -683,6 +773,7 @@ func (q *Queries) LockOrder(ctx context.Context, arg LockOrderParams) (Order, er
 		&i.UpdatedAt,
 		&i.PaymentRef,
 		&i.PaymentLinkID,
+		&i.ExpiresAt,
 	)
 	return i, err
 }
@@ -690,7 +781,7 @@ func (q *Queries) LockOrder(ctx context.Context, arg LockOrderParams) (Order, er
 const markOrderCancelled = `-- name: MarkOrderCancelled :one
 UPDATE orders SET status = 'cancelled', cancelled_at = $1::timestamptz, version = version + 1, updated_at = $1::timestamptz
 WHERE tenant_id = $2 AND id = $3
-RETURNING id, tenant_id, conversation_id, contact_id, number, status, currency, total_minor, payment_method, payment_url, message_id, sent_at, paid_at, paid_by, paid_note, cancelled_at, created_by, version, created_at, updated_at, payment_ref, payment_link_id
+RETURNING id, tenant_id, conversation_id, contact_id, number, status, currency, total_minor, payment_method, payment_url, message_id, sent_at, paid_at, paid_by, paid_note, cancelled_at, created_by, version, created_at, updated_at, payment_ref, payment_link_id, expires_at
 `
 
 type MarkOrderCancelledParams struct {
@@ -725,6 +816,50 @@ func (q *Queries) MarkOrderCancelled(ctx context.Context, arg MarkOrderCancelled
 		&i.UpdatedAt,
 		&i.PaymentRef,
 		&i.PaymentLinkID,
+		&i.ExpiresAt,
+	)
+	return i, err
+}
+
+const markOrderExpired = `-- name: MarkOrderExpired :one
+UPDATE orders SET status = 'expired', version = version + 1, updated_at = $1::timestamptz
+WHERE tenant_id = $2 AND id = $3 AND status = 'sent'
+RETURNING id, tenant_id, conversation_id, contact_id, number, status, currency, total_minor, payment_method, payment_url, message_id, sent_at, paid_at, paid_by, paid_note, cancelled_at, created_by, version, created_at, updated_at, payment_ref, payment_link_id, expires_at
+`
+
+type MarkOrderExpiredParams struct {
+	Now      time.Time
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) MarkOrderExpired(ctx context.Context, arg MarkOrderExpiredParams) (Order, error) {
+	row := q.db.QueryRow(ctx, markOrderExpired, arg.Now, arg.TenantID, arg.ID)
+	var i Order
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.ConversationID,
+		&i.ContactID,
+		&i.Number,
+		&i.Status,
+		&i.Currency,
+		&i.TotalMinor,
+		&i.PaymentMethod,
+		&i.PaymentUrl,
+		&i.MessageID,
+		&i.SentAt,
+		&i.PaidAt,
+		&i.PaidBy,
+		&i.PaidNote,
+		&i.CancelledAt,
+		&i.CreatedBy,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.PaymentRef,
+		&i.PaymentLinkID,
+		&i.ExpiresAt,
 	)
 	return i, err
 }
@@ -733,7 +868,7 @@ const markOrderPaid = `-- name: MarkOrderPaid :one
 UPDATE orders SET status = 'paid', paid_at = $1::timestamptz, paid_by = $2, paid_note = $3,
     version = version + 1, updated_at = $1::timestamptz
 WHERE tenant_id = $4 AND id = $5
-RETURNING id, tenant_id, conversation_id, contact_id, number, status, currency, total_minor, payment_method, payment_url, message_id, sent_at, paid_at, paid_by, paid_note, cancelled_at, created_by, version, created_at, updated_at, payment_ref, payment_link_id
+RETURNING id, tenant_id, conversation_id, contact_id, number, status, currency, total_minor, payment_method, payment_url, message_id, sent_at, paid_at, paid_by, paid_note, cancelled_at, created_by, version, created_at, updated_at, payment_ref, payment_link_id, expires_at
 `
 
 type MarkOrderPaidParams struct {
@@ -776,19 +911,22 @@ func (q *Queries) MarkOrderPaid(ctx context.Context, arg MarkOrderPaidParams) (O
 		&i.UpdatedAt,
 		&i.PaymentRef,
 		&i.PaymentLinkID,
+		&i.ExpiresAt,
 	)
 	return i, err
 }
 
 const markOrderSent = `-- name: MarkOrderSent :one
-UPDATE orders SET status = 'sent', message_id = $1, sent_at = $2::timestamptz, version = version + 1, updated_at = $2::timestamptz
-WHERE tenant_id = $3 AND id = $4
-RETURNING id, tenant_id, conversation_id, contact_id, number, status, currency, total_minor, payment_method, payment_url, message_id, sent_at, paid_at, paid_by, paid_note, cancelled_at, created_by, version, created_at, updated_at, payment_ref, payment_link_id
+UPDATE orders SET status = 'sent', message_id = $1, sent_at = $2::timestamptz, expires_at = $3,
+    version = version + 1, updated_at = $2::timestamptz
+WHERE tenant_id = $4 AND id = $5
+RETURNING id, tenant_id, conversation_id, contact_id, number, status, currency, total_minor, payment_method, payment_url, message_id, sent_at, paid_at, paid_by, paid_note, cancelled_at, created_by, version, created_at, updated_at, payment_ref, payment_link_id, expires_at
 `
 
 type MarkOrderSentParams struct {
 	MessageID *uuid.UUID
 	Now       time.Time
+	ExpiresAt *time.Time
 	TenantID  uuid.UUID
 	ID        uuid.UUID
 }
@@ -797,6 +935,7 @@ func (q *Queries) MarkOrderSent(ctx context.Context, arg MarkOrderSentParams) (O
 	row := q.db.QueryRow(ctx, markOrderSent,
 		arg.MessageID,
 		arg.Now,
+		arg.ExpiresAt,
 		arg.TenantID,
 		arg.ID,
 	)
@@ -824,6 +963,7 @@ func (q *Queries) MarkOrderSent(ctx context.Context, arg MarkOrderSentParams) (O
 		&i.UpdatedAt,
 		&i.PaymentRef,
 		&i.PaymentLinkID,
+		&i.ExpiresAt,
 	)
 	return i, err
 }
@@ -854,7 +994,7 @@ func (q *Queries) NextPaymentProcess(ctx context.Context) (int64, error) {
 }
 
 const orderByPaymentRef = `-- name: OrderByPaymentRef :one
-SELECT id, tenant_id, conversation_id, contact_id, number, status, currency, total_minor, payment_method, payment_url, message_id, sent_at, paid_at, paid_by, paid_note, cancelled_at, created_by, version, created_at, updated_at, payment_ref, payment_link_id FROM orders WHERE tenant_id = $1 AND payment_ref = $2 FOR UPDATE
+SELECT id, tenant_id, conversation_id, contact_id, number, status, currency, total_minor, payment_method, payment_url, message_id, sent_at, paid_at, paid_by, paid_note, cancelled_at, created_by, version, created_at, updated_at, payment_ref, payment_link_id, expires_at FROM orders WHERE tenant_id = $1 AND payment_ref = $2 FOR UPDATE
 `
 
 type OrderByPaymentRefParams struct {
@@ -888,6 +1028,7 @@ func (q *Queries) OrderByPaymentRef(ctx context.Context, arg OrderByPaymentRefPa
 		&i.UpdatedAt,
 		&i.PaymentRef,
 		&i.PaymentLinkID,
+		&i.ExpiresAt,
 	)
 	return i, err
 }
@@ -1041,18 +1182,19 @@ func (q *Queries) ProductsByIDs(ctx context.Context, arg ProductsByIDsParams) ([
 }
 
 const saveCatalogSettings = `-- name: SaveCatalogSettings :one
-INSERT INTO catalog_settings (tenant_id, currency, version, updated_by, updated_at)
-VALUES ($1, $2, 1, $3, $4::timestamptz)
+INSERT INTO catalog_settings (tenant_id, currency, link_hours, version, updated_by, updated_at)
+VALUES ($1, $2, $3, 1, $4, $5::timestamptz)
 ON CONFLICT (tenant_id) DO UPDATE
-SET currency = EXCLUDED.currency, version = catalog_settings.version + 1,
+SET currency = EXCLUDED.currency, link_hours = EXCLUDED.link_hours, version = catalog_settings.version + 1,
     updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at
-WHERE catalog_settings.version = $5
-RETURNING tenant_id, currency, next_number, version, updated_by, updated_at
+WHERE catalog_settings.version = $6
+RETURNING tenant_id, currency, next_number, version, updated_by, updated_at, link_hours
 `
 
 type SaveCatalogSettingsParams struct {
 	TenantID  uuid.UUID
 	Currency  string
+	LinkHours int32
 	UpdatedBy *uuid.UUID
 	Now       time.Time
 	Version   int32
@@ -1063,6 +1205,7 @@ func (q *Queries) SaveCatalogSettings(ctx context.Context, arg SaveCatalogSettin
 	row := q.db.QueryRow(ctx, saveCatalogSettings,
 		arg.TenantID,
 		arg.Currency,
+		arg.LinkHours,
 		arg.UpdatedBy,
 		arg.Now,
 		arg.Version,
@@ -1075,6 +1218,7 @@ func (q *Queries) SaveCatalogSettings(ctx context.Context, arg SaveCatalogSettin
 		&i.Version,
 		&i.UpdatedBy,
 		&i.UpdatedAt,
+		&i.LinkHours,
 	)
 	return i, err
 }
@@ -1106,10 +1250,10 @@ func (q *Queries) SetOrderPaymentLink(ctx context.Context, arg SetOrderPaymentLi
 
 const updateOrderDraft = `-- name: UpdateOrderDraft :one
 UPDATE orders SET status = 'draft', total_minor = $1, payment_method = $2,
-    payment_url = $3, payment_ref = NULL, payment_link_id = NULL,
+    payment_url = $3, payment_ref = NULL, payment_link_id = NULL, expires_at = NULL,
     version = version + 1, updated_at = $4::timestamptz
 WHERE tenant_id = $5 AND id = $6
-RETURNING id, tenant_id, conversation_id, contact_id, number, status, currency, total_minor, payment_method, payment_url, message_id, sent_at, paid_at, paid_by, paid_note, cancelled_at, created_by, version, created_at, updated_at, payment_ref, payment_link_id
+RETURNING id, tenant_id, conversation_id, contact_id, number, status, currency, total_minor, payment_method, payment_url, message_id, sent_at, paid_at, paid_by, paid_note, cancelled_at, created_by, version, created_at, updated_at, payment_ref, payment_link_id, expires_at
 `
 
 type UpdateOrderDraftParams struct {
@@ -1155,6 +1299,7 @@ func (q *Queries) UpdateOrderDraft(ctx context.Context, arg UpdateOrderDraftPara
 		&i.UpdatedAt,
 		&i.PaymentRef,
 		&i.PaymentLinkID,
+		&i.ExpiresAt,
 	)
 	return i, err
 }

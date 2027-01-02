@@ -305,7 +305,7 @@ ConversationEvent:
       format: uuid
     kind:
       type: string
-      enum: [created, reopened, resolved, claimed, assigned, transferred, unassigned, team_changed, macro_applied, auto_assigned, returned_to_queue, snoozed, automation_applied, attributes_changed, csat_sent, csat_not_sent, csat_received, assistant_started, assistant_handoff, assistant_stopped, tone_priority_raised, flow_started, flow_ended, assistant_action, order_sent, order_paid, order_cancelled, call_started, call_ended, call_permission]
+      enum: [created, reopened, resolved, claimed, assigned, transferred, unassigned, team_changed, macro_applied, auto_assigned, returned_to_queue, snoozed, automation_applied, attributes_changed, csat_sent, csat_not_sent, csat_received, assistant_started, assistant_handoff, assistant_stopped, tone_priority_raised, flow_started, flow_ended, assistant_action, order_sent, order_paid, order_cancelled, order_expired, call_started, call_ended, call_permission]
     actor_type:
       type: string
       enum: [contact, user, system, automation, assistant, channel]
@@ -341,7 +341,7 @@ ConversationEvent:
     fields:
       type: array
       x-omitempty: true
-      description: Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values). Spec 0058. For tone_priority_raised, the priority before and after. Spec 0063. For flow_started, the name of the flow. Spec 0067. For order_sent, order_paid and order_cancelled, the order's number (target_id is the order). Spec 0069. For call_started, the direction (inbound or outbound); for call_ended, the state, the reason (empty when none), the seconds talked (empty when unanswered), who answered (empty when nobody) and the direction; target_id is the call. For call_permission, what happened (requested, accepted or rejected), until when it lasts (empty when permanent or rejected) and permanent when the customer allowed it for good.
+      description: Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values). Spec 0058. For tone_priority_raised, the priority before and after. Spec 0063. For flow_started, the name of the flow. Spec 0067. For order_sent, order_paid, order_cancelled and order_expired (spec 0078), the order's number (target_id is the order). Spec 0069. For call_started, the direction (inbound or outbound); for call_ended, the state, the reason (empty when none), the seconds talked (empty when unanswered), who answered (empty when nobody) and the direction; target_id is the call. For call_permission, what happened (requested, accepted or rejected), until when it lasts (empty when permanent or rejected) and permanent when the customer allowed it for good.
       items:
         type: string
     active_count:

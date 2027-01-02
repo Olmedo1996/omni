@@ -262,6 +262,13 @@ function OrderBody({
           {t('catalog.editor.sentOn', { date: formatDateTime(order.sentAt, lang, zone) })}
         </p>
       ) : null}
+      {order?.expiresAt && (order.status === 'sent' || order.status === 'expired') ? (
+        <p className="text-muted-foreground text-xs">
+          {t(order.status === 'expired' ? 'catalog.editor.expiredOn' : 'catalog.editor.expiresOn', {
+            date: formatDateTime(order.expiresAt, lang, zone),
+          })}
+        </p>
+      ) : null}
       {order?.paidAt ? (
         <p className="text-sm">
           {t('catalog.editor.paidOn', { date: formatDateTime(order.paidAt, lang, zone) })}

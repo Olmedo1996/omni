@@ -190,6 +190,9 @@ export function activityText(t: TFunction, a: Activity, names: ActivityNames): s
         actor: who,
         number: a.fields[0] ?? '?',
       });
+    // Spec 0078: the link's time was over; nobody did it.
+    case 'order_expired':
+      return t('catalog.thread.order_expired', { number: a.fields[0] ?? '?' });
     // Spec 0069: a WhatsApp call; call_started holds its direction, call_ended its status,
     // reason, seconds, who answered and direction, call_permission the customer's permission.
     case 'call_started':

@@ -34,6 +34,8 @@ const (
 	EventOrderSent      = "order.sent"
 	EventOrderPaid      = "order.paid"
 	EventOrderCancelled = "order.cancelled"
+	// Spec 0078: an order whose payment link expired unpaid.
+	EventOrderExpired = "order.expired"
 	// Spec 0077: a deal of the sales pipeline was created, changed, moved, closed, reopened or
 	// deleted. Deals are of no inbox.
 	EventDealCreated      = "deal.created"
@@ -51,7 +53,7 @@ const (
 var Events = []string{
 	EventConversationCreated, EventConversationStatusChanged, EventConversationAssigned, EventMessageCreated,
 	EventMessageUpdated, EventMessageDeleted, EventContactCreated, EventContactUpdated, EventCSATReceived,
-	EventOrderSent, EventOrderPaid, EventOrderCancelled,
+	EventOrderSent, EventOrderPaid, EventOrderCancelled, EventOrderExpired,
 	EventDealCreated, EventDealUpdated, EventDealStageChanged, EventDealWon, EventDealLost, EventDealReopened, EventDealDeleted,
 }
 

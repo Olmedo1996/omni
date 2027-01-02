@@ -172,6 +172,33 @@ func (e ReportSeriesGroupBy) Valid() bool {
 	}
 }
 
+// Defines values for ReportToneGroupTone.
+const (
+	Negative ReportToneGroupTone = "negative"
+	Neutral  ReportToneGroupTone = "neutral"
+	Positive ReportToneGroupTone = "positive"
+	Unread   ReportToneGroupTone = "unread"
+	Urgent   ReportToneGroupTone = "urgent"
+)
+
+// Valid indicates whether the value is a known member of the ReportToneGroupTone enum.
+func (e ReportToneGroupTone) Valid() bool {
+	switch e {
+	case Negative:
+		return true
+	case Neutral:
+		return true
+	case Positive:
+		return true
+	case Unread:
+		return true
+	case Urgent:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetReportsSeriesParamsGroupBy.
 const (
 	GetReportsSeriesParamsGroupByDay   GetReportsSeriesParamsGroupBy = "day"
@@ -391,6 +418,30 @@ type ReportTable struct {
 	TimeZone string      `json:"time_zone"`
 }
 
+// ReportTone The customer tone in the conversations created in a range (spec 0076), as the AI last read it. groups always holds urgent, negative, neutral, positive and unread, in that order; urgent is any reading with urgency.
+type ReportTone struct {
+	Conversations int64             `json:"conversations"`
+	Groups        []ReportToneGroup `json:"groups"`
+
+	// PriorityRaises How many times the AI raised a priority for the tone in the range.
+	PriorityRaises int64       `json:"priority_raises"`
+	Range          ReportRange `json:"range"`
+	TimeZone       string      `json:"time_zone"`
+}
+
+// ReportToneGroup defines model for ReportToneGroup.
+type ReportToneGroup struct {
+	Conversations int64 `json:"conversations"`
+
+	// ReplySeconds Average seconds to the first reply of the answered ones; null with none answered.
+	ReplySeconds *int64              `json:"reply_seconds"`
+	Resolved     int64               `json:"resolved"`
+	Tone         ReportToneGroupTone `json:"tone"`
+}
+
+// ReportToneGroupTone defines model for ReportToneGroup.Tone.
+type ReportToneGroupTone string
+
 // ActiveTenantChanged RFC 9457 problem details. Every API error uses it. Clients translate by `code`, never
 // by `title` or `detail`. Generic codes: bad_request (400), validation_failed (422),
 // unauthorized (401), forbidden (403), not_found (404, also when the resource belongs
@@ -548,6 +599,17 @@ type GetReportsTeamsParams struct {
 	BusinessHours *bool `form:"business_hours,omitempty" json:"business_hours,omitempty"`
 }
 
+// GetReportsToneParams defines parameters for GetReportsTone.
+type GetReportsToneParams struct {
+	// From First day, YYYY-MM-DD in the company time zone.
+	From openapi_types.Date `form:"from" json:"from"`
+
+	// To Last day, not after today; at most 366 days after from.
+	To      openapi_types.Date  `form:"to" json:"to"`
+	TeamId  *openapi_types.UUID `form:"team_id,omitempty" json:"team_id,omitempty"`
+	InboxId *openapi_types.UUID `form:"inbox_id,omitempty" json:"inbox_id,omitempty"`
+}
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// GetReportsAgents Table per agent
@@ -580,6 +642,9 @@ type ServerInterface interface {
 	// GetReportsTeams Table per team
 	// (GET /api/v1/reports/teams)
 	GetReportsTeams(w http.ResponseWriter, r *http.Request, params GetReportsTeamsParams)
+	// GetReportsTone The customer tone in a range
+	// (GET /api/v1/reports/tone)
+	GetReportsTone(w http.ResponseWriter, r *http.Request, params GetReportsToneParams)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
@@ -642,6 +707,12 @@ func (_ Unimplemented) GetReportsSummary(w http.ResponseWriter, r *http.Request,
 // GetReportsTeams Table per team
 // (GET /api/v1/reports/teams)
 func (_ Unimplemented) GetReportsTeams(w http.ResponseWriter, r *http.Request, params GetReportsTeamsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetReportsTone The customer tone in a range
+// (GET /api/v1/reports/tone)
+func (_ Unimplemented) GetReportsTone(w http.ResponseWriter, r *http.Request, params GetReportsToneParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1309,6 +1380,78 @@ func (siw *ServerInterfaceWrapper) GetReportsTeams(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// GetReportsTone operation middleware
+func (siw *ServerInterfaceWrapper) GetReportsTone(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetReportsToneParams
+
+	// ------------- Required query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "team_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "team_id", r.URL.Query(), &params.TeamId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "team_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "team_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "inbox_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "inbox_id", r.URL.Query(), &params.InboxId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "inbox_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "inbox_id", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetReportsTone(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -1452,6 +1595,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/reports/assistant", wrapper.GetReportsAssistant)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/reports/tone", wrapper.GetReportsTone)
 	})
 
 	return r
@@ -2724,6 +2870,131 @@ func (response GetReportsTeams503ApplicationProblemPlusJSONResponse) VisitGetRep
 	return err
 }
 
+type GetReportsToneRequestObject struct {
+	Params GetReportsToneParams
+}
+
+type GetReportsToneResponseObject interface {
+	VisitGetReportsToneResponse(w http.ResponseWriter) error
+}
+
+type GetReportsTone200JSONResponse ReportTone
+
+func (response GetReportsTone200JSONResponse) VisitGetReportsToneResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReportsTone401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetReportsTone401ApplicationProblemPlusJSONResponse) VisitGetReportsToneResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReportsTone403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetReportsTone403ApplicationProblemPlusJSONResponse) VisitGetReportsToneResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReportsTone409ApplicationProblemPlusJSONResponse struct {
+	ActiveTenantChangedApplicationProblemPlusJSONResponse
+}
+
+func (response GetReportsTone409ApplicationProblemPlusJSONResponse) VisitGetReportsToneResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ActiveTenantChangedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReportsTone422ApplicationProblemPlusJSONResponse Problem
+
+func (response GetReportsTone422ApplicationProblemPlusJSONResponse) VisitGetReportsToneResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReportsTone429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetReportsTone429ApplicationProblemPlusJSONResponse) VisitGetReportsToneResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReportsTone503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response GetReportsTone503ApplicationProblemPlusJSONResponse) VisitGetReportsToneResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// GetReportsAgents Table per agent
@@ -2756,6 +3027,9 @@ type StrictServerInterface interface {
 	// GetReportsTeams Table per team
 	// (GET /api/v1/reports/teams)
 	GetReportsTeams(ctx context.Context, request GetReportsTeamsRequestObject) (GetReportsTeamsResponseObject, error)
+	// GetReportsTone The customer tone in a range
+	// (GET /api/v1/reports/tone)
+	GetReportsTone(ctx context.Context, request GetReportsToneRequestObject) (GetReportsToneResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -3053,6 +3327,32 @@ func (sh *strictHandler) GetReportsTeams(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetReportsTeamsResponseObject); ok {
 		if err := validResponse.VisitGetReportsTeamsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetReportsTone operation middleware
+func (sh *strictHandler) GetReportsTone(w http.ResponseWriter, r *http.Request, params GetReportsToneParams) {
+	var request GetReportsToneRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetReportsTone(ctx, request.(GetReportsToneRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetReportsTone")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetReportsToneResponseObject); ok {
+		if err := validResponse.VisitGetReportsToneResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -3,10 +3,10 @@ SELECT * FROM catalog_settings WHERE tenant_id = @tenant_id;
 
 -- name: SaveCatalogSettings :one
 -- No row: the version moved (409 version_conflict). Version 0 creates the row.
-INSERT INTO catalog_settings (tenant_id, currency, version, updated_by, updated_at)
-VALUES (@tenant_id, @currency, 1, @updated_by, @now::timestamptz)
+INSERT INTO catalog_settings (tenant_id, currency, link_hours, version, updated_by, updated_at)
+VALUES (@tenant_id, @currency, @link_hours, 1, @updated_by, @now::timestamptz)
 ON CONFLICT (tenant_id) DO UPDATE
-SET currency = EXCLUDED.currency, version = catalog_settings.version + 1,
+SET currency = EXCLUDED.currency, link_hours = EXCLUDED.link_hours, version = catalog_settings.version + 1,
     updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at
 WHERE catalog_settings.version = @version
 RETURNING *;
@@ -86,7 +86,7 @@ SELECT * FROM orders WHERE tenant_id = @tenant_id AND contact_id = @contact_id O
 -- name: UpdateOrderDraft :one
 -- New lines, total and payment: the order goes back to draft.
 UPDATE orders SET status = 'draft', total_minor = @total_minor, payment_method = @payment_method,
-    payment_url = sqlc.narg(payment_url), payment_ref = NULL, payment_link_id = NULL,
+    payment_url = sqlc.narg(payment_url), payment_ref = NULL, payment_link_id = NULL, expires_at = NULL,
     version = version + 1, updated_at = @now::timestamptz
 WHERE tenant_id = @tenant_id AND id = @id
 RETURNING *;
@@ -97,9 +97,28 @@ UPDATE orders SET payment_url = @payment_url, payment_ref = @payment_ref, paymen
 WHERE tenant_id = @tenant_id AND id = @id;
 
 -- name: MarkOrderSent :one
-UPDATE orders SET status = 'sent', message_id = @message_id, sent_at = @now::timestamptz, version = version + 1, updated_at = @now::timestamptz
+UPDATE orders SET status = 'sent', message_id = @message_id, sent_at = @now::timestamptz, expires_at = sqlc.narg(expires_at),
+    version = version + 1, updated_at = @now::timestamptz
 WHERE tenant_id = @tenant_id AND id = @id
 RETURNING *;
+
+-- name: DueOrders :many
+-- Spec 0078: the sent orders whose link's time is over, oldest first; one sweep at a time
+-- takes each.
+SELECT * FROM orders
+WHERE tenant_id = @tenant_id AND status = 'sent' AND expires_at IS NOT NULL AND expires_at <= @now::timestamptz
+ORDER BY expires_at
+LIMIT @max_rows
+FOR UPDATE SKIP LOCKED;
+
+-- name: MarkOrderExpired :one
+UPDATE orders SET status = 'expired', version = version + 1, updated_at = @now::timestamptz
+WHERE tenant_id = @tenant_id AND id = @id AND status = 'sent'
+RETURNING *;
+
+-- name: CatalogTenantIDs :many
+-- Every company (global transaction, for the sweep; tenants has no row level security).
+SELECT id FROM tenants ORDER BY id;
 
 -- name: MarkOrderPaid :one
 UPDATE orders SET status = 'paid', paid_at = @now::timestamptz, paid_by = sqlc.narg(paid_by), paid_note = sqlc.narg(paid_note),

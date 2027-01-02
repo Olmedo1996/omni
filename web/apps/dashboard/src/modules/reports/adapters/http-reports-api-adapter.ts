@@ -24,6 +24,9 @@ import {
   type Series,
   type Summary,
   type Table,
+  TONE_GROUPS,
+  type ToneGroupName,
+  type ToneReport,
 } from '../domain/reports';
 import type { ReportsApiPort } from '../ports/reports-api-port';
 
@@ -120,6 +123,24 @@ function toSummary(d: Rec): Summary {
   };
 }
 
+export function toToneReport(d: Rec): ToneReport {
+  const groups = Array.isArray(d.groups) ? d.groups.filter(isRec) : [];
+  return {
+    range: toRange(d.range),
+    timeZone: str(d.time_zone),
+    conversations: num(d.conversations),
+    groups: groups
+      .filter((x) => (TONE_GROUPS as readonly unknown[]).includes(x.tone))
+      .map((x) => ({
+        tone: x.tone as ToneGroupName,
+        conversations: num(x.conversations),
+        resolved: num(x.resolved),
+        replySeconds: typeof x.reply_seconds === 'number' ? x.reply_seconds : null,
+      })),
+    priorityRaises: num(d.priority_raises),
+  };
+}
+
 export function toAssistantReport(d: Rec): AssistantReport {
   const reasons = Array.isArray(d.reasons) ? d.reasons.filter(isRec) : [];
   return {
@@ -203,6 +224,12 @@ export class HttpReportsApiAdapter implements ReportsApiPort {
 
   async me(range: DayRange, business: boolean): Promise<Summary> {
     return toSummary((await read('/me', rangeParams(range, business))) as Rec);
+  }
+  async tone(range: DayRange, teamId?: string, inboxId?: string): Promise<ToneReport> {
+    const p = new URLSearchParams({ from: range.from, to: range.to });
+    if (teamId) p.set('team_id', teamId);
+    if (inboxId) p.set('inbox_id', inboxId);
+    return toToneReport((await read('/tone', p)) as Rec);
   }
   async assistant(range: DayRange, teamId?: string, inboxId?: string): Promise<AssistantReport> {
     const p = new URLSearchParams({ from: range.from, to: range.to });

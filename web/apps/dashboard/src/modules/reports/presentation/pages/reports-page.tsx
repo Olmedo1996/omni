@@ -36,6 +36,7 @@ import { LiveStrip } from '../components/live-strip';
 import { MetricCard } from '../components/metric-card';
 import { ReportState } from '../components/report-state';
 import { ReportTable } from '../components/report-table';
+import { ToneReportView } from '../components/tone-report';
 import {
   useAssistantReport,
   useLive,
@@ -44,6 +45,7 @@ import {
   useSeries,
   useSummary,
   useTable,
+  useToneReport,
 } from '../hooks/queries';
 import { presetOf, type ReportParams, type Tab } from '../routes';
 import { downloadText } from '../view-models/download';
@@ -54,7 +56,7 @@ import { cardsOf, csvName, metricHeader, rowName, tableCSV, valueText } from '..
 loadLazyTexts();
 
 const ANY = 'any';
-const TABS: Tab[] = ['summary', 'agents', 'teams', 'inboxes', 'sla', 'csat', 'assistant'];
+const TABS: Tab[] = ['summary', 'agents', 'teams', 'inboxes', 'sla', 'csat', 'assistant', 'tone'];
 
 /** The reports screen (spec 0033 §9): live numbers, a range's metrics and tables by dimension. */
 export function ReportsPage() {
@@ -87,7 +89,8 @@ export function ReportsPage() {
   // The satisfaction tab (spec 0042) takes the same filters as the SLA one.
   const slaTab = tab === 'sla' || tab === 'csat';
   // The AI assistant tab (spec 0048) takes the inbox and team filters: the assistant is nobody's.
-  const assistantTab = tab === 'assistant';
+  // The customer tone tab (spec 0076) takes the same filters.
+  const assistantTab = tab === 'assistant' || tab === 'tone';
   const live = useLive(filters.teamId, filters.inboxId, summaryTab);
   const summary = useSummary(summaryTab ? range : null, filters);
   const series = useSeries(summaryTab ? range : null, filters, metric, group);
@@ -274,6 +277,8 @@ export function ReportsPage() {
             ) : null}
           </section>
         </>
+      ) : tab === 'tone' ? (
+        <ToneTab range={range} teamId={filters.teamId} inboxId={filters.inboxId} />
       ) : assistantTab ? (
         <AssistantTab range={range} teamId={filters.teamId} inboxId={filters.inboxId} />
       ) : tab === 'csat' ? (
@@ -291,6 +296,32 @@ export function ReportsPage() {
         <DimensionTab dimension={tab as Dimension} range={range} business={filters.business} />
       )}
     </div>
+  );
+}
+
+/** The customer tone tab (spec 0076), with its loading and failure. */
+function ToneTab({
+  range,
+  teamId,
+  inboxId,
+}: {
+  range: DayRange | null;
+  teamId: string | undefined;
+  inboxId: string | undefined;
+}) {
+  const { t } = useTranslation();
+  const report = useToneReport(range, teamId, inboxId);
+  return (
+    <>
+      <ReportState
+        loading={report.isPending}
+        loadingLabel={t('reports.loading')}
+        error={errorText(report.error, t)}
+        retryLabel={t('reports.retry')}
+        onRetry={() => void report.refetch()}
+      />
+      {report.data ? <ToneReportView report={report.data} /> : null}
+    </>
   );
 }
 

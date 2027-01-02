@@ -668,6 +668,7 @@ const (
 	EventOrderSent      = app.EventOrderSent
 	EventOrderPaid      = app.EventOrderPaid
 	EventOrderCancelled = app.EventOrderCancelled
+	EventOrderExpired   = app.EventOrderExpired
 )
 
 // OrderEvent records an order line in the transaction of ctx and announces the conversation.

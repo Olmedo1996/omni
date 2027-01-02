@@ -74,6 +74,7 @@ const (
 	ReasonMention         = domain.ReasonMention
 	ReasonSLAMissed       = domain.ReasonSLAMissed
 	ReasonReminder        = domain.ReasonReminder
+	ReasonOrderPaid       = domain.ReasonOrderPaid
 )
 
 // Inserter enqueues jobs in the transaction of the context (*jobs.Client).

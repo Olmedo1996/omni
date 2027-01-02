@@ -223,3 +223,41 @@ ReportAssistantReason:
     count:
       type: integer
       format: int64
+ReportTone:
+  type: object
+  description: 'The customer tone in the conversations created in a range (spec 0076), as the AI last read it. groups always holds urgent, negative, neutral, positive and unread, in that order; urgent is any reading with urgency.'
+  required: [range, time_zone, conversations, groups, priority_raises]
+  properties:
+    range:
+      $ref: '#/ReportRange'
+    time_zone:
+      type: string
+    conversations:
+      type: integer
+      format: int64
+    groups:
+      type: array
+      items:
+        $ref: '#/ReportToneGroup'
+    priority_raises:
+      type: integer
+      format: int64
+      description: 'How many times the AI raised a priority for the tone in the range.'
+ReportToneGroup:
+  type: object
+  required: [tone, conversations, resolved, reply_seconds]
+  properties:
+    tone:
+      type: string
+      enum: [urgent, negative, neutral, positive, unread]
+    conversations:
+      type: integer
+      format: int64
+    resolved:
+      type: integer
+      format: int64
+    reply_seconds:
+      type: integer
+      format: int64
+      nullable: true
+      description: 'Average seconds to the first reply of the answered ones; null with none answered.'

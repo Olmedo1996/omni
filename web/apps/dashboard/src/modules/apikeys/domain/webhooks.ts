@@ -11,6 +11,7 @@ export const WEBHOOK_EVENTS = [
   'order.sent',
   'order.paid',
   'order.cancelled',
+  'order.expired',
   'deal.created',
   'deal.updated',
   'deal.stage_changed',

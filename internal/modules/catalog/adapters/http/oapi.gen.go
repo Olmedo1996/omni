@@ -256,6 +256,9 @@ type CatalogSettings struct {
 	// Currency ISO 4217 code.
 	Currency string `json:"currency"`
 
+	// LinkHours Spec 0078. How many hours a payment link made by a provider takes payments; after that the sent order expires. 72 until saved; left out on input, it keeps its value.
+	LinkHours *int `json:"link_hours,omitempty"`
+
 	// PaymentProviders The payment providers connected and turned on (spec 0067 part 2), which orders can be paid through. Ignored on input.
 	PaymentProviders *[]CatalogSettingsPaymentProviders `json:"payment_providers,omitempty"`
 
@@ -290,19 +293,22 @@ type Order struct {
 	CreatedAt      time.Time           `json:"created_at"`
 	CreatedBy      *openapi_types.UUID `json:"created_by"`
 	Currency       string              `json:"currency"`
-	Id             openapi_types.UUID  `json:"id"`
-	Lines          []OrderLine         `json:"lines"`
-	MessageId      *openapi_types.UUID `json:"message_id"`
-	Number         int64               `json:"number"`
-	PaidAt         *time.Time          `json:"paid_at"`
-	PaidBy         *openapi_types.UUID `json:"paid_by"`
-	PaidNote       *string             `json:"paid_note"`
-	Payment        OrderPayment        `json:"payment"`
-	SentAt         *time.Time          `json:"sent_at"`
-	Status         OrderStatus         `json:"status"`
-	TotalMinor     int64               `json:"total_minor"`
-	UpdatedAt      time.Time           `json:"updated_at"`
-	Version        int                 `json:"version"`
+
+	// ExpiresAt Spec 0078. When a sent order paid through a provider expires unpaid; null for the other methods and before sending.
+	ExpiresAt  *time.Time          `json:"expires_at"`
+	Id         openapi_types.UUID  `json:"id"`
+	Lines      []OrderLine         `json:"lines"`
+	MessageId  *openapi_types.UUID `json:"message_id"`
+	Number     int64               `json:"number"`
+	PaidAt     *time.Time          `json:"paid_at"`
+	PaidBy     *openapi_types.UUID `json:"paid_by"`
+	PaidNote   *string             `json:"paid_note"`
+	Payment    OrderPayment        `json:"payment"`
+	SentAt     *time.Time          `json:"sent_at"`
+	Status     OrderStatus         `json:"status"`
+	TotalMinor int64               `json:"total_minor"`
+	UpdatedAt  time.Time           `json:"updated_at"`
+	Version    int                 `json:"version"`
 }
 
 // OrderStatus defines model for Order.Status.

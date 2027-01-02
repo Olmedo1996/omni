@@ -24,6 +24,7 @@ type UseCases interface {
 	Series(ctx context.Context, q app.Query, metric, group string) (app.Series, error)
 	Table(ctx context.Context, dimension string, q app.Query) (app.Table, error)
 	Assistant(ctx context.Context, q app.Query) (app.AssistantReport, error)
+	Tone(ctx context.Context, q app.Query) (app.ToneReport, error)
 }
 
 // Server implements the generated StrictServerInterface for the reports tag.
@@ -160,6 +161,24 @@ func (s *Server) GetReportsAssistant(ctx context.Context, r GetReportsAssistantR
 	}
 	for _, x := range rep.Reasons {
 		out.Reasons = append(out.Reasons, ReportAssistantReason{Reason: ReportAssistantReasonReason(x.Reason), Count: x.Count})
+	}
+	return out, nil
+}
+
+// GetReportsTone handles GET /api/v1/reports/tone.
+func (s *Server) GetReportsTone(ctx context.Context, r GetReportsToneRequestObject) (GetReportsToneResponseObject, error) {
+	p := r.Params
+	rep, err := s.uc.Tone(ctx, query(p.From, p.To, nil, nil, p.TeamId, p.InboxId))
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	out := GetReportsTone200JSONResponse{
+		Range: rangeOf(rep.Range), TimeZone: rep.TimeZone, Conversations: rep.Conversations,
+		PriorityRaises: rep.PriorityRaises, Groups: make([]ReportToneGroup, 0, len(rep.Groups)),
+	}
+	for _, g := range rep.Groups {
+		out.Groups = append(out.Groups, ReportToneGroup{Tone: ReportToneGroupTone(g.Tone), Conversations: g.Conversations,
+			Resolved: g.Resolved, ReplySeconds: g.ReplySeconds})
 	}
 	return out, nil
 }

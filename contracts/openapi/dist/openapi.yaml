@@ -8696,6 +8696,63 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/reports/tone:
+    get:
+      operationId: getReportsTone
+      summary: The customer tone in a range
+      description: The conversations created in a range of days of the company by the customer tone as the AI last read it, with how many are resolved and the average time to the first reply, and the priorities the AI raised for the tone (spec 0076). Permission reports.read.
+      tags:
+        - reports
+      parameters:
+        - name: from
+          in: query
+          required: true
+          description: First day, YYYY-MM-DD in the company time zone.
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          description: Last day, not after today; at most 366 days after from.
+          schema:
+            type: string
+            format: date
+        - name: team_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: inbox_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The report.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportTone'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          description: invalid_range, with the field.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/reports/sla:
     get:
       operationId: getReportsSLA
@@ -15020,6 +15077,7 @@ components:
         - mention
         - sla_missed
         - reminder
+        - order_paid
       description: Why the person has the notice (spec 0030 §5.1; reminder, spec 0052).
     Notification:
       type: object
@@ -15078,6 +15136,7 @@ components:
             - mention
             - sla_missed
             - reminder
+            - order_paid
           additionalProperties: false
           properties:
             assigned:
@@ -15092,6 +15151,9 @@ components:
               $ref: '#/components/schemas/NotificationMedia'
             reminder:
               $ref: '#/components/schemas/NotificationMedia'
+            order_paid:
+              $ref: '#/components/schemas/NotificationMedia'
+              description: An order of a conversation assigned to the person was paid (spec 0078).
         sound:
           type: object
           required:
@@ -17396,6 +17458,7 @@ components:
             - order_sent
             - order_paid
             - order_cancelled
+            - order_expired
             - call_started
             - call_ended
             - call_permission
@@ -17460,7 +17523,7 @@ components:
         fields:
           type: array
           x-omitempty: true
-          description: Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values). Spec 0058. For tone_priority_raised, the priority before and after. Spec 0063. For flow_started, the name of the flow. Spec 0067. For order_sent, order_paid and order_cancelled, the order's number (target_id is the order). Spec 0069. For call_started, the direction (inbound or outbound); for call_ended, the state, the reason (empty when none), the seconds talked (empty when unanswered), who answered (empty when nobody) and the direction; target_id is the call. For call_permission, what happened (requested, accepted or rejected), until when it lasts (empty when permanent or rejected) and permanent when the customer allowed it for good.
+          description: Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values). Spec 0058. For tone_priority_raised, the priority before and after. Spec 0063. For flow_started, the name of the flow. Spec 0067. For order_sent, order_paid, order_cancelled and order_expired (spec 0078), the order's number (target_id is the order). Spec 0069. For call_started, the direction (inbound or outbound); for call_ended, the state, the reason (empty when none), the seconds talked (empty when unanswered), who answered (empty when nobody) and the direction; target_id is the call. For call_permission, what happened (requested, accepted or rejected), until when it lasts (empty when permanent or rejected) and permanent when the customer allowed it for good.
           items:
             type: string
         active_count:
@@ -20001,6 +20064,11 @@ components:
         version:
           type: integer
           description: 0 until saved once.
+        link_hours:
+          type: integer
+          minimum: 1
+          maximum: 720
+          description: Spec 0078. How many hours a payment link made by a provider takes payments; after that the sent order expires. 72 until saved; left out on input, it keeps its value.
         payment_providers:
           type: array
           readOnly: true
@@ -20280,6 +20348,11 @@ components:
           type: string
           format: date-time
           nullable: true
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Spec 0078. When a sent order paid through a provider expires unpaid; null for the other methods and before sending.
         created_by:
           type: string
           format: uuid
@@ -23568,6 +23641,58 @@ components:
           enum:
             - pending
             - done
+    ReportToneGroup:
+      type: object
+      required:
+        - tone
+        - conversations
+        - resolved
+        - reply_seconds
+      properties:
+        tone:
+          type: string
+          enum:
+            - urgent
+            - negative
+            - neutral
+            - positive
+            - unread
+        conversations:
+          type: integer
+          format: int64
+        resolved:
+          type: integer
+          format: int64
+        reply_seconds:
+          type: integer
+          format: int64
+          nullable: true
+          description: Average seconds to the first reply of the answered ones; null with none answered.
+    ReportTone:
+      type: object
+      description: The customer tone in the conversations created in a range (spec 0076), as the AI last read it. groups always holds urgent, negative, neutral, positive and unread, in that order; urgent is any reading with urgency.
+      required:
+        - range
+        - time_zone
+        - conversations
+        - groups
+        - priority_raises
+      properties:
+        range:
+          $ref: '#/components/schemas/ReportRange'
+        time_zone:
+          type: string
+        conversations:
+          type: integer
+          format: int64
+        groups:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportToneGroup'
+        priority_raises:
+          type: integer
+          format: int64
+          description: How many times the AI raised a priority for the tone in the range.
     AIActionToggle:
       type: object
       required:
@@ -24911,6 +25036,7 @@ components:
         - deal.lost
         - deal.reopened
         - deal.deleted
+        - order.expired
     WebhookDelivery:
       type: object
       description: One event sent to the webhook. A redelivery keeps its id and body.

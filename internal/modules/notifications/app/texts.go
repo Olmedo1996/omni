@@ -36,6 +36,11 @@ func pushText(locale string, r domain.Reason, n int32) string {
 			return "You have a reminder about this conversation"
 		}
 		return "Tienes un recordatorio de esta conversación"
+	case domain.ReasonOrderPaid:
+		if en {
+			return "An order of this conversation was paid"
+		}
+		return "Se pagó un pedido de esta conversación"
 	}
 	switch {
 	case n > 1 && en:

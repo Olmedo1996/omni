@@ -8,6 +8,7 @@ import {
 import {
   AlarmClockIcon,
   AtSignIcon,
+  BadgeDollarSignIcon,
   EllipsisIcon,
   InboxIcon,
   MessageCircleIcon,
@@ -25,6 +26,7 @@ const ICONS: Record<Reason, typeof InboxIcon> = {
   mention: AtSignIcon,
   sla_missed: TimerIcon,
   reminder: AlarmClockIcon,
+  order_paid: BadgeDollarSignIcon,
 };
 
 /** One notice of the center: what, why, where and when, with a dot when unread. */

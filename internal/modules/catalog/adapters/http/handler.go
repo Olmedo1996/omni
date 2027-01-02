@@ -78,7 +78,8 @@ func settingsOut(s app.Settings) CatalogSettings {
 	for _, p := range s.Providers {
 		ps = append(ps, CatalogSettingsPaymentProviders(p))
 	}
-	return CatalogSettings{Currency: s.Currency, Version: s.Version, PaymentProviders: &ps}
+	hours := s.LinkHours
+	return CatalogSettings{Currency: s.Currency, Version: s.Version, LinkHours: &hours, PaymentProviders: &ps}
 }
 
 func productOut(p domain.Product) Product {
@@ -106,7 +107,7 @@ func orderOut(o domain.Order) Order {
 	return Order{
 		Id: o.ID, ConversationId: o.ConversationID, ContactId: o.ContactID, Number: o.Number, Status: OrderStatus(o.Status),
 		Currency: o.Currency, TotalMinor: o.TotalMinor, Payment: OrderPayment{Method: OrderPaymentMethod(o.Payment.Method), Url: o.Payment.URL},
-		MessageId: o.MessageID, SentAt: o.SentAt, PaidAt: o.PaidAt, PaidBy: o.PaidBy, PaidNote: o.PaidNote, CancelledAt: o.CancelledAt,
+		MessageId: o.MessageID, SentAt: o.SentAt, PaidAt: o.PaidAt, PaidBy: o.PaidBy, PaidNote: o.PaidNote, CancelledAt: o.CancelledAt, ExpiresAt: o.ExpiresAt,
 		CreatedBy: o.CreatedBy, Lines: lines, Version: o.Version, CreatedAt: o.CreatedAt, UpdatedAt: o.UpdatedAt,
 	}
 }
@@ -176,7 +177,7 @@ func (s *Server) PutCatalogSettings(ctx context.Context, req PutCatalogSettingsR
 	if req.Body == nil {
 		return nil, httpx.BadRequest("missing body")
 	}
-	st, err := s.uc.SaveSettings(ctx, req.Body.Currency, req.Body.Version)
+	st, err := s.uc.SaveSettings(ctx, req.Body.Currency, req.Body.LinkHours, req.Body.Version)
 	if err != nil {
 		return nil, ToHTTP(err)
 	}

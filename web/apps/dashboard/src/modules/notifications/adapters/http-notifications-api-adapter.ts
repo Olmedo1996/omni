@@ -145,6 +145,7 @@ export class HttpNotificationsApiAdapter implements NotificationsApiPort {
         mention: fromMedia(p.types.mention),
         sla_missed: fromMedia(p.types.sla_missed),
         reminder: fromMedia(p.types.reminder),
+        order_paid: fromMedia(p.types.order_paid),
       },
       sound: { mode: p.sound.mode, always: p.sound.always },
     });

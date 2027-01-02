@@ -195,6 +195,30 @@ describe('Catalog currency (spec 0067 §9)', () => {
     expect(await screen.findByText('Moneda guardada.')).toBeInTheDocument();
     expect(sent).toEqual({ currency: 'USD', version: 1 });
   });
+
+  it('saves how many hours a payment link lasts, within 1 to 720 (spec 0078)', async () => {
+    let sent: Record<string, unknown> | undefined;
+    server.use(
+      ...base(),
+      http.put('*/api/v1/catalog/settings', async ({ request }) => {
+        sent = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ currency: 'ARS', link_hours: 24, version: 2 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/settings/catalog');
+    const hours = await screen.findByRole('spinbutton', { name: 'Horas' });
+    expect(hours).toHaveValue(72);
+    await user.clear(hours);
+    await user.type(hours, '900');
+    expect(screen.getByText('Elige entre 1 y 720 horas.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Guardar horas' })).toBeDisabled();
+    await user.clear(hours);
+    await user.type(hours, '24');
+    await user.click(screen.getByRole('button', { name: 'Guardar horas' }));
+    expect(await screen.findByText(/Horas guardadas/)).toBeInTheDocument();
+    expect(sent).toEqual({ currency: 'ARS', version: 1, link_hours: 24 });
+  });
 });
 
 describe('Orders (spec 0067 §9)', () => {
