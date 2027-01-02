@@ -99,8 +99,11 @@ func TestDeals_StageRulesAndWebhooks(t *testing.T) {
 	testkit.Decode[dealOut](t, w.ana.Do(http.MethodPost, "/api/v1/deals/"+solo.ID+"/move",
 		fmt.Sprintf(`{"stage_id":%q,"version":%d}`, won.ID, solo.Version)), http.StatusOK)
 	w.wait("the second deal.won", func() bool { return len(rcv.of("deal.won")) == 2 })
+	// The evaluations of the reopen and lost moves may still be running: wait for all of them.
+	w.wait("the evaluations ran", func() bool {
+		return w.e.Count(`SELECT count(*) FROM river_job WHERE kind = 'automations.evaluate' AND args->>'event' = 'deal_stage_changed' AND state <> 'completed'`) == 0
+	})
 	outcomes := w.outcomes(rule)
 	assert.Equal(t, 1, outcomes["acted"])
-	assert.Equal(t, 0, w.e.Count(`SELECT count(*) FROM river_job WHERE kind = 'automations.evaluate' AND args->>'event' = 'deal_stage_changed' AND state <> 'completed'`))
 	assert.Equal(t, 4, w.e.Count(`SELECT count(*) FROM automation_runs WHERE tenant_id = $1 AND rule_id = $2`, w.tenant, rule), "the four moves of the first deal were evaluated, none of the second")
 }
