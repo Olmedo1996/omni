@@ -4,7 +4,7 @@ import { type AnyRoute, createRoute, lazyRouteComponent } from '@tanstack/react-
 export function createSlaRoutes(parent: AnyRoute) {
   const policies = createRoute({
     getParentRoute: () => parent,
-    path: '/settings/sla',
+    path: '/automation/sla',
     component: lazyRouteComponent(() => import('./pages/sla-policies-page'), 'SlaPoliciesPage'),
   });
   return [policies] as const;

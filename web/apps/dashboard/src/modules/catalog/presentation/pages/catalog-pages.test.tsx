@@ -159,7 +159,7 @@ describe('Catalog settings (spec 0067 §9)', () => {
       }),
     );
     const user = userEvent.setup();
-    renderApp('/settings/catalog');
+    renderApp('/sales/catalog');
     const row = await screen.findByTestId('product-row');
     expect(row).toHaveTextContent('Remera azul');
     expect(row).toHaveTextContent('REM-1');
@@ -188,7 +188,7 @@ describe('Catalog currency (spec 0067 §9)', () => {
       }),
     );
     const user = userEvent.setup();
-    renderApp('/settings/catalog');
+    renderApp('/sales/catalog');
     await user.click(await screen.findByRole('combobox', { name: 'Moneda de la empresa' }));
     await user.click(await screen.findByRole('option', { name: 'USD' }));
     await user.click(screen.getByRole('button', { name: 'Guardar moneda' }));
@@ -206,7 +206,7 @@ describe('Catalog currency (spec 0067 §9)', () => {
       }),
     );
     const user = userEvent.setup();
-    renderApp('/settings/catalog');
+    renderApp('/sales/catalog');
     const hours = await screen.findByRole('spinbutton', { name: 'Horas' });
     expect(hours).toHaveValue(72);
     await user.clear(hours);
@@ -339,7 +339,7 @@ describe('Payment providers (spec 0067 part 2)', () => {
       }),
     );
     const user = userEvent.setup();
-    renderApp('/settings/catalog');
+    renderApp('/sales/catalog');
     const form = await screen.findByRole('form', { name: 'Mercado Pago' });
     expect(within(form).getByText('Sin conectar')).toBeInTheDocument();
     await user.type(within(form).getByLabelText('Access token'), 'APP_USR-wrong-token');
@@ -380,7 +380,7 @@ describe('Payment providers (spec 0067 part 2)', () => {
       }),
     );
     const user = userEvent.setup();
-    renderApp('/settings/catalog');
+    renderApp('/sales/catalog');
     const form = await screen.findByRole('form', { name: 'Bancard' });
     await user.type(within(form).getByLabelText('Clave privada'), 'bancard-private-0000');
     await user.type(within(form).getByLabelText('Clave pública'), 'bancard-public-0000');

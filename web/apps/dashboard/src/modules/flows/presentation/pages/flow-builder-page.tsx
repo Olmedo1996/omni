@@ -620,7 +620,7 @@ function Builder({ initial }: { initial: Flow }) {
         choices={choices}
         disabled={readOnly}
         ruleLink={
-          <Link to="/settings/automations" className="text-sm underline underline-offset-4">
+          <Link to="/automation/rules" className="text-sm underline underline-offset-4">
             {t('flows.panel.createRule')}
           </Link>
         }
@@ -693,7 +693,7 @@ function Builder({ initial }: { initial: Flow }) {
     <div className="flex h-full min-h-0 flex-col" data-testid="flow-builder">
       <header className="flex flex-wrap items-center gap-2 border-b px-4 py-2">
         <Button asChild variant="ghost" size="icon" aria-label={t('flows.builder.back')}>
-          <Link to="/settings/automations" search={{ tab: 'flows' }}>
+          <Link to="/automation/rules" search={{ tab: 'flows' }}>
             <ArrowLeftIcon aria-hidden="true" />
           </Link>
         </Button>

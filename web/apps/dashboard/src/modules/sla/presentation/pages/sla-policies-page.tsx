@@ -57,7 +57,7 @@ export function SlaPoliciesPage() {
       <PageHeader title={t('sla.title')} description={t('sla.description')} />
       <p className="text-sm text-muted-foreground">
         {t('sla.rulesHint')}{' '}
-        <Link to="/settings/automations" className="underline underline-offset-4">
+        <Link to="/automation/rules" className="underline underline-offset-4">
           {t('sla.rulesLink')}
         </Link>
       </p>

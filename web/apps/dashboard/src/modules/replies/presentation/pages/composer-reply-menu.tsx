@@ -83,7 +83,7 @@ export function ComposerReplyMenu({ query, values, onInsert, onClose, bindKeys }
       failed={replies.isError}
       onPick={pick}
       onHover={setActive}
-      onCreate={() => void navigate({ to: '/settings/replies' })}
+      onCreate={() => void navigate({ to: '/automation/replies' })}
     />
   );
 }

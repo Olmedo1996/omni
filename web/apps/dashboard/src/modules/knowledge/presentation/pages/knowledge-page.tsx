@@ -123,7 +123,7 @@ export function KnowledgePage() {
     <PageContainer>
       <PageHeader title={t('knowledge.title')} description={t('knowledge.description')} />
       <p className="text-sm">
-        <Link to="/settings/knowledge/help-center" className="underline underline-offset-4">
+        <Link to="/automation/knowledge/help-center" className="underline underline-offset-4">
           {t('knowledge.help.link')} →
         </Link>
       </p>
@@ -131,7 +131,7 @@ export function KnowledgePage() {
         <p className="text-sm text-muted-foreground">
           {list.data.semantic ? t('knowledge.semanticOn') : t('knowledge.semanticOff')}{' '}
           {!list.data.semantic && isAdmin ? (
-            <Link to="/settings/ai" className="underline underline-offset-4">
+            <Link to="/automation/ai" className="underline underline-offset-4">
               {t('knowledge.aiSettingsLink')}
             </Link>
           ) : null}

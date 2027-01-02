@@ -85,7 +85,7 @@ describe('automations (spec 0031)', () => {
       }),
     );
     const user = userEvent.setup();
-    renderApp('/settings/automations');
+    renderApp('/automation/rules');
     expect(await screen.findByText('Facturas')).toBeInTheDocument();
     expect(screen.getByText('Llega un mensaje del cliente')).toBeInTheDocument();
     await user.click(screen.getByRole('checkbox', { name: 'Activar Facturas' }));
@@ -111,7 +111,7 @@ describe('automations (spec 0031)', () => {
       }),
     );
     const user = userEvent.setup();
-    renderApp('/settings/automations');
+    renderApp('/automation/rules');
     await user.click(await screen.findByRole('button', { name: 'Nueva regla' }));
     const dialog = await screen.findByRole('dialog');
     await user.type(within(dialog).getByLabelText('Nombre'), 'Bajas');
@@ -144,7 +144,7 @@ describe('automations (spec 0031)', () => {
       ...base(),
     );
     const user = userEvent.setup();
-    renderApp('/settings/automations');
+    renderApp('/automation/rules');
     expect(await screen.findByText('El cliente no responde durante…')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Editar Seguimiento' }));
     const dialog = await screen.findByRole('dialog');
@@ -160,7 +160,7 @@ describe('automations (spec 0031)', () => {
   it('lists the flows in their tab (spec 0063)', async () => {
     server.use(...base());
     const user = userEvent.setup();
-    renderApp('/settings/automations');
+    renderApp('/automation/rules');
     await user.click(await screen.findByRole('tab', { name: 'Flujos' }));
     const row = await screen.findByRole('row', { name: /Bienvenida/ });
     expect(within(row).getByText('Publicado v3')).toBeInTheDocument();
@@ -178,7 +178,7 @@ describe('automations (spec 0031)', () => {
       }),
     );
     const user = userEvent.setup();
-    renderApp('/settings/automations');
+    renderApp('/automation/rules');
     await user.click(await screen.findByRole('button', { name: 'Nueva regla' }));
     const dialog = await screen.findByRole('dialog');
     await user.type(within(dialog).getByLabelText('Nombre'), 'Menú');

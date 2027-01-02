@@ -75,7 +75,10 @@ export function CampaignPage() {
 
   return (
     <PageContainer>
-      <Link to="/campaigns" className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:underline">
+      <Link
+        to="/sales/campaigns"
+        className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:underline"
+      >
         <ArrowLeftIcon className="size-4" aria-hidden="true" />
         {t('campaigns.detail.back')}
       </Link>
@@ -94,7 +97,7 @@ export function CampaignPage() {
               busy={change.isPending || del.isPending}
               onAct={act}
               onSchedule={() => setScheduling(true)}
-              onDelete={() => del.mutate(c, { onSuccess: () => void navigate({ to: '/campaigns' }) })}
+              onDelete={() => del.mutate(c, { onSuccess: () => void navigate({ to: '/sales/campaigns' }) })}
             />
           ) : null
         }
@@ -207,7 +210,7 @@ function Actions({
       {c.status === 'draft' ? (
         <>
           <Button variant="outline" asChild>
-            <Link to="/campaigns/$campaignId/edit" params={{ campaignId: c.id }}>
+            <Link to="/sales/campaigns/$campaignId/edit" params={{ campaignId: c.id }}>
               {t('campaigns.detail.edit')}
             </Link>
           </Button>

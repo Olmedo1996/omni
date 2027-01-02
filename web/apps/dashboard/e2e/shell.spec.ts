@@ -181,7 +181,7 @@ test.describe
         await expect(page.getByRole('link', { name: 'Ajustes', exact: true })).toHaveCount(0);
       }
 
-      const trigger = page.getByRole('button', { name: 'Mostrar u ocultar el menú' });
+      const trigger = page.getByRole('button', { name: 'Más', exact: true });
       await trigger.click();
       await expect(page.getByRole('dialog', { name: 'Menú' })).toBeVisible();
       await page.keyboard.press('Escape');

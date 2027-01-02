@@ -125,7 +125,7 @@ describe('Help center settings (spec 0049 §9)', () => {
       }),
     );
     const user = userEvent.setup();
-    renderApp('/settings/knowledge/help-center');
+    renderApp('/automation/knowledge/help-center');
 
     expect(await screen.findByText('Guarda los ajustes para publicar la dirección.')).toBeInTheDocument();
     const slug = screen.getByLabelText('Dirección');
@@ -183,7 +183,7 @@ describe('Help center settings (spec 0049 §9)', () => {
       ),
       http.get('*/api/v1/knowledge/categories', () => HttpResponse.json({ items: [cat(1, 'Envíos', 0)] })),
     );
-    renderApp('/settings/knowledge/help-center');
+    renderApp('/automation/knowledge/help-center');
     expect(await screen.findByRole('link', { name: 'Abrir' })).toBeInTheDocument();
     expect(screen.getByLabelText('Dirección')).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Guardar' })).not.toBeInTheDocument();

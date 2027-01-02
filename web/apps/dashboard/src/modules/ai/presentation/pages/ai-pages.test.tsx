@@ -106,7 +106,7 @@ describe('AI settings (spec 0040 §9)', () => {
       }),
     );
     const user = userEvent.setup();
-    renderApp('/settings/ai');
+    renderApp('/automation/ai');
     const row = (await screen.findByText('OpenAI', { selector: 'span.font-medium' })).closest('tr') as HTMLElement;
     expect(within(row).getByText('…wxyz')).toBeInTheDocument();
     expect(within(row).getByText(/Error: la clave del proveedor no es válida/)).toBeInTheDocument();
@@ -154,7 +154,7 @@ describe('AI settings (spec 0040 §9)', () => {
       }),
     );
     const user = userEvent.setup();
-    renderApp('/settings/ai');
+    renderApp('/automation/ai');
     await user.click(await screen.findByRole('tab', { name: 'Modelos' }));
     const row = (await screen.findByText('gpt-4.1-mini')).closest('tr') as HTMLElement;
     expect(within(row).getByText(/0,4.*entrada.*1,6.*salida/)).toBeInTheDocument();
@@ -221,7 +221,7 @@ describe('AI settings (spec 0040 §9)', () => {
       }),
     );
     const user = userEvent.setup();
-    renderApp('/settings/ai');
+    renderApp('/automation/ai');
     await user.click(await screen.findByRole('tab', { name: 'Modelos' }));
     const row = (await screen.findByText('whisper-1')).closest('tr') as HTMLElement;
     expect(within(row).getByText(/0,006.*por minuto/)).toBeInTheDocument();
@@ -276,7 +276,7 @@ describe('AI settings (spec 0040 §9)', () => {
       }),
     );
     const user = userEvent.setup();
-    renderApp('/settings/ai');
+    renderApp('/automation/ai');
     await user.click(await screen.findByRole('tab', { name: 'Modelos' }));
     const row = (await screen.findByText('gpt-4o-mini')).closest('tr') as HTMLElement;
     expect(within(row).getByText(/Visión/)).toBeInTheDocument();
@@ -321,7 +321,7 @@ describe('AI settings (spec 0040 §9)', () => {
       }),
     );
     const user = userEvent.setup();
-    renderApp('/settings/ai');
+    renderApp('/automation/ai');
     await user.click(await screen.findByRole('tab', { name: 'Funciones y límites' }));
     // No model of its own: the classification one reads it, so the switch shows.
     expect(await screen.findByRole('combobox', { name: 'Leer el tono del cliente' })).toHaveTextContent('Sin modelo');
@@ -370,7 +370,7 @@ describe('AI settings (spec 0040 §9)', () => {
       }),
     );
     const user = userEvent.setup();
-    renderApp('/settings/ai');
+    renderApp('/automation/ai');
     await user.click(await screen.findByRole('tab', { name: 'Uso' }));
     expect(await screen.findByTestId('ai-usage-total')).toHaveTextContent(/0,0012/);
     expect(screen.getByText('Incluye 1 con tokens estimados: el proveedor no los informó.')).toBeInTheDocument();
@@ -426,7 +426,7 @@ describe('AI settings (spec 0040 §9)', () => {
       }),
     );
     const user = userEvent.setup();
-    renderApp('/settings/ai');
+    renderApp('/automation/ai');
     await user.click(await screen.findByRole('tab', { name: 'Asistente' }));
     const name = await screen.findByLabelText('Nombre');
     await user.clear(name);
@@ -524,7 +524,7 @@ describe('AI settings (spec 0040 §9)', () => {
       }),
     );
     const user = userEvent.setup();
-    renderApp('/settings/ai');
+    renderApp('/automation/ai');
     await user.click(await screen.findByRole('tab', { name: 'Acciones externas' }));
     expect(await screen.findByText('Sin acciones externas')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Nueva acción' }));

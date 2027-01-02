@@ -1,5 +1,6 @@
-// What the menu holds (spec 0057 §4): the rail of sections and the grouped Settings column. Pure, so
-// that who sees what is tested without rendering the shell.
+// What the menu holds (spec 0087, the redesign): one entry per section on the rail and, beside
+// it, the panel of the section with its pages in groups. Pure, so that who sees what is tested
+// without rendering the shell.
 
 /** The pages the menu links to. */
 export type NavTo =
@@ -11,11 +12,18 @@ export type NavTo =
   | '/search'
   | '/reports'
   | '/reports/me'
-  | '/campaigns'
-  | '/pipeline'
-  | '/settings/pipelines'
-  | '/settings/catalog'
-  | '/settings/consent'
+  | '/sales/campaigns'
+  | '/sales/pipeline'
+  | '/sales/pipeline/report'
+  | '/sales/pipelines'
+  | '/sales/catalog'
+  | '/sales/consent'
+  | '/automation/rules'
+  | '/automation/sla'
+  | '/automation/replies'
+  | '/automation/macros'
+  | '/automation/ai'
+  | '/automation/knowledge'
   | '/settings/general'
   | '/settings/start'
   | '/settings/appearance'
@@ -23,15 +31,9 @@ export type NavTo =
   | '/settings/roles'
   | '/settings/inboxes'
   | '/settings/teams'
-  | '/settings/replies'
-  | '/settings/macros'
-  | '/settings/automations'
-  | '/settings/sla'
   | '/settings/attributes'
-  | '/settings/ai'
   | '/settings/integrations'
   | '/settings/audit'
-  | '/settings/knowledge'
   | '/settings/security/sign-in'
   | '/settings/security/sensitive-data'
   | '/settings/notifications'
@@ -43,12 +45,24 @@ export type NavKey =
   | 'home'
   | 'search'
   | 'contacts'
+  | 'allContacts'
   | 'reminders'
   | 'calls'
+  | 'sales'
+  | 'automation'
   | 'reports'
   | 'myMetrics'
+  | 'reportSummary'
+  | 'reportAgents'
+  | 'reportTeams'
+  | 'reportInboxes'
+  | 'reportSla'
+  | 'reportCsat'
+  | 'reportAssistant'
+  | 'reportTone'
   | 'campaigns'
   | 'pipeline'
+  | 'pipelineReport'
   | 'pipelines'
   | 'catalog'
   | 'consent'
@@ -75,19 +89,24 @@ export type NavKey =
   | 'notifications';
 
 export type GroupKey =
+  | 'followUp'
+  | 'automation'
+  | 'shortcuts'
+  | 'ai'
   | 'company'
   | 'channels'
-  | 'conversations'
-  | 'productivity'
   | 'team'
-  | 'ai'
-  | 'integrations'
-  | 'sales'
-  | 'account';
+  | 'account'
+  | 'none';
+
+/** The tabs of the company's reports (spec 0033) the panel links to. */
+export type ReportTab = 'agents' | 'teams' | 'inboxes' | 'sla' | 'csat' | 'assistant' | 'tone';
 
 export interface NavEntry {
   to: NavTo;
   key: NavKey;
+  /** The tab of the reports page, for its entries. */
+  tab?: ReportTab;
 }
 
 export interface NavGroup {
@@ -95,17 +114,13 @@ export interface NavGroup {
   entries: NavEntry[];
 }
 
-export type Section =
-  | 'inbox'
-  | 'search'
-  | 'contacts'
-  | 'reminders'
-  | 'calls'
-  | 'reports'
-  | 'myMetrics'
-  | 'campaigns'
-  | 'pipeline'
-  | 'settings';
+export type Section = 'inbox' | 'contacts' | 'sales' | 'automation' | 'reports' | 'settings';
+
+/** One entry of the rail: where it goes, and the panel of its section. */
+export interface SectionEntry extends NavEntry {
+  section: Section;
+  groups: NavGroup[];
+}
 
 /** What the menu needs to know about the person in the active company; null without one. */
 export interface NavCompany {
@@ -121,51 +136,112 @@ export interface NavCompany {
   canManageCatalog?: boolean;
 }
 
-/** The section an address belongs to: it marks the rail and picks the column. */
+const SECTION_OF: readonly (readonly [string, Section])[] = [
+  ['/settings', 'settings'],
+  ['/sales', 'sales'],
+  ['/automation', 'automation'],
+  ['/reports', 'reports'],
+  ['/contacts', 'contacts'],
+];
+
+/** The section an address belongs to: it marks the rail and picks the panel. */
 export function sectionOf(pathname: string): Section {
-  if (pathname.startsWith('/settings')) return 'settings';
-  if (pathname.startsWith('/search')) return 'search';
-  if (pathname.startsWith('/contacts')) return 'contacts';
-  if (pathname.startsWith('/reminders')) return 'reminders';
-  if (pathname.startsWith('/calls')) return 'calls';
-  if (pathname.startsWith('/campaigns')) return 'campaigns';
-  if (pathname.startsWith('/pipeline')) return 'pipeline';
-  if (pathname.startsWith('/reports/me')) return 'myMetrics';
-  if (pathname.startsWith('/reports')) return 'reports';
+  for (const [prefix, section] of SECTION_OF) {
+    if (pathname === prefix || pathname.startsWith(`${prefix}/`)) return section;
+  }
+  // The inbox, a conversation, the search, the calls and the reminders.
   return 'inbox';
 }
 
-/** The rail: one entry per section, in this order. Without a company, home and the profile. */
-export function railEntries(company: NavCompany | null): (NavEntry & { section: Section })[] {
-  if (!company) {
-    return [
-      { to: '/welcome', key: 'home', section: 'inbox' },
-      { to: '/settings/profile', key: 'settings', section: 'settings' },
-    ];
-  }
+const when = <T>(yes: boolean | undefined, value: T): T[] => (yes ? [value] : []);
+const nonEmpty = (groups: NavGroup[]) => groups.filter((g) => g.entries.length > 0);
+
+function inboxGroups(): NavGroup[] {
+  // The teams and the saved views come from their modules (slots of the shell).
   return [
-    { to: '/', key: 'inbox', section: 'inbox' },
-    // `/` opens it from anywhere (spec 0032).
-    { to: '/search', key: 'search', section: 'search' },
-    { to: '/contacts', key: 'contacts', section: 'contacts' },
-    { to: '/reminders', key: 'reminders', section: 'reminders' },
-    // WhatsApp calls (spec 0069): everyone who reads conversations.
-    { to: '/calls', key: 'calls', section: 'calls' },
-    // The company's reports are for who may read them; everyone has their own (spec 0033 §3).
-    ...(company.canReadReports ? [{ to: '/reports', key: 'reports', section: 'reports' } as const] : []),
-    { to: '/reports/me', key: 'myMetrics', section: 'myMetrics' },
-    // Campaigns (spec 0059) for who may read them.
-    ...(company.canReadCampaigns ? [{ to: '/campaigns', key: 'campaigns', section: 'campaigns' } as const] : []),
-    // The sales pipeline (spec 0060) for who may read it.
-    ...(company.canReadDeals ? [{ to: '/pipeline', key: 'pipeline', section: 'pipeline' } as const] : []),
-    { to: '/settings/general', key: 'settings', section: 'settings' },
+    {
+      key: 'followUp',
+      entries: [
+        // WhatsApp calls (spec 0069): everyone who reads conversations.
+        { to: '/calls', key: 'calls' },
+        { to: '/reminders', key: 'reminders' },
+      ],
+    },
+  ];
+}
+
+function salesGroups(c: NavCompany): NavGroup[] {
+  return nonEmpty([
+    {
+      key: 'none',
+      entries: [
+        // The pipeline (spec 0060) for who may read it, its stages for who manages it.
+        ...when(c.canReadDeals, { to: '/sales/pipeline', key: 'pipeline' } as NavEntry),
+        ...when(c.canReadDeals, { to: '/sales/pipeline/report', key: 'pipelineReport' } as NavEntry),
+        // Campaigns (spec 0059) for who may read them, the opt-out words for who manages them.
+        ...when(c.canReadCampaigns, { to: '/sales/campaigns', key: 'campaigns' } as NavEntry),
+        // The catalog (spec 0067) for who manages it.
+        ...when(c.canManageCatalog, { to: '/sales/catalog', key: 'catalog' } as NavEntry),
+        ...when(c.canManageCampaigns, { to: '/sales/consent', key: 'consent' } as NavEntry),
+        ...when(c.canManageDeals, { to: '/sales/pipelines', key: 'pipelines' } as NavEntry),
+      ],
+    },
+  ]);
+}
+
+function automationGroups(c: NavCompany): NavGroup[] {
+  const admin = c.isAdmin;
+  return nonEmpty([
+    {
+      key: 'automation',
+      // Rules, flows and SLA are for admins (specs 0031, 0034, 0051).
+      entries: [
+        ...when(admin, { to: '/automation/rules', key: 'automations' } as NavEntry),
+        ...when(admin, { to: '/automation/sla', key: 'sla' } as NavEntry),
+      ],
+    },
+    {
+      key: 'shortcuts',
+      // Everyone has replies and macros: the shared ones and their own (spec 0024 §3).
+      entries: [
+        { to: '/automation/replies', key: 'replies' },
+        { to: '/automation/macros', key: 'macros' },
+      ],
+    },
+    {
+      key: 'ai',
+      // Everyone reads the knowledge base (spec 0041 §3); only admins connect providers (0040).
+      entries: [
+        ...when(admin, { to: '/automation/ai', key: 'ai' } as NavEntry),
+        { to: '/automation/knowledge', key: 'knowledge' },
+      ],
+    },
+  ]);
+}
+
+function reportGroups(c: NavCompany): NavGroup[] {
+  const tab = (key: NavKey, report: ReportTab): NavEntry => ({ to: '/reports', key, tab: report });
+  // The company's reports are for who may read them; everyone has their own (spec 0033 §3).
+  const company: NavEntry[] = c.canReadReports
+    ? [
+        { to: '/reports', key: 'reportSummary' },
+        tab('reportAgents', 'agents'),
+        tab('reportTeams', 'teams'),
+        tab('reportInboxes', 'inboxes'),
+        tab('reportSla', 'sla'),
+        tab('reportCsat', 'csat'),
+        tab('reportAssistant', 'assistant'),
+        tab('reportTone', 'tone'),
+      ]
+    : [];
+  return [
+    { key: 'none', entries: [...company.slice(0, 1), { to: '/reports/me', key: 'myMetrics' }, ...company.slice(1)] },
   ];
 }
 
 /**
- * The Settings column in groups (spec 0057 §4). Each page keeps who may see it: the admin-only
- * ones are those of specs 0019, 0022, 0031, 0034, 0038, 0040, 0043, 0050 and 0056. Empty groups
- * are left out.
+ * Settings in groups. Each page keeps who may see it: the admin-only ones are those of specs
+ * 0019, 0022, 0038, 0043, 0056, 0057, 0066 and 0071. Empty groups are left out.
  */
 export function settingsGroups(company: NavCompany | null): NavGroup[] {
   const account: NavGroup = {
@@ -179,69 +255,69 @@ export function settingsGroups(company: NavCompany | null): NavGroup[] {
   };
   if (!company) return [account];
   const admin = company.isAdmin;
-  const only = (entry: NavEntry): NavEntry[] => (admin ? [entry] : []);
-  const groups: NavGroup[] = [
+  return nonEmpty([
     {
       key: 'company',
       entries: [
-        // What a new company sets up first (spec 0071), for admins.
-        ...only({ to: '/settings/start', key: 'firstSteps' }),
+        ...when(admin, { to: '/settings/start', key: 'firstSteps' } as NavEntry),
         { to: '/settings/general', key: 'general' },
-        // Only admins change the company's look (spec 0057 §3).
-        ...only({ to: '/settings/appearance', key: 'appearance' }),
-        ...only({ to: '/settings/security/sign-in', key: 'signIn' }),
-        // What omni hides before it stores a text (spec 0066), for admins.
-        ...only({ to: '/settings/security/sensitive-data', key: 'sensitiveData' }),
+        ...when(admin, { to: '/settings/appearance', key: 'appearance' } as NavEntry),
+        ...when(admin, { to: '/settings/security/sign-in', key: 'signIn' } as NavEntry),
+        ...when(admin, { to: '/settings/security/sensitive-data', key: 'sensitiveData' } as NavEntry),
       ],
     },
     {
       key: 'channels',
       entries: [
         { to: '/settings/inboxes', key: 'inboxes' },
-        // The opt-out words of campaigns (spec 0059), for who manages them.
-        ...(company.canManageCampaigns ? [{ to: '/settings/consent', key: 'consent' } as const] : []),
-      ],
-    },
-    {
-      key: 'conversations',
-      entries: [
-        ...only({ to: '/settings/attributes', key: 'attributes' }),
-        ...only({ to: '/settings/sla', key: 'sla' }),
-        ...only({ to: '/settings/automations', key: 'automations' }),
-      ],
-    },
-    {
-      key: 'productivity',
-      // Everyone has replies and macros: the shared ones and their own (spec 0024 §3).
-      entries: [
-        { to: '/settings/replies', key: 'replies' },
-        { to: '/settings/macros', key: 'macros' },
+        ...when(admin, { to: '/settings/attributes', key: 'attributes' } as NavEntry),
+        ...when(admin, { to: '/settings/integrations', key: 'integrations' } as NavEntry),
       ],
     },
     {
       key: 'team',
       entries: [
         { to: '/settings/members', key: 'members' },
-        ...only({ to: '/settings/roles', key: 'roles' }),
-        ...only({ to: '/settings/teams', key: 'teams' }),
-        ...only({ to: '/settings/audit', key: 'audit' }),
-      ],
-    },
-    {
-      key: 'ai',
-      // Everyone reads the knowledge base (spec 0041 §3); only admins connect providers (0040).
-      entries: [...only({ to: '/settings/ai', key: 'ai' }), { to: '/settings/knowledge', key: 'knowledge' }],
-    },
-    { key: 'integrations', entries: only({ to: '/settings/integrations', key: 'integrations' }) },
-    // The pipelines and their stages (spec 0060) and the catalog (spec 0067), for who manages them.
-    {
-      key: 'sales',
-      entries: [
-        ...(company.canManageDeals ? [{ to: '/settings/pipelines', key: 'pipelines' } as const] : []),
-        ...(company.canManageCatalog ? [{ to: '/settings/catalog', key: 'catalog' } as const] : []),
+        ...when(admin, { to: '/settings/roles', key: 'roles' } as NavEntry),
+        ...when(admin, { to: '/settings/teams', key: 'teams' } as NavEntry),
+        ...when(admin, { to: '/settings/audit', key: 'audit' } as NavEntry),
       ],
     },
     account,
-  ];
-  return groups.filter((g) => g.entries.length > 0);
+  ]);
 }
+
+/**
+ * The rail, in the order of the design: Bandeja, Contactos, Ventas, Automatización e IA,
+ * Informes and Ajustes. A section with nothing the person may open is left out. Without a
+ * company, only the welcome page and the profile.
+ */
+export function sections(company: NavCompany | null): SectionEntry[] {
+  if (!company) {
+    return [
+      { to: '/welcome', key: 'home', section: 'inbox', groups: [] },
+      { to: '/settings/profile', key: 'settings', section: 'settings', groups: settingsGroups(null) },
+    ];
+  }
+  const sales = salesGroups(company);
+  const automation = automationGroups(company);
+  const first = (groups: NavGroup[]) => groups[0]?.entries[0]?.to;
+  return [
+    { to: '/', key: 'inbox', section: 'inbox', groups: inboxGroups() },
+    { to: '/contacts', key: 'contacts', section: 'contacts', groups: [] },
+    ...(sales.length
+      ? [{ to: first(sales) as NavTo, key: 'sales', section: 'sales', groups: sales } as SectionEntry]
+      : []),
+    { to: first(automation) as NavTo, key: 'automation', section: 'automation', groups: automation },
+    {
+      to: company.canReadReports ? '/reports' : '/reports/me',
+      key: 'reports',
+      section: 'reports',
+      groups: reportGroups(company),
+    },
+    { to: '/settings/general', key: 'settings', section: 'settings', groups: settingsGroups(company) },
+  ];
+}
+
+/** The sections on the phone's bottom bar; the rest is under «Más». */
+export const BOTTOM_BAR = 4;

@@ -46,3 +46,15 @@ export function useContacts(q: string, enabled: boolean) {
   const c = useContainer();
   return usePaged(['contacts', q], (cur) => c.search.contacts(q, cur), enabled && q !== '');
 }
+
+/** The first contacts and conversations for the menu's search box (spec 0087), from 2 letters. */
+export function useQuickResults(q: string) {
+  const c = useContainer();
+  const text = q.trim();
+  return useQuery({
+    queryKey: [...SEARCH_KEY, 'quick', text],
+    queryFn: () => c.search.overview(text, ['conversations', 'contacts']),
+    enabled: text.length >= 2,
+    ...fresh,
+  });
+}

@@ -142,7 +142,7 @@ afterAll(() => server.close());
 describe('Pipeline (spec 0060 §9)', () => {
   it('shows each stage with its count, total and weighted total', async () => {
     server.use(...base());
-    renderApp('/pipeline');
+    renderApp('/sales/pipeline');
     const proposal = await screen.findByRole('region', { name: 'Propuesta' });
     expect(proposal).toHaveTextContent(/3 oportunidades · .*600/);
     expect(proposal).toHaveTextContent(/Ponderado .*300/);
@@ -161,7 +161,7 @@ describe('Pipeline (spec 0060 §9)', () => {
       }),
     );
     const user = userEvent.setup();
-    renderApp('/pipeline');
+    renderApp('/sales/pipeline');
     const card = (await screen.findAllByTestId('deal-card'))[0] as HTMLElement;
     card.focus();
     await user.keyboard('{Alt>}{ArrowRight}{/Alt}');
@@ -195,7 +195,7 @@ describe('Pipeline (spec 0060 §9)', () => {
       }),
     );
     const user = userEvent.setup();
-    renderApp('/pipeline');
+    renderApp('/sales/pipeline');
     await user.click((await screen.findAllByTestId('deal-card'))[0] as HTMLElement);
     expect(await screen.findByText('Bruno Díaz la creó en Nuevo')).toBeInTheDocument();
     await user.click(await screen.findByRole('button', { name: 'Marcar perdida' }));
@@ -235,7 +235,7 @@ describe('Pipeline (spec 0060 §9)', () => {
       }),
     );
     const user = userEvent.setup();
-    renderApp('/pipeline');
+    renderApp('/sales/pipeline');
     await screen.findAllByTestId('deal-card');
     fireEvent.keyDown(document.body, { key: 'n' });
     const form = await screen.findByRole('dialog', { name: 'Nueva oportunidad' });
@@ -269,7 +269,7 @@ describe('Pipeline (spec 0060 §9)', () => {
       }),
     );
     const user = userEvent.setup();
-    renderApp('/settings/pipelines');
+    renderApp('/sales/pipelines');
     await user.click(await screen.findByRole('button', { name: 'Bajar Nuevo' }));
     const probability = screen.getByLabelText('Probabilidad de Propuesta (%)');
     await user.clear(probability);
@@ -361,7 +361,7 @@ describe('Pipeline report (spec 0073 §9)', () => {
         return HttpResponse.json(report(Number(days)));
       }),
     );
-    renderApp('/pipeline');
+    renderApp('/sales/pipeline');
     await userEvent.click(await screen.findByRole('link', { name: 'Informe' }));
     expect(await screen.findByRole('heading', { name: 'Informe del embudo' })).toBeInTheDocument();
     const summary = await screen.findByRole('region', { name: 'Resumen del período' });
@@ -396,7 +396,7 @@ describe('Pipeline report (spec 0073 §9)', () => {
         }),
       ),
     );
-    renderApp(`/pipeline/${PIPELINE}/report`);
+    renderApp(`/sales/pipeline/${PIPELINE}/report`);
     expect(await screen.findByText('Nada en este período')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Resumen del período' })).toHaveTextContent('Sin datos');
   });

@@ -36,7 +36,7 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
     try {
       const f = await create.mutateAsync({ name: v, graph: blankGraph() });
       onClose();
-      void navigate({ to: '/settings/automations/flows/$flowId', params: { flowId: f.id } });
+      void navigate({ to: '/automation/flows/$flowId', params: { flowId: f.id } });
     } catch (err) {
       setError(err instanceof FlowForbiddenError ? t('flows.errors.forbidden') : t('flows.errors.generic'));
     }
@@ -155,7 +155,7 @@ export function FlowsTab() {
               <TableRow key={f.id} data-testid={`flow-row-${f.id}`}>
                 <TableCell>
                   <Link
-                    to="/settings/automations/flows/$flowId"
+                    to="/automation/flows/$flowId"
                     params={{ flowId: f.id }}
                     className="font-medium underline-offset-4 hover:underline"
                   >
@@ -171,7 +171,7 @@ export function FlowsTab() {
                 <TableCell className="text-right">
                   <div className="flex justify-end gap-1">
                     <Button asChild size="icon" variant="ghost" aria-label={t('flows.list.edit', { name: f.name })}>
-                      <Link to="/settings/automations/flows/$flowId" params={{ flowId: f.id }}>
+                      <Link to="/automation/flows/$flowId" params={{ flowId: f.id }}>
                         <PencilIcon aria-hidden="true" />
                       </Link>
                     </Button>

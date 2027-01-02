@@ -29,6 +29,7 @@ test('a deal created from a contact moves on the board and is won', async ({ pag
   await expect(page.getByTestId('deal-row').filter({ hasText: title })).toBeVisible();
 
   // The board of the default pipeline, created the first time.
+  await page.getByRole('link', { name: 'Ventas', exact: true }).click();
   await page.getByRole('link', { name: 'Embudo', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Embudo', level: 1 })).toBeVisible();
   const card = page.getByTestId('deal-card').filter({ hasText: title });

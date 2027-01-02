@@ -9,7 +9,7 @@ Qué trae:
 - **Mis recordatorios**: en la barra lateral, con pestañas Pendientes, Vencidos y Hechos, cada uno con su conversación.
 - **Posponer**: en la cabecera de la conversación, durante 1 o 3 horas, hasta mañana o el lunes a las 9, hasta que el cliente responda, o hasta una fecha. «Volver a abrir ahora» la saca antes.
 - **Mensajes programados** (spec 0083): en el editor, **Programar envío** deja escrita una respuesta que sale sola a la hora elegida, a tu nombre.
-- **Reglas que esperan**: en **Ajustes → Automatizaciones**, dos eventos nuevos, «Sin respuesta del equipo durante…» y «El cliente no responde durante…», con una espera de 10 minutos a 30 días. La regla actúa una vez por episodio y solo si al vencer sigue sin respuesta.
+- **Reglas que esperan**: en **Automatización e IA → Reglas**, dos eventos nuevos, «Sin respuesta del equipo durante…» y «El cliente no responde durante…», con una espera de 10 minutos a 30 días. La regla actúa una vez por episodio y solo si al vencer sigue sin respuesta.
 
 ## Paso 0 · Preparar
 
@@ -56,7 +56,7 @@ Qué trae:
 
 ## Paso 5 · Reglas que esperan
 
-1. **Ajustes → Automatizaciones → Nueva regla**. Nombre «Seguimiento», **Cuándo: El cliente no responde durante…**, **Durante** 1 y **Unidad** Días. Acción **Enviar mensaje**: «¿Pudiste ver el presupuesto?». Guarda y actívala.
+1. **Automatización e IA → Reglas → Nueva regla**. Nombre «Seguimiento», **Cuándo: El cliente no responde durante…**, **Durante** 1 y **Unidad** Días. Acción **Enviar mensaje**: «¿Pudiste ver el presupuesto?». Guarda y actívala.
 2. En la conversación de Beto, responde algo (por ejemplo «Te paso el presupuesto»). La espera queda armada:
    ```bash
    psql "$DATABASE_URL" -c "SELECT kind, status, due_at FROM automation_waits ORDER BY created_at DESC LIMIT 3"

@@ -1,6 +1,6 @@
 # Memoria de la IA: cómo probarlo en local
 
-> Estado en omni: spec 0064, primera parte. Empieza apagada: no aprende nada hasta que un admin elige de qué conversaciones aprende en **Ajustes → IA → Asistente → Memoria**.
+> Estado en omni: spec 0064, primera parte. Empieza apagada: no aprende nada hasta que un admin elige de qué conversaciones aprende en **Automatización e IA → Asistente y modelos → Asistente → Memoria**.
 
 Qué trae:
 
@@ -22,7 +22,7 @@ El proveedor falso anota recuerdos así: si el cliente escribió «mi plan es Pr
 
 ## Paso 1 · Encender la memoria
 
-1. **Ajustes → IA → Asistente**, sección **Memoria**:
+1. **Automatización e IA → Asistente y modelos → Asistente**, sección **Memoria**:
    - **De qué conversaciones aprende**: «Solo de las que respondió la IA».
    - **Qué no recordar**: «Datos de salud».
    - **Datos del contacto que lee**: marca alguno si la empresa tiene atributos de contactos (**Ajustes → Atributos**).
@@ -38,7 +38,7 @@ El proveedor falso anota recuerdos así: si el cliente escribió «mi plan es Pr
    ```
 2. Espera la respuesta del asistente, abre la conversación y **Resuelve**.
 3. Unos 30 segundos después, en el panel de la derecha, **Lo que recuerda la IA** muestra «Usa el plan Pro» con la marca **IA**. La tarjeta no aparece: omni la descartó.
-4. En **Ajustes → IA → Uso**, la función **Recordar contactos** cuenta la llamada.
+4. En **Automatización e IA → Asistente y modelos → Uso**, la función **Recordar contactos** cuenta la llamada.
 
 ## Paso 3 · Responde con lo que recuerda
 

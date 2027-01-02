@@ -74,7 +74,7 @@ export function ConversationMacros({
       ) : all.length === 0 ? (
         <p className="text-muted-foreground">
           {t('replies.panel.empty')}{' '}
-          <Link to="/settings/macros" className="underline underline-offset-4">
+          <Link to="/automation/macros" className="underline underline-offset-4">
             {t('replies.panel.manage')}
           </Link>
         </p>

@@ -4,7 +4,7 @@ import { type AnyRoute, createRoute, lazyRouteComponent } from '@tanstack/react-
 export function createAiRoutes(parent: AnyRoute) {
   const settings = createRoute({
     getParentRoute: () => parent,
-    path: '/settings/ai',
+    path: '/automation/ai',
     component: lazyRouteComponent(() => import('./pages/ai-settings-page'), 'AiSettingsPage'),
   });
   return [settings] as const;

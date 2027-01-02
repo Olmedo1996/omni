@@ -1,6 +1,6 @@
 # Acciones externas del asistente de IA: cómo probarlo en local
 
-> Estado en omni: spec 0064, tercera parte. Se crean en **Ajustes → IA → Acciones externas**.
+> Estado en omni: spec 0064, tercera parte. Se crean en **Automatización e IA → Asistente y modelos → Acciones externas**.
 
 Qué trae:
 
@@ -21,14 +21,14 @@ El proveedor falso, como asistente: «pedido N» (o «pedidos N y M») consulta 
 
 ## Paso 1 · Una consulta
 
-1. **Ajustes → IA → Acciones externas → Nueva acción**.
+1. **Automatización e IA → Asistente y modelos → Acciones externas → Nueva acción**.
    - **Nombre**: «Estado del pedido». **Cuándo usarla**: «Cuando el cliente pregunta por su pedido».
    - **Qué hace**: Consulta. **Dirección**: `http://localhost:9095/_company/orders/{{pedido}}`.
    - **Datos que pide al cliente**: **Agregar dato**, nombre `pedido`.
    - **Identidad del cliente**: Teléfono de WhatsApp (opcional, para ver que se manda en la URL si la usas).
 2. **Guardar**: aparece **Secreto de firma** con un valor `omsec_...`. Cópialo si quieres comprobar la firma; no se vuelve a mostrar.
 3. En **Probar** escribe `A-1` y **Probar**: sale **Estado: 200**, la respuesta y los campos. Toca `order.status` y `order.eta`, y **Guardar**. El campo `internal` ya no llega a la IA.
-4. **Ajustes → IA → Asistente → Chat de prueba**: «¿Dónde está mi pedido A-7?». Debajo de la respuesta: **Acción externa: Estado del pedido · consultada**. Si la acción usa identidad, el chat de prueba no la ofrece.
+4. **Automatización e IA → Asistente y modelos → Asistente → Chat de prueba**: «¿Dónde está mi pedido A-7?». Debajo de la respuesta: **Acción externa: Estado del pedido · consultada**. Si la acción usa identidad, el chat de prueba no la ofrece.
 
 ## Paso 2 · En una conversación
 

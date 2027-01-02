@@ -56,7 +56,7 @@ Pedir permiso de nuevo antes de 24 horas dice «Ya le pedimos permiso hoy». En 
 La grabación la hace el navegador de quien atiende: mezcla tu micrófono con la voz del cliente y la manda a omni en partes mientras dura la llamada. Al colgar, el audio queda como nota en la conversación.
 
 1. omni necesita guardar archivos: el almacenamiento de la [guía de adjuntos](../attachments/README.md) tiene que estar andando (con `make dev` ya lo está).
-2. En la pestaña **Llamadas** de la bandeja marca **Grabar las llamadas atendidas** y guarda. Para la transcripción marca también **Transcribir las grabaciones con IA**: necesita la IA activada con un modelo de transcripción (**Ajustes → IA**, como en la [guía de IA](../ai/README.md)).
+2. En la pestaña **Llamadas** de la bandeja marca **Grabar las llamadas atendidas** y guarda. Para la transcripción marca también **Transcribir las grabaciones con IA**: necesita la IA activada con un modelo de transcripción (**Automatización e IA → Asistente y modelos**, como en la [guía de IA](../ai/README.md)).
 3. Llama desde el celular de prueba (Paso 0) o llama al cliente (Paso 0b) y atiende. La ventana muestra **Grabando** con un punto rojo.
 4. Habla unos segundos y cuelga. En la conversación aparece una nota de «Llamadas» con el audio `llamada-AAAA-MM-DD-HHMM.weba` (o `.ogg` en Firefox). Reprodúcelo: se oyen las dos voces.
 5. Con la transcripción marcada, el texto aparece junto al audio unos segundos después, como en las notas de voz.

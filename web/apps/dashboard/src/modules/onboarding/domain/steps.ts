@@ -9,8 +9,8 @@ export const STEP_LINKS: Record<StepKey, string> = {
   channel: '/settings/inboxes/new',
   invite: '/settings/members',
   team: '/settings/teams',
-  replies: '/settings/replies',
-  ai: '/settings/ai',
+  replies: '/automation/replies',
+  ai: '/automation/ai',
 };
 
 /** What the company has; undefined while it loads. */

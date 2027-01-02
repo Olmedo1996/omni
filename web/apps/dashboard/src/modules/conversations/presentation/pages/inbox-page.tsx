@@ -570,7 +570,8 @@ export function InboxPage() {
       {/* The inbox takes the height of the window below the shell's header (h-12 in app-shell.tsx),
           so the list, the thread and the contact panel each scroll on their own and the composer
           stays at the bottom, instead of the whole page growing with the thread. */}
-      <div className="flex h-[calc(100dvh-3rem)] min-h-0 flex-col">
+      {/* Ctrl K opens the inbox's own commands here (spec 0087 leaves it to them). */}
+      <div className="flex min-h-0 flex-1 flex-col" data-command-palette="">
         <AppColumns
           open={id !== null}
           panel={id && !narrow ? <ConversationContact id={id} onResolved={resolvedOpen} /> : undefined}

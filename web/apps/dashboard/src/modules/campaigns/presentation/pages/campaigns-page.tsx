@@ -36,7 +36,7 @@ export function CampaignsPage() {
         actions={
           canManage ? (
             <Button asChild>
-              <Link to="/campaigns/new">
+              <Link to="/sales/campaigns/new">
                 <PlusIcon aria-hidden="true" />
                 {t('campaigns.new')}
               </Link>
@@ -59,7 +59,7 @@ export function CampaignsPage() {
           </EmptyHeader>
           {canManage ? (
             <Button asChild>
-              <Link to="/campaigns/new">{t('campaigns.new')}</Link>
+              <Link to="/sales/campaigns/new">{t('campaigns.new')}</Link>
             </Button>
           ) : null}
         </Empty>
@@ -78,7 +78,7 @@ export function CampaignsPage() {
               {items.map((c) => (
                 <TableRow key={c.id}>
                   <TableCell className="font-medium">
-                    <Link to="/campaigns/$campaignId" params={{ campaignId: c.id }} className="hover:underline">
+                    <Link to="/sales/campaigns/$campaignId" params={{ campaignId: c.id }} className="hover:underline">
                       {c.name}
                     </Link>
                   </TableCell>

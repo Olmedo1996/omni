@@ -1,66 +1,97 @@
 import { describe, expect, it } from 'vitest';
 
-import { railEntries, sectionOf, settingsGroups } from './nav';
+import { type NavGroup, sectionOf, sections, settingsGroups } from './nav';
 
-const keys = (groups: ReturnType<typeof settingsGroups>) =>
-  Object.fromEntries(groups.map((g) => [g.key, g.entries.map((e) => e.key)]));
+const keys = (groups: NavGroup[]) => Object.fromEntries(groups.map((g) => [g.key, g.entries.map((e) => e.key)]));
+const admin = {
+  isAdmin: true,
+  canReadReports: true,
+  canReadCampaigns: true,
+  canManageCampaigns: true,
+  canReadDeals: true,
+  canManageDeals: true,
+  canManageCatalog: true,
+};
+const agent = { isAdmin: false, canReadReports: false, canReadDeals: true };
+const section = (c: typeof admin | typeof agent, s: string) => sections(c).find((e) => e.section === s);
 
-describe('menu (spec 0057 §4)', () => {
+describe('menu (spec 0087)', () => {
   it('puts each address in its section', () => {
     expect(sectionOf('/')).toBe('inbox');
     expect(sectionOf('/c/123')).toBe('inbox');
-    expect(sectionOf('/settings/teams/abc')).toBe('settings');
-    expect(sectionOf('/reports/me')).toBe('myMetrics');
-    expect(sectionOf('/reports')).toBe('reports');
+    expect(sectionOf('/calls')).toBe('inbox');
+    expect(sectionOf('/search')).toBe('inbox');
     expect(sectionOf('/contacts/x')).toBe('contacts');
+    expect(sectionOf('/sales/campaigns/x')).toBe('sales');
+    expect(sectionOf('/automation/flows/x')).toBe('automation');
+    expect(sectionOf('/reports/me')).toBe('reports');
+    expect(sectionOf('/settings/teams/abc')).toBe('settings');
+    expect(sectionOf('/salesy')).toBe('inbox');
   });
 
-  it('groups every settings page for an admin', () => {
-    expect(keys(settingsGroups({ isAdmin: true, canReadReports: true }))).toEqual({
-      company: ['firstSteps', 'general', 'appearance', 'signIn', 'sensitiveData'],
-      channels: ['inboxes'],
-      conversations: ['attributes', 'sla', 'automations'],
-      productivity: ['replies', 'macros'],
-      team: ['members', 'roles', 'teams', 'audit'],
+  it('shows the sections of the design in order', () => {
+    expect(sections(admin).map((s) => s.key)).toEqual([
+      'inbox',
+      'contacts',
+      'sales',
+      'automation',
+      'reports',
+      'settings',
+    ]);
+  });
+
+  it('gives an admin every page, grouped', () => {
+    expect(keys(section(admin, 'sales')?.groups ?? [])).toEqual({
+      none: ['pipeline', 'pipelineReport', 'campaigns', 'catalog', 'consent', 'pipelines'],
+    });
+    expect(keys(section(admin, 'automation')?.groups ?? [])).toEqual({
+      automation: ['automations', 'sla'],
+      shortcuts: ['replies', 'macros'],
       ai: ['ai', 'knowledge'],
-      integrations: ['integrations'],
+    });
+    expect(keys(settingsGroups(admin))).toEqual({
+      company: ['firstSteps', 'general', 'appearance', 'signIn', 'sensitiveData'],
+      channels: ['inboxes', 'attributes', 'integrations'],
+      team: ['members', 'roles', 'teams', 'audit'],
       account: ['profile', 'notifications'],
     });
+    expect(section(admin, 'reports')?.groups[0]?.entries.map((e) => e.tab ?? e.key)).toEqual([
+      'reportSummary',
+      'myMetrics',
+      'agents',
+      'teams',
+      'inboxes',
+      'sla',
+      'csat',
+      'assistant',
+      'tone',
+    ]);
   });
 
   it('gives an agent only what they may open, without empty groups', () => {
-    expect(keys(settingsGroups({ isAdmin: false, canReadReports: false }))).toEqual({
+    expect(keys(settingsGroups(agent))).toEqual({
       company: ['general'],
       channels: ['inboxes'],
-      productivity: ['replies', 'macros'],
       team: ['members'],
-      ai: ['knowledge'],
       account: ['profile', 'notifications'],
     });
-    const rail = railEntries({ isAdmin: false, canReadReports: false }).map((e) => e.key);
-    expect(rail).not.toContain('reports');
-    expect(rail).toContain('myMetrics');
+    expect(keys(section(agent, 'automation')?.groups ?? [])).toEqual({
+      shortcuts: ['replies', 'macros'],
+      ai: ['knowledge'],
+    });
+    expect(section(agent, 'automation')?.to).toBe('/automation/replies');
+    expect(section(agent, 'reports')?.to).toBe('/reports/me');
+    expect(section(agent, 'reports')?.groups[0]?.entries.map((e) => e.key)).toEqual(['myMetrics']);
+    expect(keys(section(agent, 'sales')?.groups ?? [])).toEqual({ none: ['pipeline', 'pipelineReport'] });
   });
 
-  it('shows campaigns to who may read them and their words to who manages them (spec 0059)', () => {
-    const base = { isAdmin: false, canReadReports: false };
-    expect(railEntries(base).map((e) => e.key)).not.toContain('campaigns');
-    expect(railEntries({ ...base, canReadCampaigns: true }).map((e) => e.key)).toContain('campaigns');
-    expect(sectionOf('/campaigns/x')).toBe('campaigns');
-    expect(keys(settingsGroups({ ...base, canManageCampaigns: true })).channels).toEqual(['inboxes', 'consent']);
+  it('leaves out Ventas for who may open nothing of it', () => {
+    const none = { isAdmin: false, canReadReports: false, canReadDeals: false };
+    expect(sections(none).map((s) => s.key)).not.toContain('sales');
   });
 
-  it('shows the pipeline to who may read it and its settings to who manages it (spec 0060)', () => {
-    const base = { isAdmin: false, canReadReports: false };
-    expect(railEntries(base).map((e) => e.key)).not.toContain('pipeline');
-    expect(railEntries({ ...base, canReadDeals: true }).map((e) => e.key)).toContain('pipeline');
-    expect(sectionOf('/pipeline/x')).toBe('pipeline');
-    expect(keys(settingsGroups(base)).sales).toBeUndefined();
-    expect(keys(settingsGroups({ ...base, canManageDeals: true })).sales).toEqual(['pipelines']);
-  });
-
-  it('without a company leaves home and the profile', () => {
-    expect(railEntries(null).map((e) => e.to)).toEqual(['/welcome', '/settings/profile']);
+  it('without a company leaves the welcome page and the profile', () => {
+    expect(sections(null).map((e) => e.to)).toEqual(['/welcome', '/settings/profile']);
     expect(keys(settingsGroups(null))).toEqual({ account: ['profile'] });
   });
 });

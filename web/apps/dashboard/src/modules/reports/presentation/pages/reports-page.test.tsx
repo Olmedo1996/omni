@@ -212,6 +212,8 @@ describe('reports (spec 0033)', () => {
     expect(await screen.findByRole('button', { name: /Resueltas/ })).toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: /principal/i });
     expect(within(nav).getByRole('link', { name: 'Mis métricas' })).toBeInTheDocument();
-    expect(within(nav).queryByRole('link', { name: 'Informes' })).not.toBeInTheDocument();
+    // Informes opens the agent's own metrics and the panel has no company report (spec 0087).
+    expect(within(nav).getByRole('link', { name: 'Informes' })).toHaveAttribute('href', '/reports/me');
+    expect(within(nav).queryByRole('link', { name: 'Resumen' })).not.toBeInTheDocument();
   });
 });

@@ -1,6 +1,6 @@
 # SLA: cómo probarlo en local
 
-> Estado en omni: spec 0034. Sin flag. **Ajustes → SLA** lo ven los administradores; aplicar o quitar un SLA en una conversación pueden administradores y supervisores.
+> Estado en omni: spec 0034. Sin flag. **Automatización e IA → SLA** lo ven los administradores; aplicar o quitar un SLA en una conversación pueden administradores y supervisores.
 
 Qué trae:
 

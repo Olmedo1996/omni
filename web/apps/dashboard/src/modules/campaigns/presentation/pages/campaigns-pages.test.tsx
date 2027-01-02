@@ -160,7 +160,7 @@ describe('Campaigns (spec 0059 §9)', () => {
       http.get(`*/api/v1/campaigns/${CAMPAIGN}/report`, () => HttpResponse.json(report(campaign()))),
     );
     const user = userEvent.setup();
-    renderApp('/campaigns');
+    renderApp('/sales/campaigns');
     expect(await screen.findByText('Aún no hay campañas')).toBeInTheDocument();
     await user.click(screen.getAllByRole('link', { name: 'Nueva campaña' })[0] as HTMLElement);
 
@@ -235,7 +235,7 @@ describe('Campaigns (spec 0059 §9)', () => {
       ),
     );
     const user = userEvent.setup();
-    renderApp(`/campaigns/${CAMPAIGN}`);
+    renderApp(`/sales/campaigns/${CAMPAIGN}`);
     await user.click(await screen.findByRole('button', { name: 'Programar' }));
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Empezar a enviar' }));
@@ -267,7 +267,7 @@ describe('Campaigns (spec 0059 §9)', () => {
       }),
     );
     const user = userEvent.setup();
-    renderApp('/settings/consent');
+    renderApp('/sales/consent');
     const words = await screen.findByLabelText('Palabras de baja');
     expect(words).toHaveValue('BAJA, STOP');
     await user.clear(words);
@@ -323,7 +323,7 @@ describe('Campaigns (spec 0059 §9)', () => {
       ),
     );
     const user = userEvent.setup();
-    renderApp('/campaigns/new');
+    renderApp('/sales/campaigns/new');
     await user.type(await screen.findByLabelText('Nombre de la campaña'), 'Novedades');
     await user.click(screen.getByRole('radio', { name: /Correo/ }));
     // The only email inbox is chosen.

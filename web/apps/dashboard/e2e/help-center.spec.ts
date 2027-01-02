@@ -18,7 +18,7 @@ test('an admin publishes the help center and a customer reads, searches and vote
   await useDemoCompany(page);
 
   // An article, published at once.
-  await page.goto('/settings/knowledge');
+  await page.goto('/automation/knowledge');
   await page.getByRole('button', { name: 'Nuevo artículo' }).click();
   let dialog = page.getByRole('dialog', { name: 'Nuevo artículo' });
   await dialog.getByLabel('Título').fill(`Envíos ${word}`);
@@ -39,7 +39,7 @@ test('an admin publishes the help center and a customer reads, searches and vote
   await expect(page.getByRole('list', { name: 'Categorías' }).getByText(`Despachos ${word}`)).toBeVisible();
 
   // The article goes into that category and is shown.
-  await page.goto('/settings/knowledge');
+  await page.goto('/automation/knowledge');
   await page.getByRole('button', { name: `Editar Envíos ${word}` }).click();
   dialog = page.getByRole('dialog');
   const place = dialog.getByRole('region', { name: 'Centro de ayuda' });

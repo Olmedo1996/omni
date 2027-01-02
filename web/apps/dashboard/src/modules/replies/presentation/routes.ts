@@ -4,12 +4,12 @@ import { type AnyRoute, createRoute, lazyRouteComponent } from '@tanstack/react-
 export function createRepliesRoutes(parent: AnyRoute) {
   const replies = createRoute({
     getParentRoute: () => parent,
-    path: '/settings/replies',
+    path: '/automation/replies',
     component: lazyRouteComponent(() => import('./pages/replies-page'), 'RepliesPage'),
   });
   const macros = createRoute({
     getParentRoute: () => parent,
-    path: '/settings/macros',
+    path: '/automation/macros',
     component: lazyRouteComponent(() => import('./pages/macros-page'), 'MacrosPage'),
   });
   return [replies, macros] as const;
