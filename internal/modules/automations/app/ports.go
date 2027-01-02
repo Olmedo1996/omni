@@ -70,6 +70,9 @@ type ConversationFacts struct {
 	FirstForContact bool
 	// LastTeamMessageAt is when somebody of the team last wrote to the contact.
 	LastTeamMessageAt *time.Time
+	// Tone and ToneUrgent are the customer's tone as the AI last read it (spec 0075).
+	Tone       string
+	ToneUrgent bool
 }
 
 // Run is a rule acting: what the conversations module records as the actor.
@@ -160,6 +163,8 @@ type Trigger struct {
 	CSATRating int
 	// SenderType is who wrote the message of a message_stored event (spec 0052).
 	SenderType string
+	// DealStageID is the stage a deal moved to, for deal_stage_changed (spec 0077).
+	DealStageID *uuid.UUID
 }
 
 // SLA applies an SLA policy as a rule, in the transaction of ctx (spec 0034; the SLA module,

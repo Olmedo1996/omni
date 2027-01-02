@@ -134,6 +134,8 @@ Spec 0058. Sigue al paso 9, con el WhatsApp falso y la IA falsa.
 6. Manda «Muchas gracias»: la marca desaparece y la prioridad no baja.
 7. El filtro **Molestos o urgentes** de la lista muestra solo las abiertas con el cliente molesto o con urgencia.
 
+8. **Regla por el tono** (spec 0075): en **Ajustes → Reglas → Nueva regla** elige el evento **La IA lee otro tono del cliente**, la condición **Tono del cliente es una de Molesto, Urgente** y la acción **Agregar etiqueta** `molesto`. Guarda y enciéndela. Repite los pasos 2 a 5 con otro número: la conversación recibe la etiqueta con la primera lectura molesta, no otra vez con «Sigo molesto», y la regla vuelve a actuar cuando pasa a **Urgente**. En el historial de la regla se ve cada vez que actuó.
+
 La IA falsa decide por palabras de la última línea («molesto», «terrible», «urgente», «gracias»). Con un modelo real, el motivo sale en el idioma en que escribe el cliente. Solo se envían al proveedor los últimos 10 mensajes del cliente (hasta 4000 caracteres), nunca los del equipo ni las notas.
 
 ## Qué falta (llega después)

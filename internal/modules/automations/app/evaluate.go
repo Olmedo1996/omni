@@ -140,7 +140,7 @@ func (s *Service) decide(ctx context.Context, t Trigger, r domain.Rule, rec *Run
 	if err != nil {
 		return err
 	}
-	f.SLATarget = t.SLATarget
+	f.SLATarget, f.DealStage = t.SLATarget, t.DealStageID
 	if t.CSATRating > 0 {
 		f.CSATRating = strconv.Itoa(t.CSATRating)
 	}
@@ -172,6 +172,7 @@ func (s *Service) facts(ctx context.Context, cf ConversationFacts, r domain.Rule
 		TeamID: cf.TeamID, HasMessage: cf.HasMessage, MessageText: cf.MessageText, MessageHasFiles: cf.MessageHasFiles,
 		ChosenOption:    cf.ChosenOption,
 		FirstForContact: cf.FirstForContact,
+		Tone:            cf.Tone, ToneUrgent: cf.ToneUrgent,
 	}
 	var err error
 	if f.Channel, err = s.d.Directory.InboxChannel(ctx, cf.InboxID); err != nil {

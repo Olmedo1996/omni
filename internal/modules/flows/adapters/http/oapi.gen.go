@@ -46,6 +46,7 @@ const (
 	AutomationConditionFieldContactName         AutomationConditionField = "contact.name"
 	AutomationConditionFieldContactPhone        AutomationConditionField = "contact.phone"
 	AutomationConditionFieldCsatRating          AutomationConditionField = "csat_rating"
+	AutomationConditionFieldDealStage           AutomationConditionField = "deal_stage"
 	AutomationConditionFieldFirstConversation   AutomationConditionField = "first_conversation"
 	AutomationConditionFieldInbox               AutomationConditionField = "inbox"
 	AutomationConditionFieldMessageChosenOption AutomationConditionField = "message.chosen_option"
@@ -56,6 +57,7 @@ const (
 	AutomationConditionFieldStatus              AutomationConditionField = "status"
 	AutomationConditionFieldTags                AutomationConditionField = "tags"
 	AutomationConditionFieldTeam                AutomationConditionField = "team"
+	AutomationConditionFieldTone                AutomationConditionField = "tone"
 )
 
 // Valid indicates whether the value is a known member of the AutomationConditionField enum.
@@ -74,6 +76,8 @@ func (e AutomationConditionField) Valid() bool {
 	case AutomationConditionFieldContactPhone:
 		return true
 	case AutomationConditionFieldCsatRating:
+		return true
+	case AutomationConditionFieldDealStage:
 		return true
 	case AutomationConditionFieldFirstConversation:
 		return true
@@ -94,6 +98,8 @@ func (e AutomationConditionField) Valid() bool {
 	case AutomationConditionFieldTags:
 		return true
 	case AutomationConditionFieldTeam:
+		return true
+	case AutomationConditionFieldTone:
 		return true
 	default:
 		return false
@@ -415,7 +421,7 @@ func (e FlowTestRunState) Valid() bool {
 // AppearanceImageKind defines model for AppearanceImageKind.
 type AppearanceImageKind string
 
-// AutomationCondition One typed test (spec 0031 §5.2). field and op come from a closed list; values are the texts, ids or choices the operator needs (none for none, present and absent). message.text and message.has_files only exist for message_received. Text is compared ignoring case and accents. message.chosen_option (spec 0062, message_received only) is the title of the option the message chose: in one of the values, present or absent.
+// AutomationCondition One typed test (spec 0031 §5.2). field and op come from a closed list; values are the texts, ids or choices the operator needs (none for none, present and absent). message.text and message.has_files only exist for message_received. Text is compared ignoring case and accents. message.chosen_option (spec 0062, message_received only) is the title of the option the message chose: in one of the values, present or absent. tone (spec 0075) is the customer's tone as the AI last read it: in or not_in positive, neutral, negative or urgent (a reading with urgency), or absent before any reading. deal_stage (spec 0077, deal_stage_changed only) is the stage the deal moved to: in or not_in stage ids.
 type AutomationCondition struct {
 	Field  AutomationConditionField `json:"field"`
 	Op     AutomationConditionOp    `json:"op"`

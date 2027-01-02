@@ -28,6 +28,12 @@ const (
 	EventSLAMissed Event = "sla_missed"
 	// EventCSATReceived is a customer's rating of a satisfaction survey (spec 0042).
 	EventCSATReceived Event = "csat_received"
+	// EventToneChanged is a new reading of the customer's tone by the AI (spec 0075): the tone
+	// or its urgency changed.
+	EventToneChanged Event = "tone_changed"
+	// EventDealStageChanged is a deal of the conversation moved to another stage of its
+	// pipeline by a person (spec 0077); won, lost and reopened are moves too.
+	EventDealStageChanged Event = "deal_stage_changed"
 	// EventNoTeamReply and EventNoCustomerReply wait (spec 0052 §5): nobody of the team
 	// answered the contact, or the contact did not answer a person of the team, for the wait
 	// of the rule.
@@ -39,7 +45,7 @@ const (
 func (e Event) Valid() bool {
 	switch e {
 	case EventConversationCreated, EventMessageReceived, EventConversationAssigned, EventConversationResolved, EventConversationReopened,
-		EventSLAMissed, EventCSATReceived, EventNoTeamReply, EventNoCustomerReply:
+		EventSLAMissed, EventCSATReceived, EventToneChanged, EventDealStageChanged, EventNoTeamReply, EventNoCustomerReply:
 		return true
 	}
 	return false

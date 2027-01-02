@@ -45,9 +45,10 @@ Mover a **Perdida**, con el teclado o arrastrando, abre la pregunta del motivo.
 8. **Ajustes → Ventas → Embudos**: baja «Nuevo» un lugar, pon 40 % a «Propuesta», guarda, y vuelve al tablero para ver el nuevo orden y el ponderado.
 9. Prueba el conflicto: abre el tablero en dos pestañas, mueve la misma tarjeta en las dos; la segunda dice «Otra persona cambió esta oportunidad».
 10. **Informe** (spec 0073): en el tablero toca **Informe**. Con lo hecho arriba ves 3 creadas, 0 ganadas y 1 perdida, la tasa de cierre en 0 %, y «El precio» en **Por qué se pierden**. En **Embudo**, «Plan anual» cuenta en Nuevo y en Propuesta aunque la muevas de vuelta a Nuevo. Gana una oportunidad desde su panel, vuelve al informe y mira cómo suben **Ganadas** y la tasa. Cambia el período a **Último año** con el selector.
+11. **Reglas y webhooks** (spec 0077). En **Ajustes → Automatizaciones**, crea «Venta ganada»: evento **Una oportunidad cambia de etapa**, condición **Etapa de la oportunidad** en «Ventas · Ganada», acciones **Agregar nota interna** («Venta cerrada: dar la bienvenida») y **Agregar etiquetas** («cliente»). Guárdala y actívala. En **Ajustes → Integraciones**, pestaña **Webhooks**, crea uno hacia `https://webhook.site/...` (o un servidor local con `WEBHOOK_ALLOW_PRIVATE_NETWORK=true`) con los eventos de oportunidades. Gana la oportunidad creada desde la conversación de Ana: en segundos la conversación tiene la nota y la etiqueta, y el webhook recibe `deal.won` con la etapa, el valor y la moneda. Gana una oportunidad sin conversación: el webhook la recibe, la regla no corre (su historial no suma nada).
 
 ## Qué queda para más adelante
 
 - En el informe: tiempo promedio en cada etapa, comparación con el período anterior, rango a medida y CSV.
-- Reglas que se disparan al mover una tarjeta y webhooks de oportunidades.
+- Reglas sobre oportunidades sin conversación, acciones que mueven la oportunidad y esperas por etapa («lleva 7 días en Propuesta»).
 - Productos o líneas de una oportunidad, y varias monedas en un embudo.

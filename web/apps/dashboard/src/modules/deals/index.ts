@@ -1,4 +1,5 @@
 // Public API of the deals module (spec 0060): app/ and other modules import only from here.
+
 export { DealsSection } from './presentation/lazy-parts';
 export { createDealsRoutes } from './presentation/routes';
 

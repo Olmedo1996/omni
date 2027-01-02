@@ -21102,7 +21102,7 @@ components:
             $ref: '#/components/schemas/ReportRow'
     AutomationEvent:
       type: string
-      description: 'What a rule reacts to (spec 0031 §5.1). no_team_reply and no_customer_reply wait (spec 0052): nobody of the team answered the contact, or the contact did not answer a person of the team, for wait_minutes.'
+      description: 'What a rule reacts to (spec 0031 §5.1). no_team_reply and no_customer_reply wait (spec 0052): nobody of the team answered the contact, or the contact did not answer a person of the team, for wait_minutes. tone_changed (spec 0075): the AI read the customer''s tone again and the tone or its urgency changed, in an open conversation. deal_stage_changed (spec 0077): a person moved a deal of the conversation to another stage (won, lost and reopened included); deals without a conversation run no rule.'
       enum:
         - conversation_created
         - message_received
@@ -21111,6 +21111,8 @@ components:
         - conversation_reopened
         - sla_missed
         - csat_received
+        - tone_changed
+        - deal_stage_changed
         - no_team_reply
         - no_customer_reply
     AutomationMatch:
@@ -21121,7 +21123,7 @@ components:
         - any
     AutomationCondition:
       type: object
-      description: 'One typed test (spec 0031 §5.2). field and op come from a closed list; values are the texts, ids or choices the operator needs (none for none, present and absent). message.text and message.has_files only exist for message_received. Text is compared ignoring case and accents. message.chosen_option (spec 0062, message_received only) is the title of the option the message chose: in one of the values, present or absent.'
+      description: 'One typed test (spec 0031 §5.2). field and op come from a closed list; values are the texts, ids or choices the operator needs (none for none, present and absent). message.text and message.has_files only exist for message_received. Text is compared ignoring case and accents. message.chosen_option (spec 0062, message_received only) is the title of the option the message chose: in one of the values, present or absent. tone (spec 0075) is the customer''s tone as the AI last read it: in or not_in positive, neutral, negative or urgent (a reading with urgency), or absent before any reading. deal_stage (spec 0077, deal_stage_changed only) is the stage the deal moved to: in or not_in stage ids.'
       required:
         - field
         - op
@@ -21146,6 +21148,8 @@ components:
             - first_conversation
             - sla_target
             - csat_rating
+            - tone
+            - deal_stage
         op:
           type: string
           enum:
@@ -24916,6 +24920,13 @@ components:
         - order.sent
         - order.paid
         - order.cancelled
+        - deal.created
+        - deal.updated
+        - deal.stage_changed
+        - deal.won
+        - deal.lost
+        - deal.reopened
+        - deal.deleted
         - order.expired
     WebhookDelivery:
       type: object
