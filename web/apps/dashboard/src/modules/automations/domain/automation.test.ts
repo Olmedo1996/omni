@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { assistConflict } from './automation';
+import { assistConflict, fieldsFor, opsOf, valueKind } from './automation';
 
 describe('rule actions (spec 0048)', () => {
   it('refuses «Atender con IA» with an action that gives the conversation to someone or closes it', () => {
@@ -8,5 +8,16 @@ describe('rule actions (spec 0048)', () => {
     expect(assistConflict([{ type: 'ai_assist' }, { type: 'resolve' }])).toBe(true);
     expect(assistConflict([{ type: 'auto_assign' }, { type: 'ai_assist' }])).toBe(true);
     expect(assistConflict([{ type: 'resolve' }])).toBe(false);
+  });
+});
+
+describe('customer tone in rules (spec 0075)', () => {
+  it('lets every event test the tone, with its four values or absent', () => {
+    expect(fieldsFor('tone_changed')).toContain('tone');
+    expect(fieldsFor('message_received')).toContain('tone');
+    expect(fieldsFor('tone_changed')).not.toContain('csat_rating');
+    expect(opsOf('tone')).toEqual(['in', 'not_in', 'absent']);
+    expect(valueKind('tone', 'in')).toBe('tones');
+    expect(valueKind('tone', 'absent')).toBe('none');
   });
 });

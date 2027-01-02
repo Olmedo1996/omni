@@ -18,9 +18,10 @@ import (
 )
 
 type toneConv struct {
-	ID       string `json:"id"`
-	Priority string `json:"priority"`
-	Version  int    `json:"version"`
+	ID       string   `json:"id"`
+	Priority string   `json:"priority"`
+	Version  int      `json:"version"`
+	Tags     []string `json:"tags"`
 	Tone     *struct {
 		Value  string `json:"value"`
 		Urgent bool   `json:"urgent"`
@@ -69,6 +70,18 @@ func TestAI_ReadsTone(t *testing.T) {
 	// On, with the classification model (no model of its own) and the priority switch.
 	w.admin.Do(http.MethodPut, "/api/v1/ai/settings", `{"enabled":true,"models":{"classify":"`+m.ID+`"},"auto_tone":true,"tone_raises_priority":true,"daily_calls_per_user":200,"version":0}`)
 	require.Equal(t, 1, w.e.Count(`SELECT count(*) FROM ai_settings WHERE tenant_id = $1 AND auto_tone AND tone_raises_priority`, w.tenant))
+	// Spec 0075: a rule hears the new tone and tags the upset or urgent ones.
+	rule := testkit.Decode[struct {
+		ID string `json:"id"`
+	}](t, w.admin.Do(http.MethodPost, "/api/v1/automations", `{"name":"Cliente molesto","event":"tone_changed",
+		"conditions":{"match":"all","conditions":[{"field":"tone","op":"in","values":["negative","urgent"]}]},
+		"actions":[{"type":"add_tags","tags":["molesto"]}]}`), http.StatusCreated).ID
+	require.Equal(t, http.StatusOK, w.admin.Do(http.MethodPatch, "/api/v1/automations/"+rule+"/active", `{"active":true}`).Code)
+	require.Equal(t, http.StatusUnprocessableEntity, w.admin.Do(http.MethodPost, "/api/v1/automations", `{"name":"Mal","event":"tone_changed",
+		"conditions":{"match":"all","conditions":[{"field":"tone","op":"in","values":["angry"]}]},"actions":[{"type":"add_tags","tags":["x"]}]}`).Code)
+	tagged := func() int {
+		return w.e.Count(`SELECT count(*) FROM automation_runs WHERE tenant_id = $1 AND conversation_id = $2 AND outcome = 'acted'`, w.tenant, conv.ID)
+	}
 
 	// Three upset messages in a row: one call, the conversation marked, priority high once.
 	w.inbound("wamid.T2", from, "Estoy muy molesto", now.Add(time.Second))
@@ -86,6 +99,8 @@ func TestAI_ReadsTone(t *testing.T) {
 	assert.Equal(t, 1, w.e.Count(`SELECT count(*) FROM conversation_events WHERE tenant_id = $1 AND conversation_id = $2
 		AND kind = 'tone_priority_raised' AND actor_type = 'system' AND fields = ARRAY['none','high']`, w.tenant, conv.ID))
 	assert.NotContains(t, fake.LastUserText(), "Agent", "only the customer's lines are sent")
+	waitFor(t, "the rule tagged it", func() bool { return tagged() == 1 })
+	assert.Contains(t, get(w.admin, conv.ID).Tags, "molesto")
 
 	// The list filters the upset ones.
 	list := testkit.Decode[struct{ Items []toneConv }](t, w.admin.Do(http.MethodGet, "/api/v1/conversations?tone=upset", ""), http.StatusOK).Items
@@ -100,11 +115,13 @@ func TestAI_ReadsTone(t *testing.T) {
 	waitFor(t, "second reading", func() bool { return calls() == 2 })
 	w.settle()
 	assert.Equal(t, "medium", get(w.admin, conv.ID).Priority, "the person wins")
+	assert.Equal(t, 1, tagged(), "the same tone again is no new event for rules")
 
 	// Worse: urgent raises it again.
 	w.inbound("wamid.T6", from, "Es urgente, molesto", now.Add(5*time.Second))
 	waitFor(t, "urgent", func() bool { return get(w.admin, conv.ID).Priority == "urgent" })
 	assert.True(t, get(w.admin, conv.ID).Tone.Urgent)
+	waitFor(t, "urgency is a change rules hear", func() bool { return tagged() == 2 })
 
 	// Thanks: the tone changes, the priority does not go down.
 	w.inbound("wamid.T7", from, "Muchas gracias", now.Add(6*time.Second))

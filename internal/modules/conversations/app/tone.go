@@ -39,6 +39,10 @@ func (s *Service) ToneState(ctx context.Context, id uuid.UUID) (ToneState, error
 	return ToneState{LastIncomingSeq: c.LastIncomingSeq, ToneSeq: c.ToneSeq}, nil
 }
 
+// TriggerToneChanged is the event rules hear when a reading changes the customer's tone or
+// its urgency (spec 0075).
+const TriggerToneChanged = "tone_changed"
+
 // ToneInput is one reading of the tone.
 type ToneInput struct {
 	Tone   string // positive, neutral or negative
@@ -78,6 +82,13 @@ func (s *Service) SetTone(ctx context.Context, id uuid.UUID, in ToneInput, seq i
 				}
 				c = raised
 			}
+		}
+	}
+	// Rules hear a reading that changed the tone or its urgency (spec 0075), in an open
+	// conversation; a new reason alone changes nothing they test.
+	if (before.Tone != c.Tone || before.ToneUrgent != c.ToneUrgent) && c.Status != domain.StatusResolved {
+		if err := s.automate(ctx, AutomationEvent{Kind: TriggerToneChanged, ConversationID: id, EventID: s.d.IDs.New(), At: now}); err != nil {
+			return err
 		}
 	}
 	if before.Tone == c.Tone && before.ToneUrgent == c.ToneUrgent && before.ToneReason == c.ToneReason && before.Priority == c.Priority {

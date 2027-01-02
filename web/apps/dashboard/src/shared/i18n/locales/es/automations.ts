@@ -99,6 +99,7 @@ export const automations = {
     conversation_reopened: 'Se reabre una conversación',
     sla_missed: 'Se incumple un objetivo del SLA',
     csat_received: 'Un cliente responde la encuesta de satisfacción',
+    tone_changed: 'La IA lee otro tono del cliente',
     no_team_reply: 'Sin respuesta del equipo durante…',
     no_customer_reply: 'El cliente no responde durante…',
   },
@@ -120,6 +121,7 @@ export const automations = {
     first_conversation: 'Primera conversación del contacto',
     sla_target: 'Objetivo del SLA incumplido',
     csat_rating: 'Calificación de la encuesta',
+    tone: 'Tono del cliente',
   },
   ops: {
     contains_any: 'contiene alguna de',
@@ -164,6 +166,7 @@ export const automations = {
   },
   slaTargets: { first_response: 'Primera respuesta', next_response: 'Siguiente respuesta', resolution: 'Resolución' },
   ratings: { r1: '1 · Muy mal', r2: '2 · Mal', r3: '3 · Regular', r4: '4 · Bien', r5: '5 · Excelente' },
+  tones: { positive: 'Positivo', neutral: 'Neutral', negative: 'Molesto', urgent: 'Urgente' },
   test: {
     run: 'Probar',
     running: 'Probando…',

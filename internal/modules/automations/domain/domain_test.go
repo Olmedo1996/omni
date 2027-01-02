@@ -306,3 +306,46 @@ func TestOptionsActionAndChosenCondition(t *testing.T) {
 		t.Error("present")
 	}
 }
+
+// Spec 0075: the tone condition reads the last tone, urgent for a reading with urgency, and
+// absent before any reading.
+func TestToneCondition(t *testing.T) {
+	in := func(op string, v ...string) Group {
+		return Group{Conditions: []Condition{{Field: FieldTone, Op: op, Values: v}}}
+	}
+	upset := Facts{Tone: "negative"}
+	urgent := Facts{Tone: "neutral", ToneUrgent: true}
+	none := Facts{}
+	cases := []struct {
+		name string
+		g    Group
+		f    Facts
+		want bool
+	}{
+		{"negative in negative", in(OpIn, "negative"), upset, true},
+		{"negative is not urgent", in(OpIn, "urgent"), upset, false},
+		{"urgency matches urgent", in(OpIn, "urgent"), urgent, true},
+		{"not negative", in(OpNotIn, "negative"), urgent, true},
+		{"not urgent fails with urgency", in(OpNotIn, "urgent"), urgent, false},
+		{"no reading matches no tone", in(OpIn, "positive", "neutral", "negative", "urgent"), none, false},
+		{"no reading is not in a not_in", in(OpNotIn, "negative"), none, false},
+		{"absent before a reading", in(OpAbsent), none, true},
+		{"absent after a reading", in(OpAbsent), upset, false},
+	}
+	for _, c := range cases {
+		if got := c.g.Matches(c.f); got != c.want {
+			t.Errorf("%s: got %v, want %v", c.name, got, c.want)
+		}
+	}
+	n := 0
+	if _, err := in(OpIn, "angry").normalize(EventToneChanged, 0, &n, "conditions"); err == nil {
+		t.Error("an unknown tone must be refused")
+	}
+	n = 0
+	if _, err := in(OpIn, "urgent").normalize(EventMessageReceived, 0, &n, "conditions"); err != nil {
+		t.Errorf("any event may test the tone: %v", err)
+	}
+	if !EventToneChanged.Valid() {
+		t.Error("tone_changed is an event")
+	}
+}
