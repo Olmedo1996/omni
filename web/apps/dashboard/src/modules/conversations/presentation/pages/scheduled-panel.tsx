@@ -6,12 +6,12 @@ import { useCan } from '@/modules/tenancy';
 import type { Conversation } from '../../domain/conversation';
 import { ScheduleError } from '../../domain/errors';
 import type { ScheduledMessage } from '../../domain/scheduled';
+import { ScheduledList } from '../components/scheduled-list';
 import { usePeopleNames } from '../hooks/mentionables';
 import { useCancelScheduled, useScheduled, useUpdateScheduled } from '../hooks/scheduled';
 import { useDateText } from '../view-models/dates';
-import { ScheduledList } from './scheduled-list';
 
-const ScheduleDialog = lazy(() => import('./schedule-dialog').then((m) => ({ default: m.ScheduleDialog })));
+const ScheduleDialog = lazy(() => import('../components/schedule-dialog').then((m) => ({ default: m.ScheduleDialog })));
 
 /** The scheduled messages of the open conversation and their changes (spec 0083). */
 export function ScheduledPanel({ c, me }: { c: Conversation; me: string | null }) {

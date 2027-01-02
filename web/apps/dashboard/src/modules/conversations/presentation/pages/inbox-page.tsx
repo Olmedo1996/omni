@@ -61,7 +61,6 @@ import { FORMATTING_PROVIDERS } from '../../domain/format';
 import { reactionMode } from '../../domain/reactions';
 import { neighbor, shortcutFor } from '../../domain/shortcuts';
 import { type ComposeRequest, Composer } from '../components/composer';
-import { ScheduledPanel } from '../components/scheduled-panel';
 import { ShortcutsHelp } from '../components/shortcuts-help';
 import { senderName, Thread } from '../components/thread';
 import { useComposerOffer } from '../hooks/composer-offer';
@@ -91,6 +90,7 @@ import { ConversationList, FilterBar } from './conversation-list';
 import { InboxCommands } from './inbox-commands';
 import { MessageVersions } from './message-versions';
 import { ResolvePromptHost } from './resolve-prompt-host';
+import { ScheduledPanel } from './scheduled-panel';
 import { TemplatePicker } from './template-picker';
 import { VisitorPresence } from './visitor-presence';
 
