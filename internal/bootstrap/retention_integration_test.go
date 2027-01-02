@@ -73,6 +73,13 @@ func TestRetention_DeletesWhatIsOlder(t *testing.T) {
 	assert.Equal(t, 0, w.e.Count(`SELECT count(*) FROM attachments WHERE message_id = $1`, msg), "the old file goes")
 	assert.Equal(t, 1, w.e.Count(`SELECT count(*) FROM messages WHERE id = $1 AND 'retention' = ANY(redactions)`, msg), "its message says why")
 	assert.Equal(t, 1, w.e.Count(`SELECT count(*) FROM attachments WHERE message_id = $1`, freshMsg), "today's file stays")
-	assert.Equal(t, 1, w.e.Count(`SELECT count(*) FROM retention_settings WHERE tenant_id = $1 AND last_conversations = 1 AND last_files = 1`, w.tenant))
-	assert.Equal(t, 1, w.e.Count(`SELECT count(*) FROM audit_events WHERE tenant_id = $1 AND action = 'privacy.retention_ran' AND actor_type = 'system'`, w.tenant))
+	// The run when the leader starts can come in before or beside this one and take part of it
+	// (SKIP LOCKED); a run that deletes nothing records zeros and no event. So the runs' events,
+	// added up, say what went.
+	ran := func(field string) int {
+		return w.e.Count(`SELECT coalesce(sum((changes->$2->>'new')::int), 0)::int FROM audit_events
+			WHERE tenant_id = $1 AND action = 'privacy.retention_ran' AND actor_type = 'system'`, w.tenant, field)
+	}
+	assert.Equal(t, 1, ran("conversations"))
+	assert.Equal(t, 1, ran("messages_without_files"))
 }
