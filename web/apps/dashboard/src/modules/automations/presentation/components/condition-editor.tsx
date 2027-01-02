@@ -39,6 +39,8 @@ export interface Choices {
   policies: readonly Option[];
   /** Published flows (spec 0063), for the start_flow action. */
   flows?: readonly Option[];
+  /** The stages of the pipelines as «Pipeline · Stage» (spec 0077), for deal_stage. */
+  stages?: readonly Option[];
 }
 
 export interface Keyed<T> {
@@ -73,6 +75,8 @@ function useOptions(kind: ValueKind, choices: Choices): readonly Option[] | null
       return CSAT_RATINGS.map((r) => ({ value: r, label: t(`automations.ratings.r${r}`) }));
     case 'tones':
       return TONES.map((v) => ({ value: v, label: t(`automations.tones.${v}`) }));
+    case 'stages':
+      return choices.stages ?? [];
     default:
       return null;
   }

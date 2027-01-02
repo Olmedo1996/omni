@@ -17,6 +17,9 @@ const (
 	EventSLAMissed = "sla_missed"
 	// EventReminder is a reminder whose time came (spec 0052): TargetID is its person.
 	EventReminder = "reminder"
+	// EventOrderPaid is an order of the conversation paid by its provider or by a person
+	// (spec 0078).
+	EventOrderPaid = "order_paid"
 )
 
 // Event is what happened in a conversation, as the fan-out job receives it.
@@ -95,6 +98,10 @@ func Targets(e Event, c Conversation, members []uuid.UUID) []Target {
 	case EventReminder:
 		if e.TargetID != nil {
 			add(*e.TargetID, ReasonReminder) // a person may remind themselves: the actor is the system
+		}
+	case EventOrderPaid:
+		if c.AssigneeID != nil {
+			add(*c.AssigneeID, ReasonOrderPaid) // whoever marked it paid by hand knows already
 		}
 	case EventMessage:
 		if e.ActorType == ActorSystem {

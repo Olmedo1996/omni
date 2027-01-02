@@ -105,10 +105,18 @@ const (
 	ConversationCreated       WebhookEvent = "conversation.created"
 	ConversationStatusChanged WebhookEvent = "conversation.status_changed"
 	CsatReceived              WebhookEvent = "csat.received"
+	DealCreated               WebhookEvent = "deal.created"
+	DealDeleted               WebhookEvent = "deal.deleted"
+	DealLost                  WebhookEvent = "deal.lost"
+	DealReopened              WebhookEvent = "deal.reopened"
+	DealStageChanged          WebhookEvent = "deal.stage_changed"
+	DealUpdated               WebhookEvent = "deal.updated"
+	DealWon                   WebhookEvent = "deal.won"
 	MessageCreated            WebhookEvent = "message.created"
 	MessageDeleted            WebhookEvent = "message.deleted"
 	MessageUpdated            WebhookEvent = "message.updated"
 	OrderCancelled            WebhookEvent = "order.cancelled"
+	OrderExpired              WebhookEvent = "order.expired"
 	OrderPaid                 WebhookEvent = "order.paid"
 	OrderSent                 WebhookEvent = "order.sent"
 )
@@ -128,6 +136,20 @@ func (e WebhookEvent) Valid() bool {
 		return true
 	case CsatReceived:
 		return true
+	case DealCreated:
+		return true
+	case DealDeleted:
+		return true
+	case DealLost:
+		return true
+	case DealReopened:
+		return true
+	case DealStageChanged:
+		return true
+	case DealUpdated:
+		return true
+	case DealWon:
+		return true
 	case MessageCreated:
 		return true
 	case MessageDeleted:
@@ -135,6 +157,8 @@ func (e WebhookEvent) Valid() bool {
 	case MessageUpdated:
 		return true
 	case OrderCancelled:
+		return true
+	case OrderExpired:
 		return true
 	case OrderPaid:
 		return true

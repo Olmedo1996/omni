@@ -209,6 +209,9 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		BancardBaseURL: cfg.Payments.BancardBaseURL, PagoparBaseURL: cfg.Payments.PagoparBaseURL,
 		DlocalGoBaseURL: cfg.Payments.DlocalGoBaseURL})
 	wireWebhooks(whk, conv, con, csm)
+	// Spec 0077: deals publish their webhooks and tell the rules of their stage changes.
+	dls.UseWebhooks(whk.Publisher())
+	dls.UseAutomator(aut.Deals())
 	aut.UseClassifier(aim) // spec 0040: the ai_classify action
 	slas := wireSLA(pool, logger, aut, conv)
 	wireAttachments(att, conv, integ, cfg)
@@ -600,6 +603,13 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	whw := newWebhooks(cfg, pool, logger, inserter, ten, inb)
 	wireWebhooks(whw, conv, con, csw)
 	whw.AddWorkers(ws)
+	// Spec 0078: the sweep that expires the sent orders whose payment link's time is over, and
+	// closes the links at the providers.
+	catalog.New(catalog.Deps{Pool: pool, Logger: logger, Conversations: conv, Contacts: con, Webhooks: whw.Publisher(),
+		Keyring: cfg.Keyring, PublicBaseURL: cfg.WebhookBaseURL(),
+		MercadoPagoBaseURL: cfg.Payments.MercadoPagoBaseURL, StripeBaseURL: cfg.Payments.StripeBaseURL,
+		BancardBaseURL: cfg.Payments.BancardBaseURL, PagoparBaseURL: cfg.Payments.PagoparBaseURL,
+		DlocalGoBaseURL: cfg.Payments.DlocalGoBaseURL}).AddWorkers(ws)
 	aut.UseClassifier(aiw) // spec 0040: the AI classification job of rules
 	aut.AddWorkers(ws)
 	// Reports (spec 0033): the rollup recomputes the daily aggregates, with the business
@@ -644,7 +654,7 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	periodic := slices.Concat(identity.PeriodicJobs(), channels.PeriodicJobs(), sso.PeriodicJobs(), replies.PeriodicJobs(), contacts.PeriodicJobs(),
 		conversations.PeriodicJobs(), assignments.PeriodicJobs(), webchat.PeriodicJobs(), attachments.PeriodicJobs(),
 		notifications.PeriodicJobs(), automations.PeriodicJobs(), analytics.PeriodicJobs(), sla.PeriodicJobs(), ai.PeriodicJobs(),
-		knowledge.PeriodicJobs(), csat.PeriodicJobs(), campaigns.PeriodicJobs(), flows.PeriodicJobs(), calls.PeriodicJobs(), audit.PeriodicJobs(), outhooks.PeriodicJobs(), inboxes.PeriodicJobs(), ops.PeriodicJobs())
+		knowledge.PeriodicJobs(), csat.PeriodicJobs(), campaigns.PeriodicJobs(), flows.PeriodicJobs(), calls.PeriodicJobs(), catalog.PeriodicJobs(), audit.PeriodicJobs(), outhooks.PeriodicJobs(), inboxes.PeriodicJobs(), ops.PeriodicJobs())
 	if cfg.HealthChecksEnabled {
 		periodic = slices.Concat(periodic, integrations.PeriodicJobs())
 	}

@@ -549,3 +549,60 @@ reportsAssistant:
         $ref: ../responses/errors.yaml#/TooManyRequests
       '503':
         $ref: ../responses/errors.yaml#/ServiceUnavailable
+reportsTone:
+  get:
+    operationId: getReportsTone
+    summary: 'The customer tone in a range'
+    description: 'The conversations created in a range of days of the company by the customer tone as the AI last read it, with how many are resolved and the average time to the first reply, and the priorities the AI raised for the tone (spec 0076). Permission reports.read.'
+    tags:
+    - reports
+    parameters:
+    - name: from
+      in: query
+      required: true
+      description: 'First day, YYYY-MM-DD in the company time zone.'
+      schema:
+        type: string
+        format: date
+    - name: to
+      in: query
+      required: true
+      description: 'Last day, not after today; at most 366 days after from.'
+      schema:
+        type: string
+        format: date
+    - name: team_id
+      in: query
+      required: false
+      schema:
+        type: string
+        format: uuid
+    - name: inbox_id
+      in: query
+      required: false
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: 'The report.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/reports.yaml#/ReportTone
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        description: 'invalid_range, with the field.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable

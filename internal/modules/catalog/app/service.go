@@ -19,6 +19,8 @@ const (
 	WebhookOrderSent      = "order.sent"
 	WebhookOrderPaid      = "order.paid"
 	WebhookOrderCancelled = "order.cancelled"
+	// WebhookOrderExpired is an order whose link expired unpaid (spec 0078).
+	WebhookOrderExpired = "order.expired"
 )
 
 // The timeline kinds of an order, as the conversations module names them.
@@ -26,6 +28,7 @@ const (
 	EventOrderSent      = "order_sent"
 	EventOrderPaid      = "order_paid"
 	EventOrderCancelled = "order_cancelled"
+	EventOrderExpired   = "order_expired"
 )
 
 // ProblemError is an order the channel would not send, with the reason the person can fix.
@@ -53,7 +56,7 @@ func (s *Service) settings(ctx context.Context) (Settings, error) {
 		return Settings{}, err
 	}
 	if !found {
-		st = Settings{Currency: domain.DefaultCurrency}
+		st = Settings{Currency: domain.DefaultCurrency, LinkHours: domain.DefaultLinkHours}
 	}
 	if s.d.Payments != nil && s.d.Gateway != nil {
 		rows, err := s.d.Payments.PaymentProviders(ctx)
@@ -83,8 +86,9 @@ func (s *Service) GetSettings(ctx context.Context) (Settings, error) {
 	return out, err
 }
 
-// SaveSettings stores the currency at version. Orders already built keep theirs.
-func (s *Service) SaveSettings(ctx context.Context, currency string, version int) (Settings, error) {
+// SaveSettings stores the currency and, when given, the hours a payment link lasts (spec 0078)
+// at version. Orders already built keep their currency; orders already sent keep their expiry.
+func (s *Service) SaveSettings(ctx context.Context, currency string, linkHours *int, version int) (Settings, error) {
 	a, err := s.d.Auth.ManageCatalog(ctx)
 	if err != nil {
 		return Settings{}, err
@@ -92,6 +96,9 @@ func (s *Service) SaveSettings(ctx context.Context, currency string, version int
 	currency = strings.ToUpper(strings.TrimSpace(currency))
 	if !domain.ValidCurrency(currency) {
 		return Settings{}, &domain.ValidationError{Fields: []domain.FieldError{{Field: "currency", Code: "invalid"}}}
+	}
+	if linkHours != nil && !domain.ValidLinkHours(*linkHours) {
+		return Settings{}, &domain.ValidationError{Fields: []domain.FieldError{{Field: "link_hours", Code: "invalid"}}}
 	}
 	var out Settings
 	err = s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
@@ -102,7 +109,11 @@ func (s *Service) SaveSettings(ctx context.Context, currency string, version int
 		if before.Version != version {
 			return domain.ErrVersionConflict
 		}
-		st, ok, err := s.d.Repo.SaveSettings(ctx, currency, version, a.UserID, s.d.Clock.Now())
+		hours := before.LinkHours
+		if linkHours != nil {
+			hours = *linkHours
+		}
+		st, ok, err := s.d.Repo.SaveSettings(ctx, currency, hours, version, a.UserID, s.d.Clock.Now())
 		if err != nil {
 			return err
 		}
@@ -111,11 +122,18 @@ func (s *Service) SaveSettings(ctx context.Context, currency string, version int
 		}
 		out = st
 		out.Providers = before.Providers
-		if before.Currency == st.Currency {
+		var changes []audit.Change
+		if before.Currency != st.Currency {
+			changes = append(changes, audit.Change{Field: "currency", Old: before.Currency, New: st.Currency})
+		}
+		if before.LinkHours != st.LinkHours {
+			changes = append(changes, audit.Change{Field: "link_hours", Old: strconv.Itoa(before.LinkHours), New: strconv.Itoa(st.LinkHours)})
+		}
+		if len(changes) == 0 {
 			return nil
 		}
 		return audit.Record(ctx, audit.Event{Action: "catalog.settings_changed", TargetType: audit.TargetCompany, TargetID: a.TenantID,
-			Changes: []audit.Change{{Field: "currency", Old: before.Currency, New: st.Currency}}})
+			Changes: changes})
 	})
 	return out, err
 }
@@ -432,7 +450,17 @@ func (s *Service) SendOrder(ctx context.Context, id uuid.UUID, text string, vers
 			return &ProblemError{Code: problem}
 		}
 		now := s.d.Clock.Now()
-		if out, err = s.d.Repo.MarkSent(ctx, id, msg, now); err != nil {
+		// A provider's link expires (spec 0078); a pasted link is the company's to watch.
+		var expires *time.Time
+		if o.Payment.Method.Provider() {
+			st, err := s.settings(ctx)
+			if err != nil {
+				return err
+			}
+			at := now.Add(time.Duration(st.LinkHours) * time.Hour)
+			expires = &at
+		}
+		if out, err = s.d.Repo.MarkSent(ctx, id, msg, expires, now); err != nil {
 			return err
 		}
 		out.Lines = o.Lines
@@ -453,6 +481,7 @@ func (s *Service) linkFor(ctx context.Context, tenant, id uuid.UUID, text string
 		keys  Account
 		buyer domain.Buyer
 		proc  int64
+		hours int
 	)
 	err := s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
 		var err error
@@ -484,14 +513,18 @@ func (s *Service) linkFor(ctx context.Context, tenant, id uuid.UUID, text string
 			}
 		}
 		if p == domain.ProviderBancard || p == domain.ProviderPagopar {
-			proc, err = s.d.Payments.NextProcess(ctx)
+			if proc, err = s.d.Payments.NextProcess(ctx); err != nil {
+				return err
+			}
 		}
+		st, err := s.settings(ctx)
+		hours = st.LinkHours
 		return err
 	})
 	if err != nil || keys.Secret == "" {
 		return nil, err
 	}
-	c := s.checkout(o)
+	c := s.checkout(o, hours)
 	c.Buyer, c.Process = buyer, proc
 	c.NotifyURL, err = s.notifyURL(ctx, tenant, domain.Provider(o.Payment.Method))
 	if err != nil {

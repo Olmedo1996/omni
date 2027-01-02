@@ -3,6 +3,8 @@
 export interface CatalogSettings {
   /** ISO 4217 code, ARS until an admin picks another. */
   currency: string;
+  /** Spec 0078: how many hours a provider's link takes payments before the order expires. */
+  linkHours: number;
   version: number;
   /** The payment providers connected and turned on, which orders can be paid through. */
   providers: PaymentProvider[];
@@ -125,6 +127,8 @@ export interface Order {
   payment: Payment;
   messageId: string | null;
   sentAt: Date | null;
+  /** Spec 0078: when a sent order paid through a provider expires unpaid. */
+  expiresAt: Date | null;
   paidAt: Date | null;
   paidNote: string | null;
   createdBy: string | null;
@@ -250,3 +254,9 @@ export function sortOrders(list: readonly Order[]): Order[] {
 
 /** The currencies the settings offer first; the server takes any ISO 4217 code. */
 export const CURRENCIES = ['ARS', 'USD', 'EUR', 'PYG', 'BRL', 'CLP', 'COP', 'MXN', 'PEN', 'UYU'] as const;
+
+/** The hours a company may give a payment link (spec 0078). */
+export const LINK_HOURS = { min: 1, max: 720, default: 72 } as const;
+
+/** Whether h is a number of hours the backend accepts for a link. */
+export const validLinkHours = (h: number) => Number.isInteger(h) && h >= LINK_HOURS.min && h <= LINK_HOURS.max;

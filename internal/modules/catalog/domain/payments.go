@@ -257,7 +257,9 @@ func Judge(n Notice, o *Order) NoticeReason {
 		return ReasonUnknownOrder
 	case o.Status == StatusPaid || o.Status == StatusCancelled:
 		return ReasonOrderClosed
-	case o.Payment.Ref == nil || *o.Payment.Ref != n.Ref || o.Status != StatusSent:
+	// An expired order still takes a payment of its last link (spec 0078): a provider that
+	// cannot close links may charge after omni gave up on it, and the money is there.
+	case o.Payment.Ref == nil || *o.Payment.Ref != n.Ref || (o.Status != StatusSent && o.Status != StatusExpired):
 		return ReasonStaleLink
 	case n.AmountMinor != o.TotalMinor || !strings.EqualFold(n.Currency, o.Currency):
 		return ReasonAmountMismatch

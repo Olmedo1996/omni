@@ -98,3 +98,14 @@ export function useSaveAutoReplies(inboxId: string) {
     onSuccess: (saved) => qc.setQueryData([...AUTOMATIONS_KEY, 'auto-replies', inboxId], saved),
   });
 }
+
+/** The stages of the pipelines as «Pipeline · Stage» (spec 0077), for the deal_stage condition. */
+export function useStageChoices() {
+  const c = useContainer();
+  return useQuery({
+    queryKey: [...AUTOMATIONS_KEY, 'stages'],
+    queryFn: async () =>
+      (await c.automations.stageChoices()).map((s) => ({ value: s.id, label: `${s.pipeline} · ${s.stage}` })),
+    staleTime: 30_000,
+  });
+}

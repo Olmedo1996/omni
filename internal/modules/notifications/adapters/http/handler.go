@@ -189,6 +189,7 @@ func toPreferences(v app.PreferencesView) NotificationPreferences {
 	out.Types.Mention = media(domain.ReasonMention)
 	out.Types.SlaMissed = media(domain.ReasonSLAMissed)
 	out.Types.Reminder = media(domain.ReasonReminder)
+	out.Types.OrderPaid = media(domain.ReasonOrderPaid)
 	out.Sound.Mode = NotificationPreferencesSoundMode(v.Settings.SoundMode)
 	out.Sound.Always = v.Settings.SoundAlways
 	return out
@@ -206,6 +207,7 @@ func fromPreferences(p NotificationPreferences) app.PreferencesView {
 			domain.ReasonMention:         media(p.Types.Mention),
 			domain.ReasonSLAMissed:       media(p.Types.SlaMissed),
 			domain.ReasonReminder:        media(p.Types.Reminder),
+			domain.ReasonOrderPaid:       media(p.Types.OrderPaid),
 		},
 		Settings: domain.Settings{SoundMode: string(p.Sound.Mode), SoundAlways: p.Sound.Always},
 	}

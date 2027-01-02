@@ -48,6 +48,8 @@ func (s *Service) UseNotifier(n Notifier) { s.d.Notifier = n }
 // notified are the timeline kinds a notifier hears about.
 var notified = map[string]bool{
 	domain.EventCreated: true, domain.EventAssigned: true, domain.EventTransferred: true, domain.EventAutoAssigned: true,
+	// Spec 0078: the assignee hears that an order was paid.
+	EventOrderPaid: true,
 }
 
 // notifyingRepo tells the notifier about the timeline events worth a notice, in the same

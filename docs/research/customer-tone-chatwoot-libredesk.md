@@ -14,3 +14,8 @@ Fecha: 2026-12-27. Solo comportamiento; no se copia código.
 ## Qué tomamos
 - Nada que copiar: ninguno de los dos lo resuelve. Es una mejora propia sobre la base de IA de Omni (0040), con el mismo cuidado de costo, presupuesto y datos citados.
 - De los dos: la prioridad la decide la persona cuando la toca; lo automático no pelea con ella.
+
+## El informe (spec 0076, 2027-01-02)
+- Chatwoot comunitario no tiene informe de sentimiento: la columna `sentiment` queda vacía y sus informes (conversaciones, agentes, bandejas, etiquetas, equipos, CSAT) no la usan. libredesk tampoco.
+- Tomamos la forma de sus informes: cifras arriba, una tabla debajo y los mismos filtros de bandeja y equipo. El resto es propio.
+

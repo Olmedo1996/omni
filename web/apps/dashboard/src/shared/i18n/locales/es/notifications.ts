@@ -34,6 +34,7 @@ export const notifications = {
     mentionSomeone: 'Te mencionaron en una nota',
     slaMissed: 'Se incumplió un objetivo del SLA',
     reminder: 'Tienes un recordatorio',
+    orderPaid: 'Se pagó un pedido',
   },
   settings: {
     title: 'Avisos',
@@ -53,6 +54,7 @@ export const notifications = {
       mention: 'Me mencionan en una nota',
       sla_missed: 'Se incumple un objetivo del SLA en mis conversaciones',
       reminder: 'Llega la hora de uno de mis recordatorios',
+      order_paid: 'Se paga un pedido de mis conversaciones',
     },
     save: 'Guardar',
     saving: 'Guardando…',

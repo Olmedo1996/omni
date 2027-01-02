@@ -19,8 +19,10 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/riverqueue/river"
 
 	chttp "github.com/Olmedo1996/omni/internal/modules/catalog/adapters/http"
+	cjobs "github.com/Olmedo1996/omni/internal/modules/catalog/adapters/jobs"
 	"github.com/Olmedo1996/omni/internal/modules/catalog/adapters/payments"
 	"github.com/Olmedo1996/omni/internal/modules/catalog/adapters/postgres"
 	"github.com/Olmedo1996/omni/internal/modules/catalog/app"
@@ -32,6 +34,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/platform/credcrypt"
 	"github.com/Olmedo1996/omni/internal/platform/httpx"
 	"github.com/Olmedo1996/omni/internal/platform/id"
+	"github.com/Olmedo1996/omni/internal/platform/jobs"
 	"github.com/Olmedo1996/omni/internal/platform/tx"
 )
 
@@ -88,6 +91,15 @@ func New(d Deps) *Module {
 	}
 	return &Module{logger: d.Logger, svc: app.NewService(ad), gateway: gw}
 }
+
+// AddWorkers registers the sweep that expires the orders whose link's time is over (spec 0078).
+func (m *Module) AddWorkers(ws *jobs.Workers) { cjobs.AddWorkers(ws, m.svc) }
+
+// PeriodicJobs are the module's scheduled jobs: the sweep of spec 0078.
+func PeriodicJobs() []*river.PeriodicJob { return []*river.PeriodicJob{cjobs.ExpirePeriodicJob()} }
+
+// ExpireDue runs the sweep now (tests).
+func (m *Module) ExpireDue(ctx context.Context) error { return m.svc.ExpireDue(ctx) }
 
 // maxNotice bounds the body of a provider's notice.
 const maxNotice = 64 << 10

@@ -46,6 +46,21 @@ func New(d Deps) *Module {
 	})}
 }
 
+// Webhooks is the outgoing webhooks module's publisher (spec 0077).
+type Webhooks = app.Webhooks
+
+// StageChange is a deal of a conversation that moved to another stage (spec 0077).
+type StageChange = app.StageChange
+
+// Automator is the automation rules module, told about the stage changes (spec 0077).
+type Automator = app.Automator
+
+// UseWebhooks connects the outgoing webhooks: deal events (spec 0077).
+func (m *Module) UseWebhooks(w Webhooks) { m.svc.UseWebhooks(w) }
+
+// UseAutomator connects the automation rules: the event deal_stage_changed (spec 0077).
+func (m *Module) UseAutomator(a Automator) { m.svc.UseAutomator(a) }
+
 // Mount registers the routes on r, behind the API middlewares.
 func (m *Module) Mount(r chi.Router) {
 	r.Group(func(r chi.Router) {

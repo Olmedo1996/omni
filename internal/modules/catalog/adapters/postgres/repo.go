@@ -61,18 +61,23 @@ func (Repo) Settings(ctx context.Context) (app.Settings, bool, error) {
 	if errors.Is(err, domain.ErrNotFound) {
 		return app.Settings{}, false, nil
 	}
-	return app.Settings{Currency: r.Currency, Version: int(r.Version), UpdatedAt: r.UpdatedAt}, err == nil, err
+	return settingsOf(r), err == nil, err
+}
+
+func settingsOf(r sqlcgen.CatalogSetting) app.Settings {
+	return app.Settings{Currency: r.Currency, LinkHours: int(r.LinkHours), Version: int(r.Version), UpdatedAt: r.UpdatedAt}
 }
 
 // SaveSettings implements app.Repository.
-func (Repo) SaveSettings(ctx context.Context, currency string, version int, by uuid.UUID, now time.Time) (app.Settings, bool, error) {
+func (Repo) SaveSettings(ctx context.Context, currency string, linkHours, version int, by uuid.UUID, now time.Time) (app.Settings, bool, error) {
 	r, err := run(ctx, "save settings", func(ctx context.Context, q *sqlcgen.Queries, tenant uuid.UUID) (sqlcgen.CatalogSetting, error) {
-		return q.SaveCatalogSettings(ctx, sqlcgen.SaveCatalogSettingsParams{TenantID: tenant, Currency: currency, UpdatedBy: &by, Now: now, Version: int32(version)}) //nolint:gosec // a small counter
+		return q.SaveCatalogSettings(ctx, sqlcgen.SaveCatalogSettingsParams{TenantID: tenant, Currency: currency, LinkHours: int32(linkHours), //nolint:gosec // 1 to 720
+			UpdatedBy: &by, Now: now, Version: int32(version)}) //nolint:gosec // a small counter
 	})
 	if errors.Is(err, domain.ErrNotFound) {
 		return app.Settings{}, false, nil
 	}
-	return app.Settings{Currency: r.Currency, Version: int(r.Version), UpdatedAt: r.UpdatedAt}, err == nil, err
+	return settingsOf(r), err == nil, err
 }
 
 // NextOrderNumber implements app.Repository.
@@ -170,6 +175,7 @@ func toOrder(r sqlcgen.Order) domain.Order {
 		ID: r.ID, ConversationID: r.ConversationID, ContactID: r.ContactID, Number: r.Number, Status: domain.Status(r.Status),
 		Currency: r.Currency, TotalMinor: r.TotalMinor, Payment: domain.Payment{Method: domain.PaymentMethod(r.PaymentMethod), URL: r.PaymentUrl, Ref: r.PaymentRef, LinkID: r.PaymentLinkID},
 		MessageID: r.MessageID, SentAt: r.SentAt, PaidAt: r.PaidAt, PaidBy: r.PaidBy, PaidNote: r.PaidNote, CancelledAt: r.CancelledAt,
+		ExpiresAt: r.ExpiresAt,
 		CreatedBy: r.CreatedBy, Version: int(r.Version), CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 	}
 }
@@ -282,9 +288,9 @@ func (Repo) UpdateDraft(ctx context.Context, id uuid.UUID, total int64, p domain
 }
 
 // MarkSent implements app.Repository.
-func (Repo) MarkSent(ctx context.Context, id, message uuid.UUID, now time.Time) (domain.Order, error) {
+func (Repo) MarkSent(ctx context.Context, id, message uuid.UUID, expires *time.Time, now time.Time) (domain.Order, error) {
 	r, err := run(ctx, "mark order sent", func(ctx context.Context, q *sqlcgen.Queries, tenant uuid.UUID) (sqlcgen.Order, error) {
-		return q.MarkOrderSent(ctx, sqlcgen.MarkOrderSentParams{MessageID: &message, Now: now, TenantID: tenant, ID: id})
+		return q.MarkOrderSent(ctx, sqlcgen.MarkOrderSentParams{MessageID: &message, ExpiresAt: expires, Now: now, TenantID: tenant, ID: id})
 	})
 	return toOrder(r), err
 }
@@ -303,4 +309,35 @@ func (Repo) MarkCancelled(ctx context.Context, id uuid.UUID, now time.Time) (dom
 		return q.MarkOrderCancelled(ctx, sqlcgen.MarkOrderCancelledParams{Now: now, TenantID: tenant, ID: id})
 	})
 	return toOrder(r), err
+}
+
+// DueOrders implements app.Repository.
+func (Repo) DueOrders(ctx context.Context, now time.Time, limit int) ([]domain.Order, error) {
+	rows, err := run(ctx, "due orders", func(ctx context.Context, q *sqlcgen.Queries, tenant uuid.UUID) ([]sqlcgen.Order, error) {
+		return q.DueOrders(ctx, sqlcgen.DueOrdersParams{TenantID: tenant, Now: now, MaxRows: int32(limit)}) //nolint:gosec // a small batch
+	})
+	out := make([]domain.Order, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, toOrder(r))
+	}
+	return out, err
+}
+
+// MarkExpired implements app.Repository.
+func (Repo) MarkExpired(ctx context.Context, id uuid.UUID, now time.Time) (domain.Order, error) {
+	r, err := run(ctx, "expire order", func(ctx context.Context, q *sqlcgen.Queries, tenant uuid.UUID) (sqlcgen.Order, error) {
+		return q.MarkOrderExpired(ctx, sqlcgen.MarkOrderExpiredParams{Now: now, TenantID: tenant, ID: id})
+	})
+	return toOrder(r), err
+}
+
+// TenantIDs implements app.Repository: a global transaction, no company in ctx.
+func (Repo) TenantIDs(ctx context.Context) ([]uuid.UUID, error) {
+	t, err := tx.From(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, QueryTimeout)
+	defer cancel()
+	return sqlcgen.New(t).CatalogTenantIDs(ctx)
 }

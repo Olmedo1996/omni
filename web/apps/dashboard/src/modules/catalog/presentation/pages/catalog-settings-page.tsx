@@ -17,8 +17,8 @@ import { hasPermission, useActiveTenant } from '@/modules/tenancy';
 import { loadLazyTexts } from '@/shared/i18n/lazy-texts';
 import { useDocumentTitle } from '@/shared/i18n/use-document-title';
 
-import { CURRENCIES, formatMoney, type Product } from '../../domain/catalog';
-import { useCatalogSettings, useProducts, useSaveCurrency } from '../hooks/queries';
+import { CURRENCIES, formatMoney, LINK_HOURS, type Product, validLinkHours } from '../../domain/catalog';
+import { useCatalogSettings, useProducts, useSaveCurrency, useSaveLinkHours } from '../hooks/queries';
 import { PaymentProvidersCard } from './payment-providers-card';
 import { ProductSheet } from './product-sheet';
 
@@ -66,6 +66,14 @@ export function CatalogSettingsPage() {
             <CurrencyCard currency={currency} version={settings.data.version} canManage={canManage} />
           ) : null}
           <PaymentProvidersCard canManage={canManage} />
+          {settings.data ? (
+            <LinkHoursCard
+              currency={currency}
+              hours={settings.data.linkHours}
+              version={settings.data.version}
+              canManage={canManage}
+            />
+          ) : null}
           <div className="flex flex-wrap items-center gap-3">
             <Input
               type="search"
@@ -201,6 +209,62 @@ function CurrencyCard({ currency, version, canManage }: { currency: string; vers
       {save.isError ? <FormError message={t('catalog.settings.currencyError')} /> : null}
       {saved ? <FormStatus>{t('catalog.settings.currencySaved')}</FormStatus> : null}
       {canManage ? null : <p className="text-muted-foreground text-sm">{t('catalog.settings.readOnly')}</p>}
+    </SectionCard>
+  );
+}
+
+/** How long a provider's payment link takes payments before the order expires (spec 0078). */
+function LinkHoursCard({
+  currency,
+  hours,
+  version,
+  canManage,
+}: {
+  currency: string;
+  hours: number;
+  version: number;
+  canManage: boolean;
+}) {
+  const { t } = useTranslation();
+  const save = useSaveLinkHours();
+  const [value, setValue] = useState(String(hours));
+  const [saved, setSaved] = useState(false);
+  const n = Number(value);
+  const valid = validLinkHours(n);
+  return (
+    <SectionCard title={t('catalog.settings.linkHours')} description={t('catalog.settings.linkHoursHint')}>
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="flex w-48 flex-col gap-1 text-sm" htmlFor="catalog-link-hours">
+          {t('catalog.settings.linkHoursLabel')}
+          <Input
+            id="catalog-link-hours"
+            type="number"
+            inputMode="numeric"
+            min={LINK_HOURS.min}
+            max={LINK_HOURS.max}
+            value={value}
+            disabled={!canManage}
+            aria-invalid={!valid}
+            onChange={(e) => {
+              setValue(e.target.value);
+              setSaved(false);
+            }}
+          />
+        </label>
+        {canManage ? (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={save.isPending || !valid || n === hours}
+            onClick={() => save.mutate({ currency, version, hours: n }, { onSuccess: () => setSaved(true) })}
+          >
+            {t('catalog.settings.saveLinkHours')}
+          </Button>
+        ) : null}
+      </div>
+      {valid ? null : <p className="text-destructive text-sm">{t('catalog.settings.linkHoursInvalid', LINK_HOURS)}</p>}
+      {save.isError ? <FormError message={t('catalog.settings.linkHoursError')} /> : null}
+      {saved ? <FormStatus>{t('catalog.settings.linkHoursSaved')}</FormStatus> : null}
     </SectionCard>
   );
 }

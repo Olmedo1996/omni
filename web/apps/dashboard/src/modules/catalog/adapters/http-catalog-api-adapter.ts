@@ -5,6 +5,7 @@ import { ApiError, UnauthenticatedError } from '@/shared/http/api-error';
 import {
   type CatalogSettings,
   LINE_KINDS,
+  LINK_HOURS,
   type LineDraft,
   ORDER_STATUSES,
   type Order,
@@ -77,6 +78,7 @@ function toSettings(v: unknown): CatalogSettings {
   const providers = Array.isArray(r.payment_providers) ? r.payment_providers.map(toProviderName) : [];
   return {
     currency: str(r.currency) || 'ARS',
+    linkHours: num(r.link_hours) || LINK_HOURS.default,
     version: num(r.version),
     providers: providers.filter((p): p is PaymentProvider => p !== null),
   };
@@ -137,6 +139,7 @@ export function toOrder(v: unknown): Order {
     payment: { method: PAYMENT_METHODS.find((m) => m === pay.method) ?? 'none', url: strOrNull(pay.url) },
     messageId: strOrNull(r.message_id),
     sentAt: dateOrNull(r.sent_at),
+    expiresAt: dateOrNull(r.expires_at),
     paidAt: dateOrNull(r.paid_at),
     paidNote: strOrNull(r.paid_note),
     createdBy: strOrNull(r.created_by),
@@ -170,8 +173,9 @@ export class HttpCatalogApiAdapter implements CatalogApiPort {
     return toSettings((await ok(call('/api/v1/catalog/settings', 'GET'))).data);
   }
 
-  async saveSettings(currency: string, version: number): Promise<CatalogSettings> {
-    return toSettings((await ok(call('/api/v1/catalog/settings', 'PUT', { currency, version }))).data);
+  async saveSettings(currency: string, version: number, linkHours?: number): Promise<CatalogSettings> {
+    const body = linkHours === undefined ? { currency, version } : { currency, version, link_hours: linkHours };
+    return toSettings((await ok(call('/api/v1/catalog/settings', 'PUT', body))).data);
   }
 
   async paymentProviders(): Promise<ProviderSettings[]> {

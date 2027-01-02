@@ -33,6 +33,8 @@ type Authorizer interface {
 // TxRunner opens transactions of the company of ctx.
 type TxRunner interface {
 	WithTenant(ctx context.Context, fn func(ctx context.Context) error) error
+	// WithoutTenant runs fn in a global transaction (the sweep of spec 0078 lists the companies).
+	WithoutTenant(ctx context.Context, what string, fn func(ctx context.Context) error) error
 }
 
 // IDs makes new ids.
@@ -64,6 +66,8 @@ type Webhooks interface {
 // Settings are the catalog settings of a company. Version is 0 until they are saved once.
 type Settings struct {
 	Currency string
+	// LinkHours is how long a provider's link takes payments before the order expires (spec 0078).
+	LinkHours int
 	// Providers are the payment providers connected and turned on, which orders can use.
 	Providers []domain.Provider
 	Version   int
@@ -88,7 +92,7 @@ type ProductFilter struct {
 type Repository interface {
 	Settings(ctx context.Context) (Settings, bool, error)
 	// SaveSettings returns ok false when the version moved.
-	SaveSettings(ctx context.Context, currency string, version int, by uuid.UUID, now time.Time) (Settings, bool, error)
+	SaveSettings(ctx context.Context, currency string, linkHours, version int, by uuid.UUID, now time.Time) (Settings, bool, error)
 	NextOrderNumber(ctx context.Context) (int64, error)
 
 	CountProducts(ctx context.Context) (int64, error)
@@ -107,9 +111,16 @@ type Repository interface {
 	ConversationOrders(ctx context.Context, conversation uuid.UUID) ([]domain.Order, error)
 	ContactOrders(ctx context.Context, contact uuid.UUID) ([]domain.Order, error)
 	UpdateDraft(ctx context.Context, id uuid.UUID, total int64, p domain.Payment, now time.Time) (domain.Order, error)
-	MarkSent(ctx context.Context, id, message uuid.UUID, now time.Time) (domain.Order, error)
+	// MarkSent marks the order sent; expires is when its provider's link expires, nil without one.
+	MarkSent(ctx context.Context, id, message uuid.UUID, expires *time.Time, now time.Time) (domain.Order, error)
 	MarkPaid(ctx context.Context, id uuid.UUID, by *uuid.UUID, note *string, now time.Time) (domain.Order, error)
 	MarkCancelled(ctx context.Context, id uuid.UUID, now time.Time) (domain.Order, error)
+	// DueOrders locks the sent orders whose link expired by now (spec 0078), skipping the ones
+	// another sweep holds; MarkExpired returns ErrNotFound when the order is no longer sent.
+	DueOrders(ctx context.Context, now time.Time, limit int) ([]domain.Order, error)
+	MarkExpired(ctx context.Context, id uuid.UUID, now time.Time) (domain.Order, error)
+	// TenantIDs lists every company, in a global transaction.
+	TenantIDs(ctx context.Context) ([]uuid.UUID, error)
 }
 
 // Deps are the ports of the use cases.

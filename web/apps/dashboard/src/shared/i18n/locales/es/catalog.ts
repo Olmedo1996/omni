@@ -9,6 +9,14 @@ export const catalog = {
     saveCurrency: 'Guardar moneda',
     currencyError: 'No pudimos guardar la moneda. Inténtalo de nuevo.',
     currencySaved: 'Moneda guardada.',
+    linkHours: 'Vencimiento de los links de pago',
+    linkHoursHint:
+      'Cuántas horas acepta pagos un link creado con un medio de cobro. Después, el pedido queda vencido y se puede volver a enviar.',
+    linkHoursLabel: 'Horas',
+    saveLinkHours: 'Guardar horas',
+    linkHoursInvalid: 'Elige entre {{min}} y {{max}} horas.',
+    linkHoursError: 'No pudimos guardar las horas. Inténtalo de nuevo.',
+    linkHoursSaved: 'Horas guardadas. Valen para los pedidos que envíes desde ahora.',
     loadError: 'No pudimos cargar el catálogo.',
     search: 'Buscar productos',
     searchPlaceholder: 'Buscar por nombre o código',
@@ -120,6 +128,8 @@ export const catalog = {
     paidOn: 'Pagado el {{date}}',
     paidNote: 'Nota: {{note}}',
     sentOn: 'Enviado el {{date}}',
+    expiresOn: 'El link de pago vence el {{date}}',
+    expiredOn: 'El link de pago venció el {{date}}. Puedes enviarlo otra vez con un link nuevo.',
     closed: 'Este pedido está cerrado.',
     errors: {
       empty_order: 'Agrega al menos una línea.',
@@ -249,5 +259,6 @@ export const catalog = {
     order_paid_system: 'Llegó el pago del pedido #{{number}}',
     order_cancelled: '{{actor}} canceló el pedido #{{number}}',
     order_cancelled_you: 'Cancelaste el pedido #{{number}}',
+    order_expired: 'Venció el link de pago del pedido #{{number}}',
   },
 };

@@ -105,6 +105,7 @@ export const NotificationReason = {
   mention: 'mention',
   sla_missed: 'sla_missed',
   reminder: 'reminder',
+  order_paid: 'order_paid',
 } as const;
 
 export type NotificationActorType = typeof NotificationActorType[keyof typeof NotificationActorType];
@@ -152,6 +153,8 @@ export type NotificationPreferencesTypes = {
   mention: NotificationMedia;
   sla_missed: NotificationMedia;
   reminder: NotificationMedia;
+  /** An order of a conversation assigned to the person was paid (spec 0078). */
+  order_paid: NotificationMedia;
 };
 
 /**
@@ -1897,6 +1900,7 @@ export const ConversationEventKind = {
   order_sent: 'order_sent',
   order_paid: 'order_paid',
   order_cancelled: 'order_cancelled',
+  order_expired: 'order_expired',
   call_started: 'call_started',
   call_ended: 'call_ended',
   call_permission: 'call_permission',
@@ -1973,7 +1977,7 @@ export interface ConversationEvent {
   target_id?: string | null;
   /** Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5. Spec 0048: why the assistant handed over (no_answer, asked_human, reply_limit, ai_unavailable, window_closed, no_text) or who stopped it (agent_replied, stopped). Spec 0063: why a flow_ended happened (completed, handoff, assistant, no_answer, failed, loop, agent_replied, assigned, closed, stopped). Spec 0064: team when the assistant handed it to a team, action_failed after two failed calls to the company's systems, and for an assistant_action, whose fields are the kind of action and what it named, refused or what came of an external action (done, confirmed, failed, unconfirmed). */
   reason?: ConversationEventReason;
-  /** Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values). Spec 0058. For tone_priority_raised, the priority before and after. Spec 0063. For flow_started, the name of the flow. Spec 0067. For order_sent, order_paid and order_cancelled, the order's number (target_id is the order). Spec 0069. For call_started, the direction (inbound or outbound); for call_ended, the state, the reason (empty when none), the seconds talked (empty when unanswered), who answered (empty when nobody) and the direction; target_id is the call. For call_permission, what happened (requested, accepted or rejected), until when it lasts (empty when permanent or rejected) and permanent when the customer allowed it for good. */
+  /** Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values). Spec 0058. For tone_priority_raised, the priority before and after. Spec 0063. For flow_started, the name of the flow. Spec 0067. For order_sent, order_paid, order_cancelled and order_expired (spec 0078), the order's number (target_id is the order). Spec 0069. For call_started, the direction (inbound or outbound); for call_ended, the state, the reason (empty when none), the seconds talked (empty when unanswered), who answered (empty when nobody) and the direction; target_id is the call. For call_permission, what happened (requested, accepted or rejected), until when it lasts (empty when permanent or rejected) and permanent when the customer allowed it for good. */
   fields?: string[];
   /**
      * Spec 0027. For auto_assigned, how many open or pending conversations the person had when receiving it.
@@ -3981,6 +3985,12 @@ export interface CatalogSettings {
   currency: string;
   /** 0 until saved once. */
   version: number;
+  /**
+     * Spec 0078. How many hours a payment link made by a provider takes payments; after that the sent order expires. 72 until saved; left out on input, it keeps its value.
+     * @minimum 1
+     * @maximum 720
+     */
+  link_hours?: number;
   /** The payment providers connected and turned on (spec 0067 part 2), which orders can be paid through. Ignored on input. */
   readonly payment_providers?: readonly CatalogSettingsPaymentProvidersItem[];
 }
@@ -4162,6 +4172,11 @@ export interface Order {
   paid_note?: string | null;
   /** @nullable */
   cancelled_at?: string | null;
+  /**
+     * Spec 0078. When a sent order paid through a provider expires unpaid; null for the other methods and before sending.
+     * @nullable
+     */
+  expires_at?: string | null;
   /** @nullable */
   created_by?: string | null;
   lines: OrderLine[];
@@ -4637,7 +4652,7 @@ export interface ReportTable {
 }
 
 /**
- * What a rule reacts to (spec 0031 §5.1). no_team_reply and no_customer_reply wait (spec 0052): nobody of the team answered the contact, or the contact did not answer a person of the team, for wait_minutes. tone_changed (spec 0075): the AI read the customer's tone again and the tone or its urgency changed, in an open conversation.
+ * What a rule reacts to (spec 0031 §5.1). no_team_reply and no_customer_reply wait (spec 0052): nobody of the team answered the contact, or the contact did not answer a person of the team, for wait_minutes. tone_changed (spec 0075): the AI read the customer's tone again and the tone or its urgency changed, in an open conversation. deal_stage_changed (spec 0077): a person moved a deal of the conversation to another stage (won, lost and reopened included); deals without a conversation run no rule.
  */
 export type AutomationEvent = typeof AutomationEvent[keyof typeof AutomationEvent];
 
@@ -4651,6 +4666,7 @@ export const AutomationEvent = {
   sla_missed: 'sla_missed',
   csat_received: 'csat_received',
   tone_changed: 'tone_changed',
+  deal_stage_changed: 'deal_stage_changed',
   no_team_reply: 'no_team_reply',
   no_customer_reply: 'no_customer_reply',
 } as const;
@@ -4688,6 +4704,7 @@ export const AutomationConditionField = {
   sla_target: 'sla_target',
   csat_rating: 'csat_rating',
   tone: 'tone',
+  deal_stage: 'deal_stage',
 } as const;
 
 export type AutomationConditionOp = typeof AutomationConditionOp[keyof typeof AutomationConditionOp];
@@ -4709,7 +4726,7 @@ export const AutomationConditionOp = {
 } as const;
 
 /**
- * One typed test (spec 0031 §5.2). field and op come from a closed list; values are the texts, ids or choices the operator needs (none for none, present and absent). message.text and message.has_files only exist for message_received. Text is compared ignoring case and accents. message.chosen_option (spec 0062, message_received only) is the title of the option the message chose: in one of the values, present or absent. tone (spec 0075) is the customer's tone as the AI last read it: in or not_in positive, neutral, negative or urgent (a reading with urgency), or absent before any reading.
+ * One typed test (spec 0031 §5.2). field and op come from a closed list; values are the texts, ids or choices the operator needs (none for none, present and absent). message.text and message.has_files only exist for message_received. Text is compared ignoring case and accents. message.chosen_option (spec 0062, message_received only) is the title of the option the message chose: in one of the values, present or absent. tone (spec 0075) is the customer's tone as the AI last read it: in or not_in positive, neutral, negative or urgent (a reading with urgency), or absent before any reading. deal_stage (spec 0077, deal_stage_changed only) is the stage the deal moved to: in or not_in stage ids.
  */
 export interface AutomationCondition {
   field: AutomationConditionField;
@@ -6020,6 +6037,40 @@ export interface UpdateReminderRequest {
   status?: UpdateReminderRequestStatus;
 }
 
+export type ReportToneGroupTone = typeof ReportToneGroupTone[keyof typeof ReportToneGroupTone];
+
+
+export const ReportToneGroupTone = {
+  urgent: 'urgent',
+  negative: 'negative',
+  neutral: 'neutral',
+  positive: 'positive',
+  unread: 'unread',
+} as const;
+
+export interface ReportToneGroup {
+  tone: ReportToneGroupTone;
+  conversations: number;
+  resolved: number;
+  /**
+     * Average seconds to the first reply of the answered ones; null with none answered.
+     * @nullable
+     */
+  reply_seconds: number | null;
+}
+
+/**
+ * The customer tone in the conversations created in a range (spec 0076), as the AI last read it. groups always holds urgent, negative, neutral, positive and unread, in that order; urgent is any reading with urgency.
+ */
+export interface ReportTone {
+  range: ReportRange;
+  time_zone: string;
+  conversations: number;
+  groups: ReportToneGroup[];
+  /** How many times the AI raised a priority for the tone in the range. */
+  priority_raises: number;
+}
+
 export interface AIActionToggle {
   enabled: boolean;
 }
@@ -7054,6 +7105,14 @@ export const WebhookEvent = {
   ordersent: 'order.sent',
   orderpaid: 'order.paid',
   ordercancelled: 'order.cancelled',
+  dealcreated: 'deal.created',
+  dealupdated: 'deal.updated',
+  dealstage_changed: 'deal.stage_changed',
+  dealwon: 'deal.won',
+  deallost: 'deal.lost',
+  dealreopened: 'deal.reopened',
+  dealdeleted: 'deal.deleted',
+  orderexpired: 'order.expired',
 } as const;
 
 export type WebhookDeliveryStatus = typeof WebhookDeliveryStatus[keyof typeof WebhookDeliveryStatus];
@@ -8433,6 +8492,15 @@ export type GetReportsMeParams = {
 };
 
 export type GetReportsAssistantParams = {
+  /** First day, YYYY-MM-DD in the company time zone. */
+  from: string;
+  /** Last day, not after today; at most 366 days after from. */
+  to: string;
+  team_id?: string;
+  inbox_id?: string;
+};
+
+export type GetReportsToneParams = {
   /** First day, YYYY-MM-DD in the company time zone. */
   from: string;
   /** Last day, not after today; at most 366 days after from. */

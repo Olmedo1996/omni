@@ -497,6 +497,8 @@ paths:
     $ref: "./paths/reports.yaml#/reportsMe"
   /api/v1/reports/assistant:
     $ref: "./paths/reports.yaml#/reportsAssistant"
+  /api/v1/reports/tone:
+    $ref: "./paths/reports.yaml#/reportsTone"
   /api/v1/reports/sla:
     $ref: "./paths/sla.yaml#/reportsSla"
   /api/v1/attributes:

@@ -1,7 +1,7 @@
 WebhookEvent:
   type: string
   description: An event a webhook can hear (spec 0043 §5.5).
-  enum: [conversation.created, conversation.status_changed, conversation.assigned, message.created, message.updated, message.deleted, contact.created, contact.updated, csat.received, order.sent, order.paid, order.cancelled]
+  enum: [conversation.created, conversation.status_changed, conversation.assigned, message.created, message.updated, message.deleted, contact.created, contact.updated, csat.received, order.sent, order.paid, order.cancelled, deal.created, deal.updated, deal.stage_changed, deal.won, deal.lost, deal.reopened, deal.deleted, order.expired]
 Webhook:
   type: object
   description: A destination of the company for some events (spec 0043). The signing secret is shown only when it is created or rotated.

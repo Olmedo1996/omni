@@ -13,6 +13,8 @@ export const EVENTS = [
   'csat_received',
   // Spec 0075: the AI read the customer's tone again and it changed.
   'tone_changed',
+  // Spec 0077: a person moved a deal of the conversation to another stage.
+  'deal_stage_changed',
   // Spec 0052: nobody of the team answered, or the customer did not answer, for a while.
   'no_team_reply',
   'no_customer_reply',
@@ -62,6 +64,8 @@ export const CONDITION_FIELDS = [
   'csat_rating',
   // Spec 0075: the customer's tone as the AI last read it.
   'tone',
+  // Spec 0077: the stage the deal moved to, only with deal_stage_changed.
+  'deal_stage',
 ] as const;
 export type ConditionField = (typeof CONDITION_FIELDS)[number];
 
@@ -101,7 +105,8 @@ export type ValueKind =
   | 'hours'
   | 'slaTargets'
   | 'ratings'
-  | 'tones';
+  | 'tones'
+  | 'stages';
 
 export const CHANNELS = ['whatsapp', 'telegram', 'messenger', 'instagram', 'webchat', 'simulator'] as const;
 export const STATUSES = ['open', 'pending', 'snoozed', 'resolved'] as const;
@@ -138,18 +143,21 @@ export const FIELD_OPS: Record<ConditionField, Partial<Record<Operator, ValueKin
   sla_target: { in: 'slaTargets' },
   csat_rating: { in: 'ratings' },
   tone: { in: 'tones', not_in: 'tones', absent: 'none' },
+  deal_stage: { in: 'stages', not_in: 'stages' },
 };
 
 /**
  * The fields a rule of the event may test: the message only exists for message_received, and the
- * missed target only for sla_missed (spec 0034), the rating only for csat_received (spec 0042).
+ * missed target only for sla_missed (spec 0034), the rating only for csat_received (spec 0042),
+ * the stage of a deal only for deal_stage_changed (spec 0077).
  */
 export function fieldsFor(event: AutomationEvent): ConditionField[] {
   return CONDITION_FIELDS.filter(
     (f) =>
       (event === 'message_received' || !f.startsWith('message.')) &&
       (event === 'sla_missed' || f !== 'sla_target') &&
-      (event === 'csat_received' || f !== 'csat_rating'),
+      (event === 'csat_received' || f !== 'csat_rating') &&
+      (event === 'deal_stage_changed' || f !== 'deal_stage'),
   );
 }
 

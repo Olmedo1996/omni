@@ -41,6 +41,8 @@ type EvaluateArgs struct {
 	SLATarget string `json:"sla_target,omitempty"`
 	// CSATRating is the rating of a csat_received event (spec 0042).
 	CSATRating int `json:"csat_rating,omitempty"`
+	// DealStageID is the stage a deal moved to (spec 0077).
+	DealStageID *uuid.UUID `json:"deal_stage_id,omitempty"`
 }
 
 var _ jobs.TenantArgs = EvaluateArgs{}
@@ -61,6 +63,7 @@ func (a EvaluateArgs) trigger() app.Trigger {
 	return app.Trigger{
 		TenantID: a.Tenant, Event: domain.Event(a.Event), ConversationID: a.ConversationID, EventID: a.EventID,
 		MessageID: a.MessageID, OriginRule: a.OriginRule, Depth: a.Depth, SLATarget: a.SLATarget, CSATRating: a.CSATRating,
+		DealStageID: a.DealStageID,
 	}
 }
 
@@ -84,6 +87,7 @@ func (e Enqueuer) EnqueueEvaluate(ctx context.Context, t app.Trigger) error {
 	_, err := e.Jobs.InsertTx(ctx, EvaluateArgs{
 		Tenant: t.TenantID, Event: string(t.Event), ConversationID: t.ConversationID, EventID: t.EventID,
 		MessageID: t.MessageID, OriginRule: t.OriginRule, Depth: t.Depth, SLATarget: t.SLATarget, CSATRating: t.CSATRating,
+		DealStageID: t.DealStageID,
 	}, nil)
 	return err
 }

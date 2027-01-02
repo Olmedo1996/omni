@@ -472,6 +472,7 @@ type CatalogSetting struct {
 	Version    int32
 	UpdatedBy  *uuid.UUID
 	UpdatedAt  time.Time
+	LinkHours  int32
 }
 
 type ChannelConnection struct {
@@ -1314,6 +1315,7 @@ type Order struct {
 	UpdatedAt      time.Time
 	PaymentRef     pgtype.Text
 	PaymentLinkID  pgtype.Text
+	ExpiresAt      *time.Time
 }
 
 type OrderLine struct {

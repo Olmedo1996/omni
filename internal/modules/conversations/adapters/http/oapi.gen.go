@@ -282,6 +282,7 @@ const (
 	ConversationEventKindFlowStarted        ConversationEventKind = "flow_started"
 	ConversationEventKindMacroApplied       ConversationEventKind = "macro_applied"
 	ConversationEventKindOrderCancelled     ConversationEventKind = "order_cancelled"
+	ConversationEventKindOrderExpired       ConversationEventKind = "order_expired"
 	ConversationEventKindOrderPaid          ConversationEventKind = "order_paid"
 	ConversationEventKindOrderSent          ConversationEventKind = "order_sent"
 	ConversationEventKindReopened           ConversationEventKind = "reopened"
@@ -336,6 +337,8 @@ func (e ConversationEventKind) Valid() bool {
 	case ConversationEventKindMacroApplied:
 		return true
 	case ConversationEventKindOrderCancelled:
+		return true
+	case ConversationEventKindOrderExpired:
 		return true
 	case ConversationEventKindOrderPaid:
 		return true
@@ -1262,7 +1265,7 @@ type ConversationEvent struct {
 	ActorType  ConversationEventActorType `json:"actor_type"`
 	CreatedAt  time.Time                  `json:"created_at"`
 
-	// Fields Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values). Spec 0058. For tone_priority_raised, the priority before and after. Spec 0063. For flow_started, the name of the flow. Spec 0067. For order_sent, order_paid and order_cancelled, the order's number (target_id is the order). Spec 0069. For call_started, the direction (inbound or outbound); for call_ended, the state, the reason (empty when none), the seconds talked (empty when unanswered), who answered (empty when nobody) and the direction; target_id is the call. For call_permission, what happened (requested, accepted or rejected), until when it lasts (empty when permanent or rejected) and permanent when the customer allowed it for good.
+	// Fields Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values). Spec 0058. For tone_priority_raised, the priority before and after. Spec 0063. For flow_started, the name of the flow. Spec 0067. For order_sent, order_paid, order_cancelled and order_expired (spec 0078), the order's number (target_id is the order). Spec 0069. For call_started, the direction (inbound or outbound); for call_ended, the state, the reason (empty when none), the seconds talked (empty when unanswered), who answered (empty when nobody) and the direction; target_id is the call. For call_permission, what happened (requested, accepted or rejected), until when it lasts (empty when permanent or rejected) and permanent when the customer allowed it for good.
 	Fields *[]string             `json:"fields,omitempty"`
 	Id     openapi_types.UUID    `json:"id"`
 	Kind   ConversationEventKind `json:"kind"`

@@ -100,6 +100,7 @@ export const automations = {
     sla_missed: 'Se incumple un objetivo del SLA',
     csat_received: 'Un cliente responde la encuesta de satisfacción',
     tone_changed: 'La IA lee otro tono del cliente',
+    deal_stage_changed: 'Una oportunidad cambia de etapa',
     no_team_reply: 'Sin respuesta del equipo durante…',
     no_customer_reply: 'El cliente no responde durante…',
   },
@@ -122,6 +123,7 @@ export const automations = {
     sla_target: 'Objetivo del SLA incumplido',
     csat_rating: 'Calificación de la encuesta',
     tone: 'Tono del cliente',
+    deal_stage: 'Etapa de la oportunidad',
   },
   ops: {
     contains_any: 'contiene alguna de',
