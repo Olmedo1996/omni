@@ -39,25 +39,25 @@ func (e AppearanceImageKind) Valid() bool {
 
 // Defines values for MacroActionPriority.
 const (
-	High   MacroActionPriority = "high"
-	Low    MacroActionPriority = "low"
-	Medium MacroActionPriority = "medium"
-	None   MacroActionPriority = "none"
-	Urgent MacroActionPriority = "urgent"
+	MacroActionPriorityHigh   MacroActionPriority = "high"
+	MacroActionPriorityLow    MacroActionPriority = "low"
+	MacroActionPriorityMedium MacroActionPriority = "medium"
+	MacroActionPriorityNone   MacroActionPriority = "none"
+	MacroActionPriorityUrgent MacroActionPriority = "urgent"
 )
 
 // Valid indicates whether the value is a known member of the MacroActionPriority enum.
 func (e MacroActionPriority) Valid() bool {
 	switch e {
-	case High:
+	case MacroActionPriorityHigh:
 		return true
-	case Low:
+	case MacroActionPriorityLow:
 		return true
-	case Medium:
+	case MacroActionPriorityMedium:
 		return true
-	case None:
+	case MacroActionPriorityNone:
 		return true
-	case Urgent:
+	case MacroActionPriorityUrgent:
 		return true
 	default:
 		return false
@@ -196,6 +196,27 @@ func (e Scope) Valid() bool {
 	case ScopePersonal:
 		return true
 	case ScopeShared:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SignatureDefaultOn.
+const (
+	SignatureDefaultOnAll   SignatureDefaultOn = "all"
+	SignatureDefaultOnEmail SignatureDefaultOn = "email"
+	SignatureDefaultOnNone  SignatureDefaultOn = "none"
+)
+
+// Valid indicates whether the value is a known member of the SignatureDefaultOn enum.
+func (e SignatureDefaultOn) Valid() bool {
+	switch e {
+	case SignatureDefaultOnAll:
+		return true
+	case SignatureDefaultOnEmail:
+		return true
+	case SignatureDefaultOnNone:
 		return true
 	default:
 		return false
@@ -446,6 +467,18 @@ type Problem struct {
 // Scope shared is seen by the whole company; personal only by its owner, nobody else (spec 0024 §3).
 type Scope string
 
+// Signature Spec 0080. A person's signature in one company, added below the replies they write when they leave it on.
+type Signature struct {
+	// Body Plain text, line breaks kept; empty means no signature.
+	Body string `json:"body"`
+
+	// DefaultOn Where the composer starts with the signature on. email is mail inboxes only.
+	DefaultOn SignatureDefaultOn `json:"default_on"`
+}
+
+// SignatureDefaultOn Where the composer starts with the signature on. email is mail inboxes only.
+type SignatureDefaultOn string
+
 // UpdateMacroRequest Replaces the name and the actions at the version the person read.
 type UpdateMacroRequest struct {
 	Actions []MacroAction `json:"actions"`
@@ -512,6 +545,14 @@ type TooManyRequests = Problem
 // (for example identity.email_taken).
 type Unauthorized = Problem
 
+// ValidationFailed RFC 9457 problem details. Every API error uses it. Clients translate by `code`, never
+// by `title` or `detail`. Generic codes: bad_request (400), validation_failed (422),
+// unauthorized (401), forbidden (403), not_found (404, also when the resource belongs
+// to another tenant), method_not_allowed (405), conflict (409), rate_limited (429),
+// internal (500), service_unavailable (503). Modules add codes with their prefix
+// (for example identity.email_taken).
+type ValidationFailed = Problem
+
 // ListRepliesParams defines parameters for ListReplies.
 type ListRepliesParams struct {
 	Q     *string                 `form:"q,omitempty" json:"q,omitempty"`
@@ -529,6 +570,9 @@ type CreateMacroJSONRequestBody = CreateMacroRequest
 
 // UpdateMacroJSONRequestBody defines body for UpdateMacro for application/json ContentType.
 type UpdateMacroJSONRequestBody = UpdateMacroRequest
+
+// SetMySignatureJSONRequestBody defines body for SetMySignature for application/json ContentType.
+type SetMySignatureJSONRequestBody = Signature
 
 // CreateReplyJSONRequestBody defines body for CreateReply for application/json ContentType.
 type CreateReplyJSONRequestBody = CreateReplyRequest
@@ -559,6 +603,12 @@ type ServerInterface interface {
 	// UpdateMacro Change a macro
 	// (PATCH /api/v1/macros/{id})
 	UpdateMacro(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// GetMySignature My signature in the active company
+	// (GET /api/v1/me/signature)
+	GetMySignature(w http.ResponseWriter, r *http.Request)
+	// SetMySignature Change my signature
+	// (PUT /api/v1/me/signature)
+	SetMySignature(w http.ResponseWriter, r *http.Request)
 	// ListReplies Canned replies
 	// (GET /api/v1/replies)
 	ListReplies(w http.ResponseWriter, r *http.Request, params ListRepliesParams)
@@ -615,6 +665,18 @@ func (_ Unimplemented) GetMacro(w http.ResponseWriter, r *http.Request, id opena
 // UpdateMacro Change a macro
 // (PATCH /api/v1/macros/{id})
 func (_ Unimplemented) UpdateMacro(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMySignature My signature in the active company
+// (GET /api/v1/me/signature)
+func (_ Unimplemented) GetMySignature(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetMySignature Change my signature
+// (PUT /api/v1/me/signature)
+func (_ Unimplemented) SetMySignature(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -818,6 +880,34 @@ func (siw *ServerInterfaceWrapper) UpdateMacro(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateMacro(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMySignature operation middleware
+func (siw *ServerInterfaceWrapper) GetMySignature(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMySignature(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetMySignature operation middleware
+func (siw *ServerInterfaceWrapper) SetMySignature(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetMySignature(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1066,6 +1156,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Patch(options.BaseURL+"/api/v1/replies/{id}", wrapper.UpdateReply)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/me/signature", wrapper.GetMySignature)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/me/signature", wrapper.SetMySignature)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/macros", wrapper.ListMacros)
 	})
 	r.Group(func(r chi.Router) {
@@ -1108,6 +1204,8 @@ type TooManyRequestsApplicationProblemPlusJSONResponse struct {
 }
 
 type UnauthorizedApplicationProblemPlusJSONResponse Problem
+
+type ValidationFailedApplicationProblemPlusJSONResponse Problem
 
 type ApplyMacroRequestObject struct {
 	Id      openapi_types.UUID `json:"id"`
@@ -1999,6 +2097,225 @@ func (response UpdateMacro503ApplicationProblemPlusJSONResponse) VisitUpdateMacr
 	return err
 }
 
+type GetMySignatureRequestObject struct {
+}
+
+type GetMySignatureResponseObject interface {
+	VisitGetMySignatureResponse(w http.ResponseWriter) error
+}
+
+type GetMySignature200JSONResponse Signature
+
+func (response GetMySignature200JSONResponse) VisitGetMySignatureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMySignature401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetMySignature401ApplicationProblemPlusJSONResponse) VisitGetMySignatureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMySignature403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetMySignature403ApplicationProblemPlusJSONResponse) VisitGetMySignatureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMySignature429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetMySignature429ApplicationProblemPlusJSONResponse) VisitGetMySignatureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMySignature503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response GetMySignature503ApplicationProblemPlusJSONResponse) VisitGetMySignatureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetMySignatureRequestObject struct {
+	Body *SetMySignatureJSONRequestBody
+}
+
+type SetMySignatureResponseObject interface {
+	VisitSetMySignatureResponse(w http.ResponseWriter) error
+}
+
+type SetMySignature200JSONResponse Signature
+
+func (response SetMySignature200JSONResponse) VisitSetMySignatureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetMySignature401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SetMySignature401ApplicationProblemPlusJSONResponse) VisitSetMySignatureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetMySignature403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response SetMySignature403ApplicationProblemPlusJSONResponse) VisitSetMySignatureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetMySignature409ApplicationProblemPlusJSONResponse Problem
+
+func (response SetMySignature409ApplicationProblemPlusJSONResponse) VisitSetMySignatureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetMySignature422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response SetMySignature422ApplicationProblemPlusJSONResponse) VisitSetMySignatureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetMySignature429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response SetMySignature429ApplicationProblemPlusJSONResponse) VisitSetMySignatureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetMySignature503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response SetMySignature503ApplicationProblemPlusJSONResponse) VisitSetMySignatureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListRepliesRequestObject struct {
 	Params ListRepliesParams
 }
@@ -2517,6 +2834,12 @@ type StrictServerInterface interface {
 	// UpdateMacro Change a macro
 	// (PATCH /api/v1/macros/{id})
 	UpdateMacro(ctx context.Context, request UpdateMacroRequestObject) (UpdateMacroResponseObject, error)
+	// GetMySignature My signature in the active company
+	// (GET /api/v1/me/signature)
+	GetMySignature(ctx context.Context, request GetMySignatureRequestObject) (GetMySignatureResponseObject, error)
+	// SetMySignature Change my signature
+	// (PUT /api/v1/me/signature)
+	SetMySignature(ctx context.Context, request SetMySignatureRequestObject) (SetMySignatureResponseObject, error)
 	// ListReplies Canned replies
 	// (GET /api/v1/replies)
 	ListReplies(ctx context.Context, request ListRepliesRequestObject) (ListRepliesResponseObject, error)
@@ -2767,6 +3090,61 @@ func (sh *strictHandler) UpdateMacro(w http.ResponseWriter, r *http.Request, id 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateMacroResponseObject); ok {
 		if err := validResponse.VisitUpdateMacroResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetMySignature operation middleware
+func (sh *strictHandler) GetMySignature(w http.ResponseWriter, r *http.Request) {
+	var request GetMySignatureRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetMySignature(ctx, request.(GetMySignatureRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMySignature")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMySignatureResponseObject); ok {
+		if err := validResponse.VisitGetMySignatureResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetMySignature operation middleware
+func (sh *strictHandler) SetMySignature(w http.ResponseWriter, r *http.Request) {
+	var request SetMySignatureRequestObject
+
+	var body SetMySignatureJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetMySignature(ctx, request.(SetMySignatureRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetMySignature")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetMySignatureResponseObject); ok {
+		if err := validResponse.VisitSetMySignatureResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

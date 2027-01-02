@@ -15,6 +15,7 @@ import {
   MessageSquareTextIcon,
   PaperclipIcon,
   ReplyIcon,
+  SignatureIcon,
   StrikethroughIcon,
   TypeIcon,
   XIcon,
@@ -39,6 +40,7 @@ import { AttachmentNotSupportedError, NewMessagesError } from '../../domain/erro
 import { type Edit, insertLink, type Mark, shortcutMark, toggleList, toggleMark } from '../../domain/format';
 import { filterMentionables, type Mentionable, type MentionQuery, mentionAt, mentionIds } from '../../domain/mentions';
 import { cleanOptions, type OptionDraft, type OptionsToSend, optionsReady } from '../../domain/options';
+import { type ComposerSignature, signatureLength, signsByDefault, withSignature } from '../../domain/signature';
 import { cx as cn } from '../view-models/classes';
 import { useDateText } from '../view-models/dates';
 import { readDraft, writeDraft } from '../view-models/draft-store';
@@ -223,6 +225,7 @@ export function Composer({
   offer,
   replyTo,
   onCancelReply,
+  signature,
 }: {
   lastSeenSeq: number;
   disabledHint: string | null;
@@ -258,6 +261,8 @@ export function Composer({
   replyTo?: { draft: ReplyDraft; name: string } | null;
   /** Takes the quote away: the person removed it or the message went. */
   onCancelReply?: () => void;
+  /** The person's signature in the company (spec 0080): added below a reply, never a note. */
+  signature?: ComposerSignature;
 }) {
   const { t } = useTranslation();
   const [saved] = useState(() => (draftKey ? readDraft(draftKey) : { message: '', note: '' }));
@@ -298,6 +303,8 @@ export function Composer({
   const [opts, setOpts] = useState<OptionDraft[] | null>(null);
   const [listButton, setListButton] = useState('');
   const optionsId = useId();
+  // The person's choice for this conversation; null follows where the signature starts on.
+  const [signChoice, setSignChoice] = useState<boolean | null>(null);
   // What the AI proposed, waiting for the person to use it or not (spec 0040 §4).
   const [proposal, setProposal] = useState<string | null>(null);
   const [sources, setSources] = useState<AiSource[]>([]);
@@ -340,11 +347,16 @@ export function Composer({
 
   const templates = channel?.templates === true && templatePicker !== undefined;
   const closed = kind === 'message' && state === 'closed';
-  const maxLength = kind === 'message' && channel?.maxTextLength ? channel.maxTextLength : MAX_BODY;
+  const rich = formatting && kind === 'message';
+  const canSign = kind === 'message' && signature !== undefined && signature.body.trim() !== '';
+  const signed = canSign && (signChoice ?? signsByDefault(signature, channel?.email === true));
+  // The signature counts toward the channel's limit (spec 0080 §5).
+  const maxLength =
+    (kind === 'message' && channel?.maxTextLength ? channel.maxTextLength : MAX_BODY) -
+    (signed ? signatureLength(signature.body, rich) : 0);
 
   const menuOpen = replyMenu !== undefined && slash !== null && !closed;
   const mailing = channel?.email === true && kind === 'message';
-  const rich = formatting && kind === 'message';
   // Options go with a reply's text alone (spec 0062 §5): not in a note, a mail, or with files or a quote.
   const optionsAllowed = kind === 'message' && !mailing && !closed;
   const withOptions = opts !== null && optionsAllowed;
@@ -506,7 +518,7 @@ export function Composer({
       const mentioned = kind === 'note' ? mentionIds(text, picked) : [];
       await send({
         kind,
-        body: text,
+        body: signed ? withSignature(text, signature.body, rich) : text,
         ...(attachmentIds.length > 0 ? { attachmentIds } : {}),
         ...(mentioned.length > 0 ? { mentionIds: mentioned } : {}),
         ...(rich ? { format: 'markdown' as const } : {}),
@@ -888,6 +900,14 @@ export function Composer({
             />
           </div>
         )}
+        {signed ? (
+          <section
+            aria-label={t('replies.signature.preview')}
+            className="border-l-2 pl-3 text-xs text-muted-foreground"
+          >
+            <p className="whitespace-pre-line">{signature.body.trim()}</p>
+          </section>
+        ) : null}
         {inserted.length > 0 && confirming.length === 0 ? (
           <p role="status" className="text-xs text-amber-700 dark:text-amber-300">
             {t('replies.missing.inserted', { names: inserted.join(', ') })}
@@ -953,6 +973,19 @@ export function Composer({
                 onClick={() => setToolbar((on) => !on)}
               >
                 <TypeIcon aria-hidden="true" />
+              </Button>
+            ) : null}
+            {canSign ? (
+              <Button
+                type="button"
+                variant={signed ? 'secondary' : 'ghost'}
+                aria-pressed={signed}
+                aria-label={t('replies.signature.toggle')}
+                title={signed ? t('replies.signature.toggleOn') : t('replies.signature.toggle')}
+                className={filesSlot || rich ? undefined : 'mr-auto'}
+                onClick={() => setSignChoice(!signed)}
+              >
+                <SignatureIcon aria-hidden="true" />
               </Button>
             ) : null}
             {aiMenu

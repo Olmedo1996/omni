@@ -133,6 +133,11 @@ type Repository interface {
 	GetApplication(ctx context.Context, tenant uuid.UUID, key string) (Application, error)
 	PurgeApplications(ctx context.Context, tenant uuid.UUID, before time.Time) (int64, error)
 	TenantIDs(ctx context.Context) ([]uuid.UUID, error)
+
+	// GetSignature returns ErrNotFound when the person has none (spec 0080).
+	GetSignature(ctx context.Context, tenant, user uuid.UUID) (domain.Signature, error)
+	SaveSignature(ctx context.Context, tenant, user uuid.UUID, s domain.Signature, now time.Time) (domain.Signature, error)
+	DeleteSignature(ctx context.Context, tenant, user uuid.UUID) error
 }
 
 // Deps are the ports every use case shares.

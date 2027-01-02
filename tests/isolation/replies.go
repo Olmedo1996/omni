@@ -58,6 +58,10 @@ func repliesModule() Module {
 			{ID: "deleteMacro", Class: Tenant, PathIDs: map[string]Ref{"id": macro}},
 			{ID: "previewMacro", Class: Tenant, PathIDs: map[string]Ref{"id": conversation, "macro_id": macro},
 				ReadOnly: "a preview runs the macro in a transaction it always rolls back"},
+			{ID: "getMySignature", Class: Tenant},
+			{ID: "setMySignature", Class: Tenant, Body: func(c Company) map[string]any {
+				return map[string]any{"body": c.Mark + " firma", "default_on": "email"}
+			}},
 			{ID: "applyMacro", Class: Tenant, PathIDs: map[string]Ref{"id": conversation, "macro_id": macro},
 				Body: func(Company) map[string]any {
 					return map[string]any{"idempotency_key": id.New().String(), "macro_version": 1}
@@ -79,4 +83,5 @@ func seedReplies(e *testkit.Env, c *Company) {
 		c.MacroID, c.ID, c.Mark+" macro", c.AdminID)
 	e.Exec(`INSERT INTO macro_applications (id, tenant_id, idempotency_key, macro_id, conversation_id, actor_user_id, result) VALUES ($1, $2, $3, $4, $5, $6, '{}')`,
 		id.New(), c.ID, "seed-"+c.Mark, c.MacroID, c.ConversationID, c.AdminID)
+	e.Exec(`INSERT INTO agent_signatures (tenant_id, user_id, body) VALUES ($1, $2, $3)`, c.ID, c.AdminID, c.Mark+" firma")
 }

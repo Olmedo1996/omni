@@ -421,3 +421,57 @@ macroApply:
         $ref: ../responses/errors.yaml#/TooManyRequests
       '503':
         $ref: ../responses/errors.yaml#/ServiceUnavailable
+mySignature:
+  get:
+    operationId: getMySignature
+    summary: My signature in the active company
+    description: Spec 0080. The text the composer can add below a reply, and where it starts on. Empty body when the person has none.
+    tags:
+    - replies
+    responses:
+      '200':
+        description: The signature.
+        content: &signature
+          application/json:
+            schema:
+              $ref: ../schemas/replies.yaml#/Signature
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+  put:
+    operationId: setMySignature
+    summary: Change my signature
+    description: Spec 0080. Replaces the person's signature in the active company; an empty body takes it off. Requires X-CSRF-Token.
+    tags:
+    - replies
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/replies.yaml#/Signature
+    responses:
+      '200':
+        description: The signature as saved.
+        content: *signature
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        description: Code active_tenant_changed when X-Omni-Tenant names another company than the session's active one.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable

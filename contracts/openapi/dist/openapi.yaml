@@ -5220,6 +5220,63 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/me/signature:
+    get:
+      operationId: getMySignature
+      summary: My signature in the active company
+      description: Spec 0080. The text the composer can add below a reply, and where it starts on. Empty body when the person has none.
+      tags:
+        - replies
+      responses:
+        '200':
+          description: The signature.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Signature'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    put:
+      operationId: setMySignature
+      summary: Change my signature
+      description: Spec 0080. Replaces the person's signature in the active company; an empty body takes it off. Requires X-CSRF-Token.
+      tags:
+        - replies
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Signature'
+      responses:
+        '200':
+          description: The signature as saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Signature'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          description: Code active_tenant_changed when X-Omni-Tenant names another company than the session's active one.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/macros:
     get:
       operationId: listMacros
@@ -23060,6 +23117,24 @@ components:
           type: string
           maxLength: 20
           description: The button that opens a WhatsApp list; "Ver opciones" when left out.
+    Signature:
+      type: object
+      description: Spec 0080. A person's signature in one company, added below the replies they write when they leave it on.
+      required:
+        - body
+        - default_on
+      properties:
+        body:
+          type: string
+          maxLength: 1000
+          description: Plain text, line breaks kept; empty means no signature.
+        default_on:
+          type: string
+          enum:
+            - email
+            - all
+            - none
+          description: Where the composer starts with the signature on. email is mail inboxes only.
     BodyFormat:
       type: string
       enum:

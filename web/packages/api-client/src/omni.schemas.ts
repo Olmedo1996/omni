@@ -5853,6 +5853,31 @@ export interface SnoozeRequest {
   until?: string | null;
 }
 
+/**
+ * Where the composer starts with the signature on. email is mail inboxes only.
+ */
+export type SignatureDefaultOn = typeof SignatureDefaultOn[keyof typeof SignatureDefaultOn];
+
+
+export const SignatureDefaultOn = {
+  email: 'email',
+  all: 'all',
+  none: 'none',
+} as const;
+
+/**
+ * Spec 0080. A person's signature in one company, added below the replies they write when they leave it on.
+ */
+export interface Signature {
+  /**
+     * Plain text, line breaks kept; empty means no signature.
+     * @maxLength 1000
+     */
+  body: string;
+  /** Where the composer starts with the signature on. email is mail inboxes only. */
+  default_on: SignatureDefaultOn;
+}
+
 export interface MessageEmailBody {
   /** The sanitized HTML. Show it in a sandboxed iframe, never in the page. */
   html: string;

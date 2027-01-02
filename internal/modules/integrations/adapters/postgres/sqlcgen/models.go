@@ -28,6 +28,14 @@ type AgentCallSetting struct {
 	UpdatedAt    time.Time
 }
 
+type AgentSignature struct {
+	TenantID  uuid.UUID
+	UserID    uuid.UUID
+	Body      string
+	DefaultOn string
+	UpdatedAt time.Time
+}
+
 type AiAction struct {
 	ID           uuid.UUID
 	TenantID     uuid.UUID

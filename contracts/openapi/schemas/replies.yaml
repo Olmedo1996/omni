@@ -265,3 +265,16 @@ MacroApplication:
       type: array
       items:
         $ref: "#/MacroActionResult"
+Signature:
+  type: object
+  description: Spec 0080. A person's signature in one company, added below the replies they write when they leave it on.
+  required: [body, default_on]
+  properties:
+    body:
+      type: string
+      maxLength: 1000
+      description: Plain text, line breaks kept; empty means no signature.
+    default_on:
+      type: string
+      enum: [email, all, none]
+      description: Where the composer starts with the signature on. email is mail inboxes only.

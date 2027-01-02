@@ -5,9 +5,11 @@ import {
   deleteMacro,
   deleteReply,
   getMacro,
+  getMySignature,
   listMacros,
   listReplies,
   previewMacro,
+  setMySignature,
   updateMacro,
   updateReply,
 } from '@omni/api-client';
@@ -51,6 +53,7 @@ import {
   type Scope,
   type ScopeFilter,
 } from '../domain/reply';
+import { SIGN_DEFAULTS, type Signature, type SignDefault } from '../domain/signature';
 import type { RepliesApiPort } from '../ports/replies-api-port';
 
 /** What every generated function resolves with (see packages/api-client/custom-fetch.ts). */
@@ -255,7 +258,26 @@ function toApplication(res: Res): MacroApplication {
   };
 }
 
+/** A signature from the API; anything unexpected is a 500-like failure. */
+export function toSignature(res: Res): Signature {
+  const d = res.data;
+  if (!isRec(d) || !str(d.body) || !SIGN_DEFAULTS.includes(d.default_on as SignDefault)) throw bad(res);
+  return { body: d.body, defaultOn: d.default_on as SignDefault };
+}
+
 export class HttpRepliesApiAdapter implements RepliesApiPort {
+  async getSignature(): Promise<Signature> {
+    const res = await getMySignature();
+    ensureStatus(res, 200);
+    return toSignature(res);
+  }
+
+  async saveSignature(s: Signature): Promise<Signature> {
+    const res = await setMySignature({ body: s.body, default_on: s.defaultOn });
+    ensureStatus(res, 200);
+    return toSignature(res);
+  }
+
   async listReplies(filter: { q?: string; scope?: ScopeFilter }): Promise<CannedReply[]> {
     const q = filter.q?.trim();
     const res = await listReplies({ ...(q ? { q } : {}), ...(filter.scope ? { scope: filter.scope } : {}) });

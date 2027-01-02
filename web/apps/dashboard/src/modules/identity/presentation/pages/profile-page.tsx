@@ -1,7 +1,9 @@
 import { PageContainer, PageHeader } from '@omni/ui/components/page-header';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { SignatureSection } from '@/modules/replies';
 import { SsoLinksSection } from '@/modules/sso';
+import { useActiveTenant } from '@/modules/tenancy';
 import { loadLazyTexts } from '@/shared/i18n/lazy-texts';
 import { useTranslateMessage } from '@/shared/i18n/message';
 import { useDocumentTitle } from '@/shared/i18n/use-document-title';
@@ -168,11 +170,14 @@ export function ProfilePage() {
   const { data: user } = useCurrentUser();
   const { t } = useTranslation();
   useDocumentTitle('identity.profile.title');
+  // The signature belongs to the active company (spec 0080).
+  const hasCompany = Boolean(useActiveTenant().data);
   if (!user) return null;
   return (
     <PageContainer>
       <PageHeader title={t('identity.profile.pageTitle')} />
       <ProfileSection user={user} />
+      <SignatureSection enabled={hasCompany} />
       <PasswordSection />
       <MfaSection />
       <PasskeysSection timeZone={user.timeZone} />

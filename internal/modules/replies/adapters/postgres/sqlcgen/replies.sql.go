@@ -100,6 +100,20 @@ func (q *Queries) DeleteReply(ctx context.Context, arg DeleteReplyParams) (int64
 	return result.RowsAffected(), nil
 }
 
+const deleteSignature = `-- name: DeleteSignature :exec
+DELETE FROM agent_signatures WHERE tenant_id = $1 AND user_id = $2
+`
+
+type DeleteSignatureParams struct {
+	TenantID uuid.UUID
+	UserID   uuid.UUID
+}
+
+func (q *Queries) DeleteSignature(ctx context.Context, arg DeleteSignatureParams) error {
+	_, err := q.db.Exec(ctx, deleteSignature, arg.TenantID, arg.UserID)
+	return err
+}
+
 const getApplication = `-- name: GetApplication :one
 SELECT id, tenant_id, idempotency_key, macro_id, conversation_id, actor_user_id, result, created_at FROM macro_applications WHERE tenant_id = $1 AND idempotency_key = $2
 `
@@ -182,6 +196,29 @@ func (q *Queries) GetReply(ctx context.Context, arg GetReplyParams) (CannedReply
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Options,
+	)
+	return i, err
+}
+
+const getSignature = `-- name: GetSignature :one
+SELECT tenant_id, user_id, body, default_on, updated_at FROM agent_signatures WHERE tenant_id = $1 AND user_id = $2
+`
+
+type GetSignatureParams struct {
+	TenantID uuid.UUID
+	UserID   uuid.UUID
+}
+
+// Spec 0080: the signature of @user_id in the company.
+func (q *Queries) GetSignature(ctx context.Context, arg GetSignatureParams) (AgentSignature, error) {
+	row := q.db.QueryRow(ctx, getSignature, arg.TenantID, arg.UserID)
+	var i AgentSignature
+	err := row.Scan(
+		&i.TenantID,
+		&i.UserID,
+		&i.Body,
+		&i.DefaultOn,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
@@ -551,6 +588,40 @@ func (q *Queries) UpdateReply(ctx context.Context, arg UpdateReplyParams) (Canne
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Options,
+	)
+	return i, err
+}
+
+const upsertSignature = `-- name: UpsertSignature :one
+INSERT INTO agent_signatures (tenant_id, user_id, body, default_on, updated_at)
+VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (tenant_id, user_id) DO UPDATE SET body = EXCLUDED.body, default_on = EXCLUDED.default_on, updated_at = EXCLUDED.updated_at
+RETURNING tenant_id, user_id, body, default_on, updated_at
+`
+
+type UpsertSignatureParams struct {
+	TenantID  uuid.UUID
+	UserID    uuid.UUID
+	Body      string
+	DefaultOn string
+	Now       time.Time
+}
+
+func (q *Queries) UpsertSignature(ctx context.Context, arg UpsertSignatureParams) (AgentSignature, error) {
+	row := q.db.QueryRow(ctx, upsertSignature,
+		arg.TenantID,
+		arg.UserID,
+		arg.Body,
+		arg.DefaultOn,
+		arg.Now,
+	)
+	var i AgentSignature
+	err := row.Scan(
+		&i.TenantID,
+		&i.UserID,
+		&i.Body,
+		&i.DefaultOn,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
