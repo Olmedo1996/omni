@@ -18,6 +18,7 @@ import { createIdentityRoutes } from '@/modules/identity';
 import { createInboxesRoutes } from '@/modules/inboxes';
 import { createKnowledgeRoutes } from '@/modules/knowledge';
 import { createNotificationsRoutes } from '@/modules/notifications';
+import { createOnboardingRoutes } from '@/modules/onboarding';
 import { createPrivacyRoutes } from '@/modules/privacy';
 import { createRemindersRoutes } from '@/modules/reminders';
 import { createRepliesRoutes } from '@/modules/replies';
@@ -82,6 +83,7 @@ export const routeTree = rootRoute.addChildren([
         ...createKnowledgeRoutes(tenancy.tenantLayout),
         ...createApiKeysRoutes(tenancy.tenantLayout),
         ...createAuditRoutes(tenancy.tenantLayout),
+        ...createOnboardingRoutes(tenancy.tenantLayout),
         ...createPrivacyRoutes(tenancy.tenantLayout),
         ...createCampaignsRoutes(tenancy.tenantLayout),
         ...createDealsRoutes(tenancy.tenantLayout),

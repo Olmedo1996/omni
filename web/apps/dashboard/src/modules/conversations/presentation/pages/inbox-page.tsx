@@ -11,7 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { ComposerAiMenu, FileReading } from '@/modules/ai';
 import { useContact } from '@/modules/contacts';
 import { useCurrentUser } from '@/modules/identity';
-import { useInbox } from '@/modules/inboxes';
+import { useInbox, useInboxes } from '@/modules/inboxes';
 import { RedactMessageDialog, useKindsText } from '@/modules/privacy';
 import { buildReplyValues, ComposerReplyMenu, SaveReplyDialog, useUnresolvedLabels } from '@/modules/replies';
 import { useTeams } from '@/modules/teams';
@@ -611,6 +611,7 @@ export function InboxPage() {
                 <EmptyTitle>{t('conversations.inbox.pick')}</EmptyTitle>
                 <EmptyDescription>{t('conversations.inbox.pickDescription')}</EmptyDescription>
               </EmptyHeader>
+              <FirstStepsHint />
             </Empty>
           )}
         </AppColumns>
@@ -653,5 +654,18 @@ export function InboxPage() {
       ) : null}
       <ResolvePromptHost onResolved={(done) => (done === id ? resolvedOpen() : undefined)} />
     </>
+  );
+}
+
+/** An admin of a company with no channel yet is pointed to the first steps (spec 0071). */
+function FirstStepsHint() {
+  const { t } = useTranslation();
+  const admin = useActiveTenant().data?.role === 'admin';
+  const inboxes = useInboxes(false, admin).data;
+  if (!admin || !inboxes || inboxes.length > 0) return null;
+  return (
+    <Link to="/settings/start" className="text-sm font-medium text-primary underline-offset-4 hover:underline">
+      {t('onboarding.inboxHint')}
+    </Link>
   );
 }

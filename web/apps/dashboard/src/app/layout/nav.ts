@@ -17,6 +17,7 @@ export type NavTo =
   | '/settings/catalog'
   | '/settings/consent'
   | '/settings/general'
+  | '/settings/start'
   | '/settings/appearance'
   | '/settings/members'
   | '/settings/roles'
@@ -53,6 +54,7 @@ export type NavKey =
   | 'consent'
   | 'settings'
   | 'general'
+  | 'firstSteps'
   | 'appearance'
   | 'signIn'
   | 'sensitiveData'
@@ -182,6 +184,8 @@ export function settingsGroups(company: NavCompany | null): NavGroup[] {
     {
       key: 'company',
       entries: [
+        // What a new company sets up first (spec 0071), for admins.
+        ...only({ to: '/settings/start', key: 'firstSteps' }),
         { to: '/settings/general', key: 'general' },
         // Only admins change the company's look (spec 0057 §3).
         ...only({ to: '/settings/appearance', key: 'appearance' }),

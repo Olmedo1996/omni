@@ -4,11 +4,12 @@ import { useContainer } from '@/shared/di/container-context';
 
 export const INBOXES_KEY = ['inboxes'] as const;
 
-export function useInboxes(includeArchived: boolean) {
+export function useInboxes(includeArchived: boolean, enabled = true) {
   const c = useContainer();
   return useQuery({
     queryKey: [...INBOXES_KEY, 'list', { includeArchived }],
     queryFn: () => c.inboxes.listInboxes(includeArchived),
+    enabled,
   });
 }
 

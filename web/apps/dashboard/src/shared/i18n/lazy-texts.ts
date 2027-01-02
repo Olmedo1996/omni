@@ -26,7 +26,8 @@
 // (spec 0065) with the contact page, and the sensitive data rules (spec 0066) with their settings
 // page and the inbox (the mark on a message), and the catalog and orders (spec 0067) with their
 // settings, the conversation panel, the contact page and the inbox (an order's lines), and
-// WhatsApp calls (spec 0069) with their window, their list, the inbox settings and the inbox.
+// WhatsApp calls (spec 0069) with their window, their list, the inbox settings and the inbox, and
+// the first steps (spec 0071) with their settings page and the inbox (its hint with no channel).
 // 0041) with its own page. Satisfaction surveys (spec 0042) load with the inbox settings, the
 // reports, the conversation and the public survey page.
 // The page imports `loadLazyTexts` from this file's module and calls it at module level, so
@@ -59,6 +60,7 @@ import { memories as enMemories } from './locales/en/memories';
 import { messageChanges as enMessageChanges } from './locales/en/message-changes';
 import { mfa as enMfa } from './locales/en/mfa';
 import { notifications as enNotifications } from './locales/en/notifications';
+import { onboarding as enOnboarding } from './locales/en/onboarding';
 import { options as enOptions } from './locales/en/options';
 import { privacy as enPrivacy } from './locales/en/privacy';
 import { pwa as enPwa } from './locales/en/pwa';
@@ -97,6 +99,7 @@ import { memories as esMemories } from './locales/es/memories';
 import { messageChanges as esMessageChanges } from './locales/es/message-changes';
 import { mfa as esMfa } from './locales/es/mfa';
 import { notifications as esNotifications } from './locales/es/notifications';
+import { onboarding as esOnboarding } from './locales/es/onboarding';
 import { options as esOptions } from './locales/es/options';
 import { privacy as esPrivacy } from './locales/es/privacy';
 import { pwa as esPwa } from './locales/es/pwa';
@@ -137,6 +140,7 @@ export const lazyTexts = {
     knowledge: esKnowledge,
     apikeys: esApikeys,
     audit: esAudit,
+    onboarding: esOnboarding,
     privacy: esPrivacy,
     reminders: esReminders,
     // Merged into `conversations`: editing and deleting messages (spec 0055) load with the inbox.
@@ -177,6 +181,7 @@ export const lazyTexts = {
     knowledge: enKnowledge,
     apikeys: enApikeys,
     audit: enAudit,
+    onboarding: enOnboarding,
     privacy: enPrivacy,
     reminders: enReminders,
     conversations: { ...enMessageChanges, ...enContactChannels },
