@@ -1,6 +1,6 @@
 # Acciones del asistente de IA: cómo probarlo en local
 
-> Estado en omni: spec 0064, segunda parte. Todas empiezan apagadas, salvo la nota al equipo al traspasar. Se encienden en **Ajustes → IA → Asistente → Acciones**.
+> Estado en omni: spec 0064, segunda parte. Todas empiezan apagadas, salvo la nota al equipo al traspasar. Se encienden en **Automatización e IA → Asistente y modelos → Asistente → Acciones**.
 
 Qué trae:
 
@@ -25,7 +25,7 @@ El proveedor falso, como asistente: «etiqueta X» pide esa etiqueta, «urgente�
 
 ## Paso 1 · Encender las acciones
 
-1. **Ajustes → IA → Asistente**, sección **Acciones**:
+1. **Automatización e IA → Asistente y modelos → Asistente**, sección **Acciones**:
    - **Poner etiquetas** con «facturación».
    - **Cambiar la prioridad** y **Guardar datos del contacto**.
    - **Pasar a un equipo**: marca «Ventas» y en **Cuándo pasar a Ventas** escribe «Si quiere comprar».

@@ -126,7 +126,7 @@ describe('Knowledge settings (spec 0041 §9)', () => {
       ),
     );
     const user = userEvent.setup();
-    renderApp('/settings/knowledge');
+    renderApp('/automation/knowledge');
     const row = (await screen.findByText('Envíos')).closest('tr') as HTMLElement;
     expect(within(row).getByText('Publicado')).toBeInTheDocument();
     expect(within(row).getByText('1 de 2 fragmentos con embeddings')).toBeInTheDocument();
@@ -204,7 +204,7 @@ describe('Knowledge settings (spec 0041 §9)', () => {
       }),
     );
     const user = userEvent.setup();
-    renderApp('/settings/knowledge');
+    renderApp('/automation/knowledge');
     await user.click(await screen.findByRole('tab', { name: 'PDF' }));
     expect(await screen.findByText('Aún no hay PDF')).toBeInTheDocument();
 
@@ -240,7 +240,7 @@ describe('Knowledge settings (spec 0041 §9)', () => {
       ...base('agent'),
       http.get('*/api/v1/knowledge/sources', () => HttpResponse.json({ items: [ARTICLE], semantic: false })),
     );
-    renderApp('/settings/knowledge');
+    renderApp('/automation/knowledge');
     expect(await screen.findByText('Envíos')).toBeInTheDocument();
     expect(
       screen.getByText('Solo administradores y supervisores cambian la base. Aquí ves lo publicado.'),

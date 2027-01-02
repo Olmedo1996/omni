@@ -11,7 +11,8 @@ test('an admin gives an agent a custom role and the agent gets its permission', 
   await expect(page.getByRole('heading', { name: 'Bandeja' })).toBeVisible();
   await useDemoCompany(page);
   const agent = await newAgent(page, browser);
-  await expect(agent.page.getByRole('link', { name: 'Informes', exact: true })).toHaveCount(0);
+  // Without the permission, Informes opens the agent's own metrics (spec 0087).
+  await expect(agent.page.getByRole('link', { name: 'Informes', exact: true })).toHaveAttribute('href', '/reports/me');
 
   await openSettings(page, 'Roles');
   await expect(page.getByRole('heading', { name: 'Roles', level: 1 })).toBeVisible();
@@ -29,6 +30,6 @@ test('an admin gives an agent a custom role and the agent gets its permission', 
   await expect(page.getByRole('combobox', { name: `Rol de ${agent.name}` })).toHaveText(role);
 
   await agent.page.reload();
-  await expect(agent.page.getByRole('link', { name: 'Informes', exact: true })).toBeVisible();
+  await expect(agent.page.getByRole('link', { name: 'Informes', exact: true })).toHaveAttribute('href', '/reports');
   await agent.context.close();
 });

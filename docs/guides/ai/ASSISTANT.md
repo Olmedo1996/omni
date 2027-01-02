@@ -1,6 +1,6 @@
 # Asistente de IA: cómo probarlo en local
 
-> Estado en omni: spec 0048. Sin flag: no hace nada hasta que un admin lo activa en **Ajustes → IA → Asistente** y una regla usa la acción **Atender con IA**.
+> Estado en omni: spec 0048. Sin flag: no hace nada hasta que un admin lo activa en **Automatización e IA → Asistente y modelos → Asistente** y una regla usa la acción **Atender con IA**.
 
 Qué trae:
 
@@ -23,7 +23,7 @@ El proveedor falso responde como asistente así: si el cliente pide «humano» o
 
 ## Paso 1 · Configurar y probar
 
-1. **Ajustes → IA → Asistente**. Nombre «Lucía», marca **Asistente activo**, tope **2**.
+1. **Automatización e IA → Asistente y modelos → Asistente**. Nombre «Lucía», marca **Asistente activo**, tope **2**.
 2. En **Chat de prueba** escribe «¿Hacen envíos?» y **Enviar**: responde con el título de la FAQ y su enlace, muestra **Fuentes** y el costo. El enlace inventado no aparece.
 3. Escribe «Quiero hablar con un humano»: aparece «Pasaría a una persona: el cliente la pidió» y el chat se cierra. **Empezar de nuevo** lo limpia.
 4. **Guardar**. Nada de lo anterior se envió a ningún cliente; en **Uso**, la función **Asistente** cuenta las pruebas.

@@ -4,12 +4,12 @@ import { type AnyRoute, createRoute, lazyRouteComponent } from '@tanstack/react-
 export function createKnowledgeRoutes(parent: AnyRoute) {
   const page = createRoute({
     getParentRoute: () => parent,
-    path: '/settings/knowledge',
+    path: '/automation/knowledge',
     component: lazyRouteComponent(() => import('./pages/knowledge-page'), 'KnowledgePage'),
   });
   const help = createRoute({
     getParentRoute: () => parent,
-    path: '/settings/knowledge/help-center',
+    path: '/automation/knowledge/help-center',
     component: lazyRouteComponent(() => import('./pages/help-center-page'), 'HelpCenterPage'),
   });
   return [page, help] as const;

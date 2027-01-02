@@ -20,7 +20,7 @@ test('an admin finds a change in the audit log, filters it and exports it', asyn
   const secret = await create.getByLabel('Clave de API').inputValue();
   await create.getByRole('button', { name: 'Listo, la guardé' }).click();
 
-  await openSettings(page, 'Registro de auditoría');
+  await openSettings(page, 'Auditoría');
   await expect(page.getByRole('heading', { name: 'Registro de auditoría', level: 1 })).toBeVisible();
   const row = page.getByRole('row').filter({ hasText: name });
   await expect(row.getByText('Creó una clave de API')).toBeVisible();

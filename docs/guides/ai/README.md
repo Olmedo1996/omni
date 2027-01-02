@@ -1,6 +1,6 @@
 # IA: cómo probarla en local
 
-> Estado en omni: spec 0040 (base de IA). Sin flag. **Ajustes → IA** lo ven los administradores; las acciones del redactor y **Resumir** las usa cualquiera que pueda escribir en la conversación.
+> Estado en omni: spec 0040 (base de IA). Sin flag. **Automatización e IA → Asistente y modelos** lo ven los administradores; las acciones del redactor y **Resumir** las usa cualquiera que pueda escribir en la conversación.
 
 Qué trae:
 

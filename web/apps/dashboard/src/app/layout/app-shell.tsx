@@ -5,6 +5,7 @@ import {
   SidebarContent,
   SidebarGroup,
   SidebarGroupContent,
+  SidebarGroupLabel,
   SidebarHeader,
   SidebarInset,
   SidebarMenu,
@@ -21,12 +22,13 @@ import {
   BarChart3Icon,
   BellIcon,
   BookOpenIcon,
+  BotIcon,
   Building2Icon,
   CableIcon,
-  ChevronDownIcon,
   ContactIcon,
   EyeOffIcon,
   GaugeIcon,
+  HeartPulseIcon,
   HouseIcon,
   InboxIcon,
   KanbanIcon,
@@ -36,6 +38,7 @@ import {
   type LucideIcon,
   MailXIcon,
   MegaphoneIcon,
+  MenuIcon,
   MessageSquareTextIcon,
   PackageIcon,
   PaletteIcon,
@@ -46,6 +49,7 @@ import {
   Settings2Icon,
   ShieldCheckIcon,
   SparklesIcon,
+  StarIcon,
   TagsIcon,
   TimerIcon,
   UserIcon,
@@ -53,14 +57,16 @@ import {
   UsersRoundIcon,
   WandSparklesIcon,
   WorkflowIcon,
+  ZapIcon,
 } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ViewsNavSlot } from '@/modules/attributes';
 import { CallAvailabilityEntry, CallDockSlot } from '@/modules/calls';
 import { UserMenuSlot } from '@/modules/identity';
 import { NotificationBellSlot } from '@/modules/notifications';
+import { CommandPaletteSlot, type PalettePage } from '@/modules/search';
 import { TeamsNavSlot } from '@/modules/teams';
 import {
   CompanyLogoSlot,
@@ -72,14 +78,14 @@ import {
 import { useSidebarOpen } from '@/shared/preferences/sidebar';
 
 import {
+  BOTTOM_BAR,
   type GroupKey,
   type NavCompany,
   type NavEntry,
   type NavKey,
-  railEntries,
-  type Section,
+  type SectionEntry,
   sectionOf,
-  settingsGroups,
+  sections,
 } from './nav';
 import { InstallMenuEntry, UpdateNotice } from './pwa';
 
@@ -88,12 +94,24 @@ const ICONS: Record<NavKey, LucideIcon> = {
   home: HouseIcon,
   search: SearchIcon,
   contacts: ContactIcon,
+  allContacts: UsersIcon,
   reminders: AlarmClockIcon,
   calls: PhoneIcon,
+  sales: KanbanIcon,
+  automation: WorkflowIcon,
   reports: BarChart3Icon,
+  reportSummary: BarChart3Icon,
   myMetrics: GaugeIcon,
+  reportAgents: UsersIcon,
+  reportTeams: UsersRoundIcon,
+  reportInboxes: InboxIcon,
+  reportSla: TimerIcon,
+  reportCsat: StarIcon,
+  reportAssistant: BotIcon,
+  reportTone: HeartPulseIcon,
   campaigns: MegaphoneIcon,
   pipeline: KanbanIcon,
+  pipelineReport: BarChart3Icon,
   pipelines: ListOrderedIcon,
   catalog: PackageIcon,
   consent: MailXIcon,
@@ -106,7 +124,7 @@ const ICONS: Record<NavKey, LucideIcon> = {
   inboxes: PlugIcon,
   attributes: TagsIcon,
   sla: TimerIcon,
-  automations: WorkflowIcon,
+  automations: ZapIcon,
   replies: MessageSquareTextIcon,
   macros: WandSparklesIcon,
   members: UsersIcon,
@@ -120,11 +138,11 @@ const ICONS: Record<NavKey, LucideIcon> = {
   notifications: BellIcon,
 };
 
-const CURRENT =
-  'aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-medium aria-[current=page]:text-sidebar-accent-foreground';
+const RAIL_ITEM =
+  'flex size-9 items-center justify-center rounded-lg text-muted-foreground ring-sidebar-ring outline-hidden hover:bg-border hover:text-foreground focus-visible:ring-2 data-active:bg-primary-soft data-active:text-primary-soft-foreground [&_svg]:size-[1.125rem]';
 
-/** One icon of the rail, named by its tooltip and for screen readers (spec 0057 §9). */
-function RailLink({ entry, active }: { entry: NavEntry; active: boolean }) {
+/** One icon of the rail, named by its tooltip and for screen readers (spec 0087). */
+function RailLink({ entry, active }: { entry: SectionEntry; active: boolean }) {
   const { t } = useTranslation();
   const Icon = ICONS[entry.key];
   const label = t(`common.shell.${entry.key}`);
@@ -132,12 +150,7 @@ function RailLink({ entry, active }: { entry: NavEntry; active: boolean }) {
     <Tooltip>
       <TooltipTrigger asChild>
         {/* The router marks the exact page with aria-current; the section is marked by data-active. */}
-        <Link
-          to={entry.to}
-          activeOptions={{ exact: true }}
-          data-active={active || undefined}
-          className="flex size-9 items-center justify-center rounded-md text-sidebar-foreground/70 ring-sidebar-ring outline-hidden hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 data-active:bg-sidebar-accent data-active:text-sidebar-accent-foreground [&_svg]:size-[1.125rem]"
-        >
+        <Link to={entry.to} activeOptions={{ exact: true }} data-active={active || undefined} className={RAIL_ITEM}>
           <Icon aria-hidden="true" />
           <span className="sr-only">{label}</span>
         </Link>
@@ -147,19 +160,57 @@ function RailLink({ entry, active }: { entry: NavEntry; active: boolean }) {
   );
 }
 
+/** The entry that opens the menu's search box (Ctrl K). */
+function RailSearch({ onOpen }: { onOpen: () => void }) {
+  const { t } = useTranslation();
+  const label = t('common.shell.searchAll');
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button type="button" onClick={onOpen} aria-keyshortcuts="Control+K" className={RAIL_ITEM}>
+          <SearchIcon aria-hidden="true" />
+          <span className="sr-only">{label}</span>
+        </button>
+      </TooltipTrigger>
+      <TooltipContent side="right">
+        {label} <kbd className="ml-1 rounded border px-1 text-xs">{t('common.shell.searchHint')}</kbd>
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+const CURRENT = 'data-active:bg-primary-soft data-active:font-medium data-active:text-primary-soft-foreground';
+
+/** Whether an entry is the page shown: the reports tabs also look at `?tab=`. */
+function isCurrent(entry: NavEntry, pathname: string, tab: string | undefined): boolean {
+  if (pathname !== entry.to) return false;
+  if (entry.to !== '/reports') return true;
+  return (entry.tab ?? undefined) === (tab || undefined);
+}
+
 function Entries({ entries }: { entries: NavEntry[] }) {
   const { t } = useTranslation();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const tab = useRouterState({ select: (s) => (s.location.search as { tab?: string }).tab });
   return (
     <SidebarMenu>
       {entries.map((entry) => {
         const Icon = ICONS[entry.key];
+        const current = isCurrent(entry, pathname, tab);
         return (
-          <SidebarMenuItem key={entry.to}>
-            <SidebarMenuButton asChild className={CURRENT}>
-              <Link to={entry.to} activeOptions={{ exact: true }}>
-                <Icon aria-hidden="true" />
-                <span>{t(`common.shell.${entry.key}`)}</span>
-              </Link>
+          <SidebarMenuItem key={`${entry.to}-${entry.tab ?? ''}`}>
+            <SidebarMenuButton asChild className={CURRENT} data-active={current || undefined}>
+              {entry.tab ? (
+                <Link to="/reports" search={{ tab: entry.tab }} aria-current={current ? 'page' : undefined}>
+                  <Icon aria-hidden="true" />
+                  <span>{t(`common.shell.${entry.key}`)}</span>
+                </Link>
+              ) : (
+                <Link to={entry.to} activeOptions={{ exact: true }}>
+                  <Icon aria-hidden="true" />
+                  <span>{t(`common.shell.${entry.key}`)}</span>
+                </Link>
+              )}
             </SidebarMenuButton>
           </SidebarMenuItem>
         );
@@ -168,57 +219,44 @@ function Entries({ entries }: { entries: NavEntry[] }) {
   );
 }
 
-/** A group of the Settings column, folded with its heading; open until the person folds it. */
+/** A group of the section panel with its heading, as in the design. */
 function Group({ name, entries }: { name: GroupKey; entries: NavEntry[] }) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(true);
-  const id = useId();
   return (
     <SidebarGroup className="py-1">
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={id}
-        onClick={() => setOpen((v) => !v)}
-        className="flex h-7 items-center gap-1 rounded-md px-2 text-left text-xs font-medium text-sidebar-foreground/70 ring-sidebar-ring outline-hidden hover:text-sidebar-foreground focus-visible:ring-2"
-      >
-        <span className="flex-1">{t(`common.shell.groups.${name}`)}</span>
-        <ChevronDownIcon aria-hidden="true" className={`size-3.5 transition-transform ${open ? '' : '-rotate-90'}`} />
-      </button>
-      <SidebarGroupContent id={id} hidden={!open}>
+      {name === 'none' ? null : <SidebarGroupLabel>{t(`common.shell.groups.${name}`)}</SidebarGroupLabel>}
+      <SidebarGroupContent>
         <Entries entries={entries} />
       </SidebarGroupContent>
     </SidebarGroup>
   );
 }
 
-/** The column beside the rail: the Settings groups there, the inbox's teams and views elsewhere. */
-function SectionColumn({ section, company }: { section: Section; company: NavCompany | null }) {
-  if (section === 'settings') {
-    return (
-      <>
-        {settingsGroups(company).map((g) => (
-          <Group key={g.key} name={g.key} entries={g.entries} />
-        ))}
-      </>
-    );
-  }
-  if (!company) return null;
+/** The panel beside the rail: the pages of the section, and the inbox's teams and views. */
+function SectionPanel({ entry, title = true }: { entry: SectionEntry | undefined; title?: boolean }) {
+  const { t } = useTranslation();
+  if (!entry) return null;
   return (
     <>
-      <TeamsNavSlot />
-      {/* The saved views of the inbox and of the contacts (spec 0038 §9). */}
-      <ViewsNavSlot />
+      {/* Not a heading: the page below has its own, often with the same name. */}
+      {title ? <div className="px-4 pt-1 pb-1 text-section font-semibold">{t(`common.shell.${entry.key}`)}</div> : null}
+      {entry.section === 'contacts' ? <Group name="none" entries={[{ to: '/contacts', key: 'allContacts' }]} /> : null}
+      {entry.section === 'inbox' ? (
+        <>
+          <TeamsNavSlot />
+          {/* The saved views of the inbox (spec 0038 §9). */}
+          <ViewsNavSlot />
+        </>
+      ) : null}
+      {entry.groups.map((g) => (
+        <Group key={g.key} name={g.key} entries={g.entries} />
+      ))}
     </>
   );
 }
 
-function AppSidebar() {
-  const { t } = useTranslation();
-  // Without a company there is nothing of a company to go to, only the way back to /welcome.
+function useCompany(): { tenant: ReturnType<typeof useActiveTenant>['data']; company: NavCompany | null } {
   const tenant = useActiveTenant().data;
-  const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const section = sectionOf(pathname);
   const company: NavCompany | null = tenant
     ? {
         isAdmin: tenant.role === 'admin',
@@ -231,6 +269,95 @@ function AppSidebar() {
         canManageCatalog: hasPermission(tenant, 'catalog.manage'),
       }
     : null;
+  return { tenant, company };
+}
+
+function AppSidebar({ onSearch }: { onSearch: () => void }) {
+  const { t } = useTranslation();
+  // Without a company there is nothing of a company to go to, only the way back to /welcome.
+  const { tenant, company } = useCompany();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const section = sectionOf(pathname);
+  const all = tenant === undefined ? [] : sections(company);
+  const current = all.find((e) => e.section === section);
+  const { isMobile, setOpenMobile } = useSidebar();
+  const footer = (
+    <>
+      {/* The notices are of a company (spec 0030 §3). */}
+      {tenant ? <NotificationBellSlot /> : null}
+      <UserMenuSlot
+        extra={
+          <>
+            {tenant ? <CallAvailabilityEntry /> : null}
+            <InstallMenuEntry />
+          </>
+        }
+      />
+    </>
+  );
+  if (isMobile) {
+    // The phone's menu (spec 0087, «Más»): one column with the labels and the pages of the
+    // section under it, as the design's full menu.
+    return (
+      <Sidebar
+        title={t('common.shell.menu')}
+        description={t('common.shell.menuDescription')}
+        closeLabel={t('common.shell.closeMenu')}
+      >
+        <nav aria-label={t('common.shell.mainNav')} className="flex min-h-0 flex-1 flex-col">
+          <SidebarHeader>
+            <CompanyLogoSlot />
+            <TenantSwitcherSlot />
+          </SidebarHeader>
+          <SidebarContent>
+            <SidebarGroup>
+              <SidebarMenu>
+                {tenant ? (
+                  <SidebarMenuItem>
+                    <SidebarMenuButton
+                      onClick={() => {
+                        setOpenMobile(false);
+                        onSearch();
+                      }}
+                    >
+                      <SearchIcon aria-hidden="true" />
+                      <span>{t('common.shell.searchAll')}</span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ) : null}
+                {all.map((entry) => {
+                  const Icon = ICONS[entry.key];
+                  const here = entry.section === section;
+                  return (
+                    <SidebarMenuItem key={entry.key}>
+                      <SidebarMenuButton asChild className={CURRENT} data-active={here || undefined}>
+                        <Link to={entry.to} activeOptions={{ exact: true }}>
+                          <Icon aria-hidden="true" />
+                          <span>{t(`common.shell.${entry.key}`)}</span>
+                        </Link>
+                      </SidebarMenuButton>
+                      {here ? (
+                        <div className="ml-4 border-l pl-1">
+                          <SectionPanel entry={entry} title={false} />
+                        </div>
+                      ) : null}
+                    </SidebarMenuItem>
+                  );
+                })}
+              </SidebarMenu>
+            </SidebarGroup>
+          </SidebarContent>
+          <div
+            data-slot="sidebar-footer"
+            className="group flex items-center gap-2 border-t p-2"
+            data-collapsible="icon"
+          >
+            {footer}
+          </div>
+        </nav>
+      </Sidebar>
+    );
+  }
   return (
     <Sidebar
       title={t('common.shell.menu')}
@@ -238,42 +365,108 @@ function AppSidebar() {
       closeLabel={t('common.shell.closeMenu')}
     >
       <nav aria-label={t('common.shell.mainNav')} className="flex min-h-0 flex-1">
-        {/* The rail of sections (spec 0057 §4): it stays when the column is folded. */}
-        <div className="flex w-(--sidebar-width-icon) shrink-0 flex-col items-center gap-1 border-r border-sidebar-border py-2">
-          {/* Undefined while we do not know yet. */}
-          {tenant === undefined
-            ? null
-            : railEntries(company).map((entry) => (
-                <RailLink key={entry.to} entry={entry} active={entry.section === section} />
-              ))}
+        {/* The rail of sections (spec 0087): it stays when the panel is hidden. */}
+        <div className="flex w-(--sidebar-width-icon) shrink-0 flex-col items-center gap-1 py-3">
+          {tenant ? <RailSearch onOpen={onSearch} /> : null}
+          <div className="mt-1 flex flex-col items-center gap-1">
+            {all.map((entry) => (
+              <RailLink key={entry.key} entry={entry} active={entry.section === section} />
+            ))}
+          </div>
           <div className="flex-1" />
           {/* The rail always shows the icon form of the bell and the person's menu. */}
           <div data-slot="sidebar-footer" className="group flex flex-col items-center gap-1" data-collapsible="icon">
-            {/* The notices are of a company (spec 0030 §3). */}
-            {tenant ? <NotificationBellSlot /> : null}
-            <UserMenuSlot
-              extra={
-                <>
-                  {tenant ? <CallAvailabilityEntry /> : null}
-                  <InstallMenuEntry />
-                </>
-              }
-            />
+            <SidebarTrigger label={t('common.shell.toggleMenu')} className="size-9" />
+            {footer}
           </div>
         </div>
-        <div className="flex min-w-0 flex-1 flex-col group-data-[collapsible=icon]:hidden">
+        <section
+          aria-label={t('common.shell.sectionPanel')}
+          className="my-2 flex min-w-0 flex-1 flex-col rounded-l-2xl border border-r-0 bg-sidebar group-data-[collapsible=icon]:hidden"
+        >
           <SidebarHeader>
             {/* The company's own logo, when it has one (spec 0057). */}
             <CompanyLogoSlot />
             <TenantSwitcherSlot />
           </SidebarHeader>
-          <SidebarContent>
-            {tenant === undefined ? null : <SectionColumn section={section} company={company} />}
-          </SidebarContent>
-        </div>
+          <SidebarContent>{tenant === undefined ? null : <SectionPanel entry={current} />}</SidebarContent>
+        </section>
       </nav>
     </Sidebar>
   );
+}
+
+/** The phone's bar at the foot (spec 0087): the first sections and «Más», which opens the menu. */
+function BottomBar() {
+  const { t } = useTranslation();
+  const { tenant, company } = useCompany();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const section = sectionOf(pathname);
+  if (!tenant) return null;
+  const item =
+    'flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg py-1 text-[0.6875rem] font-medium text-muted-foreground data-active:text-primary-soft-foreground [&_svg]:size-5';
+  return (
+    <nav
+      aria-label={t('common.shell.bottomNav')}
+      className="sticky bottom-0 z-20 flex h-14 shrink-0 items-stretch gap-1 border-t bg-background px-2 pb-[env(safe-area-inset-bottom)] md:hidden"
+    >
+      {sections(company)
+        .slice(0, BOTTOM_BAR)
+        .map((entry) => {
+          const Icon = ICONS[entry.key];
+          return (
+            <Link key={entry.key} to={entry.to} data-active={entry.section === section || undefined} className={item}>
+              <Icon aria-hidden="true" />
+              <span className="max-w-full truncate">{t(`common.shell.${entry.key}`)}</span>
+            </Link>
+          );
+        })}
+      <SidebarTrigger label={t('common.shell.more')} variant="ghost" className={`${item} h-auto w-auto`}>
+        <MenuIcon aria-hidden="true" />
+        <span>{t('common.shell.more')}</span>
+      </SidebarTrigger>
+    </nav>
+  );
+}
+
+/** Ctrl K (or Cmd K) opens the menu's search box, also inside a field, but for the inbox. */
+function usePaletteShortcut(open: () => void, enabled: boolean) {
+  useEffect(() => {
+    if (!enabled) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== 'k' || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
+      // A page with its own commands (the inbox) keeps Ctrl K; the rail's button still searches.
+      if (document.querySelector('[data-command-palette]')) return;
+      e.preventDefault();
+      open();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, enabled]);
+}
+
+/** Every page of the menu, for the search box: the sections and the pages of their panels. */
+function usePalettePages(company: NavCompany | null): PalettePage[] {
+  const { t } = useTranslation();
+  const router = useRouter();
+  return useMemo(() => {
+    if (!company) return [];
+    const out: PalettePage[] = [];
+    for (const s of sections(company)) {
+      const section = t(`common.shell.${s.key}`);
+      out.push({ id: s.key, label: section, go: () => void router.navigate({ to: s.to }) });
+      for (const g of s.groups) {
+        for (const e of g.entries) {
+          out.push({
+            id: `${s.key}-${e.key}`,
+            label: `${t(`common.shell.${e.key}`)} · ${section}`,
+            go: () => void router.navigate(e.tab ? { to: '/reports', search: { tab: e.tab } } : { to: e.to }),
+          });
+        }
+      }
+    }
+    return out;
+  }, [company, router, t]);
 }
 
 /**
@@ -319,9 +512,14 @@ export function AppShell() {
   const { t } = useTranslation();
   const [open, setOpen] = useSidebarOpen();
   const content = useRef<HTMLElement>(null);
+  const [palette, setPalette] = useState(false);
+  const openPalette = useCallback(() => setPalette(true), []);
+  const { tenant, company } = useCompany();
+  const pages = usePalettePages(company);
+  usePaletteShortcut(openPalette, Boolean(tenant));
   return (
     <TooltipProvider>
-      <SidebarProvider open={open} onOpenChange={setOpen}>
+      <SidebarProvider open={open} onOpenChange={setOpen} className="bg-canvas">
         {/* biome-ignore lint/a11y/useValidAnchor: a skip link is a link to a section of the page. */}
         <a
           href="#content"
@@ -340,15 +538,15 @@ export function AppShell() {
         <CompanyThemeSlot />
         <UpdateNotice />
         <CallDockMount />
-        <AppSidebar />
-        <SidebarInset>
-          <header className="flex h-12 shrink-0 items-center gap-2 border-b px-2">
-            <SidebarTrigger label={t('common.shell.toggleMenu')} />
-          </header>
-          <main id="content" ref={content} tabIndex={-1} className="flex min-w-0 flex-1 flex-col">
+        <AppSidebar onSearch={openPalette} />
+        {/* The content is a panel on the canvas (spec 0087), joined to the section panel. */}
+        <SidebarInset className="h-svh overflow-hidden md:my-2 md:mr-2 md:h-[calc(100svh-1rem)] md:rounded-r-2xl md:border md:peer-data-[state=collapsed]:rounded-l-2xl">
+          <main id="content" ref={content} tabIndex={-1} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto">
             <Outlet />
           </main>
+          <BottomBar />
         </SidebarInset>
+        {tenant ? <CommandPaletteSlot open={palette} onOpenChange={setPalette} pages={pages} /> : null}
       </SidebarProvider>
     </TooltipProvider>
   );

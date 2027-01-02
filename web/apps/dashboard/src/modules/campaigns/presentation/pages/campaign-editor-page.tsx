@@ -125,7 +125,7 @@ function Editor({ campaign }: { campaign?: Awaited<ReturnType<typeof useCampaign
     };
     save.mutate(
       { draft: out, campaign },
-      { onSuccess: (c) => void navigate({ to: '/campaigns/$campaignId', params: { campaignId: c.id } }) },
+      { onSuccess: (c) => void navigate({ to: '/sales/campaigns/$campaignId', params: { campaignId: c.id } }) },
     );
   };
 
@@ -328,11 +328,11 @@ function Editor({ campaign }: { campaign?: Awaited<ReturnType<typeof useCampaign
           </Button>
           <Button type="button" variant="ghost" asChild>
             {campaign ? (
-              <Link to="/campaigns/$campaignId" params={{ campaignId: campaign.id }}>
+              <Link to="/sales/campaigns/$campaignId" params={{ campaignId: campaign.id }}>
                 {t('campaigns.editor.cancel')}
               </Link>
             ) : (
-              <Link to="/campaigns">{t('campaigns.editor.cancel')}</Link>
+              <Link to="/sales/campaigns">{t('campaigns.editor.cancel')}</Link>
             )}
           </Button>
         </div>

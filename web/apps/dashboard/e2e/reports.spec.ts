@@ -33,9 +33,10 @@ test('an admin reads the reports and downloads the agents table, and an agent on
 
   const agent = await newAgent(page, browser);
   const nav = agent.page.getByRole('navigation', { name: 'Principal' });
+  // Without the company's reports, Informes opens the agent's own metrics (spec 0087).
+  await nav.getByRole('link', { name: 'Informes', exact: true }).click();
   await expect(nav.getByRole('link', { name: 'Mis métricas' })).toBeVisible();
-  await expect(nav.getByRole('link', { name: 'Informes' })).toHaveCount(0);
-  await nav.getByRole('link', { name: 'Mis métricas' }).click();
+  await expect(nav.getByRole('link', { name: 'Resumen' })).toHaveCount(0);
   await expect(agent.page.getByRole('heading', { name: 'Mis métricas', level: 1 })).toBeVisible();
   await expect(agent.page.getByRole('button', { name: /Resueltas/ })).toBeVisible();
   await agent.context.close();

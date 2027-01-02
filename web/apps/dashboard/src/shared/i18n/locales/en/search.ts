@@ -50,4 +50,17 @@ export const search = {
     conversations_one: '{{count}} conversation',
     conversations_other: '{{count}} conversations',
   },
+  palette: {
+    title: 'Search or go to a page',
+    placeholder: 'Search conversations, contacts or pages',
+    close: 'Close the search',
+    pages: 'Pages',
+    conversations: 'Conversations',
+    contacts: 'Contacts',
+    page: 'Page',
+    conversation: 'Conversation #{{number}} · {{contact}}',
+    all: 'See every result for “{{q}}”',
+    none: 'Nothing matches that search. Try a name, a phone number or a page.',
+    searching: 'Searching…',
+  },
 } satisfies Translation<typeof es>;

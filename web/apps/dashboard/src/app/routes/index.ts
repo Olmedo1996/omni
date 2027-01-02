@@ -30,6 +30,7 @@ import { createTeamsRoutes } from '@/modules/teams';
 import { createTenancyRoutes } from '@/modules/tenancy';
 
 import { CentredLayout, PublicLayout } from '../layout/public-layout';
+import { movedRoutes } from './moved-routes';
 import { rootRoute } from './root-route';
 
 /**
@@ -56,6 +57,8 @@ const csat = createCsatRoutes({ publicLayout });
 const campaignsPublic = createCampaignsPublicRoutes({ publicLayout });
 
 export const routeTree = rootRoute.addChildren([
+  // Old addresses of the pages that changed section (spec 0087).
+  ...movedRoutes,
   publicLayout.addChildren([
     ...identity.public,
     ...tenancy.public,

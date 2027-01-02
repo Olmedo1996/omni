@@ -58,7 +58,7 @@ describe('shell (spec 0006 §9)', () => {
     expect(document.title).toBe('Bandeja · omni');
   });
 
-  it('opens the settings in groups that fold (spec 0057 §4)', async () => {
+  it('opens the settings with their pages in groups (spec 0087)', async () => {
     signedIn();
     server.use(http.get('*/api/v1/tenant', () => HttpResponse.json({ id: ACME, name: 'Acme' })));
     renderApp('/');
@@ -68,11 +68,22 @@ describe('shell (spec 0006 §9)', () => {
     await user.click(await within(nav).findByRole('link', { name: 'Ajustes' }));
     expect(await within(nav).findByRole('link', { name: 'General' })).toHaveAttribute('aria-current', 'page');
     expect(within(nav).getByRole('link', { name: 'Roles' })).toBeInTheDocument();
-    const team = within(nav).getByRole('button', { name: 'Equipo' });
-    expect(team).toHaveAttribute('aria-expanded', 'true');
-    await user.click(team);
-    expect(team).toHaveAttribute('aria-expanded', 'false');
-    expect(within(nav).queryByRole('link', { name: 'Miembros' })).not.toBeInTheDocument();
+    expect(within(nav).getByText('Equipo')).toBeInTheDocument();
+    // The rules moved to Automatización e IA.
+    expect(within(nav).queryByRole('link', { name: 'Reglas' })).not.toBeInTheDocument();
+    await user.click(within(nav).getByRole('link', { name: 'Automatización e IA' }));
+    expect(await within(nav).findByRole('link', { name: 'Reglas' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('opens the search box with Ctrl K and goes to a page (spec 0087)', async () => {
+    signedIn();
+    renderApp('/settings/profile');
+    await screen.findByRole('heading', { name: 'Tu cuenta', level: 1 });
+    const user = userEvent.setup();
+    await user.keyboard('{Control>}k{/Control}');
+    const box = await screen.findByRole('combobox', { name: 'Buscar o ir a una página' });
+    await user.type(box, 'miembros');
+    expect(screen.getByRole('option', { name: /Miembros/ })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('with one company shows it without a dropdown', async () => {
@@ -87,7 +98,7 @@ describe('shell (spec 0006 §9)', () => {
     signedIn(noCompany);
     renderApp('/settings/profile');
     const nav = await mainNav();
-    expect(within(nav).getByRole('link', { name: 'Perfil' })).toBeInTheDocument();
+    expect(await within(nav).findByRole('link', { name: 'Perfil' })).toBeInTheDocument();
     for (const name of ['Bandeja', 'Empresa', 'Miembros']) {
       expect(within(nav).queryByRole('link', { name })).not.toBeInTheDocument();
     }
@@ -152,7 +163,7 @@ describe('shell (spec 0006 §9)', () => {
     expect(screen.queryByRole('link', { name: 'Ajustes' })).not.toBeInTheDocument();
 
     const user = userEvent.setup();
-    const trigger = screen.getByRole('button', { name: 'Mostrar u ocultar el menú' });
+    const trigger = await screen.findByRole('button', { name: 'Más' });
     await user.click(trigger);
     expect(await screen.findByRole('dialog', { name: 'Menú' })).toContainElement(document.activeElement as HTMLElement);
     await user.keyboard('{Escape}');

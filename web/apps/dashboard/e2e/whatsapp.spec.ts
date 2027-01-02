@@ -185,7 +185,7 @@ test('an admin writes a shared reply and a macro, inserts the reply with / and a
   await useDemoCompany(page);
 
   // A shared reply with a variable, from Settings → Replies.
-  await page.goto('/settings/replies');
+  await page.goto('/automation/replies');
   await page.getByRole('button', { name: 'Nueva respuesta' }).click();
   const replyForm = page.getByRole('dialog');
   await replyForm.getByLabel('Atajo').fill(shortcut);
@@ -197,7 +197,7 @@ test('an admin writes a shared reply and a macro, inserts the reply with / and a
   await expect(page.getByRole('cell', { name: `/${shortcut}`, exact: true })).toBeVisible();
 
   // A macro: a message, a tag and resolve, from Settings → Macros.
-  await page.goto('/settings/macros');
+  await page.goto('/automation/macros');
   await page.getByRole('button', { name: 'Nueva macro' }).click();
   const macroForm = page.getByRole('dialog');
   await macroForm.getByLabel('Nombre', { exact: true }).fill(macro);
@@ -281,11 +281,11 @@ test('an admin writes a shared reply and a macro, inserts the reply with / and a
   await expect(page.getByRole('list', { name: 'Etiquetas de la conversación' }).getByText(tag)).toBeVisible();
 
   // Clean up: the reply, the macro and the fake number, for the next run.
-  await page.goto('/settings/replies');
+  await page.goto('/automation/replies');
   await page.getByRole('button', { name: `Borrar /${shortcut}` }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Borrar' }).click();
   await expect(page.getByText('Respuesta borrada.')).toBeVisible();
-  await page.goto('/settings/macros');
+  await page.goto('/automation/macros');
   await page.getByRole('button', { name: `Borrar ${macro}` }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Borrar' }).click();
   await expect(page.getByText('Macro borrada.')).toBeVisible();
@@ -764,7 +764,7 @@ test('an admin creates a rule, tests and turns it on, and a message gets the gre
   expect((await page.request.post(`${META}/_fake/webhook`, { data: { url: webhook } })).ok()).toBe(true);
 
   // The rule: the message mentions «factura» and comes to this inbox → a tag.
-  await page.goto('/settings/automations');
+  await page.goto('/automation/rules');
   await page.getByRole('button', { name: 'Nueva regla' }).click();
   const form = page.getByRole('dialog');
   await form.getByLabel('Nombre', { exact: true }).fill(rule);
@@ -801,7 +801,7 @@ test('an admin creates a rule, tests and turns it on, and a message gets the gre
   });
 
   // Leave the company as it was: no rule, and the fake number free.
-  await page.goto('/settings/automations');
+  await page.goto('/automation/rules');
   await page.getByRole('button', { name: `Borrar ${rule}` }).click();
   await page.getByRole('button', { name: 'Borrar', exact: true }).click();
   await expect(page.getByText('Regla borrada.')).toBeVisible();

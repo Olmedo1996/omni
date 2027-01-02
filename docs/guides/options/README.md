@@ -65,9 +65,9 @@ Qué trae:
 
 ## Paso 6 · Respuestas guardadas y reglas
 
-1. **Ajustes → Respuestas → Nueva respuesta**: escribe el texto, toca **Opciones** y completa dos. Guarda.
+1. **Automatización e IA → Respuestas → Nueva respuesta**: escribe el texto, toca **Opciones** y completa dos. Guarda.
 2. En una conversación, escribe `/` y elige esa respuesta: el editor trae el texto y las opciones.
-3. **Ajustes → Automatizaciones → Nueva regla**, evento «Llega un mensaje del cliente»:
+3. **Automatización e IA → Reglas → Nueva regla**, evento «Llega un mensaje del cliente»:
    - Condición «Opción elegida en el mensaje» **es una de** «Pagos».
    - Acción «Agregar etiquetas» `pagos`.
 4. Repite el paso 1 tocando «Pagos»: la conversación queda con la etiqueta `pagos`.

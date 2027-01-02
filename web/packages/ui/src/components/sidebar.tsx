@@ -11,10 +11,11 @@ import { PanelLeftIcon } from 'lucide-react';
 import { Slot } from 'radix-ui';
 import * as React from 'react';
 
-// Spec 0057: a rail of icons (3rem) and the column of the section beside it.
-const SIDEBAR_WIDTH = '18rem';
+// Spec 0087: a rail of icons (3.5rem) and the panel of the section beside it (spec 0057 before).
+// Spec 0087: a 56 px rail and the 216 px panel of the section.
+const SIDEBAR_WIDTH = '17rem';
 const SIDEBAR_WIDTH_MOBILE = '20rem';
-const SIDEBAR_WIDTH_ICON = '3rem';
+const SIDEBAR_WIDTH_ICON = '3.5rem';
 
 type SidebarContextProps = {
   state: 'expanded' | 'collapsed';
@@ -142,12 +143,12 @@ function Sidebar({
       <div
         data-slot="sidebar-container"
         className={cn(
-          'fixed inset-y-0 left-0 z-10 hidden h-svh w-(--sidebar-width) border-r transition-[width] duration-200 ease-linear group-data-[collapsible=icon]:w-(--sidebar-width-icon) md:flex',
+          'fixed inset-y-0 left-0 z-10 hidden h-svh w-(--sidebar-width) transition-[width] duration-200 ease-linear group-data-[collapsible=icon]:w-(--sidebar-width-icon) md:flex',
           className,
         )}
         {...props}
       >
-        <div data-sidebar="sidebar" data-slot="sidebar-inner" className="flex size-full flex-col bg-sidebar">
+        <div data-sidebar="sidebar" data-slot="sidebar-inner" className="flex size-full flex-col bg-canvas">
           {children}
         </div>
       </div>
@@ -158,8 +159,9 @@ function Sidebar({
 function SidebarTrigger({
   label,
   className,
+  children,
   ...props
-}: Omit<React.ComponentProps<typeof Button>, 'children' | 'onClick'> & { label: string }) {
+}: Omit<React.ComponentProps<typeof Button>, 'onClick'> & { label: string }) {
   const { toggleSidebar, isMobile, open, openMobile, openerRef } = useSidebar();
 
   return (
@@ -177,7 +179,7 @@ function SidebarTrigger({
       }}
       {...props}
     >
-      <PanelLeftIcon />
+      {children ?? <PanelLeftIcon />}
     </Button>
   );
 }

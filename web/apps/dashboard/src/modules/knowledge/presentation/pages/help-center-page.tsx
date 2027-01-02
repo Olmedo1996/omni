@@ -73,7 +73,7 @@ export function HelpCenterPage() {
     <PageContainer>
       <PageHeader title={t('knowledge.help.title')} description={t('knowledge.help.description')} />
       <p className="text-sm">
-        <Link to="/settings/knowledge" className="underline underline-offset-4">
+        <Link to="/automation/knowledge" className="underline underline-offset-4">
           ← {t('knowledge.title')}
         </Link>
       </p>

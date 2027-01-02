@@ -5,7 +5,7 @@ export function createFlowsRoutes(parent: AnyRoute) {
   return [
     createRoute({
       getParentRoute: () => parent,
-      path: '/settings/automations/flows/$flowId',
+      path: '/automation/flows/$flowId',
       component: lazyRouteComponent(() => import('./pages/flow-builder-page'), 'FlowBuilderPage'),
     }),
   ] as const;

@@ -104,7 +104,7 @@ export function AutomationsPage() {
             key={k}
             selected={tab === k}
             data-testid={`automations-tab-${k}`}
-            onSelect={() => void navigate({ to: '/settings/automations', search: { tab: k }, replace: true })}
+            onSelect={() => void navigate({ to: '/automation/rules', search: { tab: k }, replace: true })}
           >
             {k === 'rules' ? t('flows.rulesTab') : t('flows.tab')}
           </Tab>

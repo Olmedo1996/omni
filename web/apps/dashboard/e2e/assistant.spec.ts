@@ -29,7 +29,7 @@ test('an admin sets up the AI assistant, tries it and hands it new conversations
   await signInToOwnCompany(page, `Lia ${stamp}`, 'e2e-password-assistant');
 
   // A provider and a model for suggested replies, which the assistant uses by default.
-  await page.goto('/settings/ai');
+  await page.goto('/automation/ai');
   await page.getByRole('button', { name: 'Agregar proveedor' }).click();
   const form = page.getByRole('dialog', { name: 'Agregar proveedor' });
   await choose(page, 'Proveedor', 'Compatible con OpenAI');
@@ -93,7 +93,7 @@ test('an admin sets up the AI assistant, tries it and hands it new conversations
   await expect(page.getByText(`Acción externa: ${action} · consultada`)).toBeVisible();
 
   // The rule action, with what it does; it cannot go with an action that closes the conversation.
-  await page.goto('/settings/automations');
+  await page.goto('/automation/rules');
   await page.getByRole('button', { name: 'Nueva regla' }).first().click();
   await choose(page, '1. Acción', 'Atender con IA');
   await expect(page.getByText(/El asistente de IA responde al cliente con la base de conocimiento/)).toBeVisible();

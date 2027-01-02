@@ -129,7 +129,7 @@ export function PipelinePage() {
             id="pipeline-select"
             label={t('deals.pipeline')}
             value={pipeline.id}
-            onValueChange={(v) => void navigate({ to: '/pipeline/$pipelineId', params: { pipelineId: v } })}
+            onValueChange={(v) => void navigate({ to: '/sales/pipeline/$pipelineId', params: { pipelineId: v } })}
             options={list.map((p) => ({ value: p.id, label: p.name }))}
           />
         </div>
@@ -151,7 +151,7 @@ export function PipelinePage() {
       </Button>
       <Button variant="outline" asChild>
         <Link
-          to={pipeline ? '/pipeline/$pipelineId/report' : '/pipeline/report'}
+          to={pipeline ? '/sales/pipeline/$pipelineId/report' : '/sales/pipeline/report'}
           params={pipeline ? { pipelineId: pipeline.id } : {}}
         >
           <ChartColumnIcon aria-hidden="true" />

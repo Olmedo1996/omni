@@ -8,7 +8,7 @@ export function createAutomationsRoutes(parent: AnyRoute) {
   return [
     createRoute({
       getParentRoute: () => parent,
-      path: '/settings/automations',
+      path: '/automation/rules',
       validateSearch: (search: Record<string, unknown>) => params.parse(search),
       component: lazyRouteComponent(() => import('./pages/automations-page'), 'AutomationsPage'),
     }),

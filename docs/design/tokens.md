@@ -71,7 +71,7 @@ celular (`text-base md:text-sm`) para que iOS no acerque la página.
 ## 4. Layout
 | Zona | Ancho |
 |---|---|
-| Menú lateral | riel de iconos de 48 px y columna de la sección de 240 px; plegado, solo el riel (spec 0057) |
+| Menú lateral | riel de 56 px y panel de la sección de 216 px; plegado, solo el riel; en el celular, barra al pie con «Más» (spec 0087) |
 | Páginas | todo el ancho del área principal, como libredesk (spec 0057); los formularios largos de un paso tras otro, hasta 896 px |
 | Formularios | campos cortos en columnas de al menos 18rem, como el FormGrid de libredesk (`FieldSet grid`, `FieldGroup grid` o `FIELD_GRID`); textos largos, casillas y botones ocupan la fila; los botones no se estiran |
 | Pestañas | subrayadas para las de una página o panel (`TabList`, por defecto); la píldora de shadcn (`variant="segmented"`) para cambiar de vista (spec 0086) |

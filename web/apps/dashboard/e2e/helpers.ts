@@ -130,11 +130,26 @@ export async function subjectOfEmail(page: Page, to: string): Promise<string> {
   return ((await list.json()) as MailpitList).messages[0]?.Subject ?? '';
 }
 
+/** The section of the rail of the pages that are not under Ajustes (spec 0087). */
+const SECTION_OF: Record<string, string> = {
+  SLA: 'Automatización e IA',
+  Reglas: 'Automatización e IA',
+  Respuestas: 'Automatización e IA',
+  Macros: 'Automatización e IA',
+  Conocimiento: 'Automatización e IA',
+  'Asistente y modelos': 'Automatización e IA',
+  Catálogo: 'Ventas',
+  Campañas: 'Ventas',
+  'Bajas y altas': 'Ventas',
+  'Etapas del embudo': 'Ventas',
+};
+
 /**
- * Opens a settings page from the menu (spec 0057 §4): the Settings entry of the rail opens its
- * column, where the page is. `rail` is the name of that entry in the page's language.
+ * Opens a page from the menu (spec 0087): the section's entry on the rail opens its panel, where
+ * the page is. `rail` is the name of that entry in the page's language; by default, the section
+ * the page is in.
  */
-export async function openSettings(page: Page, entry: string, rail = 'Ajustes') {
+export async function openSettings(page: Page, entry: string, rail = SECTION_OF[entry] ?? 'Ajustes') {
   const nav = page.getByRole('navigation', { name: /^(Principal|Main)$/ });
   await nav.getByRole('link', { name: rail, exact: true }).click();
   await nav.getByRole('link', { name: entry, exact: true }).click();

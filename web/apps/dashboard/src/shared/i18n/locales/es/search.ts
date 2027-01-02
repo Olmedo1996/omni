@@ -49,4 +49,17 @@ export const search = {
     conversations_one: '{{count}} conversación',
     conversations_other: '{{count}} conversaciones',
   },
+  palette: {
+    title: 'Buscar o ir a una página',
+    placeholder: 'Busca conversaciones, contactos o páginas',
+    close: 'Cerrar la búsqueda',
+    pages: 'Páginas',
+    conversations: 'Conversaciones',
+    contacts: 'Contactos',
+    page: 'Página',
+    conversation: 'Conversación #{{number}} · {{contact}}',
+    all: 'Ver todos los resultados de «{{q}}»',
+    none: 'Nada coincide con esa búsqueda. Prueba con un nombre, un teléfono o una página.',
+    searching: 'Buscando…',
+  },
 };

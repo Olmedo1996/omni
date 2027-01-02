@@ -61,7 +61,7 @@ test('an admin writes the knowledge base, adds a web page and a PDF and searches
 
   const server = await serveSite(word);
   try {
-    await page.goto('/settings/knowledge');
+    await page.goto('/automation/knowledge');
     await expect(page.getByRole('heading', { name: 'Conocimiento', level: 1 })).toBeVisible();
 
     // An article, published at once.

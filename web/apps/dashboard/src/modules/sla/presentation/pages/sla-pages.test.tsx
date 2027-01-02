@@ -84,7 +84,7 @@ describe('SLA settings (spec 0034 §9)', () => {
       }),
     );
     const user = userEvent.setup();
-    renderApp('/settings/sla');
+    renderApp('/automation/sla');
     const row = (await screen.findByText('Soporte')).closest('tr') as HTMLElement;
     expect(within(row).getByText('1.ª resp. 15 min · Resol. 8 h')).toBeInTheDocument();
     expect(within(row).getByText('Horario laboral')).toBeInTheDocument();
@@ -122,7 +122,7 @@ describe('SLA settings (spec 0034 §9)', () => {
       }),
     );
     const user = userEvent.setup();
-    renderApp('/settings/sla');
+    renderApp('/automation/sla');
     expect(await screen.findByText('Aún no hay políticas')).toBeInTheDocument();
     await user.click(screen.getByLabelText('Mostrar archivadas'));
     const row = (await screen.findByText('Soporte')).closest('tr') as HTMLElement;

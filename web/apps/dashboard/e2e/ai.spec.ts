@@ -56,7 +56,7 @@ test('an admin connects an AI provider, and an agent rewrites a draft, summarize
   const admin = await signInToOwnCompany(page, `Iris ${stamp}`, 'e2e-password-ai');
 
   // Settings → IA: a provider whose key is never shown again, tested against the fake.
-  await page.goto('/settings/ai');
+  await page.goto('/automation/ai');
   await expect(page.getByRole('heading', { name: 'IA', level: 1 })).toBeVisible();
   await page.getByRole('button', { name: 'Agregar proveedor' }).click();
   const form = page.getByRole('dialog', { name: 'Agregar proveedor' });
@@ -168,7 +168,7 @@ test('an admin connects an AI provider, and an agent rewrites a draft, summarize
   }
 
   // Usage: the two calls, with a cost from the prices above.
-  await page.goto('/settings/ai');
+  await page.goto('/automation/ai');
   await page.getByRole('tab', { name: 'Uso' }).click();
   await page.getByRole('tab', { name: 'Función' }).click();
   await expect(page.getByRole('row', { name: /Reescribir/ })).toBeVisible();

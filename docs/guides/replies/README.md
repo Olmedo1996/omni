@@ -10,7 +10,7 @@ Quién puede qué:
 - **Agentes** usan las del equipo y gestionan solo las suyas (personales).
 
 Dónde está en omni:
-- **Ajustes → Respuestas** y **Ajustes → Macros**.
+- **Automatización e IA → Respuestas** y **Automatización e IA → Macros**.
 - En una conversación: el botón **Respuestas** o `/` al principio de una línea del composer; la sección **Macros** del panel derecho; y la paleta de comandos (`Ctrl/⌘ + K`): «Aplicar macro: …» e «Insertar respuesta…».
 
 ## Paso 0 · Preparar una conversación
@@ -29,7 +29,7 @@ Con Telegram falso sirve igual ([TELEGRAM.md](../channels/TELEGRAM.md), paso 0).
 
 ## Paso 1 · Una respuesta predefinida
 
-1. **Ajustes → Respuestas → Nueva respuesta**.
+1. **Automatización e IA → Respuestas → Nueva respuesta**.
 2. Atajo `envio`, título «Envío en camino», texto: `Hola {{contact.first_name}}, tu pedido ya salió.` Usa **Insertar variable** para no escribirlas a mano. Abajo ves la vista previa con datos de ejemplo.
 3. Guarda. Si pruebas otra con el mismo atajo, te dice que ya existe.
 4. Abre la conversación, pulsa **Tomar y responder** y escribe `/env`. Aparece el menú: flechas para moverte, Enter o Tab para insertar, Esc para cerrar.
@@ -39,7 +39,7 @@ Variable sin valor: crea otra con `Te escribimos a {{contact.email}}.` e insért
 
 ## Paso 2 · Una macro
 
-1. **Ajustes → Macros → Nueva macro**, nombre «Cerrar envío».
+1. **Automatización e IA → Macros → Nueva macro**, nombre «Cerrar envío».
 2. Acción 1 **Enviar mensaje**: `Te dejo el seguimiento, {{contact.first_name}}.`
 3. **Añadir acción** → **Añadir etiquetas**: `envío`.
 4. **Añadir acción** → cambia el tipo a **Resolver**. Resolver siempre se guarda al final aunque lo pongas antes.

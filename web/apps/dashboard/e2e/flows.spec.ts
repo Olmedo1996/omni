@@ -16,7 +16,7 @@ test('an admin builds a menu flow, tries it, publishes it and starts it from a r
   await expect(page.getByRole('heading', { name: 'Bandeja' })).toBeVisible();
   await useDemoCompany(page);
 
-  await page.goto('/settings/automations');
+  await page.goto('/automation/rules');
   await page.getByRole('tab', { name: 'Flujos' }).click();
   await page.getByRole('button', { name: 'Nuevo flujo' }).click();
   const dialog = page.getByRole('dialog', { name: 'Nuevo flujo' });

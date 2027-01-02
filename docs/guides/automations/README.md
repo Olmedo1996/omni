@@ -4,7 +4,7 @@
 
 Qué trae:
 
-- **Reglas** en **Ajustes → Automatizaciones**: «cuando pasa X y se cumplen estas condiciones, hacer Y». Eventos: se crea una conversación, llega un mensaje del cliente, cambia la persona o el equipo asignado, se resuelve, se reabre.
+- **Reglas** en **Automatización e IA → Reglas**: «cuando pasa X y se cumplen estas condiciones, hacer Y». Eventos: se crea una conversación, llega un mensaje del cliente, cambia la persona o el equipo asignado, se resuelve, se reabre.
 - **Condiciones con tipo**: texto del mensaje (contiene alguna, no contiene ninguna, empieza con; sin importar mayúsculas ni tildes), archivos, bandeja, canal, estado, prioridad, etiquetas, asignada a, equipo, datos del contacto, horario de la bandeja y primera conversación del contacto. Se unen con «todas» o «alguna», con un nivel de grupos (hasta 20 condiciones).
 - **Acciones**: las de las macros (mensaje, nota, etiquetas, prioridad, equipo, asignar, resolver) más quitar la asignación, asignación automática y posponer (por horas o hasta que abra la bandeja). Hasta 10.
 - **Orden** de evaluación y «si actúa, no evaluar las siguientes». Duplicar, activar o desactivar y borrar.
@@ -22,7 +22,7 @@ Qué trae:
 
 ## Paso 1 · Una regla probada antes de activarla
 
-1. **Ajustes → Automatizaciones → Nueva regla**.
+1. **Automatización e IA → Reglas → Nueva regla**.
 2. Nombre «Facturas», **Cuándo**: «Llega un mensaje del cliente».
 3. **Agregar condición**: «Texto del mensaje» «contiene alguna de» `factura, comprobante`.
 4. Acciones: «Agregar etiquetas» `facturacion` y «Cambiar prioridad» «Alta». Si tienes un equipo, agrega «Asignar equipo».

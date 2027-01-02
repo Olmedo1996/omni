@@ -1,6 +1,6 @@
 # Centro de ayuda público: cómo probarlo en local
 
-> Estado en omni: spec 0049. Sin flag y apagado por defecto. **Ajustes → Conocimiento → Centro de ayuda** lo ven todos; lo cambian administradores y supervisores.
+> Estado en omni: spec 0049. Sin flag y apagado por defecto. **Automatización e IA → Conocimiento → Centro de ayuda** lo ven todos; lo cambian administradores y supervisores.
 
 Qué trae:
 
@@ -20,7 +20,7 @@ Qué trae:
 
 ## Paso 1 · Encender el centro
 
-1. Entra como admin a **Ajustes → Conocimiento** y abre **Centro de ayuda →** (arriba, debajo del título).
+1. Entra como admin a **Automatización e IA → Conocimiento** y abre **Centro de ayuda →** (arriba, debajo del título).
 2. Marca **Publicar el centro de ayuda**. La dirección propuesta es el nombre de la empresa en minúsculas; cámbiala si quieres (`api`, `admin`, `help`, `widget`, `www`, `static` y `assets` están reservadas).
 3. Escribe una bienvenida, elige un color (la vista previa cambia en el momento) y, si hiciste el paso 0.2, la bandeja del botón **Escríbenos**. **Guardar**.
 4. Aparecen **Copiar dirección**, **Abrir** y la sección **Logo**: sube una imagen y mira que se vea arriba en la página pública.

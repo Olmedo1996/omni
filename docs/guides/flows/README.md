@@ -1,6 +1,6 @@
 # Flujos de conversación: cómo probarlo en local
 
-> Estado en omni: spec 0063. Sin flag: la pestaña **Flujos** aparece en **Ajustes → Automatizaciones** para quien administra la empresa.
+> Estado en omni: spec 0063. Sin flag: la pestaña **Flujos** aparece en **Automatización e IA → Reglas** para quien administra la empresa.
 
 Qué trae:
 
@@ -19,7 +19,7 @@ Qué trae:
 
 ## Paso 1 · Armar un menú
 
-1. **Ajustes → Automatizaciones → Flujos → Nuevo flujo**, ponle «Bienvenida» y **Crear y abrir**.
+1. **Automatización e IA → Reglas → Flujos → Nuevo flujo**, ponle «Bienvenida» y **Crear y abrir**.
 2. Toca el bloque **Inicio** y luego **Pregunta con opciones** en la paleta: aparece conectado. A la derecha escribe «¿Con qué te ayudamos?» y las opciones «Ventas» y «Soporte».
 3. Con la pregunta elegida, toca **Pasar a una persona**: queda conectado a «Ventas». En su panel elige un equipo si quieres.
 4. Vuelve a tocar la pregunta y agrega **Pedir un dato**: queda en «Soporte». Escribe «¿Cuál es tu correo?», guarda la respuesta como `correo`, espera «Un correo» y guárdala también en «Correo del contacto».
