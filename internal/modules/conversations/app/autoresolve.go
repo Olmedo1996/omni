@@ -44,6 +44,9 @@ func (s *Service) AutoResolve(ctx context.Context, id uuid.UUID, before time.Tim
 		if c.Status != domain.StatusOpen || !c.LastActivityAt.Before(before) || (!waiting && c.AwaitingReplySince != nil) {
 			return nil // a message or a person came first
 		}
+		if n, err := s.d.Scheduled.CountPendingScheduled(ctx, id); err != nil || n > 0 {
+			return err // a reply scheduled to go keeps it open (spec 0083)
+		}
 		var missing *customattrs.MissingError
 		if err := s.requireToResolve(ctx, a, c); errors.As(err, &missing) {
 			return nil // a person has to fill the required attributes (spec 0053)

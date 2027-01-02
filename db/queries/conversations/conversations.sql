@@ -321,9 +321,13 @@ GROUP BY inbox_id;
 
 -- name: AutoResolveDue :many
 -- Spec 0082: the open conversations of the inbox with no activity since @before, the oldest
--- first. Without @waiting, those whose contact waits for a reply are left out.
-SELECT id FROM conversations
-WHERE tenant_id = @tenant_id AND inbox_id = @inbox_id AND status = 'open' AND last_activity_at < @before
-  AND (@waiting::boolean OR awaiting_reply_since IS NULL)
-ORDER BY last_activity_at, id
+-- first. Without @waiting, those whose contact waits for a reply are left out, and always those
+-- with a scheduled message waiting to go.
+SELECT c.id FROM conversations c
+WHERE c.tenant_id = @tenant_id AND c.inbox_id = @inbox_id AND c.status = 'open' AND c.last_activity_at < @before
+  AND (@waiting::boolean OR c.awaiting_reply_since IS NULL)
+  -- Spec 0083: a reply scheduled to go keeps the conversation open.
+  AND NOT EXISTS (SELECT 1 FROM scheduled_messages s
+                  WHERE s.tenant_id = c.tenant_id AND s.conversation_id = c.id AND s.status = 'pending')
+ORDER BY c.last_activity_at, c.id
 LIMIT @max;

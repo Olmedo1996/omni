@@ -78,7 +78,7 @@ Qué trae:
 5. La conversación 1 queda **Resuelta**, con el mensaje de cierre (autor «Cierre automático») y la línea «El cierre
    automático resolvió la conversación». La 2 sigue abierta: el cliente espera respuesta.
 6. Marca **Cerrar también las que esperan tu respuesta**, guarda y repite el paso 4: ahora se cierra la 2.
-7. Con un atributo obligatorio para resolver vacío, la conversación queda abierta para que la cierre una persona.
+7. Con un atributo obligatorio para resolver vacío, o con un mensaje programado esperando salir (spec 0083), la conversación queda abierta.
 
 ## Qué no hace (todavía)
 
