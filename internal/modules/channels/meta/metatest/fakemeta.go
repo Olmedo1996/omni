@@ -87,7 +87,7 @@ type CommentAction struct {
 // Meta is the fake. Create it with New and serve it with httptest.NewServer(m).
 type Meta struct {
 	// Fetch downloads a file sent by link; nil is a plain GET. Set it before the first send.
-	Fetch func(ctx context.Context, link string) (size int, contentType string, err error)
+	Fetch     func(ctx context.Context, link string) (size int, contentType string, err error)
 	mu        sync.Mutex
 	accounts  map[string]Account // by id
 	byToken   map[string]string  // token → account id
