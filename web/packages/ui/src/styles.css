@@ -52,62 +52,94 @@
 
 :root {
   color-scheme: light;
-  /* Spec 0057: softer and rounder by default. */
+  /* Spec 0086: the palette of the redesign (artifact "Omni: rediseño de la interfaz", board
+     Sistema visual). Neutral greys with a blue tint, one indigo accent and three states. */
   --radius: 0.75rem;
   --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
+  --foreground: oklch(0.26 0.031 273.3);
   --card: oklch(1 0 0);
   --card-foreground: var(--foreground);
   --popover: oklch(1 0 0);
   --popover-foreground: var(--foreground);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.51 0 0);
-  --secondary: oklch(0.96 0.015 285);
-  --secondary-foreground: oklch(0.38 0.12 285);
-  --primary: oklch(0.56 0.16 285);
-  --primary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.964 0.008 271.3);
+  --muted-foreground: oklch(0.495 0.038 271.7);
+  --secondary: oklch(0.964 0.008 271.3);
+  --secondary-foreground: var(--foreground);
+  --primary: oklch(0.543 0.167 272.5);
+  --primary-foreground: oklch(1 0 0);
   /* Hover moves away from the text colour, so a hovered button keeps its contrast (WCAG AA). */
-  --primary-hover: color-mix(in oklab, var(--primary) 88%, black);
-  --accent: oklch(0.95 0.03 285);
-  --accent-foreground: oklch(0.45 0.16 285);
-  --destructive: oklch(0.52 0.22 27.3);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.62 0 0);
-  --ring: oklch(0.62 0.15 285);
-  --sidebar: oklch(0.985 0 0);
-  /* Spec 0039: the gutter behind the panels, the tint of internal notes and two states. */
-  --canvas: oklch(0.97 0.006 285);
-  --private: oklch(0.97 0.045 88);
-  --private-foreground: oklch(0.42 0.09 70);
-  --success: oklch(0.52 0.13 150);
-  --warning: oklch(0.5 0.13 65);
+  --primary-hover: color-mix(in oklab, var(--primary) 90%, black);
+  /* The selected item and the soft primary chip: the artifact's primary-soft. */
+  --accent: oklch(0.945 0.025 275.9);
+  --accent-foreground: oklch(0.456 0.16 271.7);
+  --destructive: oklch(0.56 0.18 12.7);
+  --border: oklch(0.926 0.014 272.7);
+  /* Field borders and the focus ring stay at 3:1 on white (WCAG 1.4.11), darker than the artifact. */
+  --input: oklch(0.646 0.035 272);
+  --ring: oklch(0.62 0.15 273);
+  --sidebar: oklch(0.982 0.005 275);
+  --canvas: oklch(0.971 0.008 278.6);
+  --success: oklch(0.626 0.118 163.5);
+  --success-soft: oklch(0.949 0.031 165.3);
+  --success-soft-foreground: oklch(0.438 0.08 168.7);
+  --ai: oklch(0.557 0.187 293.6);
+  --ai-soft: oklch(0.95 0.026 300.3);
+  --ai-soft-foreground: oklch(0.474 0.186 293.5);
+  --warning: oklch(0.68 0.135 74.3);
+  --warning-soft: oklch(0.962 0.033 83.7);
+  --warning-soft-foreground: oklch(0.461 0.098 67.4);
+  --destructive-soft: oklch(0.949 0.023 4.5);
+  --destructive-soft-foreground: oklch(0.478 0.159 14);
+  --chart-1: var(--primary);
+  --chart-2: var(--success);
+  --elevation-pop: 0 12px 32px rgb(31 35 51 / 0.14), 0 2px 6px rgb(31 35 51 / 0.06);
 }
 
 .dark {
   color-scheme: dark;
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --popover: oklch(0.205 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.72 0 0);
-  --secondary: oklch(0.28 0.03 285);
-  --secondary-foreground: oklch(0.9 0.05 285);
-  --primary: oklch(0.78 0.1 285);
-  --primary-foreground: oklch(0.145 0 0);
-  --primary-hover: color-mix(in oklab, var(--primary) 88%, white);
-  --accent: oklch(0.3 0.06 285);
-  --accent-foreground: oklch(0.9 0.05 285);
-  --destructive: oklch(0.704 0.191 22.2);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(0.52 0 0);
-  --ring: oklch(0.78 0.1 285);
-  --sidebar: oklch(0.205 0 0);
-  --canvas: oklch(0.12 0.006 285);
-  --private: oklch(0.28 0.05 85);
-  --private-foreground: oklch(0.88 0.08 88);
-  --success: oklch(0.72 0.14 150);
-  --warning: oklch(0.78 0.13 75);
+  --background: oklch(0.224 0.022 272.7);
+  --foreground: oklch(0.938 0.014 277.1);
+  --card: oklch(0.224 0.022 272.7);
+  --popover: oklch(0.224 0.022 272.7);
+  --muted: oklch(0.267 0.029 272.8);
+  --muted-foreground: oklch(0.74 0.033 271.6);
+  --secondary: oklch(0.267 0.029 272.8);
+  --secondary-foreground: var(--foreground);
+  --primary: oklch(0.785 0.109 276.1);
+  --primary-foreground: oklch(0.228 0.058 275.1);
+  --primary-hover: color-mix(in oklab, var(--primary) 90%, white);
+  --accent: oklch(0.319 0.068 274);
+  --accent-foreground: oklch(0.864 0.067 276.6);
+  --destructive: oklch(0.748 0.125 8);
+  --border: oklch(0.312 0.033 272.3);
+  --input: oklch(0.535 0.044 272);
+  --ring: oklch(0.645 0.137 274.8);
+  --sidebar: oklch(0.207 0.022 272.5);
+  --canvas: oklch(0.189 0.019 274.8);
+  --success: oklch(0.785 0.108 165.3);
+  --success-soft: oklch(0.309 0.043 168.7);
+  --success-soft-foreground: oklch(0.861 0.087 166.8);
+  --ai: oklch(0.754 0.132 297.7);
+  --ai-soft: oklch(0.301 0.079 291.1);
+  --ai-soft-foreground: oklch(0.842 0.09 298.1);
+  --warning: oklch(0.796 0.115 77.9);
+  --warning-soft: oklch(0.306 0.039 78.5);
+  --warning-soft-foreground: oklch(0.871 0.088 80.3);
+  --destructive-soft: oklch(0.294 0.051 0.7);
+  --destructive-soft-foreground: oklch(0.848 0.086 6.4);
+  --chart-1: var(--ring);
+  --chart-2: oklch(0.636 0.105 165.9);
+  --elevation-pop: 0 14px 36px rgb(0 0 0 / 0.5);
+}
+
+/* Aliases that follow the tokens above, also when a company sets its own colour. */
+:root,
+.dark {
+  --primary-soft: var(--accent);
+  --primary-soft-foreground: var(--accent-foreground);
+  /* Internal notes use the soft warning tint (spec 0039, spec 0086). */
+  --private: var(--warning-soft);
+  --private-foreground: var(--warning-soft-foreground);
 }
 
 /* The sidebar tokens follow the general ones. */
@@ -123,7 +155,7 @@
 }
 
 @theme inline {
-  --font-sans: "Geist Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-sans: "Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --color-background: var(--background);
@@ -150,7 +182,20 @@
   --color-private: var(--private);
   --color-private-foreground: var(--private-foreground);
   --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-success-soft-foreground: var(--success-soft-foreground);
   --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-soft-foreground: var(--warning-soft-foreground);
+  --color-ai: var(--ai);
+  --color-ai-soft: var(--ai-soft);
+  --color-ai-soft-foreground: var(--ai-soft-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-soft-foreground: var(--primary-soft-foreground);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-destructive-soft-foreground: var(--destructive-soft-foreground);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
   --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
@@ -159,10 +204,24 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
+  /* Spec 0086, from the 12 px base: 4 small marks, 6 menu items and chips, 8 controls
+     (rounded-lg), 12 cards and dialogs (rounded-xl), 14 content panels (rounded-2xl). */
+  --radius-sm: calc(var(--radius) / 3);
+  --radius-md: calc(var(--radius) / 2);
+  --radius-lg: calc(var(--radius) * 2 / 3);
+  --radius-xl: var(--radius);
+  --radius-2xl: calc(var(--radius) * 7 / 6);
+
+  /* Spec 0086 type scale: 13 px interface text (text-sm), 12 px help (text-xs), 14 px section
+     titles (text-section), 18 px page titles (text-lg) and 26 px figures (text-figure). */
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.25rem;
+  --text-section: 0.875rem;
+  --text-section--line-height: 1.25rem;
+  --text-figure: 1.625rem;
+  --text-figure--line-height: 2rem;
+
+  --shadow-pop: var(--elevation-pop);
 }
 
 @layer base {

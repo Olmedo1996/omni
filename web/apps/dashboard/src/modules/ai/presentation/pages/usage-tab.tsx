@@ -59,7 +59,7 @@ export function UsageTab() {
         >
           <ChevronRightIcon aria-hidden="true" />
         </Button>
-        <TabList label={t('ai.usage.by')} className="ml-auto">
+        <TabList label={t('ai.usage.by')} variant="segmented" className="ml-auto">
           {USAGE_GROUPS.map((g) => (
             <Tab key={g} selected={group === g} onSelect={() => setGroup(g)}>
               {t(`ai.usage.groups.${g}`)}

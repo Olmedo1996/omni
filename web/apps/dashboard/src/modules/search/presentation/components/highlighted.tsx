@@ -9,7 +9,7 @@ export function Highlighted({ snippet }: { snippet: Snippet }) {
       {parts.map((p, i) =>
         p.mark ? (
           // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one snippet never move
-          <mark key={i} className="rounded-sm bg-yellow-200 px-0.5 text-foreground dark:bg-yellow-500/40">
+          <mark key={i} className="rounded-sm bg-warning-soft px-0.5 text-warning-soft-foreground">
             {p.text}
           </mark>
         ) : (

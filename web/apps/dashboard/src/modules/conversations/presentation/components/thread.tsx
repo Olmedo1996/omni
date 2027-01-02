@@ -548,7 +548,7 @@ function Bubble({
               : mine
                 ? 'border-transparent bg-primary text-primary-foreground'
                 : 'bg-muted',
-            focused && 'ring-2 ring-yellow-400 ring-offset-2 ring-offset-background',
+            focused && 'ring-2 ring-warning ring-offset-2 ring-offset-background',
           )}
           data-focused={focused || undefined}
         >

@@ -297,7 +297,11 @@ function ToneLine({ tone }: { tone: ConversationTone }) {
     <p
       className={cx(
         'text-xs',
-        tone.urgent ? 'text-destructive' : tone.value === 'negative' ? 'text-warning' : 'text-muted-foreground',
+        tone.urgent
+          ? 'text-destructive'
+          : tone.value === 'negative'
+            ? 'text-warning-soft-foreground'
+            : 'text-muted-foreground',
       )}
       data-testid="tone-line"
       title={t('ai.tone.hint')}

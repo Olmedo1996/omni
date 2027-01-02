@@ -179,7 +179,7 @@ export function PipelineReportPage() {
                           <span className="block truncate">{l.reason || t('deals.report.noReason')}</span>
                           <span className="mt-1 block h-1.5 rounded bg-muted" aria-hidden="true">
                             <span
-                              className="block h-full rounded bg-red-500/70"
+                              className="block h-full rounded bg-destructive/70"
                               style={{ width: `${Math.round((l.count * 100) / maxReason)}%` }}
                             />
                           </span>

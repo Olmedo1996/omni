@@ -1,8 +1,8 @@
 import type { Availability } from '../../domain/assignment';
 
 const TONES: Record<Availability, string> = {
-  online: 'bg-emerald-500',
-  busy: 'bg-amber-500',
+  online: 'bg-success',
+  busy: 'bg-warning',
   offline: 'bg-muted-foreground/50',
 };
 

@@ -20,7 +20,7 @@ export function SectionCard({
     <section aria-labelledby={id}>
       <Card className="xl:grid xl:grid-cols-[16rem_minmax(0,1fr)] xl:gap-6">
         <CardHeader>
-          <h2 id={id} className="text-base font-medium">
+          <h2 id={id} className="text-section font-semibold">
             {title}
           </h2>
           {description ? <p className="text-muted-foreground">{description}</p> : null}

@@ -7,7 +7,7 @@ const LEVEL: Record<Priority, number> = { none: 0, low: 1, medium: 2, high: 3, u
 const COLOR: Record<Priority, string> = {
   none: '',
   low: 'bg-muted-foreground',
-  medium: 'bg-amber-500',
+  medium: 'bg-warning',
   high: 'bg-orange-500',
   urgent: 'bg-destructive',
 };

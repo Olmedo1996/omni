@@ -20,7 +20,7 @@ export function ToneChip({ mark, reason }: { mark: 'urgent' | 'upset'; reason: s
         'inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs',
         mark === 'urgent'
           ? 'border-destructive/40 bg-destructive/10 text-destructive'
-          : 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400',
+          : 'border-warning/40 bg-warning-soft text-warning-soft-foreground',
       )}
     >
       <Icon aria-hidden="true" className="size-3" />

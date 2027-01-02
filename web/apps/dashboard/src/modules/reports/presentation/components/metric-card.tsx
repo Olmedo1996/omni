@@ -31,12 +31,7 @@ export function MetricCard({ label, value, detail, change, changeLabel, hint, se
       <span className="font-semibold text-2xl tabular-nums">{value}</span>
       {detail ? <span className="text-muted-foreground text-xs tabular-nums">{detail}</span> : null}
       {change ? (
-        <span
-          className={cn(
-            'text-xs tabular-nums',
-            change.good ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400',
-          )}
-        >
+        <span className={cn('text-xs tabular-nums', change.good ? 'text-success-soft-foreground' : 'text-destructive')}>
           <span aria-hidden="true">{change.text}</span>
           <span className="sr-only">{changeLabel}</span>
         </span>
