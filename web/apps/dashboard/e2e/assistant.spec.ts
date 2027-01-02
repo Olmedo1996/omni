@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 
-import { login, useDemoCompany } from './helpers';
+import { signInToOwnCompany } from './helpers';
 
 // Journey of spec 0048 against the real backend and the fake AI provider of cmd/fakeai (make
 // ai-fake): an admin sets up the AI assistant, tries it in the test chat (nothing is sent to
@@ -24,9 +24,9 @@ test('an admin sets up the AI assistant, tries it and hands it new conversations
   const provider = `IA asistente ${stamp}`;
   const model = `fake-chat-a${stamp}`;
 
-  await login(page);
-  await expect(page.getByRole('heading', { name: 'Bandeja' })).toBeVisible();
-  await useDemoCompany(page);
+  // Its own company: the AI journey changes the AI settings of a company too, and the assistant
+  // left on would answer the conversations of other journeys.
+  await signInToOwnCompany(page, `Lia ${stamp}`, 'e2e-password-assistant');
 
   // A provider and a model for suggested replies, which the assistant uses by default.
   await page.goto('/settings/ai');

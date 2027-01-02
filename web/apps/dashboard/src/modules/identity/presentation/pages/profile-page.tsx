@@ -1,5 +1,4 @@
 import { PageContainer, PageHeader } from '@omni/ui/components/page-header';
-import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SsoLinksSection } from '@/modules/sso';
@@ -114,7 +113,6 @@ function SessionsSection({ timeZone }: { timeZone: string }) {
   const sessions = useSessions();
   const revoke = useRevokeSession();
   const revokeOthers = useRevokeOtherSessions();
-  const navigate = useNavigate();
   const rows = useMemo(
     () => (sessions.data ? toSessionRows(sessions.data, i18n.language, timeZone) : undefined),
     [sessions.data, i18n.language, timeZone],
@@ -126,13 +124,7 @@ function SessionsSection({ timeZone }: { timeZone: string }) {
       loadError={sessions.error ? translate(formErrorMessage(sessions.error)) : undefined}
       actionError={actionError ? translate(formErrorMessage(actionError)) : undefined}
       pending={revoke.isPending || revokeOthers.isPending}
-      onRevoke={(row) =>
-        revoke.mutate(
-          { id: row.id, current: row.current },
-          // Closing this browser's session is a logout (spec 0003 §9).
-          { onSuccess: () => (row.current ? void navigate({ to: '/login' }) : undefined) },
-        )
-      }
+      onRevoke={(row) => revoke.mutate({ id: row.id, current: row.current })}
       onRevokeOthers={() => revokeOthers.mutate()}
     />
   );

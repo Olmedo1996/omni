@@ -104,6 +104,26 @@ export async function createCompany(page: Page, name: string): Promise<string> {
   return ((await created.json()) as { id: string }).id;
 }
 
+/**
+ * Signs in as a new admin of a new company of their own, for a journey that changes company
+ * settings another journey also changes (the AI settings of the demo company, for example):
+ * running side by side, they would overwrite each other. Returns the admin's email. `name` starts
+ * the email address, so it takes plain ASCII letters: with an accent the confirmation email never
+ * arrived.
+ */
+export async function signInToOwnCompany(page: Page, name: string, password: string): Promise<string> {
+  const email = await newAccount(page, name, password);
+  await page.goto('/login');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Contraseña', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await expect(page).not.toHaveURL(/\/login/);
+  await createCompany(page, `${name} E2E`);
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Bandeja' })).toBeVisible();
+  return email;
+}
+
 /** The subject of the newest email to `to`. */
 export async function subjectOfEmail(page: Page, to: string): Promise<string> {
   const list = await page.request.get(`${MAILPIT}/api/v1/search`, { params: { query: `to:"${to}"` } });

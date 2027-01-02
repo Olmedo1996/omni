@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
 
 import { useContainer } from '@/shared/di/container-context';
 
@@ -35,10 +36,18 @@ export function useChangePassword() {
 export function useRevokeSession() {
   const { identity } = useContainer();
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   return useMutation({
     mutationFn: ({ id }: { id: string; current: boolean }) => identity.revokeSession(id),
-    onSuccess: (_void, { current }) =>
-      current ? queryClient.clear() : queryClient.invalidateQueries({ queryKey: SESSIONS_QUERY_KEY }),
+    onSuccess: async (_void, { current }) => {
+      if (!current) return queryClient.invalidateQueries({ queryKey: SESSIONS_QUERY_KEY });
+      // Closing this browser's session is a logout (spec 0003 §9).
+      // Here and not in the caller's mutate callbacks: clearing the cache unmounts the page that
+      // asked, and TanStack Query drops the callbacks of an unmounted caller, which left the person
+      // on a page with no session.
+      queryClient.clear();
+      await navigate({ to: '/login' });
+    },
   });
 }
 
