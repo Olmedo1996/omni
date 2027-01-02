@@ -318,3 +318,12 @@ WHERE conversations.tenant_id = @tenant_id
             WHERE sm.tenant_id = conversations.tenant_id AND sm.sender_id = @scope_user::uuid
               AND sm.conversation_id = conversations.id AND sm.sender_type = 'user'))))
 GROUP BY inbox_id;
+
+-- name: AutoResolveDue :many
+-- Spec 0082: the open conversations of the inbox with no activity since @before, the oldest
+-- first. Without @waiting, those whose contact waits for a reply are left out.
+SELECT id FROM conversations
+WHERE tenant_id = @tenant_id AND inbox_id = @inbox_id AND status = 'open' AND last_activity_at < @before
+  AND (@waiting::boolean OR awaiting_reply_since IS NULL)
+ORDER BY last_activity_at, id
+LIMIT @max;

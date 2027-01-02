@@ -27,6 +27,8 @@ var (
 	waitsFired, _ = meter.Int64Counter("omni.automation_waits")
 	// waitsStranded counts the waits left executing by a failed evaluation.
 	waitsStranded, _ = meter.Int64Counter("omni.automation_waits.stranded")
+	// autoResolved counts the idle conversations an inbox closed by itself (spec 0082).
+	autoResolved, _ = meter.Int64Counter("omni.auto_resolve.resolved")
 )
 
 func recordWait(ctx context.Context, outcome string) {

@@ -658,8 +658,12 @@ type FieldError struct {
 	Field string `json:"field"`
 }
 
-// InboxAutoReplies The business hours of an inbox and its automatic replies (spec 0031 §5.7). hours is empty (always open) or seven days, Sunday first. An empty time_zone uses the company's. An empty message sends nothing. Version 0 = never saved.
+// InboxAutoReplies The business hours of an inbox and its automatic replies (spec 0031 §5.7). hours is empty (always open) or seven days, Sunday first. An empty time_zone uses the company's. An empty message sends nothing. Version 0 = never saved. Spec 0082: auto_resolve_hours > 0 resolves the open conversations with no activity for that many hours, sending auto_resolve_message first when it is set; those whose contact waits for a reply stay open unless auto_resolve_waiting.
 type InboxAutoReplies struct {
+	// AutoResolveHours 0 = off.
+	AutoResolveHours   int           `json:"auto_resolve_hours"`
+	AutoResolveMessage string        `json:"auto_resolve_message"`
+	AutoResolveWaiting bool          `json:"auto_resolve_waiting"`
 	GreetingMessage    string        `json:"greeting_message"`
 	Hours              []BusinessDay `json:"hours"`
 	OutOfOfficeMessage string        `json:"out_of_office_message"`

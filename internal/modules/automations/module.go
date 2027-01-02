@@ -3,6 +3,7 @@ package automations
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -234,6 +235,31 @@ func (a conversationsAdapter) CompanyTags(ctx context.Context, limit int) ([]str
 
 func (a conversationsAdapter) Lock(ctx context.Context, id uuid.UUID) error {
 	return notFound(a.m.LockForAutomation(ctx, id))
+}
+
+func (a conversationsAdapter) run(ctx context.Context, r app.Run) (context.Context, error) {
+	tenant, ok := ptenancy.TenantID(ctx)
+	if !ok {
+		return ctx, ptenancy.ErrNoTenant
+	}
+	return conversations.WithAutomation(ctx, conversations.Automation{TenantID: tenant, RuleID: r.RuleID, RuleName: r.RuleName, Depth: r.Depth}), nil
+}
+
+func (a conversationsAdapter) AutoResolveDue(ctx context.Context, r app.Run, inbox uuid.UUID, before time.Time, waiting bool, limit int) ([]uuid.UUID, error) {
+	ctx, err := a.run(ctx, r)
+	if err != nil {
+		return nil, err
+	}
+	return a.m.AutoResolveDue(ctx, inbox, before, waiting, limit)
+}
+
+func (a conversationsAdapter) AutoResolve(ctx context.Context, r app.Run, id uuid.UUID, before time.Time, waiting bool, message string) (bool, error) {
+	ctx, err := a.run(ctx, r)
+	if err != nil {
+		return false, err
+	}
+	done, err := a.m.AutoResolve(ctx, id, before, waiting, message)
+	return done, notFound(err)
 }
 
 func (a conversationsAdapter) Apply(ctx context.Context, r app.Run, id uuid.UUID, steps []app.Step) ([]app.StepResult, error) {

@@ -758,3 +758,19 @@ func (Repo) PurgeAttribute(ctx context.Context, key string, limit int) (int64, e
 	}
 	return n, nil
 }
+
+// AutoResolveDue implements app.Repository (spec 0082).
+func (Repo) AutoResolveDue(ctx context.Context, inbox uuid.UUID, before time.Time, waiting bool, limit int) ([]uuid.UUID, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer cancel()
+	ids, err := q.AutoResolveDue(ctx, sqlcgen.AutoResolveDueParams{
+		TenantID: tenant, InboxID: inbox, Before: before, Waiting: waiting, Max: int32(min(limit, 500)), //nolint:gosec // bounded above
+	})
+	if err != nil {
+		return nil, fmt.Errorf("conversations: auto resolve due: %w", err)
+	}
+	return ids, nil
+}

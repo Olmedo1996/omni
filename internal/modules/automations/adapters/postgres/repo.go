@@ -368,6 +368,13 @@ func toAutoReplies(r sqlcgen.InboxAutoReply) (domain.AutoReplies, error) {
 	if r.OutOfOfficeMessage != nil {
 		out.OutOfOffice = *r.OutOfOfficeMessage
 	}
+	if r.AutoResolveHours.Valid {
+		out.AutoResolveHours = int(r.AutoResolveHours.Int16)
+	}
+	if r.AutoResolveMessage != nil {
+		out.AutoResolveMessage = *r.AutoResolveMessage
+	}
+	out.AutoResolveWaiting = r.AutoResolveWaiting
 	if err := json.Unmarshal(r.Hours, &out.Hours); err != nil {
 		return domain.AutoReplies{}, fmt.Errorf("automations: decode hours: %w", err)
 	}
@@ -398,11 +405,16 @@ func (Repo) SaveAutoReplies(ctx context.Context, inbox uuid.UUID, a domain.AutoR
 	if err != nil {
 		return domain.AutoReplies{}, err
 	}
-	tz, greet, ooo := opt(a.TimeZone), opt(a.Greeting), opt(a.OutOfOffice)
+	tz, greet, ooo, closing := opt(a.TimeZone), opt(a.Greeting), opt(a.OutOfOffice), opt(a.AutoResolveMessage)
+	var closeHours pgtype.Int2
+	if a.AutoResolveHours > 0 {
+		closeHours = pgtype.Int2{Int16: int16(a.AutoResolveHours), Valid: true} //nolint:gosec // at most MaxAutoResolveHours
+	}
 	row, err := run(ctx, "save auto replies", func(ctx context.Context, q *sqlcgen.Queries, t uuid.UUID) (sqlcgen.InboxAutoReply, error) {
 		if a.Version == 0 {
 			row, err := q.InsertAutoReplies(ctx, sqlcgen.InsertAutoRepliesParams{
-				TenantID: t, InboxID: inbox, TimeZone: tz, Hours: h, GreetingMessage: greet, OutOfOfficeMessage: ooo, UserID: &user, Now: now,
+				TenantID: t, InboxID: inbox, TimeZone: tz, Hours: h, GreetingMessage: greet, OutOfOfficeMessage: ooo,
+				AutoResolveHours: closeHours, AutoResolveMessage: closing, AutoResolveWaiting: a.AutoResolveWaiting, UserID: &user, Now: now,
 			})
 			if errors.Is(err, pgx.ErrNoRows) { // somebody saved first
 				return row, domain.ErrVersionConflict
@@ -410,7 +422,8 @@ func (Repo) SaveAutoReplies(ctx context.Context, inbox uuid.UUID, a domain.AutoR
 			return row, err
 		}
 		row, err := q.UpdateAutoReplies(ctx, sqlcgen.UpdateAutoRepliesParams{
-			TimeZone: tz, Hours: h, GreetingMessage: greet, OutOfOfficeMessage: ooo, UserID: &user, Now: now,
+			TimeZone: tz, Hours: h, GreetingMessage: greet, OutOfOfficeMessage: ooo,
+			AutoResolveHours: closeHours, AutoResolveMessage: closing, AutoResolveWaiting: a.AutoResolveWaiting, UserID: &user, Now: now,
 			TenantID: t, InboxID: inbox, Version: a.Version,
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -533,4 +546,23 @@ func (Repo) TenantsWithDueWaits(ctx context.Context, _ time.Time) ([]uuid.UUID, 
 		return nil, fmt.Errorf("automations: list companies with due waits: %w", err)
 	}
 	return ids, nil
+}
+
+// AutoResolveInboxes implements app.Repository (spec 0082).
+func (Repo) AutoResolveInboxes(ctx context.Context) ([]app.AutoResolveInbox, error) {
+	rows, err := run(ctx, "auto resolve inboxes", func(ctx context.Context, q *sqlcgen.Queries, t uuid.UUID) ([]sqlcgen.AutoResolveInboxesRow, error) {
+		return q.AutoResolveInboxes(ctx, t)
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]app.AutoResolveInbox, 0, len(rows))
+	for _, r := range rows {
+		in := app.AutoResolveInbox{InboxID: r.InboxID, Hours: int(r.AutoResolveHours.Int16), Waiting: r.AutoResolveWaiting}
+		if r.AutoResolveMessage != nil {
+			in.Message = *r.AutoResolveMessage
+		}
+		out = append(out, in)
+	}
+	return out, nil
 }

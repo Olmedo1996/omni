@@ -1084,3 +1084,15 @@ func (m *Module) FlowHandoff(ctx context.Context, id, run uuid.UUID, h FlowHando
 func (m *Module) FlowToAssistant(ctx context.Context, id, run uuid.UUID) (bool, error) {
 	return m.svc.FlowToAssistant(ctx, id, run)
 }
+
+// AutoResolveDue are the open conversations of the inbox idle since before, oldest first,
+// acting as the automatic close of ctx (spec 0082).
+func (m *Module) AutoResolveDue(ctx context.Context, inbox uuid.UUID, before time.Time, waiting bool, limit int) ([]uuid.UUID, error) {
+	return m.svc.AutoResolveDue(ctx, inbox, before, waiting, limit)
+}
+
+// AutoResolve resolves an idle conversation as the inbox's automatic close, after sending
+// message when there is one (spec 0082). False: it was no longer idle, or needs a person.
+func (m *Module) AutoResolve(ctx context.Context, id uuid.UUID, before time.Time, waiting bool, message string) (bool, error) {
+	return m.svc.AutoResolve(ctx, id, before, waiting, message)
+}

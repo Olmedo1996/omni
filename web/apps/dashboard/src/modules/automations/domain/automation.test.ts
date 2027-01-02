@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { assistConflict, fieldsFor, opsOf, valueKind } from './automation';
+import { assistConflict, fieldsFor, idleAmount, idleHours, opsOf, valueKind } from './automation';
 
 describe('rule actions (spec 0048)', () => {
   it('refuses «Atender con IA» with an action that gives the conversation to someone or closes it', () => {
@@ -29,5 +29,18 @@ describe('deal stage in rules (spec 0077)', () => {
     expect(fieldsFor('deal_stage_changed')).not.toContain('message.text');
     expect(opsOf('deal_stage')).toEqual(['in', 'not_in']);
     expect(valueKind('deal_stage', 'in')).toBe('stages');
+  });
+});
+
+describe('idle time of the automatic close (spec 0082)', () => {
+  it('reads whole days as days', () => {
+    expect(idleAmount(72)).toEqual({ amount: 3, unit: 'days' });
+    expect(idleAmount(36)).toEqual({ amount: 36, unit: 'hours' });
+  });
+  it('bounds it between 1 hour and 90 days', () => {
+    expect(idleHours(90, 'days')).toBe(2160);
+    expect(idleHours(91, 'days')).toBeNull();
+    expect(idleHours(0, 'hours')).toBeNull();
+    expect(idleHours(1.5, 'hours')).toBeNull();
   });
 });

@@ -346,7 +346,28 @@ export interface AutoReplies {
   hours: Day[];
   greeting: string;
   outOfOffice: string;
+  /** Spec 0082: hours without activity before the inbox resolves a conversation (0 = off). */
+  autoResolveHours: number;
+  autoResolveMessage: string;
+  /** Also close those whose contact waits for a reply. */
+  autoResolveWaiting: boolean;
   version: number;
+}
+
+/** The longest idle time before the automatic close: 90 days. */
+export const MAX_AUTO_RESOLVE_HOURS = 2160;
+
+export type IdleUnit = 'hours' | 'days';
+
+/** How an idle time reads best: in days when it is whole days. */
+export function idleAmount(hours: number): { amount: number; unit: IdleUnit } {
+  return hours > 0 && hours % 24 === 0 ? { amount: hours / 24, unit: 'days' } : { amount: hours, unit: 'hours' };
+}
+
+/** The idle time in hours, or null when out of range. */
+export function idleHours(amount: number, unit: IdleUnit): number | null {
+  const h = unit === 'days' ? amount * 24 : amount;
+  return Number.isInteger(h) && h >= 1 && h <= MAX_AUTO_RESOLVE_HOURS ? h : null;
 }
 
 /** Monday to Friday 9 to 18, the weekend closed: the starting point when hours are turned on. */

@@ -5051,7 +5051,7 @@ export interface BusinessDay {
 }
 
 /**
- * The business hours of an inbox and its automatic replies (spec 0031 §5.7). hours is empty (always open) or seven days, Sunday first. An empty time_zone uses the company's. An empty message sends nothing. Version 0 = never saved.
+ * The business hours of an inbox and its automatic replies (spec 0031 §5.7). hours is empty (always open) or seven days, Sunday first. An empty time_zone uses the company's. An empty message sends nothing. Version 0 = never saved. Spec 0082: auto_resolve_hours > 0 resolves the open conversations with no activity for that many hours, sending auto_resolve_message first when it is set; those whose contact waits for a reply stay open unless auto_resolve_waiting.
  */
 export interface InboxAutoReplies {
   /** @maxLength 64 */
@@ -5062,6 +5062,15 @@ export interface InboxAutoReplies {
   greeting_message: string;
   /** @maxLength 1000 */
   out_of_office_message: string;
+  /**
+     * 0 = off.
+     * @minimum 0
+     * @maximum 2160
+     */
+  auto_resolve_hours: number;
+  /** @maxLength 1000 */
+  auto_resolve_message: string;
+  auto_resolve_waiting: boolean;
   version: number;
 }
 

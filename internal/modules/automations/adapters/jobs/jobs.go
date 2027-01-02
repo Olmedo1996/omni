@@ -22,6 +22,10 @@ const PurgeEvery = 24 * time.Hour
 // WaitsEvery is how often the due waits of rules are fired (spec 0052).
 const WaitsEvery = 30 * time.Second
 
+// AutoResolveEvery is how often idle conversations are closed (spec 0082): the close comes
+// at most this late after the hours of the inbox.
+const AutoResolveEvery = 15 * time.Minute
+
 // waiting are the states in which a unique job blocks a duplicate.
 var waiting = []rivertype.JobState{
 	rivertype.JobStateAvailable, rivertype.JobStatePending, rivertype.JobStateRunning,
@@ -98,6 +102,39 @@ type Runner interface {
 	Classify(ctx context.Context, j app.ClassifyJob) error
 	Purge(ctx context.Context) (int64, error)
 	FireWaits(ctx context.Context) error
+	AutoResolve(ctx context.Context) error
+}
+
+// AutoResolveArgs closes the idle conversations of the inboxes that ask for it (global: it
+// visits each company).
+type AutoResolveArgs struct{}
+
+// Kind is the job kind.
+func (AutoResolveArgs) Kind() string { return "automations.auto_resolve" }
+
+// InsertOpts says a failed run is not retried: the next one comes in AutoResolveEvery.
+func (AutoResolveArgs) InsertOpts() river.InsertOpts { return river.InsertOpts{MaxAttempts: 1} }
+
+// AutoResolvePeriodicJob closes idle conversations every AutoResolveEvery and once when the
+// leader starts.
+func AutoResolvePeriodicJob() *river.PeriodicJob {
+	return river.NewPeriodicJob(river.PeriodicInterval(AutoResolveEvery),
+		func() (river.JobArgs, *river.InsertOpts) { return AutoResolveArgs{}, nil },
+		&river.PeriodicJobOpts{RunOnStart: true})
+}
+
+type autoResolveWorker struct {
+	river.WorkerDefaults[AutoResolveArgs]
+	r Runner
+}
+
+func (w *autoResolveWorker) Work(ctx context.Context, _ *river.Job[AutoResolveArgs]) error {
+	return w.r.AutoResolve(ctx)
+}
+
+// Timeout leaves room for a batch of closes per inbox and company.
+func (w *autoResolveWorker) Timeout(*river.Job[AutoResolveArgs]) time.Duration {
+	return 10 * time.Minute
 }
 
 // WaitsArgs fires the due waits of rules (global: it visits each company with one due).
@@ -143,6 +180,7 @@ func AddWorkers(ws *jobs.Workers, r Runner) {
 	jobs.AddWorker(ws, &purgeWorker{r: r})
 	jobs.AddWorker(ws, &classifyWorker{c: r})
 	jobs.AddWorker(ws, &waitsWorker{r: r})
+	jobs.AddWorker(ws, &autoResolveWorker{r: r})
 }
 
 // PurgePeriodicJob runs the retention every PurgeEvery and once when the leader starts.
