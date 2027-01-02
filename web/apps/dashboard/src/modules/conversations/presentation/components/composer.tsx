@@ -549,7 +549,10 @@ export function Composer({
   return (
     <>
       <form
-        className={cn('flex flex-col gap-2 border-t p-3', dragging && 'bg-muted/60 ring-2 ring-primary ring-inset')}
+        className={cn(
+          'flex flex-col gap-2 border-t p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]',
+          dragging && 'bg-muted/60 ring-2 ring-primary ring-inset',
+        )}
         onSubmit={(e) => {
           e.preventDefault();
           void submit();

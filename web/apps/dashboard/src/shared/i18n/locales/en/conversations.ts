@@ -41,6 +41,10 @@ export const conversations = {
   status: { open: 'Open', pending: 'Pending', snoozed: 'Snoozed', resolved: 'Resolved' },
   thread: {
     back: 'Back to the list',
+    openContact: 'See the contact',
+    closeContact: 'Close the contact',
+    contactTitle: 'Contact',
+    contactDescription: 'Details, attributes and actions of the contact of this conversation.',
     messages: 'Messages',
     older: 'Show earlier messages',
     empty: 'No messages yet.',

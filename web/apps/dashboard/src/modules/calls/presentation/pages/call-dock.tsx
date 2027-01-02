@@ -201,7 +201,7 @@ export function CallDock({ media, recorder }: { media?: MediaDeps; recorder?: Re
   return (
     <section
       aria-label={t('calls.dock.title')}
-      className="fixed right-4 bottom-4 z-50 flex w-80 flex-col gap-2"
+      className="fixed inset-x-2 bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 flex flex-col gap-2 sm:inset-x-auto sm:right-4 sm:w-80"
       data-testid="call-dock"
     >
       {/* biome-ignore lint/a11y/useMediaCaption: a live phone call has no captions to offer */}
