@@ -52,8 +52,18 @@ Probar lo que la protege:
 - **La macro cambió**: abre la vista previa, edita la macro en otra pestaña y pulsa Aplicar en la primera. Avisa que cambió y muestra la versión nueva.
 - **Agente**: entra como agente (invítalo desde **Miembros** y añádelo a la bandeja). Ve y usa las del equipo, pero solo puede crear, cambiar o borrar las suyas.
 
+## Paso 3 · Tu firma (spec 0080)
+
+1. **Mi perfil → Firma**: escribe «Ana Gómez», Enter, «Soporte · Acme». Deja **Agregarla de entrada en: Bandejas de email** y **Guardar firma**: «Firma guardada.».
+2. Abre una conversación de una bandeja de email: el botón **Firmar** está marcado y la firma se ve en gris debajo del texto. Escribe una respuesta y envíala: el mensaje del hilo termina con una línea en blanco y la firma.
+3. Abre una conversación de WhatsApp o del chat web: **Firmar** empieza sin marcar. Tócalo, envía, y el mensaje sale firmado; tócalo otra vez y el siguiente sale sin firma.
+4. Cambia a **Nota**: el botón y la firma desaparecen; una nota nunca se firma.
+5. En **Mi perfil**, cambia a **Todos los canales** y guarda: ahora empieza marcada en todas. Borra el texto y guarda: «Firma quitada.» y el botón ya no aparece.
+6. Si trabajas en otra empresa, cámbiala desde el menú: allí empiezas sin firma.
+
 ## Lo que todavía no hace
 
 - Las listas no se actualizan en vivo en otras pestañas: se refrescan en un minuto o al recargar.
 - Las acciones masivas sobre varias conversaciones están en su propia guía: [../bulk/README.md](../bulk/README.md).
 - La tabla no dice quién cambió cada respuesta por última vez.
+- La firma no se agrega a los mensajes de macros, automatizaciones ni campañas.

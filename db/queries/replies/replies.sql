@@ -87,3 +87,16 @@ DELETE FROM macro_applications WHERE tenant_id = @tenant_id AND created_at < @be
 -- name: ListTenantIDs :many
 -- The companies, for the daily retention, which then works inside each one.
 SELECT id FROM tenants ORDER BY id;
+
+-- name: GetSignature :one
+-- Spec 0080: the signature of @user_id in the company.
+SELECT * FROM agent_signatures WHERE tenant_id = @tenant_id AND user_id = @user_id;
+
+-- name: UpsertSignature :one
+INSERT INTO agent_signatures (tenant_id, user_id, body, default_on, updated_at)
+VALUES (@tenant_id, @user_id, @body, @default_on, @now)
+ON CONFLICT (tenant_id, user_id) DO UPDATE SET body = EXCLUDED.body, default_on = EXCLUDED.default_on, updated_at = EXCLUDED.updated_at
+RETURNING *;
+
+-- name: DeleteSignature :exec
+DELETE FROM agent_signatures WHERE tenant_id = @tenant_id AND user_id = @user_id;

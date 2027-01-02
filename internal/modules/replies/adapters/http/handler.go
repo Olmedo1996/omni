@@ -30,6 +30,8 @@ type UseCases interface {
 	DeleteMacro(ctx context.Context, id uuid.UUID) error
 	PreviewMacro(ctx context.Context, conversation, macro uuid.UUID) (app.Preview, error)
 	ApplyMacro(ctx context.Context, conversation, macro uuid.UUID, version int32, key string) (app.ApplyResult, error)
+	Signature(ctx context.Context) (domain.Signature, error)
+	SaveSignature(ctx context.Context, body string, on domain.SignDefault) (domain.Signature, error)
 }
 
 // Server implements the generated StrictServerInterface for the replies tag.
@@ -334,4 +336,29 @@ func (s *Server) ApplyMacro(ctx context.Context, req ApplyMacroRequestObject) (A
 		out.Results[i] = MacroActionResult{Index: a.Index, Action: MacroActionType(a.Action), Outcome: MacroActionResultOutcome(a.Outcome)}
 	}
 	return ApplyMacro200JSONResponse(out), nil
+}
+
+func toSignature(sig domain.Signature) Signature {
+	return Signature{Body: sig.Body, DefaultOn: SignatureDefaultOn(sig.DefaultOn)}
+}
+
+// GetMySignature implements GET /api/v1/me/signature (spec 0080).
+func (s *Server) GetMySignature(ctx context.Context, _ GetMySignatureRequestObject) (GetMySignatureResponseObject, error) {
+	sig, err := s.uc.Signature(ctx)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return GetMySignature200JSONResponse(toSignature(sig)), nil
+}
+
+// SetMySignature implements PUT /api/v1/me/signature (spec 0080).
+func (s *Server) SetMySignature(ctx context.Context, req SetMySignatureRequestObject) (SetMySignatureResponseObject, error) {
+	if req.Body == nil {
+		return nil, badBody()
+	}
+	sig, err := s.uc.SaveSignature(ctx, req.Body.Body, domain.SignDefault(req.Body.DefaultOn))
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return SetMySignature200JSONResponse(toSignature(sig)), nil
 }

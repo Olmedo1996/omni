@@ -356,6 +356,7 @@ import type {
   SetTeamRequest,
   SetupRequest,
   SetupStatus,
+  Signature,
   SignupRequest,
   SlaPolicy,
   SlaPolicyInput,
@@ -9830,6 +9831,134 @@ export const deleteReply = async (id: string, options?: Parameters<typeof custom
     method: 'DELETE'
 
 
+  }
+);}
+
+
+
+export type getMySignatureResponse200 = {
+  data: Signature
+  status: 200
+}
+
+export type getMySignatureResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getMySignatureResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getMySignatureResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getMySignatureResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getMySignatureResponseSuccess = (getMySignatureResponse200) & {
+  headers: Headers;
+};
+export type getMySignatureResponseError = (getMySignatureResponse401 | getMySignatureResponse403 | getMySignatureResponse429 | getMySignatureResponse503) & {
+  headers: Headers;
+};
+
+export type getMySignatureResponse = (getMySignatureResponseSuccess | getMySignatureResponseError)
+
+export const getGetMySignatureUrl = () => {
+
+
+
+
+  return `/api/v1/me/signature`
+}
+
+/**
+ * Spec 0080. The text the composer can add below a reply, and where it starts on. Empty body when the person has none.
+ * @summary My signature in the active company
+ */
+export const getMySignature = async ( options?: Parameters<typeof customFetch>[1]): Promise<getMySignatureResponse> => {
+
+  return customFetch<getMySignatureResponse>(getGetMySignatureUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type setMySignatureResponse200 = {
+  data: Signature
+  status: 200
+}
+
+export type setMySignatureResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type setMySignatureResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type setMySignatureResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type setMySignatureResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type setMySignatureResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type setMySignatureResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type setMySignatureResponseSuccess = (setMySignatureResponse200) & {
+  headers: Headers;
+};
+export type setMySignatureResponseError = (setMySignatureResponse401 | setMySignatureResponse403 | setMySignatureResponse409 | setMySignatureResponse422 | setMySignatureResponse429 | setMySignatureResponse503) & {
+  headers: Headers;
+};
+
+export type setMySignatureResponse = (setMySignatureResponseSuccess | setMySignatureResponseError)
+
+export const getSetMySignatureUrl = () => {
+
+
+
+
+  return `/api/v1/me/signature`
+}
+
+/**
+ * Spec 0080. Replaces the person's signature in the active company; an empty body takes it off. Requires X-CSRF-Token.
+ * @summary Change my signature
+ */
+export const setMySignature = async (signature: Signature, options?: Parameters<typeof customFetch>[1]): Promise<setMySignatureResponse> => {
+
+  return customFetch<setMySignatureResponse>(getSetMySignatureUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(signature)
   }
 );}
 

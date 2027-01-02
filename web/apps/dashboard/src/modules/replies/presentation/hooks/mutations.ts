@@ -3,7 +3,17 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useContainer } from '@/shared/di/container-context';
 
 import type { MacroFields, ReplyFields } from '../../domain/reply';
-import { MACROS_KEY, REPLIES_KEY } from './queries';
+import type { Signature } from '../../domain/signature';
+import { MACROS_KEY, REPLIES_KEY, SIGNATURE_KEY } from './queries';
+
+export function useSaveSignature() {
+  const c = useContainer();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (s: Signature) => c.replies.saveSignature(s),
+    onSuccess: (saved) => qc.setQueryData(SIGNATURE_KEY, saved),
+  });
+}
 
 export function useSaveReply() {
   const c = useContainer();

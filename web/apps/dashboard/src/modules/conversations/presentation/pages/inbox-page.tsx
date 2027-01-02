@@ -13,7 +13,13 @@ import { useContact } from '@/modules/contacts';
 import { useCurrentUser } from '@/modules/identity';
 import { useInbox, useInboxes } from '@/modules/inboxes';
 import { RedactMessageDialog, useKindsText } from '@/modules/privacy';
-import { buildReplyValues, ComposerReplyMenu, SaveReplyDialog, useUnresolvedLabels } from '@/modules/replies';
+import {
+  buildReplyValues,
+  ComposerReplyMenu,
+  SaveReplyDialog,
+  useSignature,
+  useUnresolvedLabels,
+} from '@/modules/replies';
 import { useTeams } from '@/modules/teams';
 import { useActiveTenant, useCan } from '@/modules/tenancy';
 import { loadLazyTexts } from '@/shared/i18n/lazy-texts';
@@ -121,6 +127,7 @@ function ReplyingComposer({
   const inbox = useInbox(c.inboxId).data;
   const me = useCurrentUser().data;
   const unresolved = useUnresolvedLabels();
+  const signature = useSignature().data;
   const typing = useAgentTyping(c.id, c.channel?.typing === true);
   const fileSettings = useFileSettings().data;
   const upload = useUploadFile(c.id);
@@ -159,6 +166,7 @@ function ReplyingComposer({
       offer={offer}
       replyTo={replyTo}
       onCancelReply={onCancelReply}
+      signature={signature}
     />
   );
 }

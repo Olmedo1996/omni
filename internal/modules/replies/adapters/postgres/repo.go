@@ -305,3 +305,30 @@ func (Repo) TenantIDs(ctx context.Context) ([]uuid.UUID, error) {
 		return q.ListTenantIDs(ctx)
 	})
 }
+
+func toSignature(r sqlcgen.AgentSignature) domain.Signature {
+	return domain.Signature{Body: r.Body, DefaultOn: domain.SignDefault(r.DefaultOn)}
+}
+
+func (Repo) GetSignature(ctx context.Context, tenant, user uuid.UUID) (domain.Signature, error) {
+	return run(ctx, "get signature", func(ctx context.Context, q *sqlcgen.Queries) (domain.Signature, error) {
+		r, err := q.GetSignature(ctx, sqlcgen.GetSignatureParams{TenantID: tenant, UserID: user})
+		return toSignature(r), err
+	})
+}
+
+func (Repo) SaveSignature(ctx context.Context, tenant, user uuid.UUID, s domain.Signature, now time.Time) (domain.Signature, error) {
+	return run(ctx, "save signature", func(ctx context.Context, q *sqlcgen.Queries) (domain.Signature, error) {
+		r, err := q.UpsertSignature(ctx, sqlcgen.UpsertSignatureParams{
+			TenantID: tenant, UserID: user, Body: s.Body, DefaultOn: string(s.DefaultOn), Now: now,
+		})
+		return toSignature(r), err
+	})
+}
+
+func (Repo) DeleteSignature(ctx context.Context, tenant, user uuid.UUID) error {
+	_, err := run(ctx, "delete signature", func(ctx context.Context, q *sqlcgen.Queries) (struct{}, error) {
+		return struct{}{}, q.DeleteSignature(ctx, sqlcgen.DeleteSignatureParams{TenantID: tenant, UserID: user})
+	})
+	return err
+}

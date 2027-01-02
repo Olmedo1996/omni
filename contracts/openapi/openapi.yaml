@@ -373,6 +373,8 @@ paths:
     $ref: "./paths/replies.yaml#/replies"
   /api/v1/replies/{id}:
     $ref: "./paths/replies.yaml#/reply"
+  /api/v1/me/signature:
+    $ref: "./paths/replies.yaml#/mySignature"
   /api/v1/macros:
     $ref: "./paths/replies.yaml#/macros"
   /api/v1/macros/{id}:

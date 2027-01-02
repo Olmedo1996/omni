@@ -22,6 +22,19 @@ export function useReplies(scope: ScopeFilter = 'all', enabled = true) {
   });
 }
 
+export const SIGNATURE_KEY = ['signature'] as const;
+
+/** The person's signature in the active company (spec 0080); kept a while, it rarely changes. */
+export function useSignature(enabled = true) {
+  const c = useContainer();
+  return useQuery({
+    queryKey: SIGNATURE_KEY,
+    queryFn: () => c.replies.getSignature(),
+    staleTime: 5 * 60_000,
+    enabled,
+  });
+}
+
 export function useMacro(id: string) {
   const c = useContainer();
   return useQuery({
