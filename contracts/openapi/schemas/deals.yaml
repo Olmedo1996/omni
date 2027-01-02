@@ -359,3 +359,102 @@ DealEventList:
       type: array
       items:
         $ref: '#/DealEvent'
+PipelineReport:
+  type: object
+  additionalProperties: false
+  required: [pipeline_id, currency, days, created, won, won_amount_cents, lost, lost_amount_cents, won_days, win_rate, stages, lost_reasons, owners]
+  properties:
+    pipeline_id:
+      type: string
+      format: uuid
+    currency:
+      type: string
+    days:
+      type: integer
+    created:
+      type: integer
+      format: int64
+      description: Deals created in the period.
+    won:
+      type: integer
+      format: int64
+    won_amount_cents:
+      type: integer
+      format: int64
+    lost:
+      type: integer
+      format: int64
+    lost_amount_cents:
+      type: integer
+      format: int64
+    won_days:
+      type: number
+      description: The average days from created to won, of the deals won in the period.
+    win_rate:
+      type: integer
+      nullable: true
+      description: Of the deals closed in the period, the percent won; null with none closed.
+    stages:
+      type: array
+      items:
+        $ref: '#/ReportStage'
+    lost_reasons:
+      type: array
+      items:
+        $ref: '#/ReportLostReason'
+    owners:
+      type: array
+      items:
+        $ref: '#/ReportOwner'
+ReportStage:
+  type: object
+  additionalProperties: false
+  required: [stage_id, name, reached, open_count, open_amount_cents]
+  properties:
+    stage_id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    reached:
+      type: integer
+      format: int64
+      description: Of the deals created in the period, how many reached this stage or a later one, or were won.
+    open_count:
+      type: integer
+      format: int64
+    open_amount_cents:
+      type: integer
+      format: int64
+ReportLostReason:
+  type: object
+  additionalProperties: false
+  required: [reason, count]
+  properties:
+    reason:
+      type: string
+      description: Empty for deals lost without a reason.
+    count:
+      type: integer
+      format: int64
+ReportOwner:
+  type: object
+  additionalProperties: false
+  required: [owner_id, won, won_amount_cents, open, open_amount_cents]
+  properties:
+    owner_id:
+      type: string
+      format: uuid
+      nullable: true
+    won:
+      type: integer
+      format: int64
+    won_amount_cents:
+      type: integer
+      format: int64
+    open:
+      type: integer
+      format: int64
+    open_amount_cents:
+      type: integer
+      format: int64

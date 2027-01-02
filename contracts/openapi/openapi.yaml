@@ -675,6 +675,8 @@ paths:
     $ref: "./paths/deals.yaml#/pipelineStages"
   /api/v1/pipelines/{id}/board:
     $ref: "./paths/deals.yaml#/pipelineBoard"
+  /api/v1/pipelines/{id}/report:
+    $ref: "./paths/deals.yaml#/pipelineReport"
   /api/v1/stages/{stage}/deals:
     $ref: "./paths/deals.yaml#/stageDeals"
   /api/v1/calls:

@@ -478,6 +478,43 @@ func (Repo) Totals(ctx context.Context, pipeline uuid.UUID, f app.Filter) ([]app
 	return out, nil
 }
 
+// Report implements app.Repository.
+func (Repo) Report(ctx context.Context, pipeline uuid.UUID, since time.Time) (app.ReportData, error) {
+	ctx, cancel, qs, t, err := prep(ctx)
+	defer cancel()
+	if err != nil {
+		return app.ReportData{}, err
+	}
+	out := app.ReportData{Reached: map[uuid.UUID]int64{}}
+	reached, err := qs.ReportReached(ctx, sqlcgen.ReportReachedParams{TenantID: t, PipelineID: pipeline, Since: since})
+	if err != nil {
+		return out, wrap("report reached", err)
+	}
+	for _, r := range reached {
+		out.Reached[r.StageID] = r.Reached
+	}
+	o, err := qs.ReportOutcomes(ctx, sqlcgen.ReportOutcomesParams{TenantID: t, PipelineID: pipeline, Since: since})
+	if err != nil {
+		return out, wrap("report outcomes", err)
+	}
+	out.Created, out.Won, out.WonAmount, out.WonDays, out.Lost, out.LostAmount = o.Created, o.Won, o.WonAmount, o.WonDays, o.Lost, o.LostAmount
+	reasons, err := qs.ReportLostReasons(ctx, sqlcgen.ReportLostReasonsParams{TenantID: t, PipelineID: pipeline, Since: &since})
+	if err != nil {
+		return out, wrap("report lost reasons", err)
+	}
+	for _, r := range reasons {
+		out.LostReasons = append(out.LostReasons, app.LostReason{Reason: r.Reason, Count: r.N})
+	}
+	owners, err := qs.ReportOwners(ctx, sqlcgen.ReportOwnersParams{TenantID: t, PipelineID: pipeline, Since: &since})
+	if err != nil {
+		return out, wrap("report owners", err)
+	}
+	for _, r := range owners {
+		out.Owners = append(out.Owners, app.OwnerTotal{OwnerID: r.OwnerID, Won: r.Won, WonAmount: r.WonAmount, Open: r.Open, OpenAmount: r.OpenAmount})
+	}
+	return out, nil
+}
+
 // StageDeals implements app.Repository.
 func (Repo) StageDeals(ctx context.Context, stage uuid.UUID, f app.Filter, after app.Cursor, limit int) ([]domain.Deal, error) {
 	ctx, cancel, qs, t, err := prep(ctx)

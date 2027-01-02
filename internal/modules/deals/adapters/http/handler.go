@@ -217,6 +217,36 @@ func (s *Server) GetPipelineBoard(ctx context.Context, r GetPipelineBoardRequest
 	return GetPipelineBoard200JSONResponse(Board{Pipeline: pipelineOut(b.Pipeline), Columns: cols}), nil
 }
 
+// GetPipelineReport implements StrictServerInterface.
+func (s *Server) GetPipelineReport(ctx context.Context, r GetPipelineReportRequestObject) (GetPipelineReportResponseObject, error) {
+	days := 30
+	if r.Params.Days != nil {
+		days = int(*r.Params.Days)
+	}
+	rep, err := s.uc.Report(ctx, r.Id, days)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	out := PipelineReport{
+		PipelineId: rep.Pipeline.ID, Currency: rep.Pipeline.Currency, Days: rep.Days, Created: rep.Created,
+		Won: rep.Won, WonAmountCents: rep.WonAmount, Lost: rep.Lost, LostAmountCents: rep.LostAmount,
+		WonDays: float32(rep.WonDays), WinRate: rep.WinRate(),
+		Stages: []ReportStage{}, LostReasons: []ReportLostReason{}, Owners: []ReportOwner{},
+	}
+	for _, st := range rep.Stages {
+		out.Stages = append(out.Stages, ReportStage{StageId: st.Stage.ID, Name: st.Stage.Name, Reached: st.Reached,
+			OpenCount: st.OpenCount, OpenAmountCents: st.OpenAmount})
+	}
+	for _, l := range rep.LostReasons {
+		out.LostReasons = append(out.LostReasons, ReportLostReason{Reason: l.Reason, Count: l.Count})
+	}
+	for _, o := range rep.Owners {
+		out.Owners = append(out.Owners, ReportOwner{OwnerId: o.OwnerID, Won: o.Won, WonAmountCents: o.WonAmount,
+			Open: o.Open, OpenAmountCents: o.OpenAmount})
+	}
+	return GetPipelineReport200JSONResponse(out), nil
+}
+
 // ListStageDeals implements StrictServerInterface.
 func (s *Server) ListStageDeals(ctx context.Context, r ListStageDealsRequestObject) (ListStageDealsResponseObject, error) {
 	after, err := decodeCursor(r.Params.Cursor)

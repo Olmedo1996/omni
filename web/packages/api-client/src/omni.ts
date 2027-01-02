@@ -172,6 +172,7 @@ import type {
   GetAIUsageParams,
   GetMyCsatParams,
   GetPipelineBoardParams,
+  GetPipelineReportParams,
   GetReportsAgentsParams,
   GetReportsAssistantParams,
   GetReportsCsatParams,
@@ -286,6 +287,7 @@ import type {
   Pipeline,
   PipelineCreate,
   PipelineList,
+  PipelineReport,
   PipelineUpdate,
   PreconditionRequiredResponse,
   PreviewContactMergeParams,
@@ -24056,6 +24058,89 @@ export const getPipelineBoard = async (id: string,
     params?: GetPipelineBoardParams, options?: Parameters<typeof customFetch>[1]): Promise<getPipelineBoardResponse> => {
 
   return customFetch<getPipelineBoardResponse>(getGetPipelineBoardUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getPipelineReportResponse200 = {
+  data: PipelineReport
+  status: 200
+}
+
+export type getPipelineReportResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getPipelineReportResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getPipelineReportResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type getPipelineReportResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getPipelineReportResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type getPipelineReportResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getPipelineReportResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getPipelineReportResponseSuccess = (getPipelineReportResponse200) & {
+  headers: Headers;
+};
+export type getPipelineReportResponseError = (getPipelineReportResponse401 | getPipelineReportResponse403 | getPipelineReportResponse404 | getPipelineReportResponse409 | getPipelineReportResponse422 | getPipelineReportResponse429 | getPipelineReportResponse503) & {
+  headers: Headers;
+};
+
+export type getPipelineReportResponse = (getPipelineReportResponseSuccess | getPipelineReportResponseError)
+
+export const getGetPipelineReportUrl = (id: string,
+    params?: GetPipelineReportParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/pipelines/${id}/report?${stringifiedParams}` : `/api/v1/pipelines/${id}/report`
+}
+
+/**
+ * Of the deals created in the last days, how many reached each open stage; what was won and lost in those days, the days a won deal took and the win rate; why deals were lost; and per owner what they won and have open now (spec 0073). Permission deals.read.
+ * @summary The report of a pipeline
+ */
+export const getPipelineReport = async (id: string,
+    params?: GetPipelineReportParams, options?: Parameters<typeof customFetch>[1]): Promise<getPipelineReportResponse> => {
+
+  return customFetch<getPipelineReportResponse>(getGetPipelineReportUrl(id,params),
   {
     ...options,
     method: 'GET'

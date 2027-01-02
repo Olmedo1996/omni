@@ -200,6 +200,45 @@ pipelineBoard:
       '409': *id003
       '429': *id004
       '503': *id005
+pipelineReport:
+  get:
+    operationId: getPipelineReport
+    summary: The report of a pipeline
+    description: 'Of the deals created in the last days, how many reached each open stage; what was won and lost in
+      those days, the days a won deal took and the win rate; why deals were lost; and per owner what they won and
+      have open now (spec 0073). Permission deals.read.'
+    tags:
+    - deals
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: days
+      in: query
+      schema:
+        type: integer
+        enum: [7, 30, 90, 365]
+        default: 30
+      description: The period, ending now.
+    responses:
+      '200':
+        description: The report.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/deals.yaml#/PipelineReport
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '401': *id001
+      '403': *id002
+      '409': *id003
+      '429': *id004
+      '503': *id005
 stageDeals:
   get:
     operationId: listStageDeals
